@@ -114,6 +114,8 @@ Plano aprovado em 2026-12-05, em 5 etapas:
 
 ## Fase 12 — Coberturas avançadas
 - [ ] Estilos: membrana tensionada, metálica, em arco, translúcida, retrátil (aberta/fechada)
+  - [x] **Etapa 1:** estilos laje plana, metálica, membrana tensionada e em arco; material opaco ou translúcido (vale para qualquer estilo)
+  - [ ] **Etapa 4:** retrátil (aberta/fechada), só com cobertura nas laterais leste e oeste
 - [ ] Estrutura aparente: treliças, cabos, mastros
 - [ ] Cobertura por anel; cor e material (cobertura por setor foi feita na Fase 10, Etapa 7)
 

@@ -9,9 +9,22 @@
 //            partial = halfway between that point and the back (covers the back half)
 //   - slope: the roof rises slightly toward the field (ROOF_SLOPE_DEGREES)
 
-import { type MeshData, mergeMeshData, type ProfilePoint, sweepAlongPath, TriangleBuilder } from './meshBuilder'
+import {
+  block,
+  type MeshData,
+  mergeMeshData,
+  pathCaps,
+  pathSurface,
+  type PlanPath,
+  pointAtFraction,
+  polylineLength,
+  type ProfilePoint,
+  sweepAlongPath,
+  TriangleBuilder,
+  type Vec3,
+} from './meshBuilder'
 import { isSectionBuilt, type PlanLayout, ROUNDED_LAYOUT, sectionPlan } from './sectionPlan'
-import { type Corner, placementKey, type Roof, type SectionPlacement, type Side, type StadiumShape, type StadiumSpec, type Tier } from './spec'
+import { type Corner, placementKey, type Roof, type RoofStyle, type SectionPlacement, type Side, type StadiumShape, type StadiumSpec, type Tier } from './spec'
 import { tierBackEdge, tierTopHeight } from './tierLayout'
 
 /** Free height between the top step and the roof, at the back. */
@@ -77,6 +90,138 @@ export function roofSpan(
   return { dFront, dBack, heightFront, heightBack, standTop }
 }
 
+/** Roof styles (phase 12): thickness of the roof surface of each style. */
+export const ROOF_STYLE_THICKNESS: Record<RoofStyle, number> = {
+  flat: ROOF_THICKNESS,
+  metal: 0.15,
+  arch: 0.35,
+  membrane: 0,
+}
+/** Arch: how much the middle rises above the straight line, as a share of the depth (at most ARCH_MAX_RISE). */
+export const ARCH_RISE_FRACTION = 0.12
+export const ARCH_MAX_RISE = 6
+export const ARCH_SEGMENTS = 12
+/** Metal: depth of the folded edge (fascia) at the front. */
+export const FASCIA_DEPTH = 0.6
+/** Membrane: distance between two steel ribs, and how low the fabric dips between them at the front. */
+export const MEMBRANE_BAY = 8
+export const MEMBRANE_MAX_SAG = 1.2
+/** Membrane ribs: width and height of the steel beam. */
+export const RIB_WIDTH = 0.3
+export const RIB_HEIGHT = 0.4
+
+/**
+ * The underside of a roof piece seen from the side, from the front edge to the back (over the
+ * back wall). Straight for every style except the arch, which bulges up in the middle.
+ */
+export function roofUnderside(span: RoofSpan, style: RoofStyle): ProfilePoint[] {
+  const back = span.dBack + BACK_WALL_THICKNESS
+  if (style !== 'arch') {
+    return [
+      [span.dFront, span.heightFront],
+      [back, span.heightBack],
+    ]
+  }
+  const rise = Math.min(ARCH_MAX_RISE, (back - span.dFront) * ARCH_RISE_FRACTION)
+  const points: ProfilePoint[] = []
+  for (let k = 0; k <= ARCH_SEGMENTS; k++) {
+    const t = k / ARCH_SEGMENTS
+    points.push([
+      span.dFront + (back - span.dFront) * t,
+      span.heightFront + (span.heightBack - span.heightFront) * t + rise * 4 * t * (1 - t),
+    ])
+  }
+  return points
+}
+
+/** The highest point of a roof piece (for the camera framing). */
+export function roofTopHeight(span: RoofSpan, style: RoofStyle = 'flat'): number {
+  const thickness = style === 'membrane' ? RIB_HEIGHT : ROOF_STYLE_THICKNESS[style]
+  return Math.max(...roofUnderside(span, style).map((p) => p[1])) + thickness
+}
+
+/**
+ * A band of roof `thickness` thick over the `lower` line (points from front to back), swept along
+ * the plan path: top, bottom, front and back faces, and the ends of the section (one convex
+ * piece per segment, so curved bands are closed correctly too).
+ */
+function sweepBand(out: TriangleBuilder, path: PlanPath, lower: ProfilePoint[], thickness: number) {
+  const up = (p: ProfilePoint): ProfilePoint => [p[0], p[1] + thickness]
+  for (let i = 0; i < lower.length - 1; i++) {
+    const a = lower[i]
+    const b = lower[i + 1]
+    const length = Math.hypot(b[0] - a[0], b[1] - a[1])
+    const normal: ProfilePoint = [-(b[1] - a[1]) / length, (b[0] - a[0]) / length]
+    pathSurface(out, path, up(a), up(b), normal)
+    pathSurface(out, path, a, b, [-normal[0], -normal[1]])
+    pathCaps(out, path, [a, b, up(b), up(a)])
+  }
+  const first = lower[0]
+  const last = lower[lower.length - 1]
+  pathSurface(out, path, first, up(first), [-1, 0])
+  pathSurface(out, path, last, up(last), [1, 0])
+}
+
+/**
+ * Membrane: fabric stretched between steel ribs (one every MEMBRANE_BAY along the front edge).
+ * Between two ribs the fabric dips down, more toward the front (a scalloped front edge), and lies
+ * flat against the back wall. Drawn with both faces, so it is seen from above and from below.
+ */
+function buildMembrane(fabric: TriangleBuilder, frame: TriangleBuilder, span: RoofSpan, path: PlanPath) {
+  const back = span.dBack + BACK_WALL_THICKNESS
+  const depth = back - span.dFront
+  const line = (d: number) => span.heightFront + ((span.heightBack - span.heightFront) * (d - span.dFront)) / depth
+  const bays = Math.max(1, Math.round(polylineLength(path(span.dFront)) / MEMBRANE_BAY))
+  const sag = Math.min(MEMBRANE_MAX_SAG, depth * 0.08)
+  const along = bays * 6
+  const across = 8
+  const vertex = (i: number, j: number): Vec3 => {
+    const f = i / along
+    const d = back - (depth * j) / across // j = 0 at the back, j = across at the front
+    const { point } = pointAtFraction(path(d), f)
+    const frontness = Math.sin(((Math.PI / 2) * j) / across)
+    const dip = sag * frontness * Math.sin(Math.PI * f * bays) ** 2
+    return [point[0], line(d) - dip, point[1]]
+  }
+  for (let i = 0; i < along; i++) {
+    for (let j = 0; j < across; j++) {
+      const p0 = vertex(i, j)
+      const p1 = vertex(i + 1, j)
+      const p2 = vertex(i + 1, j + 1)
+      const p3 = vertex(i, j + 1)
+      // Normal of the cell, turned to point up for the top face.
+      const u = [p2[0] - p0[0], p2[1] - p0[1], p2[2] - p0[2]]
+      const v = [p3[0] - p1[0], p3[1] - p1[1], p3[2] - p1[2]]
+      let n: Vec3 = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]]
+      const size = Math.hypot(n[0], n[1], n[2]) || 1
+      n = [n[0] / size, n[1] / size, n[2] / size]
+      if (n[1] < 0) n = [-n[0], -n[1], -n[2]]
+      fabric.quad(p0, p1, p2, p3, n)
+      fabric.quad(p0, p1, p2, p3, [-n[0], -n[1], -n[2]])
+    }
+  }
+  // Steel ribs: a beam on top of the fabric at every rib, from the front to the back wall.
+  const half = RIB_WIDTH / 2
+  for (let k = 0; k <= bays; k++) {
+    const f = k / bays
+    const at = (d: number, side: number, y: number): Vec3 => {
+      const { point, direction } = pointAtFraction(path(d), f)
+      return [point[0] + direction[0] * half * side, y, point[1] + direction[1] * half * side]
+    }
+    const front = span.dFront
+    block(frame, [
+      at(front, -1, line(front)),
+      at(front, 1, line(front)),
+      at(back, 1, line(back)),
+      at(back, -1, line(back)),
+      at(front, -1, line(front) + RIB_HEIGHT),
+      at(front, 1, line(front) + RIB_HEIGHT),
+      at(back, 1, line(back) + RIB_HEIGHT),
+      at(back, -1, line(back) + RIB_HEIGHT),
+    ])
+  }
+}
+
 /** The two side-view outlines of a roof piece: the tilted slab and the back wall. */
 export function roofProfiles(span: RoofSpan): { slab: ProfilePoint[]; backWall: ProfilePoint[] } {
   const back = span.dBack + BACK_WALL_THICKNESS
@@ -95,10 +240,14 @@ export function roofProfiles(span: RoofSpan): { slab: ProfilePoint[]; backWall: 
   return { slab, backWall }
 }
 
-/** A roof piece split by color: the slab (roof color) and the back wall (club primary color). */
+/**
+ * A roof piece split by color: the roof surface (roof color and material), the back wall
+ * (club primary color) and the steel frame (membrane ribs; empty for the other styles).
+ */
 export interface RoofParts {
   slab: MeshData
   backWall: MeshData
+  frame: MeshData
 }
 
 /** Triangles of one roof piece, by part, in the section's local frame (see standGeometry.ts). */
@@ -107,16 +256,29 @@ export function buildSectionRoofParts(
   span: RoofSpan,
   field: StadiumSpec['field'],
   layout: PlanLayout = ROUNDED_LAYOUT,
+  style: RoofStyle = 'flat',
 ): RoofParts {
   // The roof follows the same plan as the stands under it.
   const path = sectionPlan(placement, layout, field).path
-  const build = (profile: ProfilePoint[]) => {
-    const out = new TriangleBuilder()
-    sweepAlongPath(out, profile, path)
-    return out.build()
+  const slab = new TriangleBuilder()
+  const frame = new TriangleBuilder()
+  const backWall = new TriangleBuilder()
+  sweepAlongPath(backWall, roofProfiles(span).backWall, path)
+  if (style === 'membrane') {
+    buildMembrane(slab, frame, span, path)
+  } else {
+    sweepBand(slab, path, roofUnderside(span, style), ROOF_STYLE_THICKNESS[style])
+    if (style === 'metal') {
+      // Folded edge at the front, like the gutter of a metal roof.
+      sweepAlongPath(slab, [
+        [span.dFront, span.heightFront - FASCIA_DEPTH],
+        [span.dFront + 0.25, span.heightFront - FASCIA_DEPTH],
+        [span.dFront + 0.25, span.heightFront],
+        [span.dFront, span.heightFront],
+      ], path)
+    }
   }
-  const profiles = roofProfiles(span)
-  return { slab: build(profiles.slab), backWall: build(profiles.backWall) }
+  return { slab: slab.build(), backWall: backWall.build(), frame: frame.build() }
 }
 
 /** Triangles of one roof piece as one mesh. */
@@ -125,9 +287,10 @@ export function buildSectionRoofGeometry(
   span: RoofSpan,
   field: StadiumSpec['field'],
   layout: PlanLayout = ROUNDED_LAYOUT,
+  style: RoofStyle = 'flat',
 ): MeshData {
-  const parts = buildSectionRoofParts(placement, span, field, layout)
-  return mergeMeshData([parts.slab, parts.backWall])
+  const parts = buildSectionRoofParts(placement, span, field, layout, style)
+  return mergeMeshData([parts.slab, parts.backWall, parts.frame])
 }
 
 /** The roof choices: the whole-stadium coverage and the sections with their own. */

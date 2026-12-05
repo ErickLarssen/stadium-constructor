@@ -475,3 +475,24 @@ describe('TV booths', () => {
     expect(store().spec.tiers.some((t) => t.broadcast)).toBe(false)
   })
 })
+
+describe('roof style and material', () => {
+  beforeEach(() => store().setSpec(createDefaultSpec()))
+
+  it('the membrane turns the default grey roof white; a chosen color is kept', () => {
+    store().setRoofStyle('membrane')
+    expect(store().spec.roof.style).toBe('membrane')
+    expect(store().spec.roof.color).toBe('#f4f4f1')
+    store().setRoofStyle('flat')
+    store().setRoofColor('#123456')
+    store().setRoofStyle('membrane')
+    expect(store().spec.roof.color).toBe('#123456')
+  })
+
+  it('translucent and back to opaque (field removed)', () => {
+    store().setRoofMaterial('translucent')
+    expect(store().spec.roof.material).toBe('translucent')
+    store().setRoofMaterial('opaque')
+    expect('material' in store().spec.roof).toBe(false)
+  })
+})

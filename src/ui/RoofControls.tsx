@@ -4,7 +4,7 @@
 
 import { ALL_PLACEMENTS } from '../core/roofGeometry'
 import { isSectionBuilt, sectionsLayout } from '../core/sectionPlan'
-import { placementKey, type Roof, type RoofCoverage } from '../core/spec'
+import { placementKey, type Roof, type RoofCoverage, type RoofStyle } from '../core/spec'
 import { useStadiumStore } from '../store/useStadiumStore'
 import ColorField from './ColorField'
 import { sectionName } from './labels'
@@ -23,6 +23,13 @@ const HINTS: Record<Roof['coverage'], string> = {
 
 const LABELS: Record<RoofCoverage, string> = { none: 'Nenhuma', partial: 'Parcial', full: 'Total' }
 
+const STYLE_OPTIONS: { value: RoofStyle; label: string; hint: string }[] = [
+  { value: 'flat', label: 'Laje plana', hint: 'Laje de concreto, levemente inclinada para o campo.' },
+  { value: 'metal', label: 'Metálica', hint: 'Chapa fina de aço, com a borda da frente dobrada (calha).' },
+  { value: 'membrane', label: 'Membrana tensionada', hint: 'Lona esticada entre nervuras de aço, em ondas.' },
+  { value: 'arch', label: 'Em arco', hint: 'Cobertura curva, mais alta no meio.' },
+]
+
 export default function RoofControls() {
   const roof = useStadiumStore((state) => state.spec.roof)
   const tiers = useStadiumStore((state) => state.spec.tiers)
@@ -30,6 +37,8 @@ export default function RoofControls() {
   const setRoofCoverage = useStadiumStore((state) => state.setRoofCoverage)
   const setSectionRoofCoverage = useStadiumStore((state) => state.setSectionRoofCoverage)
   const setRoofColor = useStadiumStore((state) => state.setRoofColor)
+  const setRoofStyle = useStadiumStore((state) => state.setRoofStyle)
+  const setRoofMaterial = useStadiumStore((state) => state.setRoofMaterial)
 
   // Only the sides and corners that have stands in some tier can get a roof.
   const layout = sectionsLayout(layoutSpec)
@@ -96,7 +105,37 @@ export default function RoofControls() {
         </details>
       )}
 
-      {anyRoof && <ColorField label="Cor da cobertura" value={roof.color} onChange={setRoofColor} />}
+      {anyRoof && (
+        <>
+          <div className="choice-rows">
+            <label className="choice-rows__row">
+              <span>Estilo</span>
+              <select value={roof.style} onChange={(event) => setRoofStyle(event.target.value as RoofStyle)}>
+                {STYLE_OPTIONS.map((option) => (
+                  <option key={option.value} value={option.value}>
+                    {option.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+          </div>
+          <p className="slider-control__hint">{STYLE_OPTIONS.find((option) => option.value === roof.style)?.hint}</p>
+          <div className="segmented" role="group" aria-label="Material da cobertura">
+            {(['opaque', 'translucent'] as const).map((material) => (
+              <button
+                key={material}
+                type="button"
+                className="segmented__button"
+                aria-pressed={(roof.material ?? 'opaque') === material}
+                onClick={() => setRoofMaterial(material)}
+              >
+                {material === 'opaque' ? 'Opaca' : 'Translúcida'}
+              </button>
+            ))}
+          </div>
+          <ColorField label="Cor da cobertura" value={roof.color} onChange={setRoofColor} />
+        </>
+      )}
     </section>
   )
 }

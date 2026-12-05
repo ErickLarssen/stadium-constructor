@@ -5,7 +5,7 @@
 // 2. framingView(): from that size, how far away the camera must be. The camera always
 //    looks at the center of the field from the same direction (front-right, from above).
 
-import { BACK_WALL_THICKNESS, ROOF_THICKNESS, stadiumRoofSpans } from './roofGeometry'
+import { BACK_WALL_THICKNESS, roofTopHeight, stadiumRoofSpans } from './roofGeometry'
 import type { StadiumSpec } from './spec'
 import { isSectionBuilt, resolvePlanLayout } from './sectionPlan'
 import { resolveTiers, tierBackEdge, tierTopHeight } from './tierLayout'
@@ -47,7 +47,7 @@ export function stadiumBounds(spec: StadiumSpec): StadiumBounds {
   }
   for (const { span } of stadiumRoofSpans(tiers, spec.roof, layout)) {
     depth = Math.max(depth, span.dBack + BACK_WALL_THICKNESS)
-    height = Math.max(height, span.heightFront + ROOF_THICKNESS)
+    height = Math.max(height, roofTopHeight(span, spec.roof.style))
   }
   // An oval reaches farther: its ellipses are pushed out by the oval offsets.
   const { oval } = layout

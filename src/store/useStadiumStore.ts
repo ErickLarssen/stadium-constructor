@@ -6,7 +6,7 @@
 
 import { create } from 'zustand'
 import { createHistory, recordChange, redo, undo, type History } from '../core/history'
-import { createDefaultSpec, type EndStyle, type PlacementKey, type Roof, type SeatModel, type SeatPattern, type TierBoxes, type RoofCoverage, type Section, type StadiumEnd, type StadiumShape, type StadiumSpec, type Tier } from '../core/spec'
+import { createDefaultSpec, type EndStyle, type PlacementKey, type Roof, type SeatModel, type SeatPattern, type TierBoxes, type RoofCoverage, type RoofStyle, type Section, type StadiumEnd, type StadiumShape, type StadiumSpec, type Tier } from '../core/spec'
 import { createLowerTier, createUpperTier, MAX_TIERS, nextTierId } from '../core/tierLimits'
 import { BOX_MIN_GAP } from '../core/tierLayout'
 import { BOOTH_COUNT } from '../core/broadcastGeometry'
@@ -58,6 +58,10 @@ interface StadiumState {
   setRoofCoverage: (coverage: Roof['coverage']) => void
   /** Coverage of one section (e.g. "south"); null = follow the whole-stadium coverage again. */
   setSectionRoofCoverage: (key: PlacementKey, coverage: RoofCoverage | null) => void
+  /** Roof style. Choosing the membrane with the default grey turns the roof white (fabric). */
+  setRoofStyle: (style: RoofStyle) => void
+  /** Roof material: opaque or translucent. */
+  setRoofMaterial: (material: 'opaque' | 'translucent') => void
   /** Roof color, e.g. "#d9d9d9". */
   setRoofColor: (color: string) => void
   /** Stadium name, e.g. "Arena Nova" (cut to MAX_NAME_LENGTH letters). */
@@ -95,6 +99,10 @@ interface StadiumState {
   undo: () => void
   redo: () => void
 }
+
+/** The default roof color (grey) and the color a membrane roof gets instead (white fabric). */
+const DEFAULT_ROOF_COLOR = '#d9d9d9'
+const MEMBRANE_COLOR = '#f4f4f1'
 
 /** The tier with the highest level, or undefined if there are none. */
 /** Applies a change to one section of one tier, keeping everything else. */
@@ -223,6 +231,21 @@ export const useStadiumStore = create<StadiumState>()((set, get) => {
         { ...spec, roof: Object.keys(sectionCoverage).length > 0 ? { ...roof, sectionCoverage } : roof },
         null,
       )
+    },
+
+    setRoofStyle: (style) => {
+      const { spec } = get()
+      if (spec.roof.style === style) return
+      const color = style === 'membrane' && spec.roof.color === DEFAULT_ROOF_COLOR ? MEMBRANE_COLOR : spec.roof.color
+      commit({ ...spec, roof: { ...spec.roof, style, color } }, null)
+    },
+
+    setRoofMaterial: (material) => {
+      const { spec } = get()
+      if ((spec.roof.material ?? 'opaque') === material) return
+      // Opaque is the default: drop the field (keeps the stadium and its link small).
+      const { material: _old, ...roof } = spec.roof
+      commit({ ...spec, roof: material === 'opaque' ? roof : { ...roof, material } }, null)
     },
 
     setRoofColor: (color) => {

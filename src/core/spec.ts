@@ -101,8 +101,13 @@ export const roofSchema = z.object({
    * A section that is not listed follows `coverage`. Optional: older stadiums have none.
    */
   sectionCoverage: z.partialRecord(placementKeySchema, roofCoverageSchema).optional(),
-  /** Roof style. Only "flat" (a flat slab tilted up toward the field) for now; more in phase 12. */
-  style: z.enum(['flat']),
+  /**
+   * Roof style (phase 12): flat (concrete slab), metal (thin steel sheet with a folded front edge),
+   * membrane (fabric stretched between steel ribs), arch (curved, rising in the middle).
+   */
+  style: z.enum(['flat', 'metal', 'membrane', 'arch']),
+  /** Material (phase 12): opaque, or translucent (polycarbonate, lets light through). Without it, opaque. */
+  material: z.enum(['opaque', 'translucent']).optional(),
   color: hexColor,
 })
 
@@ -189,6 +194,7 @@ export type TierBoxes = NonNullable<Tier['boxes']>
 export type Tier = z.infer<typeof tierSchema>
 export type Roof = z.infer<typeof roofSchema>
 export type RoofCoverage = z.infer<typeof roofCoverageSchema>
+export type RoofStyle = Roof['style']
 export type PlacementKey = z.infer<typeof placementKeySchema>
 export type Layout = z.infer<typeof layoutSchema>
 export type StadiumShape = Layout['shape']

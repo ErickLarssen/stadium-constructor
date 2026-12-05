@@ -17,6 +17,8 @@ export const TIER_LIMITS = {
   rows: { min: 5, max: 60, step: 1 },
   /** Height of each step: sets the steepness of the stand. */
   riserHeight: { min: 0.25, max: 0.7, step: 0.01 },
+  /** Progressive rake: height of the LAST step. The real minimum is the first step (see topRiserRange). */
+  topRiserHeight: { min: 0.25, max: 0.8, step: 0.01 },
   /** Depth of each step ("Mais opções"). */
   rowDepth: { min: 0.7, max: 1.0, step: 0.05 },
   /** An aisle every N seats ("Mais opções"). */
@@ -39,6 +41,33 @@ export function lowerSetbackRange(runoff: number): Range {
 /** Approximate steepness of a stand, in degrees (e.g. 0.4 m up per 0.8 m deep ≈ 27°). */
 export function stepAngleDegrees(riserHeight: number, rowDepth: number): number {
   return (Math.atan2(riserHeight, rowDepth) * 180) / Math.PI
+}
+
+/** Top step of a progressive rake: never lower than the first step (otherwise it would get flatter at the top). */
+export function topRiserRange(riserHeight: number): Range {
+  return { ...TIER_LIMITS.topRiserHeight, min: Math.min(riserHeight, TIER_LIMITS.topRiserHeight.max) }
+}
+
+/**
+ * Changes for a new first-step height. The top step is pushed up with it when needed,
+ * so the top is never flatter than the bottom. Always returns both fields, so a slider
+ * drag is one undo step (same change key every time).
+ */
+export function riserHeightChanges(tier: Pick<Tier, 'topRiserHeight'>, riserHeight: number) {
+  return { riserHeight, topRiserHeight: Math.max(tier.topRiserHeight, riserHeight) }
+}
+
+/** How much taller the top step starts when switching to a progressive rake. */
+const PROGRESSIVE_START_EXTRA = 0.12
+
+/**
+ * Changes for switching the rake. Going progressive makes the top step visibly taller
+ * (+12 cm) if it was not already, so the change shows right away.
+ */
+export function rakeChanges(tier: Pick<Tier, 'riserHeight' | 'topRiserHeight'>, rake: Tier['rake']) {
+  if (rake === 'constant') return { rake }
+  const wanted = Math.max(tier.topRiserHeight, tier.riserHeight + PROGRESSIVE_START_EXTRA)
+  return { rake, topRiserHeight: Math.min(TIER_LIMITS.topRiserHeight.max, Math.round(wanted * 100) / 100) }
 }
 
 /** First free id of the form "tier-N". */

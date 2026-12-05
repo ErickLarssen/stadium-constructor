@@ -96,7 +96,7 @@ Regras para estas fases:
 Plano aprovado em 2026-12-06: o formato vale para o **estádio inteiro** (não por anel), feito em 6 etapas.
 
 - [x] **Etapa 1:** spec versão 2 + conversão automática (`migrateSpec`): links e estádios salvos antigos continuam abrindo
-- [ ] **Etapa 2:** inclinação **constante** ou **progressiva** (mais íngreme no alto), por anel
+- [x] **Etapa 2:** inclinação **constante** ou **progressiva** (mais íngreme no alto), por anel
 - [ ] **Etapa 3:** anel superior em **balanço** (avança até 10 m e no máximo metade da profundidade do anel de baixo; com balanço, vão mínimo de 3 m)
 - [ ] **Etapa 4:** formatos **retangular** (arquibancadas retas separadas, cantos sempre abertos; inspiração: estádios ingleses e espanhóis compactos) e **quadrado** (cantos fechados em ângulo reto; inspiração: arenas alemãs compactas). O **arredondado** (cantos em arco) continua como hoje
 - [ ] **Etapa 5:** formato **oval / elíptico** (anel contínuo, com o slider "Espaço atrás dos gols" e mínimo automático; inspiração: grandes estádios brasileiros)

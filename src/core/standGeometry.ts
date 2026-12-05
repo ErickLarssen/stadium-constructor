@@ -14,6 +14,7 @@
 import { sideLength } from './capacity'
 import { cornerDirection, cornerPoint, type MeshData, mergeMeshData, TriangleBuilder, type Vec3 } from './meshBuilder'
 import type { Corner, SectionPlacement, Side, StadiumSpec, Tier } from './spec'
+import { rowRise } from './tierLayout'
 
 /** One step of the stand, seen from the side. */
 export interface Step {
@@ -24,14 +25,14 @@ export interface Step {
   y: number
 }
 
-export type StepTier = Pick<Tier, 'rows' | 'rowDepth' | 'riserHeight' | 'baseHeight' | 'setback'>
+export type StepTier = Pick<Tier, 'rows' | 'rowDepth' | 'riserHeight' | 'rake' | 'topRiserHeight' | 'baseHeight' | 'setback'>
 
-/** The stair profile: one step per row, starting at (setback, baseHeight). */
+/** The stair profile: one step per row, starting at (setback, baseHeight). Step heights follow the rake (rowRise). */
 export function buildStepProfile(tier: StepTier): Step[] {
   const steps: Step[] = []
   for (let row = 0; row < tier.rows; row++) {
     const dStart = tier.setback + row * tier.rowDepth
-    steps.push({ dStart, dEnd: dStart + tier.rowDepth, y: tier.baseHeight + row * tier.riserHeight })
+    steps.push({ dStart, dEnd: dStart + tier.rowDepth, y: tier.baseHeight + rowRise(tier, row) })
   }
   return steps
 }

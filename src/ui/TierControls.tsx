@@ -3,13 +3,25 @@
 // It only changes the spec through the store actions.
 
 import type { Tier } from '../core/spec'
-import { lowerSetbackRange, stepAngleDegrees, TIER_LIMITS } from '../core/tierLimits'
+import {
+  lowerSetbackRange,
+  rakeChanges,
+  riserHeightChanges,
+  stepAngleDegrees,
+  TIER_LIMITS,
+  topRiserRange,
+} from '../core/tierLimits'
 import { useStadiumStore } from '../store/useStadiumStore'
 import { formatCentimeters, formatInteger, formatMeters, formatMetersPrecise } from './format'
 import { tierName } from './labels'
 import SectionSeatColors from './SectionSeatColors'
 import SectionToggles from './SectionToggles'
 import SliderControl from './SliderControl'
+
+const RAKE_OPTIONS: { value: Tier['rake']; label: string }[] = [
+  { value: 'constant', label: 'Constante' },
+  { value: 'progressive', label: 'Progressiva' },
+]
 
 interface TierControlsProps {
   /** The tier as stored in the spec (upper tiers: relative setback/baseHeight). */
@@ -31,6 +43,8 @@ export default function TierControls({ tier, tierCount, capacity, isTop, expande
   const isLower = tier.level === 0
   const name = tierName(tier.level, tierCount)
   const angle = Math.round(stepAngleDegrees(tier.riserHeight, tier.rowDepth))
+  const topAngle = Math.round(stepAngleDegrees(tier.topRiserHeight, tier.rowDepth))
+  const progressive = tier.rake === 'progressive'
   const panelId = `tier-panel-${tier.id}`
 
   return (
@@ -71,14 +85,44 @@ export default function TierControls({ tier, tierCount, capacity, isTop, expande
             format={formatInteger}
             onChange={(rows) => updateTier(tier.id, { rows })}
           />
+          <div className="tier-card__group">
+            <span className="tier-card__label">Inclinação</span>
+            <div className="segmented" role="group" aria-label="Tipo de inclinação">
+              {RAKE_OPTIONS.map((option) => (
+                <button
+                  key={option.value}
+                  type="button"
+                  className="segmented__button"
+                  aria-pressed={tier.rake === option.value}
+                  onClick={() => tier.rake !== option.value && updateTier(tier.id, rakeChanges(tier, option.value))}
+                >
+                  {option.label}
+                </button>
+              ))}
+            </div>
+          </div>
           <SliderControl
-            label="Altura do degrau"
+            label={progressive ? "Altura do degrau embaixo" : "Altura do degrau"}
             value={tier.riserHeight}
             range={TIER_LIMITS.riserHeight}
             format={(v) => `${formatCentimeters(v)} (${angle}°)`}
-            hint="Quanto mais alto o degrau, mais inclinada a arquibancada."
-            onChange={(riserHeight) => updateTier(tier.id, { riserHeight })}
+            hint={
+              progressive
+                ? "Primeira fileira. Os degraus crescem aos poucos até a última."
+                : "Quanto mais alto o degrau, mais inclinada a arquibancada."
+            }
+            onChange={(riserHeight) => updateTier(tier.id, riserHeightChanges(tier, riserHeight))}
           />
+          {progressive && (
+            <SliderControl
+              label="Altura do degrau no alto"
+              value={tier.topRiserHeight}
+              range={topRiserRange(tier.riserHeight)}
+              format={(v) => `${formatCentimeters(v)} (${topAngle}°)`}
+              hint="Última fileira: mais íngreme, para quem senta atrás ver por cima de quem está na frente."
+              onChange={(topRiserHeight) => updateTier(tier.id, { topRiserHeight })}
+            />
+          )}
           {isLower ? (
             <>
               <SliderControl

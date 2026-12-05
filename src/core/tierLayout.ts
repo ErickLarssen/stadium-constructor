@@ -14,9 +14,30 @@ export function tierBackEdge(tier: Pick<Tier, 'setback' | 'rows' | 'rowDepth'>):
   return tier.setback + tier.rows * tier.rowDepth
 }
 
+/** The fields that decide how steep a tier is. */
+export type RakeTier = Pick<Tier, 'rows' | 'riserHeight' | 'rake' | 'topRiserHeight'>
+
+/**
+ * How much higher row number `row` (0 = first row) is than the first row.
+ * - constant rake: every step rises riserHeight.
+ * - progressive rake: the step between row 0 and row 1 rises riserHeight, and each next
+ *   step a bit more, growing evenly up to topRiserHeight for the last step
+ *   (steeper at the top, so the people in the back see over the heads in front).
+ *
+ * Example: 25 rows, 0.40 m at the bottom, 0.55 m at the top -> each step is ~6.5 mm taller
+ * than the one below; the last row ends 11.4 m up instead of 9.6 m.
+ */
+export function rowRise(tier: RakeTier, row: number): number {
+  const constant = row * tier.riserHeight
+  if (tier.rake !== 'progressive' || tier.rows <= 2) return constant
+  const growthPerStep = (tier.topRiserHeight - tier.riserHeight) / (tier.rows - 2)
+  // Sum of the growth of steps 1..row: growth · (0 + 1 + … + (row − 1)).
+  return constant + (growthPerStep * row * (row - 1)) / 2
+}
+
 /** Height of the last (highest) step. */
-export function tierTopHeight(tier: Pick<Tier, 'baseHeight' | 'rows' | 'riserHeight'>): number {
-  return tier.baseHeight + (tier.rows - 1) * tier.riserHeight
+export function tierTopHeight(tier: Pick<Tier, 'baseHeight'> & RakeTier): number {
+  return tier.baseHeight + rowRise(tier, tier.rows - 1)
 }
 
 /**

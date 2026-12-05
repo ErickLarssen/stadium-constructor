@@ -13,7 +13,15 @@ import {
   type StepTier,
 } from './standGeometry'
 
-const tier: StepTier = { rows: 25, rowDepth: 0.8, riserHeight: 0.4, baseHeight: 1, setback: 8 }
+const tier: StepTier = {
+  rows: 25,
+  rowDepth: 0.8,
+  riserHeight: 0.4,
+  rake: 'constant',
+  topRiserHeight: 0.4,
+  baseHeight: 1,
+  setback: 8,
+}
 const field = createDefaultSpec().field
 
 /** Min and max of every coordinate (x = u, y, z = d). */

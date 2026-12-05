@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import { createDefaultSpec, stadiumSpecSchema, type Tier } from './spec'
 import {
+  rakeChanges,
+  riserHeightChanges,
+  topRiserRange,
   createLowerTier,
   createUpperTier,
   lowerSetbackRange,
@@ -85,5 +88,32 @@ describe('createLowerTier / createUpperTier', () => {
     const enabled = (t: Tier) => t.sections.filter((s) => s.enabled).map((s) => JSON.stringify(s.placement))
     expect(enabled(upper)).toEqual(enabled(below))
     expect(upper.sections.every((s) => s.id.startsWith('tier-1-'))).toBe(true)
+  })
+})
+
+describe('rake helpers', () => {
+  const tier = createDefaultSpec().tiers[0] // first step 0.40, constant
+
+  it('the top step can never be lower than the first step', () => {
+    expect(topRiserRange(0.45).min).toBe(0.45)
+    expect(topRiserRange(0.45).max).toBe(TIER_LIMITS.topRiserHeight.max)
+  })
+
+  it('raising the first step pushes the top step up with it, and always sends both fields', () => {
+    expect(riserHeightChanges({ topRiserHeight: 0.55 }, 0.6)).toEqual({ riserHeight: 0.6, topRiserHeight: 0.6 })
+    expect(riserHeightChanges({ topRiserHeight: 0.55 }, 0.3)).toEqual({ riserHeight: 0.3, topRiserHeight: 0.55 })
+  })
+
+  it('going progressive makes the top step 12 cm taller so the change shows', () => {
+    expect(rakeChanges(tier, 'progressive')).toEqual({ rake: 'progressive', topRiserHeight: 0.52 })
+    expect(rakeChanges({ riserHeight: 0.4, topRiserHeight: 0.6 }, 'progressive').topRiserHeight).toBe(0.6)
+    expect(rakeChanges({ riserHeight: 0.75, topRiserHeight: 0.75 }, 'progressive').topRiserHeight).toBe(0.8)
+    expect(rakeChanges(tier, 'constant')).toEqual({ rake: 'constant' })
+  })
+
+  it('every result is a valid stadium', () => {
+    const spec = createDefaultSpec()
+    spec.tiers[0] = { ...spec.tiers[0], ...rakeChanges(spec.tiers[0], 'progressive') }
+    expect(stadiumSpecSchema.safeParse(spec).success).toBe(true)
   })
 })

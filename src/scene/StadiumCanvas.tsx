@@ -1,3 +1,43 @@
-// <Canvas>, camera, lights and orbit controls.
-// Placeholder created in phase 0. Implemented in phase 1 (see docs/ROADMAP.md).
-export {}
+// The 3D scene: canvas, camera, orbit controls, lights and sky.
+// Rules from CLAUDE.md: dpr limited to 1.5 and no shadows (performance).
+
+import { OrbitControls, Sky, Stats } from '@react-three/drei'
+import { Canvas } from '@react-three/fiber'
+import Field from './Field'
+
+// Where the sun is. Used by both the sky and the directional light,
+// so the light comes from where the sun appears.
+const SUN_POSITION: [number, number, number] = [150, 120, 80]
+
+export default function StadiumCanvas() {
+  return (
+    <Canvas
+      dpr={[1, 1.5]}
+      shadows={false}
+      camera={{ position: [90, 70, 110], fov: 50, near: 2, far: 20000 }}
+    >
+      <Sky sunPosition={SUN_POSITION} distance={10000} />
+
+      <ambientLight intensity={0.6} />
+      <directionalLight position={SUN_POSITION} intensity={1.6} />
+
+      <Field />
+
+      <OrbitControls
+        target={[0, 0, 0]}
+        makeDefault
+        enableDamping
+        // Never let the camera go below the horizon (under the ground).
+        maxPolarAngle={Math.PI / 2 - 0.05}
+        minDistance={20}
+        maxDistance={400}
+        // Panning (right button / two fingers) slides along the ground,
+        // so the point we orbit around stays at ground level.
+        screenSpacePanning={false}
+      />
+
+      {/* FPS counter, only while developing (npm run dev). */}
+      {import.meta.env.DEV && <Stats />}
+    </Canvas>
+  )
+}

@@ -28,6 +28,7 @@ src/
     standGeometry.ts   # gera vértices da arquibancada (perfil de degrau)
     seatLayout.ts      # gera matrizes de posição das cadeiras
     constants.ts       # medidas padrão (campo, cadeira, degrau)
+    fieldLines.ts      # linhas pintadas do campo como formas simples (com testes)
   store/
     useStadiumStore.ts
   scene/

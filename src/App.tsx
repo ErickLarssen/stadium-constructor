@@ -1,7 +1,9 @@
-// Root component. For now it renders an empty screen (phase 0).
-// The 3D scene and the editor panel will be added in later phases.
+// Root component. For now it only shows the 3D scene.
+// The editor panel will be added in later phases.
+import StadiumCanvas from './scene/StadiumCanvas'
+
 function App() {
-  return <div className="app" />
+  return <StadiumCanvas />
 }
 
 export default App

@@ -14,12 +14,12 @@ Marque `[x]` ao concluir.
 
 **Pronto quando:** `npm run dev` abre uma tela vazia sem erros.
 
-## Fase 1 — Cena base
-- [ ] `<Canvas>` ocupando a tela, `dpr={[1, 1.5]}`
-- [ ] Gramado 105 × 68 m com faixa de 5 m ao redor e linhas básicas do campo
-- [ ] Câmera orbital (girar, zoom, mover) com limites para não ir para baixo do chão
-- [ ] Luz ambiente + uma direcional, céu simples
-- [ ] Contador de fps visível só em desenvolvimento
+## Fase 1 — Cena base ✅ concluída
+- [x] `<Canvas>` ocupando a tela, `dpr={[1, 1.5]}`
+- [x] Gramado 105 × 68 m com faixa de 5 m ao redor e linhas básicas do campo
+- [x] Câmera orbital (girar, zoom, mover) com limites para não ir para baixo do chão
+- [x] Luz ambiente + uma direcional, céu simples
+- [x] Contador de fps visível só em desenvolvimento
 
 **Pronto quando:** dá para girar em volta do campo a 60 fps.
 

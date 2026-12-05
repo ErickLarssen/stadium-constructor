@@ -53,7 +53,7 @@ src/
 Versão inicial (pode evoluir, mas **sempre com o campo `version`** para migrar arquivos antigos).
 
 ```ts
-type Side = 'north' | 'south' | 'east' | 'west';    // north/south = atrás dos gols (eixo X)
+type Side = 'north' | 'south' | 'east' | 'west';    // north = +X, south = −X (atrás dos gols); east = +Z, west = −Z
 type Corner = 'ne' | 'nw' | 'se' | 'sw';
 type SectionPlacement =
   | { kind: 'side'; side: Side }
@@ -111,9 +111,12 @@ Todo spec que entra no app (do localStorage ou de um link) **passa pela validaç
 
 ## Como as cadeiras são posicionadas
 
-- Largura de cada cadeira: 0.5 m (constante).
-- Por fileira: `quantidade = floor(comprimento_da_fileira / 0.5)`, descontando os corredores a cada `aisleEvery` cadeiras.
-- Nos cantos, o comprimento da fileira é o arco: `raio × π/2`, e o raio cresce a cada fileira.
+- Largura de cada cadeira: 0.5 m (constante `SEAT_WIDTH`).
+- Corredor: 1.0 m, o espaço de 2 cadeiras (constante `AISLE_WIDTH`).
+- Por fileira: a fileira é dividida em espaços de 0.5 m (`floor(comprimento / 0.5)`). O padrão é `aisleEvery` cadeiras, um corredor, `aisleEvery` cadeiras, e assim por diante. Não há corredor sobrando no fim da fileira. Ex.: 105 m com corredor a cada 20 → 9 blocos de 20 + 12 = 192 lugares. (`seatsInRow` em `core/capacity.ts`.)
+- Lados retos: a fileira tem o comprimento do lado do campo que acompanha (leste/oeste = comprimento do campo; norte/sul = largura).
+- Nos cantos, o comprimento da fileira é o arco: `raio × π/2`, com centro no canto do campo. O raio é medido no meio do degrau: `setback + (n + 0.5) × rowDepth`, com `n` = índice da fileira a partir de 0.
+- "Anel desligado" = anel com todos os setores com `enabled: false` (o modelo não tem um campo próprio para isso).
 - `seatLayout.ts` retorna um `Float32Array` de matrizes, usado direto pelo `InstancedMesh`.
 - **A capacidade é a soma das cadeiras geradas.** O contador e a cena usam a mesma função, para nunca divergirem.
 

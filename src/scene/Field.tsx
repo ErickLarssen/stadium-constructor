@@ -1,10 +1,10 @@
 // Draws the ground, the grass (pitch + runoff strip) and the painted lines.
 // It only draws: the shapes come from computeFieldLines in src/core.
-// For now the sizes come from constants; in phase 2 they will come from the StadiumSpec.
+// The field size comes from the StadiumSpec (spec.field), read from the store.
 
 import { useMemo } from 'react'
-import { FIELD_LENGTH, FIELD_RUNOFF, FIELD_WIDTH } from '../core/constants'
 import { computeFieldLines, type FieldLine } from '../core/fieldLines'
+import { useStadiumStore } from '../store/useStadiumStore'
 
 // Flat things are stacked a few centimeters apart so they do not flicker
 // ("z-fighting") when the camera is far away.
@@ -45,11 +45,14 @@ function Line({ line }: { line: FieldLine }) {
 }
 
 export default function Field() {
-  // Recompute the lines only if the field size changes.
-  const lines = useMemo(() => computeFieldLines({ length: FIELD_LENGTH, width: FIELD_WIDTH }), [])
+  // Only the field part of the spec: changing a tier does not redraw the field.
+  const field = useStadiumStore((state) => state.spec.field)
 
-  const runoffLength = FIELD_LENGTH + 2 * FIELD_RUNOFF
-  const runoffWidth = FIELD_WIDTH + 2 * FIELD_RUNOFF
+  // Recompute the lines only if the field size changes.
+  const lines = useMemo(() => computeFieldLines(field), [field])
+
+  const runoffLength = field.length + 2 * field.runoff
+  const runoffWidth = field.width + 2 * field.runoff
 
   return (
     <group>
@@ -67,7 +70,7 @@ export default function Field() {
 
       {/* The pitch itself. */}
       <mesh position={[0, PITCH_Y, 0]} rotation={FLAT}>
-        <planeGeometry args={[FIELD_LENGTH, FIELD_WIDTH]} />
+        <planeGeometry args={[field.length, field.width]} />
         <meshLambertMaterial color="#3f8a36" />
       </mesh>
 

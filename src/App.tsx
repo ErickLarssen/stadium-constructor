@@ -1,9 +1,14 @@
-// Root component. For now it only shows the 3D scene.
-// The editor panel will be added in later phases.
+// Root component: the 3D scene with the interface on top of it.
 import StadiumCanvas from './scene/StadiumCanvas'
+import CapacityBadge from './ui/CapacityBadge'
 
 function App() {
-  return <StadiumCanvas />
+  return (
+    <div className="app">
+      <StadiumCanvas />
+      <CapacityBadge />
+    </div>
+  )
 }
 
 export default App

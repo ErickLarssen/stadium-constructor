@@ -23,11 +23,11 @@ Marque `[x]` ao concluir.
 
 **Pronto quando:** dá para girar em volta do campo a 60 fps.
 
-## Fase 2 — Dados e capacidade (sem 3D novo)
-- [ ] `core/spec.ts`: tipos, schema zod e um spec padrão (1 anel nos 4 lados)
-- [ ] `store/useStadiumStore.ts` com o spec e ações para alterá-lo
-- [ ] `core/capacity.ts` com testes (lado reto, canto, corredores, anel desligado)
-- [ ] `CapacityBadge` na tela mostrando a capacidade do spec padrão
+## Fase 2 — Dados e capacidade (sem 3D novo) ✅ concluída
+- [x] `core/spec.ts`: tipos, schema zod e um spec padrão (1 anel nos 4 lados)
+- [x] `store/useStadiumStore.ts` com o spec e ações para alterá-lo
+- [x] `core/capacity.ts` com testes (lado reto, canto, corredores, anel desligado)
+- [x] `CapacityBadge` na tela mostrando a capacidade do spec padrão
 
 **Pronto quando:** os testes passam e o número na tela muda se o spec padrão for alterado no código.
 

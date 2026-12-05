@@ -23,3 +23,8 @@ export const PENALTY_AREA_DEPTH = 16.5
 /** Goal area ("pequena área"): width across the field and depth into it. */
 export const GOAL_AREA_WIDTH = 18.32
 export const GOAL_AREA_DEPTH = 5.5
+
+/** Width taken by one seat along a row. */
+export const SEAT_WIDTH = 0.5
+/** Width of an aisle between two blocks of seats (the space of 2 seats). */
+export const AISLE_WIDTH = 1.0

@@ -13,6 +13,17 @@ Um construtor de estádios fictícios no navegador, onde qualquer pessoa monta, 
 
 **Caixa de areia criativa.** Sem dinheiro, sem metas obrigatórias, sem derrota. O que prende o usuário é o **orgulho do resultado** e a vontade de **mostrar** o estádio.
 
+## Princípio: personalização profunda
+
+O projeto é um **gerador de estádios**: cada detalhe do estádio deve ter **muitas opções de escolha**, das cores das cadeiras aos anéis, à cobertura e à fachada. O MVP começa com poucas opções por detalhe, e elas crescem depois, uma a uma.
+
+Para que muitas opções não atrapalhem quem é leigo (ver critério de sucesso):
+
+- **Modelos prontos** para começar (ex.: "estádio compacto", "arena moderna", "caldeirão").
+- **Básico e avançado:** cada detalhe mostra primeiro poucas escolhas; as opções finas ficam em "mais opções".
+- **Padrões bons:** ninguém é obrigado a decidir tudo.
+- **Spec preparado para crescer:** cada parte nova do `StadiumSpec` já nasce com espaço para variações (ex.: um campo `style`), mesmo que no início exista só uma opção.
+
 ## Escopo do MVP
 
 1. Campo com medidas oficiais e câmera orbital (girar, aproximar, mover)

@@ -79,6 +79,21 @@ Marque `[x]` ao concluir.
 ---
 
 ## Depois do MVP (não começar antes da Fase 9)
+
+### Ampliar as opções de cada detalhe (personalização profunda, ver `docs/VISAO.md`)
+- Modelos prontos de estádio para começar
+- Painel com "básico" e "avançado" (mais opções)
+- Modelos de cadeira (formatos, com ou sem encosto alto)
+- Formato do degrau e da arquibancada (reta, curva, ferradura, inclinação variável)
+- Tipos e formatos de cobertura (membrana, metálica, em arco, transparente)
+- Fachada (estilos, materiais, cores, letreiro com o nome do estádio)
+- Refletores (torres nos cantos, anel de luz na cobertura)
+- Telão e placar (posição e tamanho)
+- Padrão do gramado (listras, xadrez, círculos)
+- Camarotes e tribuna de honra
+- Cores por anel e por setor, faixas e padrões nas cadeiras
+
+### Outras ideias
 - Pintura de cadeiras (letras e desenhos na arquibancada)
 - Modo foto (pôr do sol, refletores, estádio lotado)
 - Câmera sentada na arquibancada

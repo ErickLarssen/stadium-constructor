@@ -18,6 +18,7 @@ import { sectionsLayout } from '../core/sectionPlan'
 import { useStadiumStore } from '../store/useStadiumStore'
 import { formatCentimeters, formatInteger, formatMeters, formatMetersPrecise } from './format'
 import { tierName } from './labels'
+import BoxControls from './BoxControls'
 import SectionSeatColors from './SectionSeatColors'
 import TierSeatColors from './TierSeatColors'
 import SectionSeatingControls from './SectionSeatingControls'
@@ -37,12 +38,23 @@ interface TierControlsProps {
   tierCount: number
   /** Seats in this tier. */
   capacity: number
+  /** Boxes (camarotes) in this tier. */
+  boxCount: number
   isTop: boolean
   expanded: boolean
   onToggleExpanded: () => void
 }
 
-export default function TierControls({ tier, below, tierCount, capacity, isTop, expanded, onToggleExpanded }: TierControlsProps) {
+export default function TierControls({
+  tier,
+  below,
+  tierCount,
+  capacity,
+  boxCount,
+  isTop,
+  expanded,
+  onToggleExpanded,
+}: TierControlsProps) {
   const runoff = useStadiumStore((state) => state.spec.field.runoff)
   const layoutSpec = useStadiumStore((state) => state.spec.layout)
   const layout = sectionsLayout(layoutSpec)
@@ -71,7 +83,9 @@ export default function TierControls({ tier, below, tierCount, capacity, isTop, 
             {expanded ? '▾' : '▸'}
           </span>
           <span className="tier-card__name">{name}</span>
-          <span className="tier-card__capacity">{formatInteger(capacity)} lugares</span>
+          <span className="tier-card__capacity">
+            {formatInteger(capacity)} lugares{boxCount > 0 && ` · ${formatInteger(boxCount)} camarotes`}
+          </span>
         </button>
         {isTop && (
           <button
@@ -163,9 +177,15 @@ export default function TierControls({ tier, below, tierCount, capacity, isTop, 
               <SliderControl
                 label="Vão acima do anel de baixo"
                 value={tier.baseHeight}
-                range={upperBaseHeightRange(tier.setback)}
+                range={upperBaseHeightRange(tier.setback, tier.boxes !== undefined)}
                 format={formatMeters}
-                hint={tier.setback < 0 ? 'Com balanço, no mínimo 4 m: 3 m livres para quem senta embaixo e 1 m de laje.' : undefined}
+                hint={
+                  tier.setback < 0
+                    ? 'Com balanço, no mínimo 4 m: 3 m livres para quem senta embaixo e 1 m de laje.'
+                    : tier.boxes
+                      ? 'Com camarotes, no mínimo 4 m: 3 m de camarote e 1 m de laje.'
+                      : undefined
+                }
                 onChange={(baseHeight) => updateTier(tier.id, { baseHeight })}
               />
             </>
@@ -181,6 +201,8 @@ export default function TierControls({ tier, below, tierCount, capacity, isTop, 
           </div>
 
           <SectionSeatingControls tier={tier} layout={layout} />
+
+          {!isLower && <BoxControls tier={tier} count={boxCount} />}
 
           <details className="tier-card__more">
             <summary>Mais opções</summary>

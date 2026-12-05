@@ -27,7 +27,7 @@ import { CORNER_SEGMENTS, type PlanLayout, ROUNDED_LAYOUT, sectionPlan } from '.
 
 export { CORNER_SEGMENTS }
 import type { Corner, SectionPlacement, Side, StadiumSpec, Tier } from './spec'
-import { OVERHANG_THICKNESS, rowRise } from './tierLayout'
+import { OVERHANG_THICKNESS, rowRise, type BoxBand } from './tierLayout'
 
 /** One step of the stand, seen from the side. */
 export interface Step {
@@ -41,6 +41,8 @@ export interface Step {
 export type StepTier = Pick<Tier, 'rows' | 'rowDepth' | 'riserHeight' | 'rake' | 'topRiserHeight' | 'baseHeight' | 'setback'> & {
   /** Overhang: distance from the field line where ground support starts (rows in front of it hang). See resolveTiers. */
   supportFrom?: number
+  /** Boxes under this tier: between `from` and `to` the concrete stops at `ceiling` (the box room is below). */
+  boxBand?: Pick<BoxBand, 'from' | 'to' | 'ceiling'>
 }
 
 /** The stair profile: one step per row, starting at (setback, baseHeight). Step heights follow the rake (rowRise). */
@@ -108,7 +110,24 @@ export function buildStandColumns(tier: StepTier): StandColumn[] {
       columns.push({ dStart: support, dEnd: step.dEnd, top: step.y, bottom: 0 })
     }
   }
-  return columns
+  return tier.boxBand ? cutBoxBand(columns, tier.boxBand) : columns
+}
+
+/**
+ * Makes room for the boxes: columns between band.from and band.to stop at band.ceiling
+ * (the box room is below it). Columns that cross from or to are split there.
+ */
+function cutBoxBand(columns: StandColumn[], band: Pick<BoxBand, 'from' | 'to' | 'ceiling'>): StandColumn[] {
+  const out: StandColumn[] = []
+  for (const column of columns) {
+    const cuts = [column.dStart, ...[band.from, band.to].filter((d) => d > column.dStart && d < column.dEnd), column.dEnd]
+    for (let i = 1; i < cuts.length; i++) {
+      const piece = { ...column, dStart: cuts[i - 1], dEnd: cuts[i] }
+      const inside = piece.dStart >= band.from && piece.dEnd <= band.to
+      out.push(inside ? { ...piece, bottom: Math.max(piece.bottom, band.ceiling) } : piece)
+    }
+  }
+  return out
 }
 
 /**

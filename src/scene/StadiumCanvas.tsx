@@ -4,6 +4,7 @@
 import { OrbitControls, Sky, Stats } from '@react-three/drei'
 import { Canvas } from '@react-three/fiber'
 import { useMemo } from 'react'
+import { boxSectionIds } from '../core/boxGeometry'
 import { BASE_MAX_DISTANCE, MIN_CAMERA_DISTANCE } from '../core/cameraFraming'
 import { isSectionBuilt, resolvePlanLayout, shapeLayout } from '../core/sectionPlan'
 import { resolveTiers } from '../core/tierLayout'
@@ -36,6 +37,14 @@ function Stands() {
     [shape, oval.x, oval.z, ends.north, ends.south, endOffset],
   )
 
+  // Boxes (camarotes): which sections get them. The others get their tier WITHOUT the box band,
+  // so their concrete is not cut. Both versions are made once per tier change (stable for memo).
+  const boxIds = useMemo(() => boxSectionIds(resolved, layout), [resolved, layout])
+  const withoutBand = useMemo(
+    () => new Map(resolved.map((tier) => [tier.id, tier.boxBand ? { ...tier, boxBand: undefined } : tier])),
+    [resolved],
+  )
+
   return resolved.flatMap((tier) =>
     tier.sections.flatMap((section) => {
       // Off, or not part of this shape (a rectangular stadium has no corners).
@@ -43,7 +52,7 @@ function Stands() {
       return [
         <Stand
           key={section.id}
-          tier={tier}
+          tier={boxIds.has(section.id) ? tier : (withoutBand.get(tier.id) ?? tier)}
           placement={section.placement}
           field={field}
           layout={layout}

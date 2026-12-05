@@ -60,6 +60,32 @@ export class TriangleBuilder {
   }
 }
 
+/**
+ * A block from its 8 corners: the 4 bottom ones then the 4 top ones, each group in the order
+ * (left-front, right-front, right-back, left-back). Left = -X, front = -Z (toward the field).
+ * The faces are given their real normals, so a tilted block (reclined backrest) is lit right.
+ * The bottom face is left out: blocks always stand on something (step, floor).
+ */
+export function block(out: TriangleBuilder, corners: readonly Vec3[]) {
+  const [b0, b1, b2, b3, t0, t1, t2, t3] = corners
+  const face = (p: Vec3, q: Vec3, r: Vec3, s: Vec3) => {
+    // Normal of the face, pointing away from the middle of the block.
+    const u: Vec3 = [r[0] - p[0], r[1] - p[1], r[2] - p[2]]
+    const v: Vec3 = [s[0] - q[0], s[1] - q[1], s[2] - q[2]]
+    let n: Vec3 = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]]
+    const centre = corners.reduce<Vec3>((c, k) => [c[0] + k[0] / 8, c[1] + k[1] / 8, c[2] + k[2] / 8], [0, 0, 0])
+    const mid: Vec3 = [(p[0] + r[0]) / 2 - centre[0], (p[1] + r[1]) / 2 - centre[1], (p[2] + r[2]) / 2 - centre[2]]
+    if (n[0] * mid[0] + n[1] * mid[1] + n[2] * mid[2] < 0) n = [-n[0], -n[1], -n[2]]
+    const length = Math.hypot(n[0], n[1], n[2])
+    out.quad(p, q, r, s, [n[0] / length, n[1] / length, n[2] / length])
+  }
+  face(t0, t1, t2, t3) // top
+  face(b0, b1, t1, t0) // front
+  face(b1, b2, t2, t1) // right
+  face(b2, b3, t3, t2) // back
+  face(b3, b0, t0, t3) // left
+}
+
 /** Joins several meshes into one (same triangles, one after the other). */
 export function mergeMeshData(parts: readonly MeshData[]): MeshData {
   const total = (key: keyof MeshData) => parts.reduce((sum, part) => sum + part[key].length, 0)

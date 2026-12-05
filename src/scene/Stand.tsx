@@ -11,8 +11,10 @@ import { type SeatPaint, seatColors } from '../core/seatPattern'
 import { buildSeatModel, SEAT_MODELS } from '../core/seatModels'
 import type { PlanLayout } from '../core/sectionPlan'
 import type { SectionSeating } from '../core/seating'
-import type { SeatModel, SeatPattern, SectionPlacement, StadiumSpec, Tier } from '../core/spec'
+import type { SeatModel, SeatPattern, SectionPlacement, StadiumSpec } from '../core/spec'
 import { buildSectionStandParts, sectionTransform } from '../core/standGeometry'
+import type { ResolvedTier } from '../core/tierLayout'
+import Boxes from './Boxes'
 import { toBufferGeometry } from './toBufferGeometry'
 
 /**
@@ -67,8 +69,8 @@ function SeatInstances({ model, matrices, tags, paint }: SeatInstancesProps) {
 const CONCRETE_COLOR = '#a19d94'
 
 interface StandProps {
-  /** A RESOLVED tier (absolute setback and baseHeight; see core/tierLayout.ts). */
-  tier: Tier
+  /** A RESOLVED tier (absolute setback and baseHeight; see core/tierLayout.ts). With a boxBand, this section has boxes. */
+  tier: ResolvedTier
   placement: SectionPlacement
   field: StadiumSpec['field']
   /** Stadium shape (and oval offsets): decides the plan of the section seen from above. */
@@ -159,6 +161,9 @@ function Stand({
       <mesh geometry={parts.backWall}>
         <meshLambertMaterial color={primaryColor} />
       </mesh>
+      {tier.boxBand && (
+        <Boxes placement={placement} band={tier.boxBand} field={field} layout={layout} parapetColor={secondaryColor} />
+      )}
       {seatGroups.map((group) => (
         <SeatInstances key={group.model} model={group.model} matrices={group.matrices} tags={group.tags} paint={paint} />
       ))}

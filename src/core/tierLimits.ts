@@ -80,8 +80,8 @@ export function upperSetbackRange(below: Pick<Tier, 'rows' | 'rowDepth'>): Range
 }
 
 /** Upper tier gap: at least OVERHANG_MIN_GAP (4 m) when it overhangs (people below need 3 m of headroom). */
-export function upperBaseHeightRange(setback: number): Range {
-  return setback < 0 ? { ...TIER_LIMITS.upperBaseHeight, min: OVERHANG_MIN_GAP } : TIER_LIMITS.upperBaseHeight
+export function upperBaseHeightRange(setback: number, hasBoxes = false): Range {
+  return setback < 0 || hasBoxes ? { ...TIER_LIMITS.upperBaseHeight, min: OVERHANG_MIN_GAP } : TIER_LIMITS.upperBaseHeight
 }
 
 /**

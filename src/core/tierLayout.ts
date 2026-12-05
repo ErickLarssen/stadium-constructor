@@ -60,10 +60,34 @@ export function maxOverhang(below: Pick<Tier, 'rows' | 'rowDepth'>): number {
   return Math.min(MAX_OVERHANG, below.rows * below.rowDepth * MAX_OVERHANG_FRACTION)
 }
 
+/** Boxes (camarotes, phase 11): free height inside, from the floor to the concrete above. */
+export const BOX_CLEAR_HEIGHT = 3
+/** How deep the box band goes into the tier above, from its front. */
+export const BOX_DEPTH = 5
+/** Narrowest band worth drawing (when the tier above is too shallow for BOX_DEPTH). */
+export const BOX_MIN_DEPTH = 2.5
+/** With boxes, the first row above must be at least 4 m up: 3 m of box + 1 m of concrete. */
+export const BOX_MIN_GAP = BOX_CLEAR_HEIGHT + OVERHANG_THICKNESS
+
+/**
+ * Where the boxes of a tier are, seen from the side (distances from the field line, heights
+ * above the grass): from `from` to `to`, floor at the height of the last step of the tier
+ * below, ceiling BOX_CLEAR_HEIGHT above it.
+ */
+export interface BoxBand {
+  from: number
+  to: number
+  floor: number
+  ceiling: number
+  style: NonNullable<Tier['boxes']>['style']
+}
+
 /** A tier with absolute values, ready for capacity and drawing. */
 export type ResolvedTier = Tier & {
   /** Only for an overhanging tier: where the tier below ends. Rows in front of it hang (see standGeometry). */
   supportFrom?: number
+  /** Only for a tier with boxes that fit: where the box band is. */
+  boxBand?: BoxBand
 }
 
 /**
@@ -73,7 +97,7 @@ export type ResolvedTier = Tier & {
  *
  * Overhang rules are applied here, so the drawing is always sensible even if the
  * tier below gets smaller later: the overhang is cut to maxOverhang(below), and an
- * overhanging tier keeps at least OVERHANG_MIN_GAP above the tier below.
+ * overhanging tier (or a tier with boxes) keeps at least 4 m above the tier below.
  */
 export function resolveTiers(tiers: readonly Tier[]): ResolvedTier[] {
   const sorted = [...tiers].sort((a, b) => a.level - b.level)
@@ -86,14 +110,27 @@ export function resolveTiers(tiers: readonly Tier[]): ResolvedTier[] {
     }
     const relativeSetback = Math.max(tier.setback, -maxOverhang(below))
     const overhangs = relativeSetback < 0
-    const gap = overhangs ? Math.max(tier.baseHeight, OVERHANG_MIN_GAP) : tier.baseHeight
+    const needsGap = overhangs || tier.boxes !== undefined
+    const gap = needsGap ? Math.max(tier.baseHeight, OVERHANG_MIN_GAP, tier.boxes ? BOX_MIN_GAP : 0) : tier.baseHeight
     const backOfBelow = tierBackEdge(below)
-    resolved.push({
+    const setback = backOfBelow + relativeSetback
+    const next: ResolvedTier = {
       ...tier,
-      setback: backOfBelow + relativeSetback,
+      setback,
       baseHeight: tierTopHeight(below) + gap,
       ...(overhangs ? { supportFrom: backOfBelow } : {}),
-    })
+    }
+    if (tier.boxes) {
+      // The boxes start right behind the last row below (or at the front of this tier, if it is set back),
+      // and go BOX_DEPTH into this tier, keeping at least 1 m of it behind them.
+      const from = Math.max(backOfBelow, setback)
+      const to = Math.min(from + BOX_DEPTH, tierBackEdge(next) - 1)
+      const floor = tierTopHeight(below)
+      if (to - from >= BOX_MIN_DEPTH) {
+        next.boxBand = { from, to, floor, ceiling: floor + BOX_CLEAR_HEIGHT, style: tier.boxes.style }
+      }
+    }
+    resolved.push(next)
   }
   return resolved
 }

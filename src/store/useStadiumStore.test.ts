@@ -434,3 +434,22 @@ describe('tier seat colors and patterns', () => {
     expect(tier().sections.find((s) => s.id === id)!.tribune).toEqual({ width: 30, color: '#ffcc00' })
   })
 })
+
+describe('boxes', () => {
+  beforeEach(() => store().setSpec(createDefaultSpec()))
+
+  it('turning boxes on an upper tier lifts its gap to 4 m in the same step; never on the lower tier', () => {
+    store().addTier()
+    const upper = () => store().spec.tiers.find((t) => t.level === 1)!
+    store().setTierBoxes('tier-0', { style: 'glass', placement: 'sides' })
+    expect(store().spec.tiers[0].boxes).toBeUndefined()
+    const before = upper().baseHeight
+    store().setTierBoxes(upper().id, { style: 'balcony', placement: 'all' })
+    expect(upper().boxes).toEqual({ style: 'balcony', placement: 'all' })
+    expect(upper().baseHeight).toBe(Math.max(before, 4))
+    expect(stadiumSpecSchema.safeParse(store().spec).success).toBe(true)
+    store().undo()
+    expect(upper().boxes).toBeUndefined()
+    expect(upper().baseHeight).toBe(before)
+  })
+})

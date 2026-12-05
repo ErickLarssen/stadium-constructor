@@ -2,6 +2,7 @@
 // identity, one card per tier, the "add tier" button and the roof. Keyboard: Ctrl+Z undo, Ctrl+Y or Ctrl+Shift+Z redo.
 
 import { useEffect, useMemo, useState } from 'react'
+import { tierBoxCounts } from '../core/boxGeometry'
 import { tierCapacity } from '../core/capacity'
 import { resolvePlanLayout } from '../core/sectionPlan'
 import { MAX_TIERS } from '../core/tierLimits'
@@ -63,6 +64,7 @@ export default function EditorPanel() {
     for (const tier of resolveTiers(spec.tiers)) byId.set(tier.id, tierCapacity(tier, spec.field, layout))
     return byId
   }, [spec])
+  const boxCounts = useMemo(() => tierBoxCounts(spec, resolvePlanLayout(spec)), [spec])
 
   // Which tier card is open (only screen state, not part of the stadium).
   const [expandedId, setExpandedId] = useState<string | null>(tiers[0]?.id ?? null)
@@ -118,6 +120,7 @@ export default function EditorPanel() {
             below={tiers.find((other) => other.level === tier.level - 1)}
             tierCount={tiers.length}
             capacity={capacities.get(tier.id) ?? 0}
+            boxCount={boxCounts[tier.id] ?? 0}
             isTop={tier.id === topId}
             expanded={expandedId === tier.id}
             onToggleExpanded={() => setExpandedId(expandedId === tier.id ? null : tier.id)}

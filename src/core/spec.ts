@@ -66,6 +66,15 @@ export const tierSchema = z.object({
   // negative = overhang over the tier below, limited in resolveTiers).
   setback: z.number().min(-10).max(200),
   aisleEvery: z.number().int().min(1).max(100),
+  /**
+   * Upper tiers only: a band of glazed boxes (camarotes) in the gap between this tier and
+   * the tier below (phase 11). style: glass (continuous glass front), balcony (glass set back
+   * behind a balcony), recessed (glass set deep back). placement: sides = only the touchline
+   * sides (east/west); all = every section. See boxGeometry.ts.
+   */
+  boxes: z
+    .object({ style: z.enum(['glass', 'balcony', 'recessed']), placement: z.enum(['sides', 'all']) })
+    .optional(),
   /** Seat color of the whole tier (phase 11); without it, the club seat color. */
   seatColor: hexColor.optional(),
   /** Seat pattern of the whole tier (phase 11); without it, one plain color. See seatPattern.ts. */
@@ -151,6 +160,10 @@ export const stadiumSpecSchema = z.object({
   if (spec.tiers.some((tier) => tier.level === 0 && tier.setback < 0)) {
     ctx.addIssue({ code: 'custom', path: ['tiers'], message: 'O anel inferior não pode ter recuo negativo.' })
   }
+  // Boxes sit between a tier and the tier below: the lower tier has nothing below it.
+  if (spec.tiers.some((tier) => tier.level === 0 && tier.boxes)) {
+    ctx.addIssue({ code: 'custom', path: ['tiers'], message: 'O anel inferior não pode ter camarotes.' })
+  }
   // The tribuna de honra is a block in the middle of a straight side: never in a corner.
   if (spec.tiers.some((tier) => tier.sections.some((section) => section.tribune && section.placement.kind === 'corner'))) {
     ctx.addIssue({ code: 'custom', path: ['tiers'], message: 'A tribuna de honra só pode ficar em um lado, não em um canto.' })
@@ -163,6 +176,7 @@ export type SectionPlacement = z.infer<typeof sectionPlacementSchema>
 export type Section = z.infer<typeof sectionSchema>
 export type SeatModel = NonNullable<Section['seatModel']>
 export type SeatPattern = z.infer<typeof seatPatternSchema>
+export type TierBoxes = NonNullable<Tier['boxes']>
 export type Tier = z.infer<typeof tierSchema>
 export type Roof = z.infer<typeof roofSchema>
 export type RoofCoverage = z.infer<typeof roofCoverageSchema>

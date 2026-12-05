@@ -6,8 +6,9 @@
 
 import { create } from 'zustand'
 import { createHistory, recordChange, redo, undo, type History } from '../core/history'
-import { createDefaultSpec, type EndStyle, type PlacementKey, type Roof, type SeatModel, type SeatPattern, type RoofCoverage, type Section, type StadiumEnd, type StadiumShape, type StadiumSpec, type Tier } from '../core/spec'
+import { createDefaultSpec, type EndStyle, type PlacementKey, type Roof, type SeatModel, type SeatPattern, type TierBoxes, type RoofCoverage, type Section, type StadiumEnd, type StadiumShape, type StadiumSpec, type Tier } from '../core/spec'
 import { createLowerTier, createUpperTier, MAX_TIERS, nextTierId } from '../core/tierLimits'
+import { BOX_MIN_GAP } from '../core/tierLayout'
 
 /** The three club colors. */
 export type ClubColor = keyof StadiumSpec['meta']['colors']
@@ -81,6 +82,11 @@ interface StadiumState {
   setTierSeatPattern: (tierId: string, pattern: SeatPattern | null) => void
   /** Seat color of the tribuna de honra of a side; null = back to the club secondary color. */
   setTribuneColor: (tierId: string, sectionId: string, color: string | null) => void
+  /**
+   * Boxes (camarotes) under an upper tier; null = no boxes. Turning them on lifts the gap
+   * above the tier below to at least 4 m (3 m of box + 1 m of concrete), in the same undo step.
+   */
+  setTierBoxes: (tierId: string, boxes: TierBoxes | null) => void
   undo: () => void
   redo: () => void
 }
@@ -328,6 +334,19 @@ export const useStadiumStore = create<StadiumState>()((set, get) => {
         }),
         color === null ? null : `tribuneColor:${sectionId}`,
       )
+    },
+
+    setTierBoxes: (tierId, boxes) => {
+      const { spec } = get()
+      const tier = spec.tiers.find((t) => t.id === tierId)
+      if (!tier || tier.level === 0) return
+      if (JSON.stringify(tier.boxes ?? null) === JSON.stringify(boxes)) return
+      const tiers = spec.tiers.map((t) => {
+        if (t.id !== tierId) return t
+        const { boxes: _old, ...rest } = t
+        return boxes === null ? rest : { ...rest, boxes, baseHeight: Math.max(rest.baseHeight, BOX_MIN_GAP) }
+      })
+      commit({ ...spec, tiers }, null)
     },
 
     undo: () => {

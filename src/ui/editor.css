@@ -418,3 +418,75 @@
   justify-content: flex-end;
   gap: 8px;
 }
+
+/* Stadium name + help button */
+.editor-panel__top {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.editor-panel__top .editor-panel__names {
+  flex: 1;
+}
+
+.editor-panel__help {
+  border: 1px solid #3a4250;
+  padding: 0;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  font-weight: 700;
+}
+
+/* Welcome screen over the 3D scene */
+.welcome {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  background: rgba(10, 13, 18, 0.55);
+}
+
+.welcome__card {
+  width: min(480px, 100%);
+  padding: 22px 24px;
+  border-radius: 10px;
+  border: 1px solid #3a4250;
+  background: #1b1f27;
+  color: #e9ecf1;
+  font-size: 15px;
+  line-height: 1.45;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.4);
+}
+
+.welcome__title {
+  margin: 0 0 12px;
+  font-size: 20px;
+}
+
+.welcome__intro {
+  margin: 0 0 10px;
+  color: #c9ced8;
+}
+
+.welcome__steps {
+  margin: 0;
+  padding-left: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.welcome__actions {
+  margin-top: 18px;
+  display: flex;
+  justify-content: flex-end;
+}
+
+.welcome__start {
+  padding: 9px 22px;
+  font-size: 15px;
+}

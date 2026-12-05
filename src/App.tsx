@@ -2,6 +2,7 @@
 import StadiumCanvas from './scene/StadiumCanvas'
 import EditorPanel from './ui/EditorPanel'
 import Notice from './ui/Notice'
+import WelcomeScreen from './ui/WelcomeScreen'
 
 function App() {
   return (
@@ -9,6 +10,7 @@ function App() {
       <main className="app__scene">
         <StadiumCanvas />
         <Notice />
+        <WelcomeScreen />
       </main>
       <EditorPanel />
     </div>

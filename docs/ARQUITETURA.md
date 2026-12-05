@@ -38,6 +38,7 @@ src/
   store/
     useStadiumStore.ts
     useNoticeStore.ts  # avisos na tela (fora do estádio: não vão para o link nem para o desfazer)
+    useWelcomeStore.ts # tela inicial aberta ou fechada
   scene/
     StadiumCanvas.tsx  # <Canvas>, câmera, luzes, controles
     Field.tsx
@@ -58,6 +59,7 @@ src/
     ColorField.tsx     # seletor de cor com rótulo
     ShareControls.tsx  # botões "Copiar link" e "Novo estádio"
     Notice.tsx         # caixa de aviso sobre a cena
+    WelcomeScreen.tsx  # tela inicial (primeira visita e botão "?")
     format.ts, labels.ts, editor.css
   persistence/
     specJson.ts        # texto JSON <-> spec validado pelo zod
@@ -65,6 +67,7 @@ src/
     localSave.ts       # salvar/ler no localStorage
     autoSave.ts        # salvamento automático (1 s depois da última mudança)
     startup.ts         # decide qual estádio abrir (função pura, com testes)
+    welcome.ts         # lembra se a tela inicial já foi vista (stadium-builder:welcome-seen)
   startApp.ts          # liga a decisão de abertura ao navegador e às stores
   App.tsx
   main.tsx

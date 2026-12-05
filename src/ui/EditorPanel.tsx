@@ -6,6 +6,7 @@ import { tierCapacity } from '../core/capacity'
 import { MAX_TIERS } from '../core/tierLimits'
 import { resolveTiers } from '../core/tierLayout'
 import { useStadiumStore } from '../store/useStadiumStore'
+import { useWelcomeStore } from '../store/useWelcomeStore'
 import CapacityBadge from './CapacityBadge'
 import ClubIdentity from './ClubIdentity'
 import './editor.css'
@@ -43,6 +44,7 @@ export default function EditorPanel() {
   const undo = useStadiumStore((state) => state.undo)
   const redo = useStadiumStore((state) => state.redo)
   const addTier = useStadiumStore((state) => state.addTier)
+  const showWelcome = useWelcomeStore((state) => state.show)
   useUndoRedoShortcuts(undo, redo)
 
   // The stadium name also goes on the browser tab.
@@ -73,9 +75,20 @@ export default function EditorPanel() {
   return (
     <aside className="editor-panel" aria-label="Editor do estádio">
       <header className="editor-panel__header">
-        <div className="editor-panel__names">
-          <p className="editor-panel__stadium-name">{stadiumName}</p>
-          {spec.meta.clubName && <p className="editor-panel__club-name">{spec.meta.clubName}</p>}
+        <div className="editor-panel__top">
+          <div className="editor-panel__names">
+            <p className="editor-panel__stadium-name">{stadiumName}</p>
+            {spec.meta.clubName && <p className="editor-panel__club-name">{spec.meta.clubName}</p>}
+          </div>
+          <button
+            type="button"
+            className="icon-button editor-panel__help"
+            title="Ajuda"
+            aria-label="Ajuda: como usar"
+            onClick={() => showWelcome('new')}
+          >
+            ?
+          </button>
         </div>
         <ShareControls />
         <CapacityBadge />

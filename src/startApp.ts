@@ -8,8 +8,10 @@ import { startAutoSave } from './persistence/autoSave'
 import { BACKUP_KEY, getBrowserStorage, readSaved, type StorageLike, writeSaved } from './persistence/localSave'
 import { linkDataFromHash } from './persistence/shareLink'
 import { chooseStartSpec, type StartupNotice } from './persistence/startup'
+import { hasSeenWelcome } from './persistence/welcome'
 import { useNoticeStore } from './store/useNoticeStore'
 import { useStadiumStore } from './store/useStadiumStore'
+import { useWelcomeStore } from './store/useWelcomeStore'
 
 /** Removes "#s=..." from the address without reloading, so a reload shows your edits. */
 function clearLinkFromAddress() {
@@ -72,6 +74,11 @@ function openFromAddress(storage: StorageLike | null, firstOpen: boolean) {
   // Save right away what was opened (a link becomes "your" current stadium).
   writeSaved(storage, choice.spec)
   if (choice.notice) showStartupNotice(choice.notice, storage)
+
+  // First visit in this browser: show the welcome screen.
+  if (firstOpen && !hasSeenWelcome(storage)) {
+    useWelcomeStore.getState().show(choice.source === 'link' ? 'shared' : 'new')
+  }
 }
 
 export function startApp() {

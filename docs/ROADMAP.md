@@ -73,9 +73,10 @@ Marque `[x]` ao concluir.
 **Pronto quando:** um link aberto em outro navegador mostra o mesmo estádio.
 
 ## Fase 9 — Polimento e publicação
-- [ ] Tela inicial curta explicando o que fazer
-- [ ] Teste com 2 ou 3 pessoas leigas (meta: estádio pronto em menos de 10 min)
-- [ ] Deploy (Vercel) e README com print e link
+- [x] Tela inicial curta explicando o que fazer (botão "?" mostra de novo)
+- [ ] Teste com 2 ou 3 pessoas leigas (meta: estádio pronto em menos de 10 min) — roteiro em `docs/TESTE_COM_USUARIOS.md`; feito pelo dono do projeto
+- [x] README com print
+- [ ] Deploy (Vercel) e link no README — o dono do projeto conecta o repositório na Vercel
 
 ---
 

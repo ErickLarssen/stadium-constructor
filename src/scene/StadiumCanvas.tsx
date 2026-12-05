@@ -4,8 +4,10 @@
 import { OrbitControls, Sky, Stats } from '@react-three/drei'
 import { Canvas } from '@react-three/fiber'
 import { useMemo } from 'react'
+import { BASE_MAX_DISTANCE, MIN_CAMERA_DISTANCE } from '../core/cameraFraming'
 import { resolveTiers } from '../core/tierLayout'
 import { useStadiumStore } from '../store/useStadiumStore'
+import CameraFraming from './CameraFraming'
 import Field from './Field'
 import Roof from './Roof'
 import Stand from './Stand'
@@ -63,12 +65,15 @@ export default function StadiumCanvas() {
         enableDamping
         // Never let the camera go below the horizon (under the ground).
         maxPolarAngle={Math.PI / 2 - 0.05}
-        minDistance={20}
-        maxDistance={400}
+        minDistance={MIN_CAMERA_DISTANCE}
+        // The farthest zoom grows for very big stadiums (set by CameraFraming).
+        maxDistance={BASE_MAX_DISTANCE}
         // Panning (right button / two fingers) slides along the ground,
         // so the point we orbit around stays at ground level.
         screenSpacePanning={false}
       />
+
+      <CameraFraming />
 
       {/* FPS counter, only while developing (npm run dev). */}
       {import.meta.env.DEV && <Stats />}

@@ -243,3 +243,25 @@ describe('loadSpec', () => {
     expect(store().spec.meta.stadiumName).toBe('Arena Nova')
   })
 })
+
+describe('framingRequest (camera framing)', () => {
+  beforeEach(() => store().setSpec(createDefaultSpec()))
+
+  it('goes up when a whole stadium arrives', () => {
+    const start = store().framingRequest
+    store().loadSpec(createDefaultSpec())
+    store().resetSpec()
+    store().setSpec(createDefaultSpec())
+    expect(store().framingRequest).toBe(start + 3)
+  })
+
+  it('does not change with small edits, so the camera stays where you left it', () => {
+    const start = store().framingRequest
+    store().updateTier('tier-0', { rows: 30 })
+    store().setClubColor('seat', '#000000')
+    store().setRoofCoverage('full')
+    store().addTier()
+    store().undo()
+    expect(store().framingRequest).toBe(start)
+  })
+})

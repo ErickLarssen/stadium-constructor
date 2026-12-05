@@ -31,6 +31,7 @@ src/
     tierLimits.ts      # limites dos controles do painel + criação de anéis novos
     meshBuilder.ts     # ajudante de triângulos + esticar/girar perfis (lados e cantos)
     roofGeometry.ts    # onde fica a cobertura de cada setor e seus triângulos (com testes)
+    cameraFraming.ts   # tamanho do estádio e distância da câmera para caber na tela (com testes)
     history.ts         # desfazer/refazer (função pura)
     testStadiums.ts    # estádios prontos para testes (ex.: ~67 mil lugares)
     constants.ts       # medidas padrão (campo, cadeira, degrau)
@@ -41,6 +42,7 @@ src/
     useWelcomeStore.ts # tela inicial aberta ou fechada
   scene/
     StadiumCanvas.tsx  # <Canvas>, câmera, luzes, controles
+    CameraFraming.tsx  # enquadra o estádio quando um estádio inteiro chega
     Field.tsx
     Stand.tsx          # um setor de arquibancada (degraus, mureta, parede de trás + cadeiras instanciadas)
     Roof.tsx           # cobertura (laje + parede de fundo)
@@ -199,6 +201,13 @@ As Fases 10 a 20 do `ROADMAP.md` acrescentam muitas partes novas (formato dos an
 - **Mudou o formato do spec, sobe a `version`.** Uma função `migrateSpec` converte specs antigos para o formato novo, para links e estádios salvos continuarem abrindo. A migração tem teste.
 - **Escudo:** o editor de escudo gera dados pequenos (formas, cores, iniciais), que cabem no link. Imagens enviadas pelo usuário não cabem no link e ficam só no navegador, até existir backend.
 - **Desempenho:** todo elemento repetido (refletores, placas, colunas, árvores) usa `InstancedMesh`. Com muitos elementos, entra um ajuste de qualidade gráfica (Fase 16) para manter os 60 fps.
+
+## Câmera
+
+- A câmera sempre olha para o centro do campo, do mesmo lado (frente-direita, de cima).
+- **Enquadramento automático:** quando um estádio inteiro chega (abrir o site, abrir um link, "Novo estádio", "Voltar ao meu estádio"), a câmera se afasta ou se aproxima para o estádio caber na tela (`core/cameraFraming.ts`). A store sinaliza isso com `framingRequest`.
+- Edições pequenas (sliders, cores, desfazer) **não** movem a câmera, para não atrapalhar quem está editando.
+- O zoom máximo cresce para estádios muito grandes (mínimo 400 m).
 
 ## Persistência
 

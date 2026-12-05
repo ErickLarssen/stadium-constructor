@@ -1,0 +1,77 @@
+// Where to put the camera so the whole stadium fits on screen.
+// Pure functions: no React, no three.js.
+//
+// 1. stadiumBounds(): how far the stadium reaches from the center (stands, roof, field).
+// 2. framingView(): from that size, how far away the camera must be. The camera always
+//    looks at the center of the field from the same direction (front-right, from above).
+
+import { BACK_WALL_THICKNESS, ROOF_THICKNESS, stadiumRoofSpans } from './roofGeometry'
+import type { StadiumSpec } from './spec'
+import { resolveTiers, tierBackEdge, tierTopHeight } from './tierLayout'
+
+type Vec3 = [number, number, number]
+
+/** Direction from the center of the field to the camera (front-right, about 26° above the ground). */
+const VIEW_DIRECTION: Vec3 = [90, 70, 110]
+/**
+ * How tight the framing is. 1 would fit a ball around the whole stadium; less is closer,
+ * because a stadium is low and flat (seen from above it fills the screen sooner).
+ * Chosen by eye: the default stadium opens at ~175 m and the biggest ones keep a margin.
+ */
+const FIT_FACTOR = 0.82
+/** The camera is never closer than this (same as the orbit controls' minimum). */
+export const MIN_CAMERA_DISTANCE = 20
+/** Default farthest zoom; it grows for stadiums too big to fit. */
+export const BASE_MAX_DISTANCE = 400
+
+export interface StadiumBounds {
+  /** Distance from the center to the outer edge along the field length (X) and width (Z). */
+  halfLength: number
+  halfWidth: number
+  /** Highest point (top step or roof). */
+  height: number
+}
+
+/** How far the stadium reaches. Only tiers with at least one side/corner turned on count. */
+export function stadiumBounds(spec: StadiumSpec): StadiumBounds {
+  const { field } = spec
+  const tiers = resolveTiers(spec.tiers).filter((tier) => tier.sections.some((section) => section.enabled))
+
+  let depth = field.runoff // with no stands, the runoff area is the edge
+  let height = 0
+  for (const tier of tiers) {
+    depth = Math.max(depth, tierBackEdge(tier))
+    height = Math.max(height, tierTopHeight(tier))
+  }
+  for (const { span } of stadiumRoofSpans(tiers, spec.roof.coverage)) {
+    depth = Math.max(depth, span.dBack + BACK_WALL_THICKNESS)
+    height = Math.max(height, span.heightFront + ROOF_THICKNESS)
+  }
+  return { halfLength: field.length / 2 + depth, halfWidth: field.width / 2 + depth, height }
+}
+
+export interface FramingView {
+  /** Camera position; it looks at the center of the field (0, 0, 0). */
+  position: Vec3
+  distance: number
+  /** Farthest zoom allowed for this stadium. */
+  maxDistance: number
+}
+
+/**
+ * @param fovDegrees vertical field of view of the camera
+ * @param aspect     screen width / height (a narrow screen needs the camera farther away)
+ */
+export function framingView(bounds: StadiumBounds, fovDegrees: number, aspect: number): FramingView {
+  // Radius of a ball around the whole stadium.
+  const radius = Math.hypot(bounds.halfLength, bounds.halfWidth, bounds.height / 2)
+  // The narrowest side of the screen limits what fits.
+  const halfVertical = (fovDegrees * Math.PI) / 360
+  const halfHorizontal = Math.atan(Math.tan(halfVertical) * aspect)
+  const halfAngle = Math.min(halfVertical, halfHorizontal)
+
+  const distance = Math.max(MIN_CAMERA_DISTANCE, (radius / Math.tan(halfAngle)) * FIT_FACTOR)
+  const length = Math.hypot(...VIEW_DIRECTION)
+  const position = VIEW_DIRECTION.map((v) => (v / length) * distance) as Vec3
+  return { position, distance, maxDistance: Math.max(BASE_MAX_DISTANCE, distance * 1.5) }
+}

@@ -21,6 +21,12 @@ export type TierChanges = Partial<Omit<Tier, 'id' | 'level' | 'sections'>>
 interface StadiumState {
   spec: StadiumSpec
   history: History<StadiumSpec>
+  /**
+   * Goes up by 1 every time a WHOLE stadium arrives (opening the site, a link, "Novo estádio",
+   * "Voltar ao meu estádio"). The scene uses it to frame the new stadium with the camera.
+   * Small edits (sliders, colors) do not change it, so the camera never moves while you edit.
+   */
+  framingRequest: number
 
   /** Replaces the whole spec and clears the history (e.g. when loading a stadium). */
   setSpec: (spec: StadiumSpec) => void
@@ -82,12 +88,19 @@ export const useStadiumStore = create<StadiumState>()((set, get) => {
   return {
     spec: createDefaultSpec(),
     history: createHistory(),
+    framingRequest: 0,
 
-    setSpec: (spec) => set({ spec, history: createHistory() }),
+    setSpec: (spec) => set((state) => ({ spec, history: createHistory(), framingRequest: state.framingRequest + 1 })),
 
-    resetSpec: () => commit(createDefaultSpec(), null),
+    resetSpec: () => {
+      commit(createDefaultSpec(), null)
+      set((state) => ({ framingRequest: state.framingRequest + 1 }))
+    },
 
-    loadSpec: (spec) => commit(spec, null),
+    loadSpec: (spec) => {
+      commit(spec, null)
+      set((state) => ({ framingRequest: state.framingRequest + 1 }))
+    },
 
     updateTier: (tierId, changes) => {
       const { spec } = get()

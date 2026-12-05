@@ -23,10 +23,10 @@ import {
   TriangleBuilder,
   type Vec3,
 } from './meshBuilder'
-import { CORNER_SEGMENTS, sectionPlan } from './sectionPlan'
+import { CORNER_SEGMENTS, type PlanLayout, ROUNDED_LAYOUT, sectionPlan } from './sectionPlan'
 
 export { CORNER_SEGMENTS }
-import type { Corner, SectionPlacement, Side, StadiumShape, StadiumSpec, Tier } from './spec'
+import type { Corner, SectionPlacement, Side, StadiumSpec, Tier } from './spec'
 import { OVERHANG_THICKNESS, rowRise } from './tierLayout'
 
 /** One step of the stand, seen from the side. */
@@ -252,9 +252,9 @@ export function buildSectionGeometry(
   placement: SectionPlacement,
   tier: StepTier,
   field: StadiumSpec['field'],
-  shape: StadiumShape = 'rounded',
+  layout: PlanLayout = ROUNDED_LAYOUT,
 ): StandGeometryData {
-  return mergeStandParts(buildSectionStandParts(placement, tier, field, shape))
+  return mergeStandParts(buildSectionStandParts(placement, tier, field, layout))
 }
 
 /** The parts (steps, front wall, back wall) of any section, in its local frame. The tier must be resolved. */
@@ -262,7 +262,7 @@ export function buildSectionStandParts(
   placement: SectionPlacement,
   tier: StepTier,
   field: StadiumSpec['field'],
-  shape: StadiumShape = 'rounded',
+  layout: PlanLayout = ROUNDED_LAYOUT,
 ): StandParts {
-  return buildStandPartsAlongPath(tier, sectionPlan(placement, shape, field).path)
+  return buildStandPartsAlongPath(tier, sectionPlan(placement, layout, field).path)
 }

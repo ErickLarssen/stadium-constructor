@@ -3,8 +3,8 @@
 // number on screen always matches the seats that are drawn.
 
 import { AISLE_WIDTH, SEAT_WIDTH } from './constants'
-import { isSectionBuilt, legLength, sectionPlan, sideLength } from './sectionPlan'
-import type { Section, SectionPlacement, StadiumShape, StadiumSpec, Tier } from './spec'
+import { isSectionBuilt, legLength, type PlanLayout, resolvePlanLayout, ROUNDED_LAYOUT, sectionPlan, sideLength } from './sectionPlan'
+import type { Section, SectionPlacement, StadiumSpec, Tier } from './spec'
 import { resolveTiers } from './tierLayout'
 
 export { sideLength }
@@ -80,10 +80,10 @@ export function sectionCapacity(
   section: Section,
   tier: Tier,
   field: StadiumSpec['field'],
-  shape: StadiumShape = 'rounded',
+  layout: PlanLayout = ROUNDED_LAYOUT,
 ): number {
-  if (!isSectionBuilt(section, shape)) return 0
-  const plan = sectionPlan(section.placement, shape, field)
+  if (!isSectionBuilt(section, layout.shape)) return 0
+  const plan = sectionPlan(section.placement, layout, field)
   let total = 0
   for (let row = 0; row < tier.rows; row++) {
     for (const leg of plan.seatLegs(cornerRowRadius(tier, row))) total += seatsInRow(legLength(leg), tier.aisleEvery)
@@ -92,11 +92,12 @@ export function sectionCapacity(
 }
 
 /** Seats in one RESOLVED tier (ring): the sum of its sections. */
-export function tierCapacity(tier: Tier, field: StadiumSpec['field'], shape: StadiumShape = 'rounded'): number {
-  return tier.sections.reduce((sum, section) => sum + sectionCapacity(section, tier, field, shape), 0)
+export function tierCapacity(tier: Tier, field: StadiumSpec['field'], layout: PlanLayout = ROUNDED_LAYOUT): number {
+  return tier.sections.reduce((sum, section) => sum + sectionCapacity(section, tier, field, layout), 0)
 }
 
 /** Total seats in the stadium. */
 export function computeCapacity(spec: StadiumSpec): number {
-  return resolveTiers(spec.tiers).reduce((sum, tier) => sum + tierCapacity(tier, spec.field, spec.layout.shape), 0)
+  const layout = resolvePlanLayout(spec)
+  return resolveTiers(spec.tiers).reduce((sum, tier) => sum + tierCapacity(tier, spec.field, layout), 0)
 }

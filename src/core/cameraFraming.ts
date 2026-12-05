@@ -7,7 +7,7 @@
 
 import { BACK_WALL_THICKNESS, ROOF_THICKNESS, stadiumRoofSpans } from './roofGeometry'
 import type { StadiumSpec } from './spec'
-import { isSectionBuilt } from './sectionPlan'
+import { isSectionBuilt, resolvePlanLayout } from './sectionPlan'
 import { resolveTiers, tierBackEdge, tierTopHeight } from './tierLayout'
 
 type Vec3 = [number, number, number]
@@ -49,7 +49,9 @@ export function stadiumBounds(spec: StadiumSpec): StadiumBounds {
     depth = Math.max(depth, span.dBack + BACK_WALL_THICKNESS)
     height = Math.max(height, span.heightFront + ROOF_THICKNESS)
   }
-  return { halfLength: field.length / 2 + depth, halfWidth: field.width / 2 + depth, height }
+  // An oval reaches farther: its ellipses are pushed out by the oval offsets.
+  const { oval } = resolvePlanLayout(spec)
+  return { halfLength: field.length / 2 + depth + oval.x, halfWidth: field.width / 2 + depth + oval.z, height }
 }
 
 export interface FramingView {

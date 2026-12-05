@@ -44,6 +44,8 @@ interface StadiumState {
   removeTopTier: () => void
   /** Shape of the whole stadium (all tiers): rounded, rectangular or square corners. */
   setStadiumShape: (shape: StadiumShape) => void
+  /** Oval only: extra meters behind the goals ("Espaço atrás dos gols"). Dragging the slider is one undo step. */
+  setOvalEndSpace: (meters: number) => void
   /** Roof: none, partial (back half of the stands) or full. */
   setRoofCoverage: (coverage: Roof['coverage']) => void
   /** Roof color, e.g. "#d9d9d9". */
@@ -139,6 +141,12 @@ export const useStadiumStore = create<StadiumState>()((set, get) => {
       if (spec.layout.shape === shape) return
       // Only the shape changes: corner on/off choices are kept, so going back restores them.
       commit({ ...spec, layout: { ...spec.layout, shape } }, null)
+    },
+
+    setOvalEndSpace: (meters) => {
+      const { spec } = get()
+      const ovalEndSpace = Math.min(100, Math.max(0, meters))
+      commit({ ...spec, layout: { ...spec.layout, ovalEndSpace } }, 'layout:ovalEndSpace')
     },
 
     setRoofCoverage: (coverage) => {

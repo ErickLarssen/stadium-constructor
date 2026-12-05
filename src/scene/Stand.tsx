@@ -8,7 +8,8 @@ import { memo, useEffect, useLayoutEffect, useMemo, useRef } from 'react'
 import { BoxGeometry, type BufferGeometry, type InstancedMesh } from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { MATRIX_SIZE, sectionSeatMatrices } from '../core/seatLayout'
-import type { SectionPlacement, StadiumShape, StadiumSpec, Tier } from '../core/spec'
+import type { PlanLayout } from '../core/sectionPlan'
+import type { SectionPlacement, StadiumSpec, Tier } from '../core/spec'
 import { buildSectionStandParts, sectionTransform } from '../core/standGeometry'
 import { toBufferGeometry } from './toBufferGeometry'
 
@@ -34,8 +35,8 @@ interface StandProps {
   tier: Tier
   placement: SectionPlacement
   field: StadiumSpec['field']
-  /** Stadium shape: decides the plan of corners (arc or square). */
-  shape: StadiumShape
+  /** Stadium shape (and oval offsets): decides the plan of the section seen from above. */
+  layout: PlanLayout
   /** Seat color of this section (its own color, or the club seat color). */
   seatColor: string
   /** Club primary color: the outside (back) wall. */
@@ -44,19 +45,19 @@ interface StandProps {
   secondaryColor: string
 }
 
-function Stand({ tier, placement, field, shape, seatColor, primaryColor, secondaryColor }: StandProps) {
+function Stand({ tier, placement, field, layout, seatColor, primaryColor, secondaryColor }: StandProps) {
   const transform = useMemo(() => sectionTransform(placement, field), [placement, field])
 
   // Steps and walls: number arrays from core -> three.js geometries.
   // Colors are not dependencies: changing a color only repaints, it does not rebuild.
   const parts = useMemo(() => {
-    const data = buildSectionStandParts(placement, tier, field, shape)
+    const data = buildSectionStandParts(placement, tier, field, layout)
     return {
       steps: toBufferGeometry(data.steps),
       frontWall: toBufferGeometry(data.frontWall),
       backWall: toBufferGeometry(data.backWall),
     }
-  }, [placement, tier, field, shape])
+  }, [placement, tier, field, layout])
   // Free the old geometries from GPU memory when they are replaced or removed.
   useEffect(
     () => () => {
@@ -68,7 +69,7 @@ function Stand({ tier, placement, field, shape, seatColor, primaryColor, seconda
   )
 
   // Seats: one matrix per seat, all drawn in a single InstancedMesh.
-  const matrices = useMemo(() => sectionSeatMatrices(placement, tier, field, shape), [placement, tier, field, shape])
+  const matrices = useMemo(() => sectionSeatMatrices(placement, tier, field, layout), [placement, tier, field, layout])
   const seatCount = matrices.length / MATRIX_SIZE
   const seatsRef = useRef<InstancedMesh>(null)
 

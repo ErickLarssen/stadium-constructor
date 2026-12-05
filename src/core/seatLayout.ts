@@ -6,8 +6,8 @@
 
 import { SEAT_WIDTH } from './constants'
 import { isSeatSlot, seatsInRow, slotsInRow } from './capacity'
-import { legLength, type SeatLeg, sectionPlan, type SectionPlan } from './sectionPlan'
-import type { SectionPlacement, StadiumShape, StadiumSpec } from './spec'
+import { legLength, type PlanLayout, ROUNDED_LAYOUT, type SeatLeg, sectionPlan, type SectionPlan } from './sectionPlan'
+import type { SectionPlacement, StadiumSpec } from './spec'
 import { buildStepProfile, type StepTier } from './standGeometry'
 
 export type SeatTier = StepTier & { aisleEvery: number }
@@ -37,6 +37,32 @@ function writeSeat(matrices: Float32Array, offset: number, theta: number, x: num
 function placeLeg(matrices: Float32Array, offset: number, leg: SeatLeg, y: number, aisleEvery: number): number {
   const length = legLength(leg)
   const slots = slotsInRow(length)
+  if (leg.kind === 'polyline') {
+    // Walk along the polyline: each seat goes at its distance s from the start.
+    const first = (length - slots * SEAT_WIDTH) / 2 + SEAT_WIDTH / 2
+    let segment = 0
+    let segmentStart = 0
+    for (let slot = 0; slot < slots; slot++) {
+      if (!isSeatSlot(slot, aisleEvery)) continue
+      const s = first + slot * SEAT_WIDTH
+      let a = leg.points[segment]
+      let b = leg.points[segment + 1]
+      let segmentLength = Math.hypot(b[0] - a[0], b[1] - a[1])
+      while (s > segmentStart + segmentLength && segment < leg.points.length - 2) {
+        segmentStart += segmentLength
+        segment++
+        a = leg.points[segment]
+        b = leg.points[segment + 1]
+        segmentLength = Math.hypot(b[0] - a[0], b[1] - a[1])
+      }
+      const dx = (b[0] - a[0]) / segmentLength
+      const dz = (b[1] - a[1]) / segmentLength
+      const along = s - segmentStart
+      writeSeat(matrices, offset, Math.atan2(-dz, dx), a[0] + dx * along, y, a[1] + dz * along)
+      offset += MATRIX_SIZE
+    }
+    return offset
+  }
   if (leg.kind === 'line') {
     const dx = (leg.end[0] - leg.start[0]) / length
     const dz = (leg.end[1] - leg.start[1]) / length
@@ -94,9 +120,9 @@ export function sectionSeatMatrices(
   placement: SectionPlacement,
   tier: SeatTier,
   field: StadiumSpec['field'],
-  shape: StadiumShape = 'rounded',
+  layout: PlanLayout = ROUNDED_LAYOUT,
 ): Float32Array {
-  return planSeatMatrices(tier, sectionPlan(placement, shape, field))
+  return planSeatMatrices(tier, sectionPlan(placement, layout, field))
 }
 
 /** Reads the position (translation) of seat number `index` from a matrices array. */

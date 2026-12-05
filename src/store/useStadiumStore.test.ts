@@ -285,3 +285,25 @@ describe('stadium shape', () => {
     expect(store().history.past).toHaveLength(0)
   })
 })
+
+describe('oval end space', () => {
+  beforeEach(() => {
+    now = 4_000_000
+    vi.spyOn(Date, 'now').mockImplementation(() => now)
+    store().setSpec(createDefaultSpec())
+  })
+  afterEach(() => vi.restoreAllMocks())
+
+  it('dragging the slider is one undo step, and the stadium stays valid', () => {
+    store().setStadiumShape('oval')
+    tick()
+    for (const meters of [31, 35, 50]) {
+      store().setOvalEndSpace(meters)
+      tick(16)
+    }
+    expect(store().spec.layout.ovalEndSpace).toBe(50)
+    expect(stadiumSpecSchema.safeParse(store().spec).success).toBe(true)
+    store().undo()
+    expect(store().spec.layout).toMatchObject({ shape: 'oval', ovalEndSpace: 30 })
+  })
+})

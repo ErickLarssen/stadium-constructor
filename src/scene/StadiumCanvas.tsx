@@ -5,7 +5,7 @@ import { OrbitControls, Sky, Stats } from '@react-three/drei'
 import { Canvas } from '@react-three/fiber'
 import { useMemo } from 'react'
 import { BASE_MAX_DISTANCE, MIN_CAMERA_DISTANCE } from '../core/cameraFraming'
-import { isSectionBuilt } from '../core/sectionPlan'
+import { isSectionBuilt, resolvePlanLayout, shapeLayout } from '../core/sectionPlan'
 import { resolveTiers } from '../core/tierLayout'
 import { useStadiumStore } from '../store/useStadiumStore'
 import CameraFraming from './CameraFraming'
@@ -23,9 +23,14 @@ function Stands() {
   const tiers = useStadiumStore((state) => state.spec.tiers)
   const field = useStadiumStore((state) => state.spec.field)
   const colors = useStadiumStore((state) => state.spec.meta.colors)
-  const shape = useStadiumStore((state) => state.spec.layout.shape)
+  const layoutSpec = useStadiumStore((state) => state.spec.layout)
+  const shape = layoutSpec.shape
   // Upper tiers are stored relative to the tier below; resolve them to real positions.
   const resolved = useMemo(() => resolveTiers(tiers), [tiers])
+  // Shape and, for an oval, where its ellipses go (depends on the lower tier and the field).
+  // Only the numbers are dependencies: moving an upper tier slider does not rebuild every stand.
+  const { oval } = resolvePlanLayout({ layout: layoutSpec, tiers, field })
+  const layout = useMemo(() => shapeLayout(shape, { x: oval.x, z: oval.z }), [shape, oval.x, oval.z])
 
   return resolved.flatMap((tier) =>
     tier.sections.flatMap((section) => {
@@ -37,7 +42,7 @@ function Stands() {
           tier={tier}
           placement={section.placement}
           field={field}
-          shape={shape}
+          layout={layout}
           // A section's own seat color wins over the club seat color.
           seatColor={section.seatColor ?? colors.seat}
           primaryColor={colors.primary}

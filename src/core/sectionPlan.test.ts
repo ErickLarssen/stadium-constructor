@@ -3,7 +3,7 @@ import { computeCapacity, sectionCapacity, tierCapacity } from './capacity'
 import { meshBounds, allTrianglesFaceTheirNormals } from './meshTestUtils'
 import { buildSectionRoofGeometry, roofSpan } from './roofGeometry'
 import { MATRIX_SIZE, seatPosition, sectionSeatMatrices } from './seatLayout'
-import { isSectionBuilt, legLength, sectionPlan, SQUARE_CORNER_GAP } from './sectionPlan'
+import { isSectionBuilt, legLength, sectionPlan, shapeLayout, SQUARE_CORNER_GAP } from './sectionPlan'
 import { createDefaultSpec, type StadiumShape, type StadiumSpec } from './spec'
 import { buildSectionGeometry, mergeStandParts, buildSectionStandParts } from './standGeometry'
 import { createLargeStadiumSpec } from './testStadiums'
@@ -21,22 +21,22 @@ function withShape(spec: StadiumSpec, shape: StadiumShape): StadiumSpec {
 describe('sectionPlan', () => {
   it('sides are the same straight line in every shape', () => {
     for (const shape of SHAPES) {
-      const legs = sectionPlan({ kind: 'side', side: 'east' }, shape, field).seatLegs(10)
+      const legs = sectionPlan({ kind: 'side', side: 'east' }, shapeLayout(shape), field).seatLegs(10)
       expect(legs).toHaveLength(1)
       expect(legLength(legs[0])).toBeCloseTo(105)
     }
   })
 
   it('rounded corner: one 90° arc', () => {
-    const [leg] = sectionPlan(corner, 'rounded', field).seatLegs(10)
+    const [leg] = sectionPlan(corner, shapeLayout('rounded'), field).seatLegs(10)
     expect(legLength(leg)).toBeCloseTo((10 * Math.PI) / 2)
   })
 
   it('square corner: an L of two legs, each leaving a seat-wide gap at the corner point', () => {
-    const legs = sectionPlan(corner, 'square', field).seatLegs(10)
+    const legs = sectionPlan(corner, shapeLayout('square'), field).seatLegs(10)
     expect(legs).toHaveLength(2)
     for (const leg of legs) expect(legLength(leg)).toBeCloseTo(10 - SQUARE_CORNER_GAP)
-    expect(sectionPlan(corner, 'square', field).path(10)).toEqual([
+    expect(sectionPlan(corner, shapeLayout('square'), field).path(10)).toEqual([
       [0, 10],
       [10, 10],
       [10, 0],
@@ -59,8 +59,8 @@ describe('every shape: seats drawn = capacity', () => {
       for (const tier of resolveTiers(spec.tiers)) {
         for (const section of tier.sections) {
           if (!isSectionBuilt(section, shape)) continue
-          const seats = sectionSeatMatrices(section.placement, tier, spec.field, shape).length / MATRIX_SIZE
-          expect(seats).toBe(sectionCapacity(section, tier, spec.field, shape))
+          const seats = sectionSeatMatrices(section.placement, tier, spec.field, shapeLayout(shape)).length / MATRIX_SIZE
+          expect(seats).toBe(sectionCapacity(section, tier, spec.field, shapeLayout(shape)))
           drawn += seats
         }
       }
@@ -79,15 +79,15 @@ describe('every shape: seats drawn = capacity', () => {
     expect(caps.rectangular).toBeLessThan(caps.rounded)
     const tier = resolveTiers(big.tiers)[0]
     const sidesOnly = tier.sections.filter((s) => s.placement.kind === 'side')
-    expect(tierCapacity(tier, big.field, 'rectangular')).toBe(
-      sidesOnly.reduce((sum, s) => sum + sectionCapacity(s, tier, big.field, 'rounded'), 0),
+    expect(tierCapacity(tier, big.field, shapeLayout('rectangular'))).toBe(
+      sidesOnly.reduce((sum, s) => sum + sectionCapacity(s, tier, big.field, shapeLayout('rounded')), 0),
     )
   })
 })
 
 describe('square corner geometry', () => {
   it('seats stay inside the L, face the field and never overlap at the corner point', () => {
-    const matrices = sectionSeatMatrices(corner, lower, field, 'square')
+    const matrices = sectionSeatMatrices(corner, lower, field, shapeLayout('square'))
     const count = matrices.length / MATRIX_SIZE
     const positions = Array.from({ length: count }, (_, i) => seatPosition(matrices, i))
     for (const [x, , z] of positions) {
@@ -104,12 +104,12 @@ describe('square corner geometry', () => {
   })
 
   it('the stand fills the L up to the corner point, and every face points outward', () => {
-    const mesh = buildSectionGeometry(corner, lower, field, 'square')
+    const mesh = buildSectionGeometry(corner, lower, field, shapeLayout('square'))
     const { max } = meshBounds(mesh)
     expect(max[0]).toBeCloseTo(28)
     expect(max[2]).toBeCloseTo(28)
     expect(allTrianglesFaceTheirNormals(mesh)).toBe(true)
-    expect(allTrianglesFaceTheirNormals(mergeStandParts(buildSectionStandParts(corner, lower, field, 'square')))).toBe(true)
+    expect(allTrianglesFaceTheirNormals(mergeStandParts(buildSectionStandParts(corner, lower, field, shapeLayout('square'))))).toBe(true)
   })
 
   it('the roof follows the square corner', () => {
@@ -117,7 +117,7 @@ describe('square corner geometry', () => {
     spec.tiers[0].sections = spec.tiers[0].sections.map((s) => ({ ...s, enabled: true }))
     const span = roofSpan(resolveTiers(spec.tiers), corner, 'full', 'square')
     expect(span).not.toBeNull()
-    const roof = buildSectionRoofGeometry(corner, span!, spec.field, 'square')
+    const roof = buildSectionRoofGeometry(corner, span!, spec.field, shapeLayout('square'))
     const { max } = meshBounds(roof)
     expect(max[0]).toBeGreaterThan(28)
     expect(max[2]).toBeGreaterThan(28)

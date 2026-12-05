@@ -31,6 +31,7 @@ src/
     tierLimits.ts      # limites dos controles do painel + criação de anéis novos
     meshBuilder.ts     # ajudante de triângulos + varrer perfis ao longo de um caminho visto de cima
     sectionPlan.ts     # planta de cada lado/canto conforme o formato (caminho + pernas de cadeiras, com testes)
+    ovalLayout.ts      # onde ficam as elipses do formato oval (com testes)
     migrateSpec.ts     # converte estádios de versões antigas (com testes)
     roofGeometry.ts    # onde fica a cobertura de cada setor e seus triângulos (com testes)
     cameraFraming.ts   # tamanho do estádio e distância da câmera para caber na tela (com testes)
@@ -155,6 +156,8 @@ Todo spec que entra no app (do localStorage ou de um link) **passa pela validaç
 **Planta de cada setor (Fase 10):** `core/sectionPlan.ts` descreve cada lado ou canto visto de cima, conforme o formato do estádio. Para cada distância d do campo, ele dá o **caminho** (`path(d)`: os pontos por onde a arquibancada passa) e as **pernas de cadeiras** (`seatLegs(d)`: retas ou arcos onde as cadeiras de uma fileira ficam). Degraus e cobertura são "varridos" ao longo do caminho (`sweepAlongPath` e `pathSurface` em `meshBuilder.ts`); cadeiras e capacidade usam as mesmas pernas, por isso as cadeiras desenhadas sempre batem com a capacidade, em qualquer formato (há teste para isso).
 - **Arredondado:** canto em arco de 90°.
 - **Quadrado:** canto em "L" em volta da bandeirinha; cada perna deixa uma cadeira de folga na quina, para as cadeiras das duas pernas não se encostarem.
+- **Oval:** cada fileira é uma elipse em volta do centro do campo (`core/ovalLayout.ts`). Uma fileira à distância d tem semieixos `comprimento/2 + d + oval.x` e `largura/2 + d + oval.z`. O `oval.x` vem do slider "Espaço atrás dos gols" (`layout.ovalEndSpace`); o `oval.z` é automático, o menor valor que faz a 1ª fileira contornar a quina da faixa ao redor do campo (+1 m). Quanto mais espaço atrás dos gols, mais perto do campo ficam as laterais. Há um mínimo automático para o espaço atrás dos gols (as laterais nunca ficam mais de 25 m além de uma arquibancada normal); um valor menor salvo é elevado só no cálculo. A elipse continua cortada nos mesmos 8 setores (nas linhas x = ±comprimento/2 e z = ±largura/2), então os lados e cantos se encaixam e continuam podendo ser ligados e desligados. As cadeiras seguem a elipse como uma linha de vários pedaços (`polyline`).
+- As funções de planta recebem um `PlanLayout` (formato + deslocamentos do oval), calculado por `resolvePlanLayout(spec)`.
 - **Retangular:** os cantos nunca são construídos (`isSectionBuilt`), mas a escolha liga/desliga de cada canto fica guardada para os outros formatos.
 
 **Inclinação (Fase 10):** a altura de cada fileira vem de `rowRise()` em `core/tierLayout.ts`. Na constante, todo degrau sobe `riserHeight`; na progressiva, o primeiro sobe `riserHeight` e cada degrau seguinte um pouco mais, até `topRiserHeight` no último. Degraus, cadeiras, anéis de cima e cobertura usam a mesma função.

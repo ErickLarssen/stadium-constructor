@@ -10,7 +10,7 @@
 //   - slope: the roof rises slightly toward the field (ROOF_SLOPE_DEGREES)
 
 import { type MeshData, mergeMeshData, type ProfilePoint, sweepAlongPath, TriangleBuilder } from './meshBuilder'
-import { isSectionBuilt, sectionPlan } from './sectionPlan'
+import { isSectionBuilt, type PlanLayout, ROUNDED_LAYOUT, sectionPlan } from './sectionPlan'
 import type { Corner, Roof, SectionPlacement, Side, StadiumShape, StadiumSpec, Tier } from './spec'
 import { tierBackEdge, tierTopHeight } from './tierLayout'
 
@@ -106,10 +106,10 @@ export function buildSectionRoofParts(
   placement: SectionPlacement,
   span: RoofSpan,
   field: StadiumSpec['field'],
-  shape: StadiumShape = 'rounded',
+  layout: PlanLayout = ROUNDED_LAYOUT,
 ): RoofParts {
   // The roof follows the same plan as the stands under it.
-  const path = sectionPlan(placement, shape, field).path
+  const path = sectionPlan(placement, layout, field).path
   const build = (profile: ProfilePoint[]) => {
     const out = new TriangleBuilder()
     sweepAlongPath(out, profile, path)
@@ -124,9 +124,9 @@ export function buildSectionRoofGeometry(
   placement: SectionPlacement,
   span: RoofSpan,
   field: StadiumSpec['field'],
-  shape: StadiumShape = 'rounded',
+  layout: PlanLayout = ROUNDED_LAYOUT,
 ): MeshData {
-  const parts = buildSectionRoofParts(placement, span, field, shape)
+  const parts = buildSectionRoofParts(placement, span, field, layout)
   return mergeMeshData([parts.slab, parts.backWall])
 }
 

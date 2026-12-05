@@ -6,6 +6,7 @@
 
 import { useEffect, useMemo } from 'react'
 import { buildSectionRoofParts, stadiumRoofSpans } from '../core/roofGeometry'
+import { resolvePlanLayout } from '../core/sectionPlan'
 import { sectionTransform } from '../core/standGeometry'
 import { resolveTiers } from '../core/tierLayout'
 import { useStadiumStore } from '../store/useStadiumStore'
@@ -15,14 +16,15 @@ export default function Roof() {
   const tiers = useStadiumStore((state) => state.spec.tiers)
   const field = useStadiumStore((state) => state.spec.field)
   const coverage = useStadiumStore((state) => state.spec.roof.coverage)
-  const shape = useStadiumStore((state) => state.spec.layout.shape)
+  const layoutSpec = useStadiumStore((state) => state.spec.layout)
   const color = useStadiumStore((state) => state.spec.roof.color)
   const wallColor = useStadiumStore((state) => state.spec.meta.colors.primary)
 
   const pieces = useMemo(() => {
     const resolved = resolveTiers(tiers)
-    return stadiumRoofSpans(resolved, coverage, shape).map(({ placement, span }) => {
-      const data = buildSectionRoofParts(placement, span, field, shape)
+    const layout = resolvePlanLayout({ layout: layoutSpec, tiers, field })
+    return stadiumRoofSpans(resolved, coverage, layout.shape).map(({ placement, span }) => {
+      const data = buildSectionRoofParts(placement, span, field, layout)
       return {
         placement,
         slab: toBufferGeometry(data.slab),
@@ -30,7 +32,7 @@ export default function Roof() {
         transform: sectionTransform(placement, field),
       }
     })
-  }, [tiers, field, coverage, shape])
+  }, [tiers, field, coverage, layoutSpec])
 
   // Free the old geometries from GPU memory when they are replaced or removed.
   useEffect(

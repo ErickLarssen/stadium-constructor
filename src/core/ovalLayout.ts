@@ -1,0 +1,76 @@
+// Oval (elliptical) stadium: where the ellipse of the first row goes.
+// Pure functions: no React, no three.js.
+//
+// Every row of an oval stadium is an ellipse around the field center. A row at distance d
+// (the same "distance from the field line" used by every shape) has semi-axes
+//   along X (behind the goals):      field.length / 2 + d + offset.x
+//   along Z (along the touchlines):  field.width  / 2 + d + offset.z
+// so the rows of all tiers are evenly spaced rings.
+//
+// offset.x comes from the user ("Espaço atrás dos gols", layout.ovalEndSpace).
+// offset.z is automatic: the smallest value that keeps the first row of the lower tier
+// outside every "keep-out" point (the corner of the runoff strip, plus a margin).
+// A long oval (more space behind the goals) can come closer along the touchlines.
+
+import type { StadiumSpec } from './spec'
+
+/** Margin between the corner of the runoff strip and the first row. */
+export const OVAL_CORNER_MARGIN = 1
+/** The automatic minimum end space keeps the touchline side at most this much farther than a normal stand. */
+export const OVAL_MAX_SIDE_EXTRA = 25
+/** Upper limit of the "Espaço atrás dos gols" slider (extra meters behind the goals). */
+export const OVAL_MAX_END_SPACE = 80
+
+/** Extra distance of the oval rings beyond the field line, behind the goals (x) and along the touchlines (z). */
+export interface OvalOffset {
+  x: number
+  z: number
+}
+
+/** A point [x, z] (in the first quarter, x ≥ 0, z ≥ 0) that the first row must go around. */
+export type KeepOutPoint = [number, number]
+
+/** The corner of the runoff strip, plus a margin. */
+export function runoffKeepOut(field: StadiumSpec['field']): KeepOutPoint {
+  return [field.length / 2 + field.runoff + OVAL_CORNER_MARGIN, field.width / 2 + field.runoff + OVAL_CORNER_MARGIN]
+}
+
+/**
+ * Smallest end space (extra meters behind the goals) allowed for a first row at
+ * \`firstRow\` meters from the field line: below it, the touchline side would have to move
+ * more than OVAL_MAX_SIDE_EXTRA away to go around the keep-out points.
+ */
+export function minOvalEndSpace(field: StadiumSpec['field'], firstRow: number, keepOut: readonly KeepOutPoint[]): number {
+  const maxB = field.width / 2 + firstRow + OVAL_MAX_SIDE_EXTRA
+  let minA = field.length / 2 + firstRow
+  for (const [px, pz] of keepOut) {
+    const ratio = Math.min(pz / maxB, 0.999)
+    minA = Math.max(minA, px / Math.sqrt(1 - ratio * ratio))
+  }
+  // Whole meters, rounded up (the slider moves 1 m at a time).
+  return Math.max(0, Math.ceil(minA - field.length / 2 - firstRow - 1e-9))
+}
+
+/**
+ * The offsets of an oval stadium whose first row is \`firstRow\` meters from the field line.
+ * The end space is raised to its minimum if needed (so the drawing is always valid).
+ */
+export function ovalOffset(
+  field: StadiumSpec['field'],
+  firstRow: number,
+  endSpace: number,
+  keepOut: readonly KeepOutPoint[] = [runoffKeepOut(field)],
+): OvalOffset {
+  const x = Math.max(endSpace, minOvalEndSpace(field, firstRow, keepOut))
+  const a = field.length / 2 + firstRow + x
+  let b = field.width / 2 + firstRow
+  for (const [px, pz] of keepOut) {
+    b = Math.max(b, pz / Math.sqrt(1 - (px / a) ** 2))
+  }
+  return { x, z: b - field.width / 2 - firstRow }
+}
+
+/** Where the first row of the lower tier starts (or the runoff, with no tiers). */
+export function firstRowDistance(spec: Pick<StadiumSpec, 'tiers' | 'field'>): number {
+  return spec.tiers.find((tier) => tier.level === 0)?.setback ?? spec.field.runoff
+}

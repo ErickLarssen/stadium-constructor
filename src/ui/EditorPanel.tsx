@@ -3,6 +3,7 @@
 
 import { useEffect, useMemo, useState } from 'react'
 import { tierCapacity } from '../core/capacity'
+import { resolvePlanLayout } from '../core/sectionPlan'
 import { MAX_TIERS } from '../core/tierLimits'
 import { resolveTiers } from '../core/tierLayout'
 import { useStadiumStore } from '../store/useStadiumStore'
@@ -58,9 +59,10 @@ export default function EditorPanel() {
   const tiers = useMemo(() => [...spec.tiers].sort((a, b) => a.level - b.level), [spec.tiers])
   const capacities = useMemo(() => {
     const byId = new Map<string, number>()
-    for (const tier of resolveTiers(spec.tiers)) byId.set(tier.id, tierCapacity(tier, spec.field, spec.layout.shape))
+    const layout = resolvePlanLayout(spec)
+    for (const tier of resolveTiers(spec.tiers)) byId.set(tier.id, tierCapacity(tier, spec.field, layout))
     return byId
-  }, [spec.tiers, spec.field, spec.layout.shape])
+  }, [spec])
 
   // Which tier card is open (only screen state, not part of the stadium).
   const [expandedId, setExpandedId] = useState<string | null>(tiers[0]?.id ?? null)

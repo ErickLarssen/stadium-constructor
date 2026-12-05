@@ -82,7 +82,7 @@ export function sectionCapacity(
   field: StadiumSpec['field'],
   layout: PlanLayout = ROUNDED_LAYOUT,
 ): number {
-  if (!isSectionBuilt(section, layout.shape)) return 0
+  if (!isSectionBuilt(section, layout)) return 0
   const plan = sectionPlan(section.placement, layout, field)
   let total = 0
   for (let row = 0; row < tier.rows; row++) {

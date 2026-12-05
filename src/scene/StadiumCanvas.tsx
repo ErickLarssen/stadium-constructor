@@ -30,13 +30,16 @@ function Stands() {
   const resolved = useMemo(() => resolveTiers(tiers), [tiers])
   // Shape and, for an oval, where its ellipses go (depends on the lower tier and the field).
   // Only the numbers are dependencies: moving an upper tier slider does not rebuild every stand.
-  const { oval } = resolvePlanLayout({ layout: layoutSpec, tiers, field })
-  const layout = useMemo(() => shapeLayout(shape, { x: oval.x, z: oval.z }), [shape, oval.x, oval.z])
+  const { oval, ends, endOffset } = resolvePlanLayout({ layout: layoutSpec, tiers, field })
+  const layout = useMemo(
+    () => shapeLayout(shape, { x: oval.x, z: oval.z }, { north: ends.north, south: ends.south }, endOffset),
+    [shape, oval.x, oval.z, ends.north, ends.south, endOffset],
+  )
 
   return resolved.flatMap((tier) =>
     tier.sections.flatMap((section) => {
       // Off, or not part of this shape (a rectangular stadium has no corners).
-      if (!isSectionBuilt(section, shape)) return []
+      if (!isSectionBuilt(section, layout)) return []
       return [
         <Stand
           key={section.id}

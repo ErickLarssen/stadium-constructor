@@ -4,8 +4,8 @@
 // Orientation (matches the 3D scene seen from above): north (+X) at the top,
 // east (+Z) on the right, so the NE corner is top-right.
 
-import { shapeHasCorners } from '../core/sectionPlan'
-import type { Section, SectionPlacement, StadiumShape } from '../core/spec'
+import { isCornerAvailable, type PlanLayout } from '../core/sectionPlan'
+import type { Section, SectionPlacement } from '../core/spec'
 
 interface Cell {
   /** Placement this button controls; null = the field in the middle. */
@@ -32,13 +32,14 @@ function samePlacement(a: SectionPlacement, b: SectionPlacement): boolean {
 
 interface SectionTogglesProps {
   sections: Section[]
-  /** Stadium shape: square corners look square; a rectangular stadium has no corners (buttons off). */
-  shape: StadiumShape
+  /** Shape and end styles: square corners look square; corners that cannot exist (rectangular shape, open end) are off. */
+  layout: PlanLayout
   onToggle: (sectionId: string, enabled: boolean) => void
 }
 
-export default function SectionToggles({ sections, shape, onToggle }: SectionTogglesProps) {
-  const cornersOpen = !shapeHasCorners(shape)
+export default function SectionToggles({ sections, layout, onToggle }: SectionTogglesProps) {
+  const shape = layout.shape
+  const anyOpen = GRID.some((cell) => cell.placement && !isCornerAvailable(cell.placement, layout))
   return (
     <>
       <div className={`section-toggles section-toggles--${shape}`} role="group" aria-label="Lados e cantos deste anel">
@@ -54,8 +55,8 @@ export default function SectionToggles({ sections, shape, onToggle }: SectionTog
           const section = sections.find((s) => samePlacement(s.placement, placement))
           if (!section) return <div key={index} />
           const kind = placement.kind === 'corner' ? 'corner' : 'side'
-          // Rectangular stadium: corners are always open. The choice is kept for the other shapes.
-          const unavailable = kind === 'corner' && cornersOpen
+          // Corners that this layout leaves open. The choice is kept for when they come back.
+          const unavailable = !isCornerAvailable(placement, layout)
           return (
             <button
               key={index}
@@ -65,7 +66,7 @@ export default function SectionToggles({ sections, shape, onToggle }: SectionTog
               disabled={unavailable}
               title={
                 unavailable
-                  ? `${cell.long}: cantos abertos no formato retangular`
+                  ? `${cell.long}: canto aberto neste formato`
                   : `${cell.long}: ${section.enabled ? 'ligado' : 'desligado'}`
               }
               aria-label={cell.long}
@@ -76,7 +77,7 @@ export default function SectionToggles({ sections, shape, onToggle }: SectionTog
           )
         })}
       </div>
-      {cornersOpen && <p className="slider-control__hint">Cantos abertos no formato retangular.</p>}
+      {anyOpen && <p className="slider-control__hint">Os cantos apagados ficam abertos neste formato.</p>}
     </>
   )
 }

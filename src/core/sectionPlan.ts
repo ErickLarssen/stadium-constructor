@@ -14,11 +14,19 @@
 //   oval        = every row is one ellipse around the field (see ovalLayout.ts), cut into the
 //                 same 8 sections at the lines x = ±length/2 and z = ±width/2, so sides and
 //                 corners still join exactly and can still be turned on and off
+//
+// Ends (layout.ends, step 8): each end (north, south) can have its own style on top of the shape:
+//   same   = follows the shape
+//   closed = straight end stand, and its two corners are an "L" closed at a right angle that joins
+//            the end of the side (straight, or the end of the ellipse in an oval) to the end stand
+//   open   = straight end stand, its two corners are never built
+// In an oval with the track on, a straight end stays outside the track bend (endOffset).
 
 import { SEAT_WIDTH } from './constants'
 import { arcPath, type PlanPath, type PlanPoint, straightPath } from './meshBuilder'
-import { firstRowDistance, type OvalOffset, ovalKeepOut, ovalOffset } from './ovalLayout'
-import type { Section, SectionPlacement, Side, StadiumShape, StadiumSpec } from './spec'
+import { firstRowDistance, hasTrack, type OvalOffset, ovalKeepOut, ovalOffset } from './ovalLayout'
+import type { Corner, EndStyle, Section, SectionPlacement, Side, StadiumEnd, StadiumShape, StadiumSpec } from './spec'
+import { TRACK_OUTER_RADIUS, TRACK_STANDS_MARGIN, TRACK_STRAIGHT } from './track'
 import { sectionTransform } from './standGeometry'
 
 /**
@@ -28,11 +36,22 @@ import { sectionTransform } from './standGeometry'
 export interface PlanLayout {
   shape: StadiumShape
   oval: OvalOffset
+  /** Style of each end (behind the goals). */
+  ends: Record<StadiumEnd, EndStyle>
+  /** Oval with track: extra distance of a straight end, so it stays outside the track bend. */
+  endOffset: number
 }
 
+const SAME_ENDS: Record<StadiumEnd, EndStyle> = { north: 'same', south: 'same' }
+
 /** A layout with just a shape (for an oval, use resolvePlanLayout to get real offsets). */
-export function shapeLayout(shape: StadiumShape, oval: OvalOffset = { x: 0, z: 0 }): PlanLayout {
-  return { shape, oval }
+export function shapeLayout(
+  shape: StadiumShape,
+  oval: OvalOffset = { x: 0, z: 0 },
+  ends: Record<StadiumEnd, EndStyle> = SAME_ENDS,
+  endOffset = 0,
+): PlanLayout {
+  return { shape, oval, ends, endOffset }
 }
 
 /** The layout the default (rounded) stadium uses. */
@@ -40,8 +59,28 @@ export const ROUNDED_LAYOUT: PlanLayout = shapeLayout('rounded')
 
 /** The plan layout of a stadium: its shape and, for an oval, where the ellipses go. */
 export function resolvePlanLayout(spec: Pick<StadiumSpec, 'layout' | 'tiers' | 'field'>): PlanLayout {
-  if (spec.layout.shape !== 'oval') return shapeLayout(spec.layout.shape)
-  return shapeLayout('oval', ovalOffset(spec.field, firstRowDistance(spec), spec.layout.ovalEndSpace, ovalKeepOut(spec)))
+  const ends = spec.layout.ends ?? SAME_ENDS
+  if (spec.layout.shape !== 'oval') return shapeLayout(spec.layout.shape, undefined, ends)
+  const firstRow = firstRowDistance(spec)
+  const oval = ovalOffset(spec.field, firstRow, spec.layout.ovalEndSpace, ovalKeepOut(spec))
+  // A straight end must stay outside the track bend (plus the margin).
+  const trackEnd = TRACK_STRAIGHT / 2 + TRACK_OUTER_RADIUS + TRACK_STANDS_MARGIN
+  const endOffset = hasTrack(spec) ? Math.max(0, trackEnd - spec.field.length / 2 - firstRow) : 0
+  return shapeLayout('oval', oval, ends, endOffset)
+}
+
+/** The end (behind a goal) a side or corner belongs to, or null for the touchline sides. */
+export function placementEnd(placement: SectionPlacement): StadiumEnd | null {
+  if (placement.kind === 'side') {
+    return placement.side === 'north' || placement.side === 'south' ? placement.side : null
+  }
+  return placement.corner === 'ne' || placement.corner === 'nw' ? 'north' : 'south'
+}
+
+/** The style that applies to a section: its end's style (touchline sides are always "same"). */
+function endStyleOf(placement: SectionPlacement, layout: PlanLayout): EndStyle {
+  const end = placementEnd(placement)
+  return end ? layout.ends[end] : 'same'
 }
 
 /** Straight slices of an oval side and of an oval corner. */
@@ -142,48 +181,90 @@ function ovalPlan(placement: SectionPlacement, field: StadiumSpec['field'], oval
   return { path, seatLegs: (d) => [{ kind: 'polyline', points: path(d) }] }
 }
 
-/** Square corner: an "L" from the end of one side, around the field corner, to the end of the next. */
-const squareCornerPath: PlanPath = (d) => [
-  [0, d],
-  [d, d],
-  [d, 0],
-]
+/**
+ * A corner closed at a right angle: an "L" around the field corner, in the corner's local frame.
+ * `first(d)` is how far out the section where the corner starts reaches (local z of the first
+ * leg) and `second(d)` the section where it ends (local x of the second leg).
+ * Each leg gives up SQUARE_CORNER_GAP next to the corner point, so the seats never bump.
+ */
+function lCornerPlan(first: (d: number) => number, second: (d: number) => number): SectionPlan {
+  return {
+    path: (d) => {
+      const a = first(d)
+      const b = second(d)
+      return [
+        [0, a],
+        [b, a],
+        [b, 0],
+      ]
+    },
+    seatLegs: (d) => {
+      const a = first(d)
+      const b = second(d)
+      return [
+        { kind: 'line', start: [0, a], end: [Math.max(0, b - SQUARE_CORNER_GAP), a] },
+        { kind: 'line', start: [b, Math.max(0, a - SQUARE_CORNER_GAP)], end: [b, 0] },
+      ]
+    },
+  }
+}
+
+/** A straight stand along a side, `extra` meters farther out than d. */
+function straightPlan(length: number, extra = 0): SectionPlan {
+  return {
+    path: (d) => straightPath(length)(d + extra),
+    seatLegs: (d) => [{ kind: 'line', start: [-length / 2, d + extra], end: [length / 2, d + extra] }],
+  }
+}
+
+/** Corners whose arc starts at the touchline side (the others start at the end). */
+const STARTS_AT_TOUCHLINE: Record<Corner, boolean> = { ne: true, nw: false, sw: true, se: false }
 
 /** The plan of one section in a stadium of the given layout. */
 export function sectionPlan(placement: SectionPlacement, layout: PlanLayout, field: StadiumSpec['field']): SectionPlan {
   const shape = layout.shape
+  const style = endStyleOf(placement, layout)
+
+  if (style !== 'same') {
+    // A straight end, or a corner closed at a right angle next to it.
+    const endOut = (d: number) => d + (shape === 'oval' ? layout.endOffset : 0)
+    if (placement.kind === 'side') return straightPlan(sideLength(placement.side, field), endOut(0))
+    // How far out the touchline side reaches where it meets the corner (x = ±length/2):
+    // straight sides reach d; an oval side ends where its ellipse crosses that line.
+    const sideOut = (d: number) => {
+      if (shape !== 'oval') return d
+      const a = field.length / 2 + d + layout.oval.x
+      const b = field.width / 2 + d + layout.oval.z
+      return b * Math.sqrt(Math.max(0, 1 - (field.length / 2 / a) ** 2)) - field.width / 2
+    }
+    return STARTS_AT_TOUCHLINE[placement.corner] ? lCornerPlan(sideOut, endOut) : lCornerPlan(endOut, sideOut)
+  }
+
   if (shape === 'oval') return ovalPlan(placement, field, layout.oval)
-  if (placement.kind === 'side') {
-    const length = sideLength(placement.side, field)
-    return {
-      path: straightPath(length),
-      seatLegs: (d) => [{ kind: 'line', start: [-length / 2, d], end: [length / 2, d] }],
-    }
-  }
-  if (shape === 'square') {
-    return {
-      path: squareCornerPath,
-      seatLegs: (d) => {
-        const legEnd = Math.max(0, d - SQUARE_CORNER_GAP)
-        return [
-          { kind: 'line', start: [0, d], end: [legEnd, d] },
-          { kind: 'line', start: [d, legEnd], end: [d, 0] },
-        ]
-      },
-    }
-  }
+  if (placement.kind === 'side') return straightPlan(sideLength(placement.side, field))
+  if (shape === 'square') return lCornerPlan((d) => d, (d) => d)
   return {
     path: arcPath(CORNER_SEGMENTS),
     seatLegs: (d) => [{ kind: 'arc', radius: d, from: 0, to: Math.PI / 2 }],
   }
 }
 
-/** Whether a section is really built: turned on, and its shape has it (rectangular stadiums have no corners). */
-export function isSectionBuilt(section: Pick<Section, 'enabled' | 'placement'>, shape: StadiumShape): boolean {
-  return section.enabled && !(shape === 'rectangular' && section.placement.kind === 'corner')
+/** The part of the layout that decides which sections exist (shape and ends), from the spec's layout. */
+export function sectionsLayout(layout: StadiumSpec['layout']): PlanLayout {
+  return shapeLayout(layout.shape, undefined, layout.ends ?? SAME_ENDS)
 }
 
-/** Whether this shape has corner stands at all. */
-export function shapeHasCorners(shape: StadiumShape): boolean {
-  return shape !== 'rectangular'
+/** Whether a corner can be built in this layout (not in an open end, nor in a rectangular shape). */
+export function isCornerAvailable(placement: SectionPlacement, layout: PlanLayout | StadiumShape): boolean {
+  if (placement.kind !== 'corner') return true
+  const plan = typeof layout === 'string' ? shapeLayout(layout) : layout
+  const style = endStyleOf(placement, plan)
+  if (style === 'open') return false
+  if (style === 'closed') return true
+  return plan.shape !== 'rectangular'
+}
+
+/** Whether a section is really built: turned on, and the layout has it (see isCornerAvailable). */
+export function isSectionBuilt(section: Pick<Section, 'enabled' | 'placement'>, layout: PlanLayout | StadiumShape): boolean {
+  return section.enabled && isCornerAvailable(section.placement, layout)
 }

@@ -126,10 +126,13 @@ interface Roof {
   color: string;
 }
 
+type EndStyle = 'same' | 'closed' | 'open';   // igual ao estádio | reto com cantos fechados | reto com cantos abertos
+
 interface Layout {               // formato do estádio inteiro (v2) — o mesmo para todos os anéis
   shape: 'rounded' | 'rectangular' | 'square' | 'oval';
   ovalEndSpace: number;         // só no oval: espaço extra atrás dos gols, com mínimo automático
   track: { enabled: boolean; color: string };   // só no oval: pista de atletismo
+  ends?: { north: EndStyle; south: EndStyle };  // fundos com estilo próprio (Fase 10); sem o campo = 'same'
 }
 
 interface StadiumSpec {
@@ -161,7 +164,8 @@ Todo spec que entra no app (do localStorage ou de um link) **passa pela validaç
 - **Quadrado:** canto em "L" em volta da bandeirinha; cada perna deixa uma cadeira de folga na quina, para as cadeiras das duas pernas não se encostarem.
 - **Oval:** cada fileira é uma elipse em volta do centro do campo (`core/ovalLayout.ts`). Uma fileira à distância d tem semieixos `comprimento/2 + d + oval.x` e `largura/2 + d + oval.z`. O `oval.x` vem do slider "Espaço atrás dos gols" (`layout.ovalEndSpace`); o `oval.z` é automático, o menor valor que faz a 1ª fileira contornar a quina da faixa ao redor do campo (+1 m). Quanto mais espaço atrás dos gols, mais perto do campo ficam as laterais. Há um mínimo automático para o espaço atrás dos gols (as laterais nunca ficam mais de 25 m além de uma arquibancada normal); um valor menor salvo é elevado só no cálculo. A elipse continua cortada nos mesmos 8 setores (nas linhas x = ±comprimento/2 e z = ±largura/2), então os lados e cantos se encaixam e continuam podendo ser ligados e desligados. As cadeiras seguem a elipse como uma linha de vários pedaços (`polyline`).
 - **Pista de atletismo (só no oval):** pista oficial de 400 m (`core/track.ts`: retas de 84,39 m, curvas de raio interno 36,5 m, 8 raias de 1,22 m), centrada no campo. Com a pista ligada, o lado de fora da pista (+1,5 m) também entra nos pontos que a elipse precisa contornar (`ovalKeepOut`), então o espaço atrás dos gols e as laterais crescem sozinhos. A pista é desenhada em camadas planas (pista, linhas das raias e grama dentro das curvas) e nunca muda de tamanho.
-- As funções de planta recebem um `PlanLayout` (formato + deslocamentos do oval), calculado por `resolvePlanLayout(spec)`.
+- **Fundos com estilo próprio (Etapa 8):** cada fundo (norte, sul) pode ser `same` (segue o formato), `closed` (arquibancada reta + os dois cantos em "L" com ângulo reto, ligando o fim da lateral ao fundo; no oval o "L" sai de onde a elipse cruza x = ±comprimento/2, formando uma ferradura com fundo reto) ou `open` (fundo reto, cantos nunca construídos). Sem pista, o fundo reto fica à distância normal do gol; com pista, fica do lado de fora da curva da pista (`endOffset`). `isCornerAvailable()` decide quais cantos existem; as escolhas liga/desliga ficam guardadas.
+- As funções de planta recebem um `PlanLayout` (formato, deslocamentos do oval, estilo dos fundos e `endOffset`), calculado por `resolvePlanLayout(spec)`.
 - **Retangular:** os cantos nunca são construídos (`isSectionBuilt`), mas a escolha liga/desliga de cada canto fica guardada para os outros formatos.
 
 **Inclinação (Fase 10):** a altura de cada fileira vem de `rowRise()` em `core/tierLayout.ts`. Na constante, todo degrau sobe `riserHeight`; na progressiva, o primeiro sobe `riserHeight` e cada degrau seguinte um pouco mais, até `topRiserHeight` no último. Degraus, cadeiras, anéis de cima e cobertura usam a mesma função.

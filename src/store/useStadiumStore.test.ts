@@ -348,3 +348,18 @@ describe('roof per section', () => {
     expect(stadiumSpecSchema.safeParse(bad2).success).toBe(false)
   })
 })
+
+describe('end styles', () => {
+  beforeEach(() => store().setSpec(createDefaultSpec()))
+
+  it('sets the style of one end, as an undo step; both back to "same" drops the field', () => {
+    store().setEndStyle('south', 'open')
+    expect(store().spec.layout.ends).toEqual({ north: 'same', south: 'open' })
+    expect(stadiumSpecSchema.safeParse(store().spec).success).toBe(true)
+    store().setEndStyle('south', 'open') // same: no new step
+    store().setEndStyle('south', 'same')
+    expect('ends' in store().spec.layout).toBe(false)
+    store().undo()
+    expect(store().spec.layout.ends?.south).toBe('open')
+  })
+})

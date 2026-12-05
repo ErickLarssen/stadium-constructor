@@ -3,7 +3,7 @@
 
 import { firstRowDistance, minOvalEndSpace, OVAL_MAX_END_SPACE, ovalKeepOut } from '../core/ovalLayout'
 import { resolvePlanLayout } from '../core/sectionPlan'
-import type { StadiumShape } from '../core/spec'
+import type { EndStyle, StadiumEnd, StadiumShape } from '../core/spec'
 import { useStadiumStore } from '../store/useStadiumStore'
 import { formatMeters } from './format'
 import ColorField from './ColorField'
@@ -23,6 +23,17 @@ const HINTS: Record<StadiumShape, string> = {
   oval: 'Anel contínuo em elipse, com mais espaço atrás dos gols.',
 }
 
+const END_ROWS: { end: StadiumEnd; label: string }[] = [
+  { end: 'north', label: 'Fundo norte' },
+  { end: 'south', label: 'Fundo sul' },
+]
+
+const END_OPTIONS: { value: EndStyle; label: string }[] = [
+  { value: 'same', label: 'Igual ao estádio' },
+  { value: 'closed', label: 'Reto, cantos fechados' },
+  { value: 'open', label: 'Reto, cantos abertos' },
+]
+
 export default function ShapeControls() {
   const spec = useStadiumStore((state) => state.spec)
   const setStadiumShape = useStadiumStore((state) => state.setStadiumShape)
@@ -30,6 +41,8 @@ export default function ShapeControls() {
   const setTrackEnabled = useStadiumStore((state) => state.setTrackEnabled)
   const setTrackColor = useStadiumStore((state) => state.setTrackColor)
   const track = spec.layout.track
+  const setEndStyle = useStadiumStore((state) => state.setEndStyle)
+  const ends = spec.layout.ends ?? { north: 'same', south: 'same' }
   const shape = spec.layout.shape
 
   // Oval: the slider shows the real distance from the goal line to the first row
@@ -65,6 +78,27 @@ export default function ShapeControls() {
           onChange={setOvalEndSpace}
         />
       )}
+      <details className="tier-card__more">
+        <summary>Fundos com estilo próprio</summary>
+        <p className="slider-control__hint">
+          Cada fundo (atrás de um gol) pode fugir do formato: uma arquibancada reta, com os cantos fechados em
+          ângulo reto ou abertos. No oval, vira uma ferradura com o fundo reto.
+        </p>
+        <div className="choice-rows">
+          {END_ROWS.map(({ end, label }) => (
+            <label key={end} className="choice-rows__row">
+              <span>{label}</span>
+              <select value={ends[end]} onChange={(event) => setEndStyle(end, event.target.value as EndStyle)}>
+                {END_OPTIONS.map((option) => (
+                  <option key={option.value} value={option.value}>
+                    {option.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+          ))}
+        </div>
+      </details>
       {shape === 'oval' && (
         <div className="tier-card__group">
           <span className="tier-card__label">Pista de atletismo</span>

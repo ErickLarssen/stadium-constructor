@@ -3,7 +3,7 @@
 // It only changes the spec through the store actions.
 
 import { ALL_PLACEMENTS } from '../core/roofGeometry'
-import { isSectionBuilt } from '../core/sectionPlan'
+import { isSectionBuilt, sectionsLayout } from '../core/sectionPlan'
 import { placementKey, type Roof, type RoofCoverage } from '../core/spec'
 import { useStadiumStore } from '../store/useStadiumStore'
 import ColorField from './ColorField'
@@ -26,15 +26,16 @@ const LABELS: Record<RoofCoverage, string> = { none: 'Nenhuma', partial: 'Parcia
 export default function RoofControls() {
   const roof = useStadiumStore((state) => state.spec.roof)
   const tiers = useStadiumStore((state) => state.spec.tiers)
-  const shape = useStadiumStore((state) => state.spec.layout.shape)
+  const layoutSpec = useStadiumStore((state) => state.spec.layout)
   const setRoofCoverage = useStadiumStore((state) => state.setRoofCoverage)
   const setSectionRoofCoverage = useStadiumStore((state) => state.setSectionRoofCoverage)
   const setRoofColor = useStadiumStore((state) => state.setRoofColor)
 
   // Only the sides and corners that have stands in some tier can get a roof.
+  const layout = sectionsLayout(layoutSpec)
   const placements = ALL_PLACEMENTS.filter((placement) =>
     tiers.some((tier) =>
-      tier.sections.some((section) => isSectionBuilt(section, shape) && placementKey(section.placement) === placementKey(placement)),
+      tier.sections.some((section) => isSectionBuilt(section, layout) && placementKey(section.placement) === placementKey(placement)),
     ),
   )
   const own = roof.sectionCoverage ?? {}
@@ -68,11 +69,11 @@ export default function RoofControls() {
           <p className="slider-control__hint">
             Cada setor pode ter a sua cobertura. A cobertura sempre sai de uma parede atrás da última fileira.
           </p>
-          <div className="roof-sections">
+          <div className="choice-rows">
             {placements.map((placement) => {
               const key = placementKey(placement)
               return (
-                <label key={key} className="roof-sections__row">
+                <label key={key} className="choice-rows__row">
                   <span>{sectionName(placement)}</span>
                   <select
                     value={own[key] ?? 'same'}

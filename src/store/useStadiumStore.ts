@@ -6,7 +6,7 @@
 
 import { create } from 'zustand'
 import { createHistory, recordChange, redo, undo, type History } from '../core/history'
-import { createDefaultSpec, type PlacementKey, type Roof, type RoofCoverage, type Section, type StadiumShape, type StadiumSpec, type Tier } from '../core/spec'
+import { createDefaultSpec, type EndStyle, type PlacementKey, type Roof, type RoofCoverage, type Section, type StadiumEnd, type StadiumShape, type StadiumSpec, type Tier } from '../core/spec'
 import { createLowerTier, createUpperTier, MAX_TIERS, nextTierId } from '../core/tierLimits'
 
 /** The three club colors. */
@@ -46,6 +46,8 @@ interface StadiumState {
   setStadiumShape: (shape: StadiumShape) => void
   /** Oval only: extra meters behind the goals ("Espaço atrás dos gols"). Dragging the slider is one undo step. */
   setOvalEndSpace: (meters: number) => void
+  /** Style of one end (behind a goal): same as the stadium, straight with closed corners, or straight with open corners. */
+  setEndStyle: (end: StadiumEnd, style: EndStyle) => void
   /** Oval only: athletics track on or off. */
   setTrackEnabled: (enabled: boolean) => void
   /** Color of the track surface. Moving around the color picker is one undo step. */
@@ -153,6 +155,17 @@ export const useStadiumStore = create<StadiumState>()((set, get) => {
       const { spec } = get()
       const ovalEndSpace = Math.min(100, Math.max(0, meters))
       commit({ ...spec, layout: { ...spec.layout, ovalEndSpace } }, 'layout:ovalEndSpace')
+    },
+
+    setEndStyle: (end, style) => {
+      const { spec } = get()
+      const ends = spec.layout.ends ?? { north: 'same', south: 'same' }
+      if (ends[end] === style) return
+      const next = { ...ends, [end]: style }
+      // Both ends "same": drop the field (keeps the stadium and its link small).
+      const { ends: _old, ...layout } = spec.layout
+      const both = next.north === 'same' && next.south === 'same'
+      commit({ ...spec, layout: both ? layout : { ...layout, ends: next } }, null)
     },
 
     setTrackEnabled: (enabled) => {

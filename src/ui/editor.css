@@ -552,15 +552,15 @@
   outline-offset: -2px;
 }
 
-/* "Escolher por setor" (Cobertura): one row per side/corner, name + choice */
-.roof-sections {
+/* Rows of "name + choice" (roof per section, end styles) */
+.choice-rows {
   display: flex;
   flex-direction: column;
   gap: 6px;
   margin-top: 6px;
 }
 
-.roof-sections__row {
+.choice-rows__row {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -568,7 +568,7 @@
   font-size: 13px;
 }
 
-.roof-sections__row select {
+.choice-rows__row select {
   flex: 0 0 52%;
   background: #262c36;
   color: #e6e9ef;

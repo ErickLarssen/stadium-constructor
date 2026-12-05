@@ -14,6 +14,7 @@ import {
   upperSetbackChanges,
   upperSetbackRange,
 } from '../core/tierLimits'
+import { sectionsLayout } from '../core/sectionPlan'
 import { useStadiumStore } from '../store/useStadiumStore'
 import { formatCentimeters, formatInteger, formatMeters, formatMetersPrecise } from './format'
 import { tierName } from './labels'
@@ -41,7 +42,8 @@ interface TierControlsProps {
 
 export default function TierControls({ tier, below, tierCount, capacity, isTop, expanded, onToggleExpanded }: TierControlsProps) {
   const runoff = useStadiumStore((state) => state.spec.field.runoff)
-  const shape = useStadiumStore((state) => state.spec.layout.shape)
+  const layoutSpec = useStadiumStore((state) => state.spec.layout)
+  const layout = sectionsLayout(layoutSpec)
   const updateTier = useStadiumStore((state) => state.updateTier)
   const setSectionEnabled = useStadiumStore((state) => state.setSectionEnabled)
   const removeTopTier = useStadiumStore((state) => state.removeTopTier)
@@ -171,7 +173,7 @@ export default function TierControls({ tier, below, tierCount, capacity, isTop, 
             <span className="tier-card__label">Lados e cantos</span>
             <SectionToggles
               sections={tier.sections}
-              shape={shape}
+              layout={layout}
               onToggle={(sectionId, enabled) => setSectionEnabled(tier.id, sectionId, enabled)}
             />
           </div>
@@ -193,7 +195,7 @@ export default function TierControls({ tier, below, tierCount, capacity, isTop, 
               format={(v) => `${formatInteger(v)} cadeiras`}
               onChange={(aisleEvery) => updateTier(tier.id, { aisleEvery })}
             />
-            <SectionSeatColors tier={tier} shape={shape} />
+            <SectionSeatColors tier={tier} layout={layout} />
           </details>
         </div>
       )}

@@ -67,6 +67,9 @@ export const roofSchema = z.object({
   color: hexColor,
 })
 
+/** Style of one end of the stadium (behind a goal). See layout.ends. */
+export const endStyleSchema = z.enum(['same', 'closed', 'open'])
+
 /**
  * The shape of the whole stadium seen from above (phase 10). Same for every tier
  * (decision of 2026-12-06: mixing shapes makes upper tiers cross the lower ones).
@@ -81,6 +84,13 @@ export const layoutSchema = z.object({
   ovalEndSpace: z.number().min(0).max(100),
   /** Oval only: athletics track between the stands and the field. */
   track: z.object({ enabled: z.boolean(), color: hexColor }),
+  /**
+   * Each end (behind the goals) can have its own style (phase 10, step 8):
+   * same = follows the stadium shape; closed = straight end stand with corners closed at a
+   * right angle; open = straight end stand, its two corners never built.
+   * Optional: a stadium without it has both ends "same".
+   */
+  ends: z.object({ north: endStyleSchema, south: endStyleSchema }).optional(),
 })
 
 /** Current version of the StadiumSpec format. Older versions are converted by migrateSpec(). */
@@ -128,6 +138,9 @@ export type RoofCoverage = z.infer<typeof roofCoverageSchema>
 export type PlacementKey = z.infer<typeof placementKeySchema>
 export type Layout = z.infer<typeof layoutSchema>
 export type StadiumShape = Layout['shape']
+export type EndStyle = z.infer<typeof endStyleSchema>
+/** The two ends of the stadium, behind the goals. */
+export type StadiumEnd = 'north' | 'south'
 export type StadiumSpec = z.infer<typeof stadiumSpecSchema>
 
 /** The one-word name of a placement: the side ("north"…) or the corner ("ne"…). */

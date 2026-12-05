@@ -24,7 +24,7 @@ export default function Roof() {
   const pieces = useMemo(() => {
     const resolved = resolveTiers(tiers)
     const layout = resolvePlanLayout({ layout: layoutSpec, tiers, field })
-    return stadiumRoofSpans(resolved, { coverage, sectionCoverage }, layout.shape).map(({ placement, span }) => {
+    return stadiumRoofSpans(resolved, { coverage, sectionCoverage }, layout).map(({ placement, span }) => {
       const data = buildSectionRoofParts(placement, span, field, layout)
       return {
         placement,

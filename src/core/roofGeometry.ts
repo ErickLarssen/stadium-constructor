@@ -60,7 +60,7 @@ export function roofSpan(
   tiers: readonly Tier[],
   placement: SectionPlacement,
   coverage: Roof['coverage'],
-  shape: StadiumShape = 'rounded',
+  shape: StadiumShape | PlanLayout = 'rounded',
 ): RoofSpan | null {
   if (coverage === 'none') return null
   const covered = tiers.filter((tier) =>
@@ -145,7 +145,7 @@ export function sectionRoofCoverage(roof: RoofChoice, placement: SectionPlacemen
 export function stadiumRoofSpans(
   tiers: readonly Tier[],
   roof: Roof['coverage'] | RoofChoice,
-  shape: StadiumShape = 'rounded',
+  shape: StadiumShape | PlanLayout = 'rounded',
 ): { placement: SectionPlacement; span: RoofSpan }[] {
   const choice: RoofChoice = typeof roof === 'string' ? { coverage: roof } : roof
   return ALL_PLACEMENTS.flatMap((placement) => {

@@ -36,8 +36,8 @@ export interface StadiumBounds {
 /** How far the stadium reaches. Only tiers with at least one side/corner turned on count. */
 export function stadiumBounds(spec: StadiumSpec): StadiumBounds {
   const { field } = spec
-  const shape = spec.layout.shape
-  const tiers = resolveTiers(spec.tiers).filter((tier) => tier.sections.some((section) => isSectionBuilt(section, shape)))
+  const layout = resolvePlanLayout(spec)
+  const tiers = resolveTiers(spec.tiers).filter((tier) => tier.sections.some((section) => isSectionBuilt(section, layout)))
 
   let depth = field.runoff // with no stands, the runoff area is the edge
   let height = 0
@@ -45,12 +45,12 @@ export function stadiumBounds(spec: StadiumSpec): StadiumBounds {
     depth = Math.max(depth, tierBackEdge(tier))
     height = Math.max(height, tierTopHeight(tier))
   }
-  for (const { span } of stadiumRoofSpans(tiers, spec.roof, shape)) {
+  for (const { span } of stadiumRoofSpans(tiers, spec.roof, layout)) {
     depth = Math.max(depth, span.dBack + BACK_WALL_THICKNESS)
     height = Math.max(height, span.heightFront + ROOF_THICKNESS)
   }
   // An oval reaches farther: its ellipses are pushed out by the oval offsets.
-  const { oval } = resolvePlanLayout(spec)
+  const { oval } = layout
   return { halfLength: field.length / 2 + depth + oval.x, halfWidth: field.width / 2 + depth + oval.z, height }
 }
 

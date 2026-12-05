@@ -98,22 +98,52 @@ export function subLeg(leg: SeatLeg, from: number, to: number): SeatLeg {
 }
 
 /**
- * The pieces of one row of a section. Without a tribune, each leg is one piece of the
- * section's zone. With a tribune (straight sides: one leg per row), the leg is cut in three:
- * the section's zone, an aisle, the tribune in the middle, an aisle, the section's zone again.
+ * A gap in the back rows of a section, in the middle of the row (phase 11: the TV booths
+ * sit there). Rows whose middle is at least `from` meters from the field line lose
+ * `width` meters of seats in the middle. See broadcastGap in broadcastGeometry.ts.
  */
-export function zoneLegs(legs: readonly SeatLeg[], seating: SectionSeating): ZoneLeg[] {
+export interface RowGap {
+  from: number
+  width: number
+}
+
+/**
+ * The pieces of one row of a section, at distance `d` from the field line.
+ * Without a tribune or a gap, each leg is one piece of the section zone.
+ * With a tribune (straight sides: one leg per row), the leg is cut in three:
+ * the section zone, an aisle, the tribune in the middle, an aisle, the section zone again.
+ * With a gap (TV booths) and a row far enough back, the middle of the row is left empty.
+ */
+export function zoneLegs(legs: readonly SeatLeg[], seating: SectionSeating & { gap?: RowGap }, d = 0): ZoneLeg[] {
   const zone = sectionZone(seating)
   const plain = (leg: SeatLeg): ZoneLeg => ({ leg, zone, seatWidth: ZONE_SEAT_WIDTH[zone] })
-  if (!seating.tribune || legs.length !== 1) return legs.map(plain)
+  const gap = seating.gap && d >= seating.gap.from ? seating.gap : undefined
+  if ((!seating.tribune && !gap) || legs.length !== 1) return legs.map(plain)
   const leg = legs[0]
   const length = legLength(leg)
-  const width = Math.min(seating.tribune.width, length)
-  const tribuneStart = (length - width) / 2
-  const sideLength = Math.max(0, tribuneStart - AISLE_WIDTH)
-  return [
-    plain(subLeg(leg, 0, sideLength)),
-    { leg: subLeg(leg, tribuneStart, tribuneStart + width), zone: 'tribune', seatWidth: ZONE_SEAT_WIDTH.tribune },
-    plain(subLeg(leg, length - sideLength, length)),
-  ]
+
+  // The row as ranges along the leg (meters from its start), each with its zone.
+  let ranges: { from: number; to: number; zone: SeatZone }[] = [{ from: 0, to: length, zone }]
+  if (seating.tribune) {
+    const width = Math.min(seating.tribune.width, length)
+    const tribuneStart = (length - width) / 2
+    const sideLength = Math.max(0, tribuneStart - AISLE_WIDTH)
+    ranges = [
+      { from: 0, to: sideLength, zone },
+      { from: tribuneStart, to: tribuneStart + width, zone: 'tribune' },
+      { from: length - sideLength, to: length, zone },
+    ]
+  }
+  if (gap) {
+    // Take the middle out of every range.
+    const g0 = (length - gap.width) / 2
+    const g1 = (length + gap.width) / 2
+    ranges = ranges.flatMap((range) => [
+      { ...range, to: Math.min(range.to, g0) },
+      { ...range, from: Math.max(range.from, g1) },
+    ])
+  }
+  return ranges
+    .filter((range) => range.to - range.from > 1e-9)
+    .map((range) => ({ leg: subLeg(leg, range.from, range.to), zone: range.zone, seatWidth: ZONE_SEAT_WIDTH[range.zone] }))
 }

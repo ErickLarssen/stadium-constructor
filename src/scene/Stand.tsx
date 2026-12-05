@@ -14,6 +14,8 @@ import type { SectionSeating } from '../core/seating'
 import type { SeatModel, SeatPattern, SectionPlacement, StadiumSpec } from '../core/spec'
 import { buildSectionStandParts, sectionTransform } from '../core/standGeometry'
 import type { ResolvedTier } from '../core/tierLayout'
+import { isBroadcastSide } from '../core/broadcastGeometry'
+import BroadcastBooths from './BroadcastBooths'
 import Boxes from './Boxes'
 import { toBufferGeometry } from './toBufferGeometry'
 
@@ -163,6 +165,9 @@ function Stand({
       </mesh>
       {tier.boxBand && (
         <Boxes placement={placement} band={tier.boxBand} field={field} layout={layout} parapetColor={secondaryColor} />
+      )}
+      {tier.broadcast && isBroadcastSide(placement) && (
+        <BroadcastBooths placement={placement} tier={tier} field={field} layout={layout} />
       )}
       {seatGroups.map((group) => (
         <SeatInstances key={group.model} model={group.model} matrices={group.matrices} tags={group.tags} paint={paint} />

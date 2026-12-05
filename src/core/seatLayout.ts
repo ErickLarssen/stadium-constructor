@@ -7,12 +7,13 @@
 import { SEAT_WIDTH } from './constants'
 import { aisleSlots, isSeatSlot, seatsInRow, slotsInRow } from './capacity'
 import { SEAT_MODELS } from './seatModels'
-import { type SectionSeating, zoneLegs, zoneSeatModel } from './seating'
+import { broadcastGap } from './broadcastGeometry'
+import { type RowGap, type SectionSeating, zoneLegs, zoneSeatModel } from './seating'
 import { legLength, type PlanLayout, ROUNDED_LAYOUT, type SeatLeg, sectionPlan, type SectionPlan } from './sectionPlan'
-import type { SeatModel, SectionPlacement, StadiumSpec } from './spec'
+import type { SeatModel, SectionPlacement, StadiumSpec, Tier } from './spec'
 import { buildStepProfile, type StepTier } from './standGeometry'
 
-export type SeatTier = StepTier & { aisleEvery: number }
+export type SeatTier = StepTier & Pick<Tier, 'aisleEvery' | 'broadcast'>
 
 /** Floats per instance matrix (a 4x4 matrix). */
 export const MATRIX_SIZE = 16
@@ -127,11 +128,11 @@ export interface SeatGroup {
 export function planSeatGroups(
   tier: SeatTier,
   plan: Pick<SectionPlan, 'seatLegs'>,
-  seating: SectionSeating = {},
+  seating: SectionSeating & { gap?: RowGap } = {},
 ): SeatGroup[] {
   const rows = buildStepProfile(tier).map((step) => ({
     y: step.y,
-    pieces: zoneLegs(plan.seatLegs((step.dStart + step.dEnd) / 2), seating).map((piece) => ({
+    pieces: zoneLegs(plan.seatLegs((step.dStart + step.dEnd) / 2), seating, (step.dStart + step.dEnd) / 2).map((piece) => ({
       ...piece,
       model: zoneSeatModel(piece.zone, seating),
     })),
@@ -184,7 +185,7 @@ export function planSeatGroups(
 export function planSeatMatrices(
   tier: SeatTier,
   plan: Pick<SectionPlan, 'seatLegs'>,
-  seating: SectionSeating = {},
+  seating: SectionSeating & { gap?: RowGap } = {},
 ): Float32Array {
   const groups = planSeatGroups(tier, plan, seating)
   const matrices = new Float32Array(groups.reduce((sum, group) => sum + group.matrices.length, 0))
@@ -216,7 +217,8 @@ export function sectionSeatGroups(
   layout: PlanLayout = ROUNDED_LAYOUT,
   seating: SectionSeating = {},
 ): SeatGroup[] {
-  return planSeatGroups(tier, sectionPlan(placement, layout, field), seating)
+  // The TV booths take the middle of the back rows of the main side.
+  return planSeatGroups(tier, sectionPlan(placement, layout, field), { ...seating, gap: broadcastGap(tier, placement) })
 }
 
 /** Seat matrices of any section, in its local frame. The tier must be resolved. */
@@ -227,7 +229,7 @@ export function sectionSeatMatrices(
   layout: PlanLayout = ROUNDED_LAYOUT,
   seating: SectionSeating = {},
 ): Float32Array {
-  return planSeatMatrices(tier, sectionPlan(placement, layout, field), seating)
+  return planSeatMatrices(tier, sectionPlan(placement, layout, field), { ...seating, gap: broadcastGap(tier, placement) })
 }
 
 /** Reads the position (translation) of seat number `index` from a matrices array. */

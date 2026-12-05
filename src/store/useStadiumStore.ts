@@ -9,6 +9,7 @@ import { createHistory, recordChange, redo, undo, type History } from '../core/h
 import { createDefaultSpec, type EndStyle, type PlacementKey, type Roof, type SeatModel, type SeatPattern, type TierBoxes, type RoofCoverage, type Section, type StadiumEnd, type StadiumShape, type StadiumSpec, type Tier } from '../core/spec'
 import { createLowerTier, createUpperTier, MAX_TIERS, nextTierId } from '../core/tierLimits'
 import { BOX_MIN_GAP } from '../core/tierLayout'
+import { BOOTH_COUNT } from '../core/broadcastGeometry'
 
 /** The three club colors. */
 export type ClubColor = keyof StadiumSpec['meta']['colors']
@@ -87,6 +88,10 @@ interface StadiumState {
    * above the tier below to at least 4 m (3 m of box + 1 m of concrete), in the same undo step.
    */
   setTierBoxes: (tierId: string, boxes: TierBoxes | null) => void
+  /** TV booths: put them on this tier (taken off any other tier), or null to remove them. */
+  setBroadcastTier: (tierId: string | null) => void
+  /** Number of TV booths (4 to 20). Dragging the slider is one undo step. */
+  setBroadcastBooths: (booths: number) => void
   undo: () => void
   redo: () => void
 }
@@ -347,6 +352,26 @@ export const useStadiumStore = create<StadiumState>()((set, get) => {
         return boxes === null ? rest : { ...rest, boxes, baseHeight: Math.max(rest.baseHeight, BOX_MIN_GAP) }
       })
       commit({ ...spec, tiers }, null)
+    },
+
+    setBroadcastTier: (tierId) => {
+      const { spec } = get()
+      const current = spec.tiers.find((t) => t.broadcast)
+      if ((current?.id ?? null) === tierId) return
+      const booths = current?.broadcast?.booths ?? BOOTH_COUNT.default
+      const tiers = spec.tiers.map((t) => {
+        const { broadcast: _old, ...rest } = t
+        return t.id === tierId ? { ...rest, broadcast: { booths } } : rest
+      })
+      commit({ ...spec, tiers }, null)
+    },
+
+    setBroadcastBooths: (booths) => {
+      const { spec } = get()
+      const current = spec.tiers.find((t) => t.broadcast)
+      if (!current || current.broadcast?.booths === booths) return
+      const tiers = spec.tiers.map((t) => (t.id === current.id ? { ...t, broadcast: { booths } } : t))
+      commit({ ...spec, tiers }, 'broadcast:booths')
     },
 
     undo: () => {

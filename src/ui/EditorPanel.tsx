@@ -13,6 +13,7 @@ import CapacityBadge from './CapacityBadge'
 import ClubIdentity from './ClubIdentity'
 import './editor.css'
 import { UNNAMED_STADIUM } from './labels'
+import BroadcastControls from './BroadcastControls'
 import RoofControls from './RoofControls'
 import ShapeControls from './ShapeControls'
 import ShareControls from './ShareControls'
@@ -137,6 +138,7 @@ export default function EditorPanel() {
         {tiers.length >= MAX_TIERS && <p className="editor-panel__note">Máximo de {MAX_TIERS} anéis.</p>}
 
         <RoofControls />
+        <BroadcastControls />
       </div>
     </aside>
   )

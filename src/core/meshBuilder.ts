@@ -243,3 +243,30 @@ export function sweepProfile(out: TriangleBuilder, profile: ProfilePoint[], segm
   if (segments < 1) return
   sweepAlongPath(out, profile, arcPath(segments))
 }
+
+/** Length of a polyline, in meters. */
+export function polylineLength(points: readonly PlanPoint[]): number {
+  let total = 0
+  for (let i = 1; i < points.length; i++) total += Math.hypot(points[i][0] - points[i - 1][0], points[i][1] - points[i - 1][1])
+  return total
+}
+
+/** The point at a fraction (0..1) of a polyline's length, and the direction of the polyline there. */
+export function pointAtFraction(points: readonly PlanPoint[], fraction: number): { point: PlanPoint; direction: PlanPoint } {
+  const target = fraction * polylineLength(points)
+  let walked = 0
+  for (let i = 1; i < points.length; i++) {
+    const a = points[i - 1]
+    const b = points[i]
+    const segment = Math.hypot(b[0] - a[0], b[1] - a[1])
+    if (segment > 0 && (walked + segment >= target || i === points.length - 1)) {
+      const t = Math.min(1, Math.max(0, (target - walked) / segment))
+      return {
+        point: [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t],
+        direction: [(b[0] - a[0]) / segment, (b[1] - a[1]) / segment],
+      }
+    }
+    walked += segment
+  }
+  return { point: points[0], direction: [1, 0] }
+}

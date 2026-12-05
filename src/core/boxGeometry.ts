@@ -15,7 +15,18 @@
 //   balcony  = 1.5 m: a balcony in front, with a 1.1 m parapet
 //   recessed = 2.5 m: glass set deep back, shaded by the concrete above
 
-import { block, type MeshData, pathCaps, pathSurface, type PlanPath, type PlanPoint, TriangleBuilder, type Vec3 } from './meshBuilder'
+import {
+  block,
+  type MeshData,
+  pathCaps,
+  pathSurface,
+  type PlanPath,
+  type PlanPoint,
+  pointAtFraction,
+  polylineLength,
+  TriangleBuilder,
+  type Vec3,
+} from './meshBuilder'
 import { type PlanLayout, ROUNDED_LAYOUT, isSectionBuilt, sectionPlan } from './sectionPlan'
 import type { SectionPlacement, StadiumSpec, Tier, TierBoxes } from './spec'
 import { type BoxBand, type ResolvedTier, resolveTiers } from './tierLayout'
@@ -44,33 +55,6 @@ export function boxesInPlacement(boxes: TierBoxes, placement: SectionPlacement):
 /** Distance of the glass from the field line. */
 export function glassDistance(band: BoxBand): number {
   return Math.min(band.from + GLASS_INSET[band.style], band.to - 1)
-}
-
-/** Length of a polyline, in meters. */
-function polylineLength(points: readonly PlanPoint[]): number {
-  let total = 0
-  for (let i = 1; i < points.length; i++) total += Math.hypot(points[i][0] - points[i - 1][0], points[i][1] - points[i - 1][1])
-  return total
-}
-
-/** The point at a fraction (0..1) of a polyline's length, and the direction of the polyline there. */
-function pointAtFraction(points: readonly PlanPoint[], fraction: number): { point: PlanPoint; direction: PlanPoint } {
-  const target = fraction * polylineLength(points)
-  let walked = 0
-  for (let i = 1; i < points.length; i++) {
-    const a = points[i - 1]
-    const b = points[i]
-    const segment = Math.hypot(b[0] - a[0], b[1] - a[1])
-    if (segment > 0 && (walked + segment >= target || i === points.length - 1)) {
-      const t = Math.min(1, Math.max(0, (target - walked) / segment))
-      return {
-        point: [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t],
-        direction: [(b[0] - a[0]) / segment, (b[1] - a[1]) / segment],
-      }
-    }
-    walked += segment
-  }
-  return { point: points[0], direction: [1, 0] }
 }
 
 /** How many boxes fit along the glass of a section (whole boxes only). */

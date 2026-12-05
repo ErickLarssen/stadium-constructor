@@ -453,3 +453,25 @@ describe('boxes', () => {
     expect(upper().baseHeight).toBe(before)
   })
 })
+
+describe('TV booths', () => {
+  beforeEach(() => store().setSpec(createDefaultSpec()))
+
+  it('puts the booths on one tier at a time, keeps their number when moving, slider is one step', () => {
+    store().addTier()
+    const upperId = store().spec.tiers.find((t) => t.level === 1)!.id
+    store().setBroadcastTier('tier-0')
+    store().setBroadcastBooths(10)
+    store().setBroadcastBooths(12)
+    expect(store().spec.tiers[0].broadcast).toEqual({ booths: 12 })
+    store().setBroadcastTier(upperId)
+    expect('broadcast' in store().spec.tiers[0]).toBe(false)
+    expect(store().spec.tiers.find((t) => t.id === upperId)!.broadcast).toEqual({ booths: 12 })
+    expect(stadiumSpecSchema.safeParse(store().spec).success).toBe(true)
+    store().undo()
+    store().undo()
+    expect(store().spec.tiers[0].broadcast).toEqual({ booths: 8 })
+    store().setBroadcastTier(null)
+    expect(store().spec.tiers.some((t) => t.broadcast)).toBe(false)
+  })
+})

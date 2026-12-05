@@ -75,6 +75,11 @@ export const tierSchema = z.object({
   boxes: z
     .object({ style: z.enum(['glass', 'balcony', 'recessed']), placement: z.enum(['sides', 'all']) })
     .optional(),
+  /**
+   * TV broadcast booths (phase 11): a row of `booths` glazed booths and the main camera
+   * platform at the top of this tier, on the main side (west). Only one tier can have them.
+   */
+  broadcast: z.object({ booths: z.number().int().min(4).max(20) }).optional(),
   /** Seat color of the whole tier (phase 11); without it, the club seat color. */
   seatColor: hexColor.optional(),
   /** Seat pattern of the whole tier (phase 11); without it, one plain color. See seatPattern.ts. */
@@ -163,6 +168,10 @@ export const stadiumSpecSchema = z.object({
   // Boxes sit between a tier and the tier below: the lower tier has nothing below it.
   if (spec.tiers.some((tier) => tier.level === 0 && tier.boxes)) {
     ctx.addIssue({ code: 'custom', path: ['tiers'], message: 'O anel inferior não pode ter camarotes.' })
+  }
+  // The TV booths are one row in the whole stadium.
+  if (spec.tiers.filter((tier) => tier.broadcast).length > 1) {
+    ctx.addIssue({ code: 'custom', path: ['tiers'], message: 'As cabines de TV ficam em um anel só.' })
   }
   // The tribuna de honra is a block in the middle of a straight side: never in a corner.
   if (spec.tiers.some((tier) => tier.sections.some((section) => section.tribune && section.placement.kind === 'corner'))) {

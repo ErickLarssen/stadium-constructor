@@ -324,3 +324,27 @@ describe('athletics track', () => {
     expect(store().spec.layout.track.enabled).toBe(false)
   })
 })
+
+describe('roof per section', () => {
+  beforeEach(() => store().setSpec(createDefaultSpec()))
+
+  it('gives one section its own coverage and can go back to the general one', () => {
+    store().setRoofCoverage('full')
+    store().setSectionRoofCoverage('south', 'none')
+    expect(store().spec.roof.sectionCoverage).toEqual({ south: 'none' })
+    expect(stadiumSpecSchema.safeParse(store().spec).success).toBe(true)
+    store().setSectionRoofCoverage('south', 'none') // same: no new step
+    store().setSectionRoofCoverage('south', null)
+    expect('sectionCoverage' in store().spec.roof).toBe(false) // nothing left: field removed
+    store().undo()
+    expect(store().spec.roof.sectionCoverage).toEqual({ south: 'none' })
+  })
+
+  it('the schema refuses an unknown section or coverage', () => {
+    const spec = createDefaultSpec()
+    const bad = { ...spec, roof: { ...spec.roof, sectionCoverage: { middle: 'full' } } }
+    expect(stadiumSpecSchema.safeParse(bad).success).toBe(false)
+    const bad2 = { ...spec, roof: { ...spec.roof, sectionCoverage: { south: 'half' } } }
+    expect(stadiumSpecSchema.safeParse(bad2).success).toBe(false)
+  })
+})

@@ -48,9 +48,20 @@ export const tierSchema = z.object({
   sections: z.array(sectionSchema),
 })
 
+/** Every place a section can be, as one word: the 4 sides and the 4 corners. */
+export const placementKeySchema = z.enum(['north', 'south', 'east', 'west', 'ne', 'nw', 'se', 'sw'])
+
+/** none = no roof; partial = covers the back half of the stands; full = covers every row. */
+export const roofCoverageSchema = z.enum(['none', 'partial', 'full'])
+
 export const roofSchema = z.object({
-  /** none = no roof; partial = covers the back half of the stands; full = covers every row. */
-  coverage: z.enum(['none', 'partial', 'full']),
+  /** The coverage of the whole stadium. */
+  coverage: roofCoverageSchema,
+  /**
+   * Sections with their own coverage (phase 10, step 7), e.g. { south: 'none' }.
+   * A section that is not listed follows `coverage`. Optional: older stadiums have none.
+   */
+  sectionCoverage: z.partialRecord(placementKeySchema, roofCoverageSchema).optional(),
   /** Roof style. Only "flat" (a flat slab tilted up toward the field) for now; more in phase 12. */
   style: z.enum(['flat']),
   color: hexColor,
@@ -113,9 +124,16 @@ export type SectionPlacement = z.infer<typeof sectionPlacementSchema>
 export type Section = z.infer<typeof sectionSchema>
 export type Tier = z.infer<typeof tierSchema>
 export type Roof = z.infer<typeof roofSchema>
+export type RoofCoverage = z.infer<typeof roofCoverageSchema>
+export type PlacementKey = z.infer<typeof placementKeySchema>
 export type Layout = z.infer<typeof layoutSchema>
 export type StadiumShape = Layout['shape']
 export type StadiumSpec = z.infer<typeof stadiumSpecSchema>
+
+/** The one-word name of a placement: the side ("north"…) or the corner ("ne"…). */
+export function placementKey(placement: SectionPlacement): PlacementKey {
+  return placement.kind === 'side' ? placement.side : placement.corner
+}
 
 const SIDES: Side[] = ['north', 'south', 'east', 'west']
 const CORNERS: Corner[] = ['ne', 'nw', 'se', 'sw']

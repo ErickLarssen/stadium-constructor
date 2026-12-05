@@ -6,7 +6,7 @@
 
 import { create } from 'zustand'
 import { createHistory, recordChange, redo, undo, type History } from '../core/history'
-import { createDefaultSpec, type Roof, type Section, type StadiumShape, type StadiumSpec, type Tier } from '../core/spec'
+import { createDefaultSpec, type PlacementKey, type Roof, type RoofCoverage, type Section, type StadiumShape, type StadiumSpec, type Tier } from '../core/spec'
 import { createLowerTier, createUpperTier, MAX_TIERS, nextTierId } from '../core/tierLimits'
 
 /** The three club colors. */
@@ -52,6 +52,8 @@ interface StadiumState {
   setTrackColor: (color: string) => void
   /** Roof: none, partial (back half of the stands) or full. */
   setRoofCoverage: (coverage: Roof['coverage']) => void
+  /** Coverage of one section (e.g. "south"); null = follow the whole-stadium coverage again. */
+  setSectionRoofCoverage: (key: PlacementKey, coverage: RoofCoverage | null) => void
   /** Roof color, e.g. "#d9d9d9". */
   setRoofColor: (color: string) => void
   /** Stadium name, e.g. "Arena Nova" (cut to MAX_NAME_LENGTH letters). */
@@ -168,6 +170,20 @@ export const useStadiumStore = create<StadiumState>()((set, get) => {
       const { spec } = get()
       if (spec.roof.coverage === coverage) return
       commit({ ...spec, roof: { ...spec.roof, coverage } }, null)
+    },
+
+    setSectionRoofCoverage: (key, coverage) => {
+      const { spec } = get()
+      const current = spec.roof.sectionCoverage ?? {}
+      if ((current[key] ?? null) === coverage) return
+      const { [key]: _removed, ...others } = current
+      const sectionCoverage = coverage === null ? others : { ...others, [key]: coverage }
+      // No section with its own coverage: drop the field (keeps the stadium and its link small).
+      const { sectionCoverage: _old, ...roof } = spec.roof
+      commit(
+        { ...spec, roof: Object.keys(sectionCoverage).length > 0 ? { ...roof, sectionCoverage } : roof },
+        null,
+      )
     },
 
     setRoofColor: (color) => {

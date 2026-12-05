@@ -9,6 +9,7 @@ import {
   ROOF_FRONT_OVERHANG,
   ROOF_THICKNESS,
   roofSpan,
+  sectionRoofCoverage,
   stadiumRoofSpans,
 } from './roofGeometry'
 import { createDefaultSpec, type SectionPlacement } from './spec'
@@ -123,5 +124,22 @@ describe('buildSectionRoofParts', () => {
     expect(meshBounds(parts.slab).min[1]).toBeCloseTo(span.heightBack)
     const whole = buildSectionRoofGeometry(east, span, defaultSpec.field)
     expect(parts.slab.positions.length + parts.backWall.positions.length).toBe(whole.positions.length)
+  })
+})
+
+describe('roof per section', () => {
+  it('a section with its own coverage wins over the whole-stadium one', () => {
+    const spans = stadiumRoofSpans(threeTiers, { coverage: 'full', sectionCoverage: { south: 'none', north: 'partial' } })
+    const keys = spans.map(({ placement }) => (placement.kind === 'side' ? placement.side : placement.corner))
+    expect(keys).not.toContain('south')
+    expect(spans).toHaveLength(7)
+    const north = spans.find(({ placement }) => placement.kind === 'side' && placement.side === 'north')!
+    expect(north.span.dFront).toBeCloseTo(roofSpan(threeTiers, { kind: 'side', side: 'north' }, 'partial')!.dFront)
+  })
+
+  it('an open stadium can still cover one section', () => {
+    const spans = stadiumRoofSpans(threeTiers, { coverage: 'none', sectionCoverage: { east: 'full' } })
+    expect(spans).toHaveLength(1)
+    expect(sectionRoofCoverage({ coverage: 'none', sectionCoverage: { east: 'full' } }, east)).toBe('full')
   })
 })

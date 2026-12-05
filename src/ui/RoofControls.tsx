@@ -1,11 +1,15 @@
-// The "Cobertura" section of the editor panel: coverage buttons and color.
+// The "Cobertura" section of the editor panel: coverage of the whole stadium,
+// coverage of each section ("Escolher por setor") and color.
 // It only changes the spec through the store actions.
 
-import type { Roof } from '../core/spec'
+import { ALL_PLACEMENTS } from '../core/roofGeometry'
+import { isSectionBuilt } from '../core/sectionPlan'
+import { placementKey, type Roof, type RoofCoverage } from '../core/spec'
 import { useStadiumStore } from '../store/useStadiumStore'
 import ColorField from './ColorField'
+import { sectionName } from './labels'
 
-const OPTIONS: { value: Roof['coverage']; label: string }[] = [
+const OPTIONS: { value: RoofCoverage; label: string }[] = [
   { value: 'none', label: 'Nenhuma' },
   { value: 'partial', label: 'Parcial' },
   { value: 'full', label: 'Total' },
@@ -17,10 +21,25 @@ const HINTS: Record<Roof['coverage'], string> = {
   full: 'Cobre todas as fileiras, até a frente.',
 }
 
+const LABELS: Record<RoofCoverage, string> = { none: 'Nenhuma', partial: 'Parcial', full: 'Total' }
+
 export default function RoofControls() {
   const roof = useStadiumStore((state) => state.spec.roof)
+  const tiers = useStadiumStore((state) => state.spec.tiers)
+  const shape = useStadiumStore((state) => state.spec.layout.shape)
   const setRoofCoverage = useStadiumStore((state) => state.setRoofCoverage)
+  const setSectionRoofCoverage = useStadiumStore((state) => state.setSectionRoofCoverage)
   const setRoofColor = useStadiumStore((state) => state.setRoofColor)
+
+  // Only the sides and corners that have stands in some tier can get a roof.
+  const placements = ALL_PLACEMENTS.filter((placement) =>
+    tiers.some((tier) =>
+      tier.sections.some((section) => isSectionBuilt(section, shape) && placementKey(section.placement) === placementKey(placement)),
+    ),
+  )
+  const own = roof.sectionCoverage ?? {}
+  const hasOwn = Object.keys(own).length > 0
+  const anyRoof = roof.coverage !== 'none' || Object.values(own).some((coverage) => coverage !== 'none')
 
   return (
     <section className="panel-section">
@@ -38,10 +57,45 @@ export default function RoofControls() {
           </button>
         ))}
       </div>
-      <p className="slider-control__hint">{HINTS[roof.coverage]}</p>
-      {roof.coverage !== 'none' && (
-        <ColorField label="Cor da cobertura" value={roof.color} onChange={setRoofColor} />
+      <p className="slider-control__hint">
+        {HINTS[roof.coverage]}
+        {hasOwn && ' Alguns setores têm a sua própria (veja abaixo).'}
+      </p>
+
+      {placements.length > 0 && (
+        <details className="tier-card__more">
+          <summary>Escolher por setor</summary>
+          <p className="slider-control__hint">
+            Cada setor pode ter a sua cobertura. A cobertura sempre sai de uma parede atrás da última fileira.
+          </p>
+          <div className="roof-sections">
+            {placements.map((placement) => {
+              const key = placementKey(placement)
+              return (
+                <label key={key} className="roof-sections__row">
+                  <span>{sectionName(placement)}</span>
+                  <select
+                    value={own[key] ?? 'same'}
+                    onChange={(event) => {
+                      const value = event.target.value
+                      setSectionRoofCoverage(key, value === 'same' ? null : (value as RoofCoverage))
+                    }}
+                  >
+                    <option value="same">Igual ao estádio ({LABELS[roof.coverage]})</option>
+                    {OPTIONS.map((option) => (
+                      <option key={option.value} value={option.value}>
+                        {option.label}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              )
+            })}
+          </div>
+        </details>
       )}
+
+      {anyRoof && <ColorField label="Cor da cobertura" value={roof.color} onChange={setRoofColor} />}
     </section>
   )
 }

@@ -120,6 +120,8 @@ interface Tier {                // um "anel"
 
 interface Roof {
   coverage: 'none' | 'partial' | 'full';   // parcial = metade de trás das arquibancadas
+  sectionCoverage?: Partial<Record<'north' | 'south' | 'east' | 'west' | 'ne' | 'nw' | 'se' | 'sw', 'none' | 'partial' | 'full'>>;
+                                           // setores com cobertura própria (Fase 10); os outros seguem `coverage`
   style: 'flat';                           // só 'flat' (laje plana inclinada) por enquanto; mais estilos na Fase 12
   color: string;
 }
@@ -194,6 +196,7 @@ Aprovado em 2026-12-06 (Fase 7):
 - **Frente:** total = 1,5 m além da primeira fileira do anel mais baixo; parcial = metade do caminho entre esse ponto e o fundo (cobre a metade de trás). Aprovado em 2026-12-06.
 - A cobertura sobe 5° em direção ao campo. Setores com anéis diferentes têm coberturas em alturas diferentes.
 - Medidas em `core/roofGeometry.ts` (`ROOF_CLEARANCE`, `ROOF_SLOPE_DEGREES`…). Mudar só a cor não recalcula a geometria.
+- **Cobertura por setor (Fase 10):** cada lado ou canto pode ter a sua própria cobertura em `roof.sectionCoverage` (ex.: `{ south: 'none' }`); `sectionRoofCoverage()` decide a de cada setor. A regra de estrutura é a mesma para todos: a cobertura sai de uma parede atrás da última fileira daquele setor. Sem nenhum setor próprio, o campo é removido (o link fica menor).
 
 ## Como as cadeiras são posicionadas
 

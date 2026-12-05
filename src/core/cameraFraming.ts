@@ -45,7 +45,7 @@ export function stadiumBounds(spec: StadiumSpec): StadiumBounds {
     depth = Math.max(depth, tierBackEdge(tier))
     height = Math.max(height, tierTopHeight(tier))
   }
-  for (const { span } of stadiumRoofSpans(tiers, spec.roof.coverage, shape)) {
+  for (const { span } of stadiumRoofSpans(tiers, spec.roof, shape)) {
     depth = Math.max(depth, span.dBack + BACK_WALL_THICKNESS)
     height = Math.max(height, span.heightFront + ROOF_THICKNESS)
   }

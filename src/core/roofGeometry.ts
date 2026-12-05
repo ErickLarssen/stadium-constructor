@@ -11,7 +11,7 @@
 
 import { type MeshData, mergeMeshData, type ProfilePoint, sweepAlongPath, TriangleBuilder } from './meshBuilder'
 import { isSectionBuilt, type PlanLayout, ROUNDED_LAYOUT, sectionPlan } from './sectionPlan'
-import type { Corner, Roof, SectionPlacement, Side, StadiumShape, StadiumSpec, Tier } from './spec'
+import { type Corner, placementKey, type Roof, type SectionPlacement, type Side, type StadiumShape, type StadiumSpec, type Tier } from './spec'
 import { tierBackEdge, tierTopHeight } from './tierLayout'
 
 /** Free height between the top step and the roof, at the back. */
@@ -130,14 +130,26 @@ export function buildSectionRoofGeometry(
   return mergeMeshData([parts.slab, parts.backWall])
 }
 
-/** Every roof piece of the stadium: one per section that has stands under it. */
+/** The roof choices: the whole-stadium coverage and the sections with their own. */
+export type RoofChoice = Pick<Roof, 'coverage' | 'sectionCoverage'>
+
+/** The coverage of one section: its own choice, or the whole-stadium one. */
+export function sectionRoofCoverage(roof: RoofChoice, placement: SectionPlacement): Roof['coverage'] {
+  return roof.sectionCoverage?.[placementKey(placement)] ?? roof.coverage
+}
+
+/**
+ * Every roof piece of the stadium: one per section that has stands under it and a roof.
+ * `roof` is either one coverage for every section, or the roof choices (with per-section ones).
+ */
 export function stadiumRoofSpans(
   tiers: readonly Tier[],
-  coverage: Roof['coverage'],
+  roof: Roof['coverage'] | RoofChoice,
   shape: StadiumShape = 'rounded',
 ): { placement: SectionPlacement; span: RoofSpan }[] {
+  const choice: RoofChoice = typeof roof === 'string' ? { coverage: roof } : roof
   return ALL_PLACEMENTS.flatMap((placement) => {
-    const span = roofSpan(tiers, placement, coverage, shape)
+    const span = roofSpan(tiers, placement, sectionRoofCoverage(choice, placement), shape)
     return span ? [{ placement, span }] : []
   })
 }

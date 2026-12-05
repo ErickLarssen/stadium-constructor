@@ -12,9 +12,8 @@
 // θ = 90° along local +X. cornerTransform() places each corner.
 
 import { sideLength } from './capacity'
+import { cornerDirection, cornerPoint, type MeshData, TriangleBuilder, type Vec3 } from './meshBuilder'
 import type { Corner, SectionPlacement, Side, StadiumSpec, Tier } from './spec'
-
-type Vec3 = [number, number, number]
 
 /** One step of the stand, seen from the side. */
 export interface Step {
@@ -37,47 +36,8 @@ export function buildStepProfile(tier: StepTier): Step[] {
   return steps
 }
 
-/** Flat triangle data, ready to become a three.js BufferGeometry. */
-export interface StandGeometryData {
-  /** x, y, z of every vertex; every 3 vertices form a triangle. */
-  positions: Float32Array
-  /** Normal (the direction the surface faces) of every vertex. */
-  normals: Float32Array
-}
-
-function subtract(a: Vec3, b: Vec3): Vec3 {
-  return [a[0] - b[0], a[1] - b[1], a[2] - b[2]]
-}
-
-function cross(a: Vec3, b: Vec3): Vec3 {
-  return [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]]
-}
-
-function dot(a: Vec3, b: Vec3): number {
-  return a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
-}
-
-/** Collects triangles. Each quad is split into 2 triangles facing `normal`. */
-class TriangleBuilder {
-  positions: number[] = []
-  normals: number[] = []
-
-  /** Adds the rectangle p0-p1-p2-p3 (corners in order around it), facing `normal`. */
-  quad(p0: Vec3, p1: Vec3, p2: Vec3, p3: Vec3, normal: Vec3) {
-    // three.js only draws the "front" of a triangle, decided by the order of its corners.
-    // If the order would make it face the wrong way, reverse it.
-    const facing = cross(subtract(p1, p0), subtract(p2, p0))
-    const corners = dot(facing, normal) >= 0 ? [p0, p1, p2, p0, p2, p3] : [p0, p2, p1, p0, p3, p2]
-    for (const corner of corners) {
-      this.positions.push(...corner)
-      this.normals.push(...normal)
-    }
-  }
-
-  build(): StandGeometryData {
-    return { positions: new Float32Array(this.positions), normals: new Float32Array(this.normals) }
-  }
-}
+/** Triangle data of a stand (same format as every generated mesh). */
+export type StandGeometryData = MeshData
 
 const UP: Vec3 = [0, 1, 0]
 const TOWARD_FIELD: Vec3 = [0, 0, -1]
@@ -171,16 +131,6 @@ export function applyTransform(transform: PlacementTransform, point: Vec3): Vec3
 
 /** Number of straight slices used to draw a 90° corner arc. */
 export const CORNER_SEGMENTS = 32
-
-/** Direction of angle θ in the corner's local frame, at ground level. */
-function cornerDirection(theta: number): Vec3 {
-  return [Math.sin(theta), 0, Math.cos(theta)]
-}
-
-/** Point at distance r, height y and angle θ in the corner's local frame. */
-function cornerPoint(r: number, y: number, theta: number): Vec3 {
-  return [r * Math.sin(theta), y, r * Math.cos(theta)]
-}
 
 /**
  * The concrete of a corner: the same stair profile swept around a 90° arc

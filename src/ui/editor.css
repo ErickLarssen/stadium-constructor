@@ -233,3 +233,61 @@
 .section-toggles__button--corner {
   border-radius: 12px;
 }
+
+/* Panel sections below the tiers (e.g. Cobertura) */
+.panel-section {
+  margin-top: 22px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.panel-section .editor-panel__title {
+  margin-bottom: 2px;
+}
+
+/* Segmented buttons: one choice among a few */
+.segmented {
+  display: flex;
+  border: 1px solid #3a4250;
+  border-radius: 6px;
+  overflow: hidden;
+}
+
+.segmented__button {
+  flex: 1;
+  padding: 7px 4px;
+  border: none;
+  border-right: 1px solid #3a4250;
+  background: #262c36;
+  color: #9aa3b2;
+  font: inherit;
+  cursor: pointer;
+}
+
+.segmented__button:last-child {
+  border-right: none;
+}
+
+.segmented__button[aria-pressed='true'] {
+  background: #1e5aa8;
+  color: #ffffff;
+}
+
+/* Color picker with its label */
+.color-control {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 13px;
+}
+
+.color-control input[type='color'] {
+  width: 44px;
+  height: 28px;
+  padding: 0;
+  border: 1px solid #3a4250;
+  border-radius: 4px;
+  background: none;
+  cursor: pointer;
+}

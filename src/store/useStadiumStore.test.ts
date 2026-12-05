@@ -139,3 +139,40 @@ describe('useStadiumStore', () => {
     })
   })
 })
+
+describe('roof actions', () => {
+  beforeEach(() => {
+    now = 2_000_000
+    vi.spyOn(Date, 'now').mockImplementation(() => now)
+    store().setSpec(createDefaultSpec())
+  })
+  afterEach(() => vi.restoreAllMocks())
+
+  it('changes the coverage and can undo it', () => {
+    store().setRoofCoverage('full')
+    expect(store().spec.roof.coverage).toBe('full')
+    store().undo()
+    expect(store().spec.roof.coverage).toBe('none')
+  })
+
+  it('does not add an undo step when choosing the coverage already selected', () => {
+    store().setRoofCoverage('none')
+    expect(store().history.past).toHaveLength(0)
+  })
+
+  it('treats moving around the color picker as one step', () => {
+    for (const color of ['#111111', '#222222', '#333333']) {
+      store().setRoofColor(color)
+      tick(16)
+    }
+    expect(store().spec.roof.color).toBe('#333333')
+    store().undo()
+    expect(store().spec.roof.color).toBe('#d9d9d9')
+  })
+
+  it('keeps the stadium valid', () => {
+    store().setRoofCoverage('partial')
+    store().setRoofColor('#aa3300')
+    expect(stadiumSpecSchema.safeParse(store().spec).success).toBe(true)
+  })
+})

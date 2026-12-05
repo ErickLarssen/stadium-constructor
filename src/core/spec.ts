@@ -43,7 +43,10 @@ export const tierSchema = z.object({
 })
 
 export const roofSchema = z.object({
+  /** none = no roof; partial = covers the back half of the stands; full = covers every row. */
   coverage: z.enum(['none', 'partial', 'full']),
+  /** Roof style. Only "flat" (a flat slab tilted up toward the field) for now; more in phase 12. */
+  style: z.enum(['flat']),
   color: hexColor,
 })
 
@@ -124,6 +127,6 @@ export function createDefaultSpec(): StadiumSpec {
         sections: createTierSections('tier-0', true, false),
       },
     ],
-    roof: { coverage: 'none', color: '#d9d9d9' },
+    roof: { coverage: 'none', style: 'flat', color: '#d9d9d9' },
   }
 }

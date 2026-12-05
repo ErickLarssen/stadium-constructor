@@ -7,6 +7,7 @@ import { useMemo } from 'react'
 import { resolveTiers } from '../core/tierLayout'
 import { useStadiumStore } from '../store/useStadiumStore'
 import Field from './Field'
+import Roof from './Roof'
 import Stand from './Stand'
 
 // Where the sun is. Used by both the sky and the directional light,
@@ -43,6 +44,7 @@ export default function StadiumCanvas() {
 
       <Field />
       <Stands />
+      <Roof />
 
       <OrbitControls
         target={[0, 0, 0]}

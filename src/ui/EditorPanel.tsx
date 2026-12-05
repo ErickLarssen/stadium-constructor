@@ -8,6 +8,7 @@ import { resolveTiers } from '../core/tierLayout'
 import { useStadiumStore } from '../store/useStadiumStore'
 import CapacityBadge from './CapacityBadge'
 import './editor.css'
+import RoofControls from './RoofControls'
 import TierControls from './TierControls'
 
 /** Undo/redo with the keyboard, except while typing in a text box. */
@@ -97,6 +98,8 @@ export default function EditorPanel() {
           + Adicionar anel
         </button>
         {tiers.length >= MAX_TIERS && <p className="editor-panel__note">Máximo de {MAX_TIERS} anéis.</p>}
+
+        <RoofControls />
       </div>
     </aside>
   )

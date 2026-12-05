@@ -54,9 +54,9 @@ Marque `[x]` ao concluir.
 
 **Pronto quando:** dá para montar um estádio do zero só pelo painel, sem mexer no código.
 
-## Fase 6 — Cobertura
-- [ ] Cobertura nenhuma / parcial / total, acompanhando o formato das arquibancadas
-- [ ] Cor da cobertura
+## Fase 6 — Cobertura ✅ concluída
+- [x] Cobertura nenhuma / parcial / total, acompanhando o formato das arquibancadas
+- [x] Cor da cobertura
 
 ## Fase 7 — Identidade do clube
 - [ ] Nome do clube e do estádio

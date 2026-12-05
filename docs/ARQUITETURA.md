@@ -29,6 +29,8 @@ src/
     seatLayout.ts      # gera matrizes de posição das cadeiras
     tierLayout.ts      # empilhamento dos anéis (posições relativas → absolutas)
     tierLimits.ts      # limites dos controles do painel + criação de anéis novos
+    meshBuilder.ts     # ajudante de triângulos + esticar/girar perfis (lados e cantos)
+    roofGeometry.ts    # onde fica a cobertura de cada setor e seus triângulos (com testes)
     history.ts         # desfazer/refazer (função pura)
     testStadiums.ts    # estádios prontos para testes (ex.: ~67 mil lugares)
     constants.ts       # medidas padrão (campo, cadeira, degrau)
@@ -47,6 +49,7 @@ src/
     CapacityBadge.tsx
     SectionToggles.tsx # mapa 3x3 para ligar/desligar lados e cantos
     SliderControl.tsx  # controle deslizante reutilizável
+    RoofControls.tsx   # seção "Cobertura" do painel
     format.ts, labels.ts, editor.css
   persistence/
     localSave.ts
@@ -88,7 +91,8 @@ interface Tier {                // um "anel"
 }
 
 interface Roof {
-  coverage: 'none' | 'partial' | 'full';
+  coverage: 'none' | 'partial' | 'full';   // parcial = metade de trás das arquibancadas
+  style: 'flat';                           // só 'flat' (laje plana inclinada) por enquanto; mais estilos na Fase 12
   color: string;
 }
 
@@ -119,6 +123,14 @@ Todo spec que entra no app (do localStorage ou de um link) **passa pela validaç
 2. **Lados retos.** O perfil é extrudado ao longo do comprimento do lado do campo. Todo lado é gerado no mesmo **sistema local** (`u` ao longo do lado, centrado em 0; `d` = distância para fora do campo; `y` = altura) e depois girado e movido para o lugar por `sideTransform` (leste sem giro, oeste meia-volta, norte/sul um quarto de volta). As cadeiras usam o mesmo sistema local, ficam no meio do degrau (`setback + (n + 0.5) × rowDepth`) e seguem o mesmo padrão de espaços e corredores de `seatsInRow` (`isSeatSlot`).
 3. **Cantos curvos.** O perfil é girado em um arco de 90° (32 fatias) com centro no canto do campo, preenchendo o espaço entre dois lados. Sistema local do canto: ponto a distância `r` e ângulo `θ` (0 a 90°) = (r·sen θ, y, r·cos θ); `cornerTransform` gira e move cada canto (ne: leste→norte, nw: norte→oeste, sw: oeste→sul, se: sul→leste). As cadeiras do canto ficam em arcos no meio de cada degrau, cada uma girada para o canto do campo.
 4. **Anéis superiores.** Nos níveis 1 e 2, `setback` e `baseHeight` são **relativos ao anel de baixo** (recuo atrás da última fileira e vão acima do último degrau). `resolveTiers` (`core/tierLayout.ts`, com testes) converte para posições absolutas; capacidade e cena sempre usam os anéis resolvidos. Se o anel de baixo crescer, os de cima se movem sozinhos. Sem balanço no MVP (decisão de 2026-12-05).
+
+## Como a cobertura é gerada
+
+- Cada setor (lado ou canto) com algum anel ligado ganha seu pedaço de cobertura, no mesmo sistema local das arquibancadas (lados esticados, cantos girados em arco).
+- **Fundo:** sobre a borda de trás do anel mais externo daquele setor, 3,5 m acima do último degrau, com uma parede de fundo ligando o último degrau à cobertura.
+- **Frente:** total = 1,5 m além da primeira fileira do anel mais baixo; parcial = metade do caminho entre esse ponto e o fundo (cobre a metade de trás). Aprovado em 2026-12-06.
+- A cobertura sobe 5° em direção ao campo. Setores com anéis diferentes têm coberturas em alturas diferentes.
+- Medidas em `core/roofGeometry.ts` (`ROOF_CLEARANCE`, `ROOF_SLOPE_DEGREES`…). Mudar só a cor não recalcula a geometria.
 
 ## Como as cadeiras são posicionadas
 

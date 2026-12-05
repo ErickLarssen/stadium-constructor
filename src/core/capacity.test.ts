@@ -107,3 +107,23 @@ describe('tierCapacity / computeCapacity', () => {
     expect(computeCapacity({ ...createDefaultSpec(), tiers: [] })).toBe(0)
   })
 })
+
+describe('stacked tiers', () => {
+  it('uses the resolved position of an upper tier for its corners', () => {
+    const spec = createDefaultSpec()
+    const lower = spec.tiers[0]
+    const upper: Tier = {
+      ...lower,
+      id: 'tier-1',
+      level: 1,
+      setback: 0,
+      baseHeight: 2.5,
+      sections: lower.sections.map((s) => ({ ...s, id: s.id.replace('tier-0', 'tier-1'), enabled: s.placement.kind === 'corner' })),
+    }
+    spec.tiers = [lower, upper]
+    // The upper corners start 28 m out (where the lower tier ends), not 0 m:
+    // so they hold more seats than the same corners placed at setback 0 would.
+    const upperAtFieldLine = tierCapacity(upper, spec.field)
+    expect(computeCapacity(spec)).toBeGreaterThan(15800 + upperAtFieldLine)
+  })
+})

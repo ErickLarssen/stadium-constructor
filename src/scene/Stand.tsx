@@ -1,4 +1,4 @@
-// One straight side of one tier: the concrete steps + the seats.
+// One section (straight side or corner) of one tier: the concrete steps + the seats.
 // It only draws: the shapes and seat positions come from src/core.
 // Geometry is recomputed only when this tier or the field changes (useMemo),
 // and old geometry is freed with dispose().
@@ -6,10 +6,9 @@
 import { memo, useEffect, useLayoutEffect, useMemo, useRef } from 'react'
 import { BoxGeometry, BufferAttribute, BufferGeometry, type InstancedMesh } from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
-import { sideLength } from '../core/capacity'
-import { MATRIX_SIZE, sideSeatMatrices } from '../core/seatLayout'
-import type { Side, StadiumSpec, Tier } from '../core/spec'
-import { buildSideStandGeometry, sideTransform } from '../core/standGeometry'
+import { MATRIX_SIZE, sectionSeatMatrices } from '../core/seatLayout'
+import type { SectionPlacement, StadiumSpec, Tier } from '../core/spec'
+import { buildSectionGeometry, sectionTransform } from '../core/standGeometry'
 
 /**
  * The seat model, made by code and shared by every seat of every stand:
@@ -29,30 +28,30 @@ const SEAT_GEOMETRY = createSeatGeometry()
 const CONCRETE_COLOR = '#a19d94'
 
 interface StandProps {
+  /** A RESOLVED tier (absolute setback and baseHeight; see core/tierLayout.ts). */
   tier: Tier
-  side: Side
+  placement: SectionPlacement
   field: StadiumSpec['field']
   seatColor: string
 }
 
-function Stand({ tier, side, field, seatColor }: StandProps) {
-  const length = sideLength(side, field)
-  const transform = useMemo(() => sideTransform(side, field), [side, field])
+function Stand({ tier, placement, field, seatColor }: StandProps) {
+  const transform = useMemo(() => sectionTransform(placement, field), [placement, field])
 
   // Concrete: number arrays from core -> three.js BufferGeometry.
   const concrete = useMemo(() => {
-    const data = buildSideStandGeometry(tier, length)
+    const data = buildSectionGeometry(placement, tier, field)
     const geometry = new BufferGeometry()
     geometry.setAttribute('position', new BufferAttribute(data.positions, 3))
     geometry.setAttribute('normal', new BufferAttribute(data.normals, 3))
     geometry.computeBoundingSphere()
     return geometry
-  }, [tier, length])
+  }, [placement, tier, field])
   // Free the old geometry from GPU memory when it is replaced or removed.
   useEffect(() => () => concrete.dispose(), [concrete])
 
   // Seats: one matrix per seat, all drawn in a single InstancedMesh.
-  const matrices = useMemo(() => sideSeatMatrices(tier, length), [tier, length])
+  const matrices = useMemo(() => sectionSeatMatrices(placement, tier, field), [placement, tier, field])
   const seatCount = matrices.length / MATRIX_SIZE
   const seatsRef = useRef<InstancedMesh>(null)
 

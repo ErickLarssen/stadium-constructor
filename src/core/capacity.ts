@@ -4,6 +4,7 @@
 
 import { AISLE_WIDTH, SEAT_WIDTH } from './constants'
 import type { Section, SectionPlacement, Side, StadiumSpec, Tier } from './spec'
+import { resolveTiers } from './tierLayout'
 
 /** An aisle takes the space of this many seats (1.0 m / 0.5 m = 2). */
 const AISLE_SLOTS = Math.round(AISLE_WIDTH / SEAT_WIDTH)
@@ -42,6 +43,16 @@ export function sideLength(side: Side, field: StadiumSpec['field']): number {
   return side === 'east' || side === 'west' ? field.length : field.width
 }
 
+/** Radius of a corner row, measured at the middle of the step. */
+export function cornerRowRadius(tier: Pick<Tier, 'setback' | 'rowDepth'>, rowIndex: number): number {
+  return tier.setback + (rowIndex + 0.5) * tier.rowDepth
+}
+
+/** Length of a corner row: a 90° arc. */
+export function cornerRowLength(tier: Pick<Tier, 'setback' | 'rowDepth'>, rowIndex: number): number {
+  return cornerRowRadius(tier, rowIndex) * (Math.PI / 2)
+}
+
 /**
  * Length of a row, in meters.
  * - Straight side: same length as the field side it faces
@@ -58,11 +69,13 @@ export function rowLength(
   if (placement.kind === 'side') {
     return sideLength(placement.side, field)
   }
-  const radius = tier.setback + (rowIndex + 0.5) * tier.rowDepth
-  return radius * (Math.PI / 2)
+  return cornerRowLength(tier, rowIndex)
 }
 
-/** Seats in one section of a tier (0 if the section is disabled). */
+/**
+ * Seats in one section of a tier (0 if the section is disabled).
+ * The tier must be RESOLVED (absolute setback; see tierLayout.ts).
+ */
 export function sectionCapacity(section: Section, tier: Tier, field: StadiumSpec['field']): number {
   if (!section.enabled) return 0
   let total = 0
@@ -72,12 +85,12 @@ export function sectionCapacity(section: Section, tier: Tier, field: StadiumSpec
   return total
 }
 
-/** Seats in one tier (ring): the sum of its sections. */
+/** Seats in one RESOLVED tier (ring): the sum of its sections. */
 export function tierCapacity(tier: Tier, field: StadiumSpec['field']): number {
   return tier.sections.reduce((sum, section) => sum + sectionCapacity(section, tier, field), 0)
 }
 
 /** Total seats in the stadium. */
 export function computeCapacity(spec: StadiumSpec): number {
-  return spec.tiers.reduce((sum, tier) => sum + tierCapacity(tier, spec.field), 0)
+  return resolveTiers(spec.tiers).reduce((sum, tier) => sum + tierCapacity(tier, spec.field), 0)
 }

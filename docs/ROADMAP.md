@@ -40,9 +40,9 @@ Marque `[x]` ao concluir.
 **Pronto quando:** o anel inferior aparece nos 4 lados e a capacidade na tela bate com as cadeiras desenhadas.
 
 ## Fase 4 — Cantos e anéis
-- [ ] Cantos curvos (arco de 90°) fechando o anel
-- [ ] Até 3 anéis empilhados, cada um começando onde o de baixo termina
-- [ ] Teste de desempenho: estádio de ~60 mil lugares a 60 fps
+- [x] Cantos curvos (arco de 90°) fechando o anel
+- [x] Até 3 anéis empilhados, cada um começando onde o de baixo termina
+- [ ] Teste de desempenho: estádio de ~60 mil lugares a 60 fps — estádio de teste com 67.024 lugares pronto (`/?estadio=grande`, só em desenvolvimento); 120 fps no navegador de teste; **falta medir no notebook**
 
 **Pronto quando:** um estádio fechado de 3 anéis roda liso no notebook de desenvolvimento.
 
@@ -84,6 +84,7 @@ Marque `[x]` ao concluir.
 - Modelos prontos de estádio para começar
 - Painel com "básico" e "avançado" (mais opções)
 - Modelos de cadeira (formatos, com ou sem encosto alto)
+- Anel superior em balanço (avançando por cima do anel de baixo; hoje o recuo relativo é ≥ 0)
 - Formato do degrau e da arquibancada (reta, curva, ferradura, inclinação variável)
 - Tipos e formatos de cobertura (membrana, metálica, em arco, transparente)
 - Fachada (estilos, materiais, cores, letreiro com o nome do estádio)

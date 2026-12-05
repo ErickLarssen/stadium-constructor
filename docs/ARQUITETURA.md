@@ -27,6 +27,8 @@ src/
     capacity.ts        # cálculo de capacidade (com testes)
     standGeometry.ts   # gera vértices da arquibancada (perfil de degrau)
     seatLayout.ts      # gera matrizes de posição das cadeiras
+    tierLayout.ts      # empilhamento dos anéis (posições relativas → absolutas)
+    testStadiums.ts    # estádios prontos para testes (ex.: ~67 mil lugares)
     constants.ts       # medidas padrão (campo, cadeira, degrau)
     fieldLines.ts      # linhas pintadas do campo como formas simples (com testes)
   store/
@@ -72,8 +74,10 @@ interface Tier {                // um "anel"
   rows: number;                 // fileiras (ex.: 5 a 60)
   rowDepth: number;             // profundidade de cada degrau em metros (padrão 0.8)
   riserHeight: number;          // altura de cada degrau em metros (padrão 0.4) — define a inclinação
-  baseHeight: number;           // altura da primeira fileira em relação ao gramado
-  setback: number;              // distância horizontal entre a linha do campo e a primeira fileira
+  baseHeight: number;           // nível 0: altura da primeira fileira em relação ao gramado
+                                // níveis 1-2: vão vertical acima do último degrau do anel de baixo
+  setback: number;              // nível 0: distância horizontal entre a linha do campo e a primeira fileira
+                                // níveis 1-2: recuo atrás da última fileira do anel de baixo (≥ 0; 0 = encostado)
   aisleEvery: number;           // a cada N cadeiras, um corredor
   sections: Section[];          // lados e cantos cobertos por este anel
 }
@@ -100,14 +104,16 @@ interface StadiumSpec {
 }
 ```
 
+Os níveis dos anéis devem ser 0, 1, 2 em sequência, sem repetir nem pular (validado no schema).
+
 Todo spec que entra no app (do localStorage ou de um link) **passa pela validação zod**. Se for inválido, o app carrega o spec padrão e avisa o usuário.
 
 ## Como a arquibancada é gerada
 
 1. **Perfil do degrau.** Para um anel, gera-se o contorno visto de lado: uma escada com `rows` degraus de `rowDepth` × `riserHeight`, começando em (`setback`, `baseHeight`).
 2. **Lados retos.** O perfil é extrudado ao longo do comprimento do lado do campo. Todo lado é gerado no mesmo **sistema local** (`u` ao longo do lado, centrado em 0; `d` = distância para fora do campo; `y` = altura) e depois girado e movido para o lugar por `sideTransform` (leste sem giro, oeste meia-volta, norte/sul um quarto de volta). As cadeiras usam o mesmo sistema local, ficam no meio do degrau (`setback + (n + 0.5) × rowDepth`) e seguem o mesmo padrão de espaços e corredores de `seatsInRow` (`isSeatSlot`).
-3. **Cantos curvos.** O perfil é girado em um arco de 90° com centro no canto do campo, preenchendo o espaço entre dois lados.
-4. **Anéis superiores.** O `setback` e o `baseHeight` de um anel acima devem começar onde o anel de baixo termina (com um recuo configurável). A função que monta isso fica em `core/` e tem teste.
+3. **Cantos curvos.** O perfil é girado em um arco de 90° (32 fatias) com centro no canto do campo, preenchendo o espaço entre dois lados. Sistema local do canto: ponto a distância `r` e ângulo `θ` (0 a 90°) = (r·sen θ, y, r·cos θ); `cornerTransform` gira e move cada canto (ne: leste→norte, nw: norte→oeste, sw: oeste→sul, se: sul→leste). As cadeiras do canto ficam em arcos no meio de cada degrau, cada uma girada para o canto do campo.
+4. **Anéis superiores.** Nos níveis 1 e 2, `setback` e `baseHeight` são **relativos ao anel de baixo** (recuo atrás da última fileira e vão acima do último degrau). `resolveTiers` (`core/tierLayout.ts`, com testes) converte para posições absolutas; capacidade e cena sempre usam os anéis resolvidos. Se o anel de baixo crescer, os de cima se movem sozinhos. Sem balanço no MVP (decisão de 2026-12-05).
 
 ## Como as cadeiras são posicionadas
 
@@ -143,4 +149,5 @@ Todo spec que entra no app (do localStorage ou de um link) **passa pela validaç
 | Estádios só fictícios | Evitar uso de marcas registradas de clubes |
 | Spec único validado por zod | Salvar, compartilhar e galeria futura viram "ler e validar dados" |
 | Link com dados comprimidos na URL | Compartilhar sem precisar de backend |
+| Anéis superiores com `setback`/`baseHeight` relativos ao anel de baixo | Os anéis se reposicionam sozinhos quando o de baixo muda; aprovado em 2026-12-05 |
 | oxlint em vez de ESLint | Padrão do modelo atual do Vite; 1 dependência só, mais rápido, sem atrito com o TypeScript 7 |

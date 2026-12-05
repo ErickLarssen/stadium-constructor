@@ -3,6 +3,8 @@
 
 import { OrbitControls, Sky, Stats } from '@react-three/drei'
 import { Canvas } from '@react-three/fiber'
+import { useMemo } from 'react'
+import { resolveTiers } from '../core/tierLayout'
 import { useStadiumStore } from '../store/useStadiumStore'
 import Field from './Field'
 import Stand from './Stand'
@@ -11,17 +13,18 @@ import Stand from './Stand'
 // so the light comes from where the sun appears.
 const SUN_POSITION: [number, number, number] = [150, 120, 80]
 
-/** Draws one Stand for every enabled straight side of every tier in the spec. */
+/** Draws one Stand for every enabled side and corner of every tier in the spec. */
 function Stands() {
   const tiers = useStadiumStore((state) => state.spec.tiers)
   const field = useStadiumStore((state) => state.spec.field)
   const seatColor = useStadiumStore((state) => state.spec.meta.colors.seat)
+  // Upper tiers are stored relative to the tier below; resolve them to real positions.
+  const resolved = useMemo(() => resolveTiers(tiers), [tiers])
 
-  return tiers.flatMap((tier) =>
+  return resolved.flatMap((tier) =>
     tier.sections.flatMap((section) => {
-      // Corners are drawn in phase 4.
-      if (!section.enabled || section.placement.kind !== 'side') return []
-      return [<Stand key={section.id} tier={tier} side={section.placement.side} field={field} seatColor={seatColor} />]
+      if (!section.enabled) return []
+      return [<Stand key={section.id} tier={tier} placement={section.placement} field={field} seatColor={seatColor} />]
     }),
   )
 }

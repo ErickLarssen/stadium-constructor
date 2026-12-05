@@ -6,8 +6,13 @@
 //   d = distance out from the field line (local Z), growing away from the field
 //   y = height (Y)
 // sideTransform() says how to rotate and move that local frame for each side.
+//
+// Corners use a local frame centered on the field corner: a point at distance r
+// and angle θ (0 to 90°) is (r·sin θ, y, r·cos θ). θ = 0 points along local +Z,
+// θ = 90° along local +X. cornerTransform() places each corner.
 
-import type { Side, StadiumSpec, Tier } from './spec'
+import { sideLength } from './capacity'
+import type { Corner, SectionPlacement, Side, StadiumSpec, Tier } from './spec'
 
 type Vec3 = [number, number, number]
 
@@ -126,8 +131,8 @@ export function buildSideStandGeometry(tier: StepTier, length: number): StandGeo
   return out.build()
 }
 
-/** Where a side goes: rotate its local frame around Y, then move it. */
-export interface SideTransform {
+/** Where a side or corner goes: rotate its local frame around Y, then move it. */
+export interface PlacementTransform {
   position: Vec3
   rotationY: number
 }
@@ -137,7 +142,7 @@ export interface SideTransform {
  *   east (+Z): no rotation        west (-Z): half turn
  *   north (+X): quarter turn      south (-X): quarter turn the other way
  */
-export function sideTransform(side: Side, field: StadiumSpec['field']): SideTransform {
+export function sideTransform(side: Side, field: StadiumSpec['field']): PlacementTransform {
   const halfLength = field.length / 2
   const halfWidth = field.width / 2
   switch (side) {
@@ -152,8 +157,8 @@ export function sideTransform(side: Side, field: StadiumSpec['field']): SideTran
   }
 }
 
-/** Applies a SideTransform to a local point (same math three.js uses for a Y rotation). */
-export function applySideTransform(transform: SideTransform, point: Vec3): Vec3 {
+/** Applies a PlacementTransform to a local point (same math three.js uses for a Y rotation). */
+export function applyTransform(transform: PlacementTransform, point: Vec3): Vec3 {
   const cos = Math.cos(transform.rotationY)
   const sin = Math.sin(transform.rotationY)
   const [x, y, z] = point
@@ -162,4 +167,120 @@ export function applySideTransform(transform: SideTransform, point: Vec3): Vec3 
     y + transform.position[1],
     -x * sin + z * cos + transform.position[2],
   ]
+}
+
+/** Number of straight slices used to draw a 90° corner arc. */
+export const CORNER_SEGMENTS = 32
+
+/** Direction of angle θ in the corner's local frame, at ground level. */
+function cornerDirection(theta: number): Vec3 {
+  return [Math.sin(theta), 0, Math.cos(theta)]
+}
+
+/** Point at distance r, height y and angle θ in the corner's local frame. */
+function cornerPoint(r: number, y: number, theta: number): Vec3 {
+  return [r * Math.sin(theta), y, r * Math.cos(theta)]
+}
+
+/**
+ * The concrete of a corner: the same stair profile swept around a 90° arc
+ * centered on the field corner. Surfaces: front wall, treads, risers, back wall
+ * and the two staircase-shaped end caps (where the corner meets the sides).
+ */
+export function buildCornerStandGeometry(tier: StepTier, segments = CORNER_SEGMENTS): StandGeometryData {
+  const steps = buildStepProfile(tier)
+  const out = new TriangleBuilder()
+  if (steps.length === 0 || segments < 1) return out.build()
+
+  const first = steps[0]
+  const last = steps[steps.length - 1]
+  const sliceAngle = Math.PI / 2 / segments
+
+  for (let k = 0; k < segments; k++) {
+    const a = k * sliceAngle
+    const b = (k + 1) * sliceAngle
+    const outward = cornerDirection((a + b) / 2)
+    const inward: Vec3 = [-outward[0], 0, -outward[2]]
+
+    if (first.y > 0) {
+      const r = first.dStart
+      out.quad(cornerPoint(r, 0, a), cornerPoint(r, 0, b), cornerPoint(r, first.y, b), cornerPoint(r, first.y, a), inward)
+    }
+
+    steps.forEach((step, i) => {
+      out.quad(
+        cornerPoint(step.dStart, step.y, a),
+        cornerPoint(step.dStart, step.y, b),
+        cornerPoint(step.dEnd, step.y, b),
+        cornerPoint(step.dEnd, step.y, a),
+        UP,
+      )
+      const next = steps[i + 1]
+      if (next && next.y > step.y) {
+        const r = step.dEnd
+        out.quad(cornerPoint(r, step.y, a), cornerPoint(r, step.y, b), cornerPoint(r, next.y, b), cornerPoint(r, next.y, a), inward)
+      }
+    })
+
+    if (last.y > 0) {
+      const r = last.dEnd
+      out.quad(cornerPoint(r, 0, a), cornerPoint(r, 0, b), cornerPoint(r, last.y, b), cornerPoint(r, last.y, a), outward)
+    }
+  }
+
+  // End caps: at θ = 0 the cap faces local -X, at θ = 90° it faces local -Z.
+  const caps: [number, Vec3][] = [
+    [0, [-1, 0, 0]],
+    [Math.PI / 2, [0, 0, -1]],
+  ]
+  for (const [theta, normal] of caps) {
+    for (const step of steps) {
+      if (step.y <= 0) continue
+      out.quad(
+        cornerPoint(step.dStart, 0, theta),
+        cornerPoint(step.dEnd, 0, theta),
+        cornerPoint(step.dEnd, step.y, theta),
+        cornerPoint(step.dStart, step.y, theta),
+        normal,
+      )
+    }
+  }
+
+  return out.build()
+}
+
+/**
+ * Places the local frame of a corner on its field corner. The arc goes from the
+ * end of one side to the end of the next:
+ *   ne: east -> north    nw: north -> west    sw: west -> south    se: south -> east
+ */
+export function cornerTransform(corner: Corner, field: StadiumSpec['field']): PlacementTransform {
+  const halfLength = field.length / 2
+  const halfWidth = field.width / 2
+  switch (corner) {
+    case 'ne':
+      return { position: [halfLength, 0, halfWidth], rotationY: 0 }
+    case 'nw':
+      return { position: [halfLength, 0, -halfWidth], rotationY: Math.PI / 2 }
+    case 'sw':
+      return { position: [-halfLength, 0, -halfWidth], rotationY: Math.PI }
+    case 'se':
+      return { position: [-halfLength, 0, halfWidth], rotationY: -Math.PI / 2 }
+  }
+}
+
+/** Where any section (side or corner) goes. */
+export function sectionTransform(placement: SectionPlacement, field: StadiumSpec['field']): PlacementTransform {
+  return placement.kind === 'side' ? sideTransform(placement.side, field) : cornerTransform(placement.corner, field)
+}
+
+/** The concrete of any section (side or corner), in its local frame. The tier must be resolved. */
+export function buildSectionGeometry(
+  placement: SectionPlacement,
+  tier: StepTier,
+  field: StadiumSpec['field'],
+): StandGeometryData {
+  return placement.kind === 'side'
+    ? buildSideStandGeometry(tier, sideLength(placement.side, field))
+    : buildCornerStandGeometry(tier)
 }

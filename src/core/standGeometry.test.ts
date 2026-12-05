@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import { createDefaultSpec } from './spec'
 import {
-  applySideTransform,
+  applyTransform,
+  buildCornerStandGeometry,
   buildSideStandGeometry,
+  cornerTransform,
   buildStepProfile,
   sideTransform,
   type StepTier,
@@ -87,8 +89,8 @@ describe('sideTransform', () => {
   const out10: [number, number, number] = [0, 0, 10]
 
   it('puts east at +Z and west at -Z', () => {
-    const east = applySideTransform(sideTransform('east', field), out10)
-    const west = applySideTransform(sideTransform('west', field), out10)
+    const east = applyTransform(sideTransform('east', field), out10)
+    const west = applyTransform(sideTransform('west', field), out10)
     expect(east[0]).toBeCloseTo(0)
     expect(east[2]).toBeCloseTo(34 + 10)
     expect(west[0]).toBeCloseTo(0)
@@ -96,8 +98,8 @@ describe('sideTransform', () => {
   })
 
   it('puts north at +X and south at -X (behind the goals)', () => {
-    const north = applySideTransform(sideTransform('north', field), out10)
-    const south = applySideTransform(sideTransform('south', field), out10)
+    const north = applyTransform(sideTransform('north', field), out10)
+    const south = applyTransform(sideTransform('south', field), out10)
     expect(north[0]).toBeCloseTo(52.5 + 10)
     expect(north[2]).toBeCloseTo(0)
     expect(south[0]).toBeCloseTo(-(52.5 + 10))
@@ -106,7 +108,69 @@ describe('sideTransform', () => {
 
   it('lines up the ends of north/south with the field corners', () => {
     // The end of the north side (u = width/2) must sit on the field corner line z = ±34.
-    const end = applySideTransform(sideTransform('north', field), [34, 0, 0])
+    const end = applyTransform(sideTransform('north', field), [34, 0, 0])
     expect(Math.abs(end[2])).toBeCloseTo(34)
   })
+})
+
+describe('buildCornerStandGeometry', () => {
+  const { positions, normals } = buildCornerStandGeometry(tier)
+
+  it('fills a quarter ring from the first row to the back edge, ground to top', () => {
+    let minR = Infinity
+    let maxR = -Infinity
+    let maxY = -Infinity
+    for (let i = 0; i < positions.length; i += 3) {
+      const r = Math.hypot(positions[i], positions[i + 2])
+      minR = Math.min(minR, r)
+      maxR = Math.max(maxR, r)
+      maxY = Math.max(maxY, positions[i + 1])
+      // Only the quarter where local x >= 0 and z >= 0.
+      expect(positions[i]).toBeGreaterThanOrEqual(-1e-6)
+      expect(positions[i + 2]).toBeGreaterThanOrEqual(-1e-6)
+    }
+    expect(minR).toBeCloseTo(8)
+    expect(maxR).toBeCloseTo(28)
+    expect(maxY).toBeCloseTo(1 + 24 * 0.4)
+  })
+
+  it('makes every triangle face the same way as its normal', () => {
+    for (let i = 0; i < positions.length; i += 9) {
+      const ab = [positions[i + 3] - positions[i], positions[i + 4] - positions[i + 1], positions[i + 5] - positions[i + 2]]
+      const ac = [positions[i + 6] - positions[i], positions[i + 7] - positions[i + 1], positions[i + 8] - positions[i + 2]]
+      const facing = [ab[1] * ac[2] - ab[2] * ac[1], ab[2] * ac[0] - ab[0] * ac[2], ab[0] * ac[1] - ab[1] * ac[0]]
+      const n = [normals[i], normals[i + 1], normals[i + 2]]
+      expect(facing[0] * n[0] + facing[1] * n[1] + facing[2] * n[2]).toBeGreaterThan(0)
+    }
+  })
+
+  it('has the expected number of triangles', () => {
+    const segments = 32
+    // per slice: front 2 + treads 50 + risers 48 + back 2; plus 2 end caps of 25 columns
+    expect(positions.length).toBe((segments * 102 + 2 * 25 * 2) * 9)
+  })
+})
+
+describe('cornerTransform', () => {
+  // A seat-row point 10 m out, at the start (θ = 0) and end (θ = 90°) of the arc.
+  const arcStart: [number, number, number] = [0, 0, 10]
+  const arcEnd: [number, number, number] = [10, 0, 0]
+  const close = (a: number[], b: number[]) => a.forEach((v, i) => expect(v).toBeCloseTo(b[i]))
+
+  // Each corner arc must start at the end of one side and finish at the end of the next.
+  const cases = [
+    { corner: 'ne', from: ['east', 52.5], to: ['north', -34] },
+    { corner: 'nw', from: ['north', 34], to: ['west', -52.5] },
+    { corner: 'sw', from: ['west', 52.5], to: ['south', -34] },
+    { corner: 'se', from: ['south', 34], to: ['east', -52.5] },
+  ] as const
+
+  for (const { corner, from, to } of cases) {
+    it(`joins ${from[0]} and ${to[0]} at the ${corner} corner`, () => {
+      const t = cornerTransform(corner, field)
+      // side point: u = end of the side, d = 10 m out
+      close(applyTransform(t, arcStart), applyTransform(sideTransform(from[0], field), [from[1], 0, 10]))
+      close(applyTransform(t, arcEnd), applyTransform(sideTransform(to[0], field), [to[1], 0, 10]))
+    })
+  }
 })

@@ -45,3 +45,30 @@ describe('stadiumSpecSchema', () => {
     expect(stadiumSpecSchema.safeParse(null).success).toBe(false)
   })
 })
+
+describe('tier levels', () => {
+  const withLevels = (levels: number[]) => {
+    const spec = createDefaultSpec()
+    const base = spec.tiers[0]
+    spec.tiers = levels.map((level, i) => ({ ...base, id: `t${i}`, level: level as 0 | 1 | 2 }))
+    return spec
+  }
+
+  it('accepts levels 0, 1, 2 in any order', () => {
+    expect(stadiumSpecSchema.safeParse(withLevels([0, 1, 2])).success).toBe(true)
+    expect(stadiumSpecSchema.safeParse(withLevels([1, 0])).success).toBe(true)
+  })
+
+  it('accepts a stadium with no tiers', () => {
+    expect(stadiumSpecSchema.safeParse(withLevels([])).success).toBe(true)
+  })
+
+  it('rejects repeated levels', () => {
+    expect(stadiumSpecSchema.safeParse(withLevels([0, 0])).success).toBe(false)
+  })
+
+  it('rejects a gap between levels', () => {
+    expect(stadiumSpecSchema.safeParse(withLevels([0, 2])).success).toBe(false)
+    expect(stadiumSpecSchema.safeParse(withLevels([1])).success).toBe(false)
+  })
+})

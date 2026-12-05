@@ -32,7 +32,11 @@ export const tierSchema = z.object({
   rows: z.number().int().min(1).max(60),
   rowDepth: z.number().positive().max(3),
   riserHeight: z.number().positive().max(2),
+  // Level 0: height of the first row above the grass.
+  // Levels 1-2: vertical gap above the last step of the tier below (see tierLayout.ts).
   baseHeight: z.number().min(0).max(100),
+  // Level 0: horizontal distance from the field line to the first row.
+  // Levels 1-2: horizontal gap behind the last row of the tier below (0 = touching).
   setback: z.number().min(0).max(200),
   aisleEvery: z.number().int().min(1).max(100),
   sections: z.array(sectionSchema),
@@ -57,6 +61,17 @@ export const stadiumSpecSchema = z.object({
   }),
   tiers: z.array(tierSchema).max(3),
   roof: roofSchema,
+}).superRefine((spec, ctx) => {
+  // Tier levels must be 0, 1, 2… in sequence, without repeats or gaps,
+  // because each upper tier starts where the one below ends.
+  const levels = spec.tiers.map((tier) => tier.level).sort((a, b) => a - b)
+  if (levels.some((level, index) => level !== index)) {
+    ctx.addIssue({
+      code: 'custom',
+      path: ['tiers'],
+      message: 'Os anéis devem ter níveis 0, 1, 2 em sequência, sem repetir nem pular.',
+    })
+  }
 })
 
 export type Side = z.infer<typeof sideSchema>
@@ -71,7 +86,7 @@ const SIDES: Side[] = ['north', 'south', 'east', 'west']
 const CORNERS: Corner[] = ['ne', 'nw', 'se', 'sw']
 
 /** Builds the 8 sections of a tier: 4 sides and 4 corners. */
-function defaultSections(tierId: string, sidesEnabled: boolean, cornersEnabled: boolean): Section[] {
+export function createTierSections(tierId: string, sidesEnabled: boolean, cornersEnabled: boolean): Section[] {
   return [
     ...SIDES.map((side) => ({
       id: `${tierId}-${side}`,
@@ -106,7 +121,7 @@ export function createDefaultSpec(): StadiumSpec {
         baseHeight: 1,
         setback: 8,
         aisleEvery: 20,
-        sections: defaultSections('tier-0', true, false),
+        sections: createTierSections('tier-0', true, false),
       },
     ],
     roof: { coverage: 'none', color: '#d9d9d9' },

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { sectionCapacity, seatsInRow, sideLength } from './capacity'
 import { SEAT_WIDTH } from './constants'
-import { MATRIX_SIZE, seatPosition, sideSeatMatrices } from './seatLayout'
+import { cornerSeatMatrices, MATRIX_SIZE, seatPosition, sectionSeatMatrices, sideSeatMatrices } from './seatLayout'
 import { createDefaultSpec } from './spec'
 
 const spec = createDefaultSpec()
@@ -60,5 +60,53 @@ describe('sideSeatMatrices', () => {
     expect(matrices[10]).toBe(1)
     expect(matrices[15]).toBe(1)
     expect(matrices[1]).toBe(0)
+  })
+})
+
+describe('cornerSeatMatrices', () => {
+  const corner = { ...tier, setback: 8 }
+
+  it('draws exactly as many seats as the capacity counts, for many tier shapes', () => {
+    const section = { id: 'c', placement: { kind: 'corner' as const, corner: 'ne' as const }, enabled: true }
+    for (const setback of [0, 3, 8, 28.4, 60]) {
+      for (const rows of [1, 10, 25]) {
+        for (const aisleEvery of [5, 20]) {
+          const t = { ...tier, setback, rows, aisleEvery }
+          expect(cornerSeatMatrices(t).length / MATRIX_SIZE).toBe(sectionCapacity(section, t, spec.field))
+        }
+      }
+    }
+  })
+
+  it('places seats on the arc at the middle of their step, inside the 90° quarter', () => {
+    const matrices = cornerSeatMatrices(corner)
+    for (let i = 0; i < matrices.length / MATRIX_SIZE; i++) {
+      const [x, y, z] = seatPosition(matrices, i)
+      const row = Math.round((y - corner.baseHeight) / corner.riserHeight)
+      expect(Math.hypot(x, z)).toBeCloseTo(corner.setback + (row + 0.5) * corner.rowDepth)
+      expect(x).toBeGreaterThan(0)
+      expect(z).toBeGreaterThan(0)
+    }
+  })
+
+  it('turns every seat to face the field corner', () => {
+    const matrices = cornerSeatMatrices(corner)
+    for (let i = 0; i < matrices.length / MATRIX_SIZE; i++) {
+      const o = i * MATRIX_SIZE
+      // The seat's back points along its local +Z, which the matrix turns into (m8, m10).
+      const back = [matrices[o + 8], matrices[o + 10]]
+      const [x, , z] = seatPosition(matrices, i)
+      const outward = [x / Math.hypot(x, z), z / Math.hypot(x, z)]
+      expect(back[0] * outward[0] + back[1] * outward[1]).toBeCloseTo(1)
+    }
+  })
+})
+
+describe('sectionSeatMatrices', () => {
+  it('picks the side or corner layout from the placement', () => {
+    const side = sectionSeatMatrices({ kind: 'side', side: 'east' }, tier, spec.field)
+    const corner = sectionSeatMatrices({ kind: 'corner', corner: 'sw' }, tier, spec.field)
+    expect(side).toEqual(sideSeatMatrices(tier, 105))
+    expect(corner).toEqual(cornerSeatMatrices(tier))
   })
 })

@@ -75,6 +75,8 @@ export function createUpperTier(below: Tier, id: string): Tier {
     rows: 15,
     rowDepth: 0.85,
     riserHeight: 0.5,
+    rake: below.rake,
+    topRiserHeight: below.rake === 'progressive' ? Math.max(0.5, below.topRiserHeight) : 0.5,
     baseHeight: 2.5,
     setback: 0,
     aisleEvery: 20,

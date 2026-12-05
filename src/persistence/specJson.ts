@@ -1,7 +1,9 @@
 // Reading a stadium from text (JSON), with validation.
 // Every stadium that comes from outside (a link or the browser storage) passes here:
 // if it is not a valid StadiumSpec, it never reaches the scene.
+// Stadiums in an older format are converted first (core/migrateSpec.ts).
 
+import { migrateSpec } from '../core/migrateSpec'
 import { type StadiumSpec, stadiumSpecSchema } from '../core/spec'
 
 /** Why a stadium could not be read. */
@@ -24,6 +26,6 @@ export function specFromJson(json: string): SpecResult {
   } catch {
     return { ok: false, problem: 'corrupted' }
   }
-  const parsed = stadiumSpecSchema.safeParse(data)
+  const parsed = stadiumSpecSchema.safeParse(migrateSpec(data))
   return parsed.success ? { ok: true, spec: parsed.data } : { ok: false, problem: 'invalid' }
 }

@@ -18,8 +18,8 @@ describe('share link', () => {
     expect(specToLinkData(createLargeStadiumSpec())).toMatch(/^[A-Za-z0-9+\-$]*$/)
   })
 
-  it('keeps even the big 3-tier stadium short', () => {
-    expect(specToLinkData(createLargeStadiumSpec()).length).toBeLessThan(1500)
+  it('keeps even the big 3-tier stadium under 2000 characters (safe in any browser or chat app)', () => {
+    expect(specToLinkData(createLargeStadiumSpec()).length).toBeLessThan(2000)
   })
 
   it('refuses broken data', () => {

@@ -31,7 +31,12 @@ export const tierSchema = z.object({
   level: z.union([z.literal(0), z.literal(1), z.literal(2)]),
   rows: z.number().int().min(1).max(60),
   rowDepth: z.number().positive().max(3),
+  /** Riser of the first row (and of every row when rake = constant). */
   riserHeight: z.number().positive().max(2),
+  /** constant = every step the same; progressive = steps grow taller up to topRiserHeight (phase 10). */
+  rake: z.enum(['constant', 'progressive']),
+  /** Riser of the last row when rake = progressive (ignored when constant). */
+  topRiserHeight: z.number().positive().max(2),
   // Level 0: height of the first row above the grass.
   // Levels 1-2: vertical gap above the last step of the tier below (see tierLayout.ts).
   baseHeight: z.number().min(0).max(100),
@@ -50,8 +55,27 @@ export const roofSchema = z.object({
   color: hexColor,
 })
 
+/**
+ * The shape of the whole stadium seen from above (phase 10). Same for every tier
+ * (decision of 2026-12-06: mixing shapes makes upper tiers cross the lower ones).
+ */
+export const layoutSchema = z.object({
+  /**
+   * rounded = curved corners (the original shape); rectangular = 4 separate straight stands,
+   * corners always open; square = corners closed at a right angle; oval = one continuous ellipse.
+   */
+  shape: z.enum(['rounded', 'rectangular', 'square', 'oval']),
+  /** Oval only: extra distance behind the goals, in meters (a minimum is applied so the ellipse clears the field). */
+  ovalEndSpace: z.number().min(0).max(100),
+  /** Oval only: athletics track between the stands and the field. */
+  track: z.object({ enabled: z.boolean(), color: hexColor }),
+})
+
+/** Current version of the StadiumSpec format. Older versions are converted by migrateSpec(). */
+export const SPEC_VERSION = 2
+
 export const stadiumSpecSchema = z.object({
-  version: z.literal(1),
+  version: z.literal(SPEC_VERSION),
   meta: z.object({
     stadiumName: z.string().max(80),
     clubName: z.string().max(80),
@@ -62,6 +86,7 @@ export const stadiumSpecSchema = z.object({
     width: z.number().positive().max(100),
     runoff: z.number().min(0).max(30),
   }),
+  layout: layoutSchema,
   tiers: z.array(tierSchema).max(3),
   roof: roofSchema,
 }).superRefine((spec, ctx) => {
@@ -83,6 +108,8 @@ export type SectionPlacement = z.infer<typeof sectionPlacementSchema>
 export type Section = z.infer<typeof sectionSchema>
 export type Tier = z.infer<typeof tierSchema>
 export type Roof = z.infer<typeof roofSchema>
+export type Layout = z.infer<typeof layoutSchema>
+export type StadiumShape = Layout['shape']
 export type StadiumSpec = z.infer<typeof stadiumSpecSchema>
 
 const SIDES: Side[] = ['north', 'south', 'east', 'west']
@@ -104,16 +131,22 @@ export function createTierSections(tierId: string, sidesEnabled: boolean, corner
   ]
 }
 
+/** The layout of a stadium that does not choose one: rounded corners, no track. */
+export function createDefaultLayout(): Layout {
+  return { shape: 'rounded', ovalEndSpace: 30, track: { enabled: false, color: '#b5523b' } }
+}
+
 /** Returns a fresh copy of the default stadium: 1 lower tier on the 4 sides. */
 export function createDefaultSpec(): StadiumSpec {
   return {
-    version: 1,
+    version: SPEC_VERSION,
     meta: {
       stadiumName: 'Arena Nova',
       clubName: 'Esporte Clube Exemplo',
       colors: { primary: '#1e5aa8', secondary: '#ffffff', seat: '#1e5aa8' },
     },
     field: { length: FIELD_LENGTH, width: FIELD_WIDTH, runoff: FIELD_RUNOFF },
+    layout: createDefaultLayout(),
     tiers: [
       {
         id: 'tier-0',
@@ -121,6 +154,8 @@ export function createDefaultSpec(): StadiumSpec {
         rows: 25,
         rowDepth: 0.8,
         riserHeight: 0.4,
+        rake: 'constant',
+        topRiserHeight: 0.4,
         baseHeight: 1,
         setback: 8,
         aisleEvery: 20,

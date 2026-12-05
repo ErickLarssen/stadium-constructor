@@ -92,13 +92,15 @@ Regras para estas fases:
 - A ordem abaixo é uma proposta e pode ser revista antes de cada fase.
 
 ## Fase 10 — Formato do estádio e dos anéis
-- [ ] Formato do anel, à escolha por anel:
-  - **Retangular:** arquibancadas retas separadas, cantos abertos (inspiração: estádios ingleses e espanhóis compactos)
-  - **Quadrado:** cantos fechados em ângulo reto, sem curva (inspiração: estádios alemães e arenas compactas)
-  - **Arredondado:** cantos em arco (o formato atual)
-  - **Oval / elíptico:** anel contínuo em elipse, com mais espaço atrás dos gols (inspiração: grandes estádios brasileiros)
-- [ ] Formato do degrau: inclinação constante ou variável (mais íngreme no alto)
-- [ ] Anel superior em balanço (avançando por cima do anel de baixo; hoje o recuo relativo é ≥ 0)
+
+Plano aprovado em 2026-12-06: o formato vale para o **estádio inteiro** (não por anel), feito em 6 etapas.
+
+- [x] **Etapa 1:** spec versão 2 + conversão automática (`migrateSpec`): links e estádios salvos antigos continuam abrindo
+- [ ] **Etapa 2:** inclinação **constante** ou **progressiva** (mais íngreme no alto), por anel
+- [ ] **Etapa 3:** anel superior em **balanço** (avança até 10 m e no máximo metade da profundidade do anel de baixo; com balanço, vão mínimo de 3 m)
+- [ ] **Etapa 4:** formatos **retangular** (arquibancadas retas separadas, cantos sempre abertos; inspiração: estádios ingleses e espanhóis compactos) e **quadrado** (cantos fechados em ângulo reto; inspiração: arenas alemãs compactas). O **arredondado** (cantos em arco) continua como hoje
+- [ ] **Etapa 5:** formato **oval / elíptico** (anel contínuo, com o slider "Espaço atrás dos gols" e mínimo automático; inspiração: grandes estádios brasileiros)
+- [ ] **Etapa 6:** **pista de atletismo** entre as arquibancadas e o campo (só no oval): 8 raias com linhas brancas, liga/desliga e cor (terracota por padrão). Pedido do dono do projeto em 2026-12-06
 
 ## Fase 11 — Setores, camarotes e cadeiras
 - [ ] Tipos de setor: **popular**, **VIP** e **tribuna de honra**, com cadeiras e espaçamentos diferentes

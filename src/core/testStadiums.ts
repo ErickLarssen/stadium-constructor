@@ -17,6 +17,8 @@ export function createLargeStadiumSpec(): StadiumSpec {
       rows: 25,
       rowDepth: 0.8,
       riserHeight: 0.4,
+      rake: 'constant',
+      topRiserHeight: 0.4,
       baseHeight: 1,
       setback: 8,
       aisleEvery: 20,
@@ -28,6 +30,8 @@ export function createLargeStadiumSpec(): StadiumSpec {
       rows: 20,
       rowDepth: 0.85,
       riserHeight: 0.5,
+      rake: 'constant',
+      topRiserHeight: 0.5,
       baseHeight: 2.5, // gap above the lower tier
       setback: 0, // right behind the lower tier
       aisleEvery: 20,
@@ -39,6 +43,8 @@ export function createLargeStadiumSpec(): StadiumSpec {
       rows: 20,
       rowDepth: 0.9,
       riserHeight: 0.55,
+      rake: 'constant',
+      topRiserHeight: 0.55,
       baseHeight: 2.5,
       setback: 0,
       aisleEvery: 20,

@@ -80,7 +80,7 @@ src/
 
 ## Modelo de dados: StadiumSpec
 
-Versão inicial (pode evoluir, mas **sempre com o campo `version`** para migrar arquivos antigos).
+Versão atual: **2** (Fase 10). Toda mudança de formato sobe o campo `version`, e `core/migrateSpec.ts` converte os formatos antigos (ver "Crescimento do StadiumSpec").
 
 ```ts
 type Side = 'north' | 'south' | 'east' | 'west';    // north = +X, south = −X (atrás dos gols); east = +Z, west = −Z
@@ -101,11 +101,14 @@ interface Tier {                // um "anel"
   level: 0 | 1 | 2;             // 0 = inferior
   rows: number;                 // fileiras (ex.: 5 a 60)
   rowDepth: number;             // profundidade de cada degrau em metros (padrão 0.8)
-  riserHeight: number;          // altura de cada degrau em metros (padrão 0.4) — define a inclinação
+  riserHeight: number;          // altura do degrau em metros (padrão 0.4) — define a inclinação; na progressiva, é a da 1ª fileira
+  rake: 'constant' | 'progressive';  // inclinação constante ou progressiva (mais íngreme no alto) — v2
+  topRiserHeight: number;       // altura do degrau da última fileira quando rake = 'progressive' — v2
   baseHeight: number;           // nível 0: altura da primeira fileira em relação ao gramado
                                 // níveis 1-2: vão vertical acima do último degrau do anel de baixo
   setback: number;              // nível 0: distância horizontal entre a linha do campo e a primeira fileira
-                                // níveis 1-2: recuo atrás da última fileira do anel de baixo (≥ 0; 0 = encostado)
+                                // níveis 1-2: recuo atrás da última fileira do anel de baixo (0 = encostado;
+                                //   negativo = balanço sobre o anel de baixo, a partir da Etapa 3 da Fase 10)
   aisleEvery: number;           // a cada N cadeiras, um corredor
   sections: Section[];          // lados e cantos cobertos por este anel
 }
@@ -116,8 +119,14 @@ interface Roof {
   color: string;
 }
 
+interface Layout {               // formato do estádio inteiro (v2) — o mesmo para todos os anéis
+  shape: 'rounded' | 'rectangular' | 'square' | 'oval';
+  ovalEndSpace: number;         // só no oval: espaço extra atrás dos gols, com mínimo automático
+  track: { enabled: boolean; color: string };   // só no oval: pista de atletismo
+}
+
 interface StadiumSpec {
-  version: 1;
+  version: 2;
   meta: {
     stadiumName: string;
     clubName: string;
@@ -128,6 +137,7 @@ interface StadiumSpec {
     width: number;              // padrão 68
     runoff: number;             // faixa ao redor do gramado (padrão 5)
   };
+  layout: Layout;
   tiers: Tier[];
   roof: Roof;
 }
@@ -200,8 +210,9 @@ Aprovado em 2026-12-06 (Fase 7):
 As Fases 10 a 20 do `ROADMAP.md` acrescentam muitas partes novas (formato dos anéis, setores, telões, iluminação, fachada, escudo, entorno…). Para isso não virar bagunça:
 
 - **Cada parte nova é um bloco do spec com um campo `style`** e valores padrão. Ex.: `goals: { netStyle: 'box' | 'veil' }`, `lighting: { floodlights: 'corner-towers' | 'roof-ring' | 'none', ledFacade: … }`.
-- **O formato do anel** entra como um campo do `Tier` (ex.: `shape: 'rectangular' | 'square' | 'rounded' | 'oval'`). O valor atual é `'rounded'`, e a geometria de cada formato fica em funções puras em `core/`, com testes de "cadeiras desenhadas = capacidade".
-- **Mudou o formato do spec, sobe a `version`.** Uma função `migrateSpec` converte specs antigos para o formato novo, para links e estádios salvos continuarem abrindo. A migração tem teste.
+- **O formato** é do estádio inteiro, em `layout.shape` (`'rounded' | 'rectangular' | 'square' | 'oval'`), e não de cada anel: misturar formatos faria um anel de cima atravessar o de baixo (decisão de 2026-12-06, substitui a ideia inicial de um formato por anel). A geometria de cada formato fica em funções puras em `core/`, com testes de "cadeiras desenhadas = capacidade".
+- **Mudou o formato do spec, sobe a `version`.** `core/migrateSpec.ts` converte specs antigos passo a passo (v1 → v2 → …) antes da validação, para links e estádios salvos continuarem abrindo. Cada passo tem teste, incluindo um link antigo de verdade.
+- **v1 → v2 (Fase 10):** estádio vira `rounded` sem pista; cada anel ganha `rake: 'constant'` e `topRiserHeight` igual ao degrau atual. Nada muda na tela.
 - **Escudo:** o editor de escudo gera dados pequenos (formas, cores, iniciais), que cabem no link. Imagens enviadas pelo usuário não cabem no link e ficam só no navegador, até existir backend.
 - **Desempenho:** todo elemento repetido (refletores, placas, colunas, árvores) usa `InstancedMesh`. Com muitos elementos, entra um ajuste de qualidade gráfica (Fase 16) para manter os 60 fps.
 
@@ -216,7 +227,7 @@ As Fases 10 a 20 do `ROADMAP.md` acrescentam muitas partes novas (formato dos an
 ## Persistência
 
 - **Salvar no navegador:** `localStorage`, chave `stadium-builder:current`, com salvamento automático (debounce de 1 s) e salvamento imediato ao fechar a página (`pagehide`). Se o navegador bloquear o armazenamento, o app continua funcionando sem salvar.
-- **Link compartilhável:** `JSON.stringify(spec)` → `lz-string.compressToEncodedURIComponent` → `#s=<dados>` na URL. Ao abrir, ler o hash, descompactar, validar com zod. O hash é lido à mão (não com `URLSearchParams`), porque o texto compactado pode ter `+`. O estádio grande de 3 anéis gera um link de cerca de 800 caracteres.
+- **Link compartilhável:** `JSON.stringify(spec)` → `lz-string.compressToEncodedURIComponent` → `#s=<dados>` na URL. Ao abrir, ler o hash, descompactar, validar com zod. O hash é lido à mão (não com `URLSearchParams`), porque o texto compactado pode ter `+`. O estádio padrão gera um link de cerca de 800 caracteres e o grande, de 3 anéis, cerca de 1.500 (o teste garante menos de 2.000, que funciona em qualquer navegador e app de mensagem).
 - **Ordem ao abrir o site** (`persistence/startup.ts`): link válido → último estádio salvo → estádio padrão.
 - **Abrir o link de outra pessoa** (aprovado em 2026-12-06): antes, o seu estádio é copiado para `stadium-builder:before-link`, e o aviso oferece "Voltar ao meu estádio". Abrir um link do mesmo estádio que você já tem não mostra aviso.
 - **Link inválido** (aprovado em 2026-12-06, substitui "carrega o estádio padrão"): avisa e abre o seu último estádio salvo; o padrão só entra se não houver nenhum salvo. Assim um link quebrado nunca apaga o seu trabalho.
@@ -236,4 +247,6 @@ As Fases 10 a 20 do `ROADMAP.md` acrescentam muitas partes novas (formato dos an
 | Anéis superiores com `setback`/`baseHeight` relativos ao anel de baixo | Os anéis se reposicionam sozinhos quando o de baixo muda; aprovado em 2026-12-05 |
 | Painel à direita; remover só o anel do topo | Aprovado em 2026-12-05 |
 | Link inválido abre o último estádio salvo, não o padrão; link de outra pessoa guarda cópia do seu | Um link quebrado ou alheio nunca apaga o trabalho do usuário; aprovado em 2026-12-06 |
+| Formato do estádio (`layout.shape`) vale para todos os anéis | Misturar formatos cria colisões entre anéis; aprovado em 2026-12-06 |
+| Pista de atletismo só no formato oval | A pista cabe naturalmente na elipse; nos outros formatos as arquibancadas atrás dos gols ficariam ~36 m longe; aprovado em 2026-12-06 |
 | oxlint em vez de ESLint | Padrão do modelo atual do Vite; 1 dependência só, mais rápido, sem atrito com o TypeScript 7 |

@@ -24,7 +24,7 @@ describe('stadiumSpecSchema', () => {
   })
 
   it('rejects a spec with a wrong version', () => {
-    const spec = { ...createDefaultSpec(), version: 2 }
+    const spec = { ...createDefaultSpec(), version: 99 }
     expect(stadiumSpecSchema.safeParse(spec).success).toBe(false)
   })
 

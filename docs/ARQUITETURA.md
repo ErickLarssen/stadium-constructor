@@ -147,6 +147,16 @@ Todo spec que entra no app (do localStorage ou de um link) **passa pela validaç
 - **Remover anel: só o do topo** (decisão de 2026-12-05). Os anéis de cima guardam medidas relativas ao de baixo; remover um do meio faria os de cima mudarem de lugar.
 - **Desfazer/refazer:** até 50 passos, na store (`core/history.ts`). Mudanças seguidas no mesmo controle com menos de 0,5 s entre elas viram um passo só (um arraste = um passo). Atalhos: Ctrl+Z, Ctrl+Y, Ctrl+Shift+Z. Carregar um estádio (`setSpec`) limpa o histórico.
 
+## Crescimento do StadiumSpec (depois do MVP)
+
+As Fases 10 a 20 do `ROADMAP.md` acrescentam muitas partes novas (formato dos anéis, setores, telões, iluminação, fachada, escudo, entorno…). Para isso não virar bagunça:
+
+- **Cada parte nova é um bloco do spec com um campo `style`** e valores padrão. Ex.: `goals: { netStyle: 'box' | 'veil' }`, `lighting: { floodlights: 'corner-towers' | 'roof-ring' | 'none', ledFacade: … }`.
+- **O formato do anel** entra como um campo do `Tier` (ex.: `shape: 'rectangular' | 'square' | 'rounded' | 'oval'`). O valor atual é `'rounded'`, e a geometria de cada formato fica em funções puras em `core/`, com testes de "cadeiras desenhadas = capacidade".
+- **Mudou o formato do spec, sobe a `version`.** Uma função `migrateSpec` converte specs antigos para o formato novo, para links e estádios salvos continuarem abrindo. A migração tem teste.
+- **Escudo:** o editor de escudo gera dados pequenos (formas, cores, iniciais), que cabem no link. Imagens enviadas pelo usuário não cabem no link e ficam só no navegador, até existir backend.
+- **Desempenho:** todo elemento repetido (refletores, placas, colunas, árvores) usa `InstancedMesh`. Com muitos elementos, entra um ajuste de qualidade gráfica (Fase 16) para manter os 60 fps.
+
 ## Persistência
 
 - **Salvar no navegador:** `localStorage`, chave `stadium-builder:current`, com salvamento automático (debounce de 1 s).

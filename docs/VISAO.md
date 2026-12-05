@@ -24,6 +24,23 @@ Para que muitas opções não atrapalhem quem é leigo (ver critério de sucesso
 - **Padrões bons:** ninguém é obrigado a decidir tudo.
 - **Spec preparado para crescer:** cada parte nova do `StadiumSpec` já nasce com espaço para variações (ex.: um campo `style`), mesmo que no início exista só uma opção.
 
+### O que deve ser personalizável (depois do MVP)
+
+Registrado em 2026-12-05. Detalhes e ordem em `docs/ROADMAP.md` (Fases 10 a 20):
+
+- **Formato dos anéis:** retangular, quadrado, arredondado e oval/elíptico; anel em balanço
+- **Setores:** populares, VIP, tribuna de honra, camarotes; modelos e cores de cadeira por setor
+- **Coberturas:** vários estilos, materiais e estruturas
+- **Dentro do campo:** redes do gol (retangular, véu de noiva), túneis de vestiário, placas de publicidade, padrão do gramado
+- **Circulação:** estilos de saídas de emergência, escadas e rampas
+- **Telões e placar**
+- **Iluminação:** refletores, modo noite, LED na fachada e na cobertura
+- **Fachada e estrutura externa:** estilos, colunas e torres estruturais, temas decorativos de inspiração cultural e de paisagem
+- **Escudo e logos** do clube fictício, aplicados em várias partes do estádio
+- **Cenário do entorno:** cidade, deserto, montanhas, litoral etc.
+
+**Estádios reais como inspiração:** o usuário citou estádios reais como referência (formatos ovais, quadrados e retangulares; fachadas de LED; colunas nos cantos; decoração de inspiração cultural). Eles orientam os **estilos genéricos** oferecidos, mas o app não traz réplicas, nomes, escudos ou marcas reais (ver "Fora do projeto").
+
 ## Escopo do MVP
 
 1. Campo com medidas oficiais e câmera orbital (girar, aproximar, mover)
@@ -42,11 +59,11 @@ Para que muitas opções não atrapalhem quem é leigo (ver critério de sucesso
 - Câmera "sentado na arquibancada", para admirar o estádio de dentro
 - Galeria pública de estádios (aí sim exige servidor e banco de dados)
 - Desafios opcionais (ex.: "30 mil lugares só com anel inferior")
-- Fachada personalizável, telão, placar, camarotes detalhados
+- Todas as opções da seção "O que deve ser personalizável" acima (Fases 10 a 20 do `ROADMAP.md`)
 
 ## Fora do projeto (decisão tomada)
 
-- **Recriar estádios reais ou usar escudos e nomes de clubes reais**, por envolver marcas registradas
+- **Recriar estádios reais ou usar escudos e nomes de clubes reais**, por envolver marcas registradas. Estádios reais podem inspirar estilos genéricos, mas não viram réplicas nem modelos com nomes reais.
 - Economia, orçamento, administração do clube
 - Visão do assento para comprar ingresso (não faz sentido com estádios fictícios)
 

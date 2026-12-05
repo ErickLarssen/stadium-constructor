@@ -80,21 +80,73 @@ Marque `[x]` ao concluir.
 
 ## Depois do MVP (não começar antes da Fase 9)
 
-### Ampliar as opções de cada detalhe (personalização profunda, ver `docs/VISAO.md`)
-- Modelos prontos de estádio para começar
-- Painel com "básico" e "avançado" (mais opções)
-- Modelos de cadeira (formatos, com ou sem encosto alto)
-- Anel superior em balanço (avançando por cima do anel de baixo; hoje o recuo relativo é ≥ 0)
-- Formato do degrau e da arquibancada (reta, curva, ferradura, inclinação variável)
-- Tipos e formatos de cobertura (membrana, metálica, em arco, transparente)
-- Fachada (estilos, materiais, cores, letreiro com o nome do estádio)
-- Refletores (torres nos cantos, anel de luz na cobertura)
-- Telão e placar (posição e tamanho)
-- Padrão do gramado (listras, xadrez, círculos)
-- Camarotes e tribuna de honra
-- Cores por anel e por setor, faixas e padrões nas cadeiras
+Direção registrada em 2026-12-05: transformar o construtor num **gerador de estádios completo**, em que cada parte do estádio tem muitos estilos para escolher (ver "Personalização profunda" em `docs/VISAO.md`).
 
-### Outras ideias
+Regras para estas fases:
+- Valem as mesmas regras do MVP: uma fase por vez, plano antes de codar, funções puras com testes, metas de desempenho.
+- Cada parte nova entra no `StadiumSpec` como um bloco opcional com um campo `style`, e o spec ganha uma nova `version` com migração (ver "Crescimento do StadiumSpec" em `docs/ARQUITETURA.md`). Links antigos continuam abrindo.
+- **Estádios reais são só inspiração de estilo.** O app oferece estilos genéricos (ex.: "oval", "colunas nos cantos", "fachada de LED"), nunca réplicas, nomes, escudos ou marcas reais. Os modelos prontos têm nomes fictícios.
+- A ordem abaixo é uma proposta e pode ser revista antes de cada fase.
+
+## Fase 10 — Formato do estádio e dos anéis
+- [ ] Formato do anel, à escolha por anel:
+  - **Retangular:** arquibancadas retas separadas, cantos abertos (inspiração: estádios ingleses e espanhóis compactos)
+  - **Quadrado:** cantos fechados em ângulo reto, sem curva (inspiração: estádios alemães e arenas compactas)
+  - **Arredondado:** cantos em arco (o formato atual)
+  - **Oval / elíptico:** anel contínuo em elipse, com mais espaço atrás dos gols (inspiração: grandes estádios brasileiros)
+- [ ] Formato do degrau: inclinação constante ou variável (mais íngreme no alto)
+- [ ] Anel superior em balanço (avançando por cima do anel de baixo; hoje o recuo relativo é ≥ 0)
+
+## Fase 11 — Setores, camarotes e cadeiras
+- [ ] Tipos de setor: **popular**, **VIP** e **tribuna de honra**, com cadeiras e espaçamentos diferentes
+- [ ] **Camarotes:** faixa de camarotes envidraçados entre anéis, com estilos e posição escolhidos
+- [ ] Modelos de cadeira (simples, com encosto alto, poltrona VIP)
+- [ ] Cores por anel e por setor, faixas e padrões nas cadeiras
+
+## Fase 12 — Coberturas avançadas
+- [ ] Estilos: membrana tensionada, metálica, em arco, translúcida, retrátil (aberta/fechada)
+- [ ] Estrutura aparente: treliças, cabos, mastros
+- [ ] Cobertura por anel ou por setor; cor e material
+
+## Fase 13 — Dentro do campo
+- [ ] Gols: estilos de rede (**retangular** ou **véu de noiva**), cor da rede
+- [ ] **Túneis de vestiário:** túnel fixo sob a arquibancada, túnel retrátil (sanfona), posição (lateral ou atrás do gol)
+- [ ] **Placas de publicidade:** estáticas ou de LED, em volta do campo e entre anéis, com textos e cores do usuário (patrocinadores fictícios)
+- [ ] Padrão do gramado (listras, xadrez, círculos)
+
+## Fase 14 — Circulação e saídas de emergência
+- [ ] Estilos de **saídas de emergência**: vomitórios (aberturas na arquibancada), escadas externas, rampas helicoidais
+- [ ] Escadarias e corredores visíveis entre os blocos de cadeiras
+
+## Fase 15 — Telões e placar
+- [ ] Telões: atrás dos gols, nos cantos, pendurado no centro da cobertura, anel de LED 360°
+- [ ] Tamanho e conteúdo (placar, escudo, nome do estádio)
+
+## Fase 16 — Iluminação
+- [ ] **Refletores:** torres nos cantos, linha na borda da cobertura, anel de luz
+- [ ] Modo noite com os refletores acesos
+- [ ] **LED externo:** fachada e cobertura iluminadas nas cores do clube, com padrões e animações (inspiração: arenas com fachada de LED)
+- [ ] Ajuste de qualidade gráfica (baixa / média / alta) para manter os 60 fps com muitos elementos
+
+## Fase 17 — Fachada e estrutura externa
+- [ ] Estilos de fachada: concreto aparente, painéis metálicos, almofadas de membrana, treliças, vidro
+- [ ] **Colunas e torres estruturais:** torres nos cantos que sustentam a cobertura, com rampas em espiral (inspiração: estádios italianos clássicos)
+- [ ] **Temas decorativos:** padrões e elementos de inspiração cultural e de paisagem (ex.: padrões geométricos, elementos que lembram tendas ou dunas, inspirados em estádios do Oriente Médio), sempre como desenhos originais
+- [ ] Letreiro com o nome do estádio
+
+## Fase 18 — Escudo e logos do clube
+- [ ] **Editor de escudo** do clube fictício: formatos, cores, iniciais e símbolos simples (cabe no link compartilhável)
+- [ ] Onde aplicar: fachada, cobertura, telões, círculo central, cadeiras formando o escudo na arquibancada
+- [ ] Opcional: enviar uma imagem própria. Imagens não cabem no link: só funcionam no navegador de quem enviou, ou com a galeria (backend). O app deixa claro que só se deve usar criação própria (sem escudos de clubes reais).
+
+## Fase 19 — Cenário do entorno
+- [ ] Ambientes: cidade, parque, campo aberto, deserto, montanhas, litoral
+- [ ] Elementos ao redor: praça de acesso, estacionamento, árvores, ruas
+
+## Fase 20 — Modelos prontos
+- [ ] Modelos para começar, combinando as opções acima (ex.: "caldeirão oval", "arena compacta", "clássico com colunas"), com nomes fictícios
+
+## Outras ideias
 - Pintura de cadeiras (letras e desenhos na arquibancada)
 - Modo foto (pôr do sol, refletores, estádio lotado)
 - Câmera sentada na arquibancada

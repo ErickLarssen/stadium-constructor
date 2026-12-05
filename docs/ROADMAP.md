@@ -58,10 +58,10 @@ Marque `[x]` ao concluir.
 - [x] Cobertura nenhuma / parcial / total, acompanhando o formato das arquibancadas
 - [x] Cor da cobertura
 
-## Fase 7 — Identidade do clube
-- [ ] Nome do clube e do estádio
-- [ ] Cores primária, secundária e das cadeiras, aplicadas na cena
-- [ ] Cor de cadeira por setor (sobrescreve a padrão)
+## Fase 7 — Identidade do clube ✅ concluída
+- [x] Nome do clube e do estádio
+- [x] Cores primária, secundária e das cadeiras, aplicadas na cena
+- [x] Cor de cadeira por setor (sobrescreve a padrão)
 
 ## Fase 8 — Salvar e compartilhar
 - [ ] Salvamento automático no navegador

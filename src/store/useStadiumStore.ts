@@ -6,8 +6,14 @@
 
 import { create } from 'zustand'
 import { createHistory, recordChange, redo, undo, type History } from '../core/history'
-import { createDefaultSpec, type Roof, type StadiumSpec, type Tier } from '../core/spec'
+import { createDefaultSpec, type Roof, type Section, type StadiumSpec, type Tier } from '../core/spec'
 import { createLowerTier, createUpperTier, MAX_TIERS, nextTierId } from '../core/tierLimits'
+
+/** The three club colors. */
+export type ClubColor = keyof StadiumSpec['meta']['colors']
+
+/** Longest stadium or club name (same limit as the spec schema). */
+export const MAX_NAME_LENGTH = 80
 
 /** Tier fields that can be edited directly (not the id, level or sections list). */
 export type TierChanges = Partial<Omit<Tier, 'id' | 'level' | 'sections'>>
@@ -32,11 +38,31 @@ interface StadiumState {
   setRoofCoverage: (coverage: Roof['coverage']) => void
   /** Roof color, e.g. "#d9d9d9". */
   setRoofColor: (color: string) => void
+  /** Stadium name, e.g. "Arena Nova" (cut to MAX_NAME_LENGTH letters). */
+  setStadiumName: (name: string) => void
+  /** Club name (cut to MAX_NAME_LENGTH letters). */
+  setClubName: (name: string) => void
+  /** One of the club colors: primary (outside walls), secondary (front wall) or seat (default seat color). */
+  setClubColor: (which: ClubColor, color: string) => void
+  /** Seat color of one side or corner of a tier; null = back to the default seat color. */
+  setSectionSeatColor: (tierId: string, sectionId: string, color: string | null) => void
   undo: () => void
   redo: () => void
 }
 
 /** The tier with the highest level, or undefined if there are none. */
+/** Applies a change to one section of one tier, keeping everything else. */
+function mapSection(spec: StadiumSpec, tierId: string, sectionId: string, change: (section: Section) => Section): StadiumSpec {
+  return {
+    ...spec,
+    tiers: spec.tiers.map((tier) =>
+      tier.id !== tierId
+        ? tier
+        : { ...tier, sections: tier.sections.map((section) => (section.id === sectionId ? change(section) : section)) },
+    ),
+  }
+}
+
 function topTier(spec: StadiumSpec): Tier | undefined {
   return spec.tiers.reduce<Tier | undefined>((top, tier) => (!top || tier.level > top.level ? tier : top), undefined)
 }
@@ -70,22 +96,7 @@ export const useStadiumStore = create<StadiumState>()((set, get) => {
 
     setSectionEnabled: (tierId, sectionId, enabled) => {
       const { spec } = get()
-      commit(
-        {
-          ...spec,
-          tiers: spec.tiers.map((tier) =>
-            tier.id !== tierId
-              ? tier
-              : {
-                  ...tier,
-                  sections: tier.sections.map((section) =>
-                    section.id === sectionId ? { ...section, enabled } : section,
-                  ),
-                },
-          ),
-        },
-        null,
-      )
+      commit(mapSection(spec, tierId, sectionId, (section) => ({ ...section, enabled })), null)
     },
 
     addTier: () => {
@@ -114,6 +125,39 @@ export const useStadiumStore = create<StadiumState>()((set, get) => {
       const { spec } = get()
       // Same key: moving around in the color picker counts as one undo step.
       commit({ ...spec, roof: { ...spec.roof, color } }, 'roof:color')
+    },
+
+    setStadiumName: (name) => {
+      const { spec } = get()
+      const stadiumName = name.slice(0, MAX_NAME_LENGTH)
+      if (spec.meta.stadiumName === stadiumName) return
+      commit({ ...spec, meta: { ...spec.meta, stadiumName } }, null)
+    },
+
+    setClubName: (name) => {
+      const { spec } = get()
+      const clubName = name.slice(0, MAX_NAME_LENGTH)
+      if (spec.meta.clubName === clubName) return
+      commit({ ...spec, meta: { ...spec.meta, clubName } }, null)
+    },
+
+    setClubColor: (which, color) => {
+      const { spec } = get()
+      // Same key: moving around in the color picker counts as one undo step.
+      commit({ ...spec, meta: { ...spec.meta, colors: { ...spec.meta.colors, [which]: color } } }, `color:${which}`)
+    },
+
+    setSectionSeatColor: (tierId, sectionId, color) => {
+      const { spec } = get()
+      if (color === null) {
+        // Remove the field: the section goes back to the default seat color.
+        commit(
+          mapSection(spec, tierId, sectionId, ({ seatColor: _removed, ...section }) => section),
+          null,
+        )
+      } else {
+        commit(mapSection(spec, tierId, sectionId, (section) => ({ ...section, seatColor: color })), `seatColor:${sectionId}`)
+      }
     },
 
     undo: () => {

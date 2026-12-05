@@ -9,7 +9,7 @@
 //            partial = halfway between that point and the back (covers the back half)
 //   - slope: the roof rises slightly toward the field (ROOF_SLOPE_DEGREES)
 
-import { extrudeProfile, type MeshData, type ProfilePoint, sweepProfile, TriangleBuilder } from './meshBuilder'
+import { extrudeProfile, type MeshData, mergeMeshData, type ProfilePoint, sweepProfile, TriangleBuilder } from './meshBuilder'
 import { sideLength } from './capacity'
 import type { Corner, Roof, SectionPlacement, Side, StadiumSpec, Tier } from './spec'
 import { CORNER_SEGMENTS } from './standGeometry'
@@ -74,7 +74,7 @@ export function roofSpan(tiers: readonly Tier[], placement: SectionPlacement, co
 }
 
 /** The two side-view outlines of a roof piece: the tilted slab and the back wall. */
-export function roofProfiles(span: RoofSpan): ProfilePoint[][] {
+export function roofProfiles(span: RoofSpan): { slab: ProfilePoint[]; backWall: ProfilePoint[] } {
   const back = span.dBack + BACK_WALL_THICKNESS
   const slab: ProfilePoint[] = [
     [span.dFront, span.heightFront],
@@ -88,24 +88,42 @@ export function roofProfiles(span: RoofSpan): ProfilePoint[][] {
     [back, span.heightBack],
     [span.dBack, span.heightBack],
   ]
-  return [slab, backWall]
+  return { slab, backWall }
 }
 
-/** Triangles of one roof piece, in the section's local frame (see standGeometry.ts). */
-export function buildSectionRoofGeometry(
+/** A roof piece split by color: the slab (roof color) and the back wall (club primary color). */
+export interface RoofParts {
+  slab: MeshData
+  backWall: MeshData
+}
+
+/** Triangles of one roof piece, by part, in the section's local frame (see standGeometry.ts). */
+export function buildSectionRoofParts(
   placement: SectionPlacement,
   span: RoofSpan,
   field: StadiumSpec['field'],
-): MeshData {
-  const out = new TriangleBuilder()
-  for (const profile of roofProfiles(span)) {
+): RoofParts {
+  const build = (profile: ProfilePoint[]) => {
+    const out = new TriangleBuilder()
     if (placement.kind === 'side') {
       extrudeProfile(out, profile, sideLength(placement.side, field))
     } else {
       sweepProfile(out, profile, CORNER_SEGMENTS)
     }
+    return out.build()
   }
-  return out.build()
+  const profiles = roofProfiles(span)
+  return { slab: build(profiles.slab), backWall: build(profiles.backWall) }
+}
+
+/** Triangles of one roof piece as one mesh. */
+export function buildSectionRoofGeometry(
+  placement: SectionPlacement,
+  span: RoofSpan,
+  field: StadiumSpec['field'],
+): MeshData {
+  const parts = buildSectionRoofParts(placement, span, field)
+  return mergeMeshData([parts.slab, parts.backWall])
 }
 
 /** Every roof piece of the stadium: one per section that has stands under it. */

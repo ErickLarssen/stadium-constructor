@@ -1,9 +1,12 @@
 import { describe, expect, it } from 'vitest'
+import { allTrianglesFaceTheirNormals, meshBounds } from './meshTestUtils'
 import { createDefaultSpec } from './spec'
 import {
   applyTransform,
   buildCornerStandGeometry,
+  buildCornerStandParts,
   buildSideStandGeometry,
+  buildSideStandParts,
   cornerTransform,
   buildStepProfile,
   sideTransform,
@@ -173,4 +176,44 @@ describe('cornerTransform', () => {
       close(applyTransform(t, arcEnd), applyTransform(sideTransform(to[0], field), [to[1], 0, 10]))
     })
   }
+})
+
+describe('stand parts (each gets its own color)', () => {
+  // Back edge 8 + 25 · 0.8 = 28 m; last row at 1 + 24 · 0.4 = 10.6 m.
+  for (const [name, parts] of [
+    ['side', buildSideStandParts(tier, 105)],
+    ['corner', buildCornerStandParts(tier)],
+  ] as const) {
+    it(`${name}: the parts together are the whole stand`, () => {
+      const whole = name === 'side' ? buildSideStandGeometry(tier, 105) : buildCornerStandGeometry(tier)
+      const total = parts.steps.positions.length + parts.frontWall.positions.length + parts.backWall.positions.length
+      expect(total).toBe(whole.positions.length)
+    })
+
+    it(`${name}: every part faces outward`, () => {
+      for (const part of [parts.steps, parts.frontWall, parts.backWall]) {
+        expect(allTrianglesFaceTheirNormals(part)).toBe(true)
+      }
+    })
+  }
+
+  it('side: the front wall stands at the first row, from the ground to the first step', () => {
+    const { min, max } = meshBounds(buildSideStandParts(tier, 105).frontWall)
+    expect(min[2]).toBeCloseTo(8)
+    expect(max[2]).toBeCloseTo(8)
+    expect(min[1]).toBeCloseTo(0)
+    expect(max[1]).toBeCloseTo(1)
+  })
+
+  it('side: the back wall stands behind the last row, from the ground to the top step', () => {
+    const { min, max } = meshBounds(buildSideStandParts(tier, 105).backWall)
+    expect(min[2]).toBeCloseTo(28)
+    expect(max[2]).toBeCloseTo(28)
+    expect(min[1]).toBeCloseTo(0)
+    expect(max[1]).toBeCloseTo(10.6)
+  })
+
+  it('has no front wall when the first row is on the ground', () => {
+    expect(buildSideStandParts({ ...tier, baseHeight: 0 }, 105).frontWall.positions.length).toBe(0)
+  })
 })

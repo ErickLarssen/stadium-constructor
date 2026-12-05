@@ -60,6 +60,20 @@ export class TriangleBuilder {
   }
 }
 
+/** Joins several meshes into one (same triangles, one after the other). */
+export function mergeMeshData(parts: readonly MeshData[]): MeshData {
+  const total = (key: keyof MeshData) => parts.reduce((sum, part) => sum + part[key].length, 0)
+  const positions = new Float32Array(total('positions'))
+  const normals = new Float32Array(total('normals'))
+  let offset = 0
+  for (const part of parts) {
+    positions.set(part.positions, offset)
+    normals.set(part.normals, offset)
+    offset += part.positions.length
+  }
+  return { positions, normals }
+}
+
 /** Direction of angle θ in a corner's local frame, at ground level. */
 export function cornerDirection(theta: number): Vec3 {
   return [Math.sin(theta), 0, Math.cos(theta)]

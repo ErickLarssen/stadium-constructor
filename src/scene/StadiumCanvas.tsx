@@ -18,14 +18,25 @@ const SUN_POSITION: [number, number, number] = [150, 120, 80]
 function Stands() {
   const tiers = useStadiumStore((state) => state.spec.tiers)
   const field = useStadiumStore((state) => state.spec.field)
-  const seatColor = useStadiumStore((state) => state.spec.meta.colors.seat)
+  const colors = useStadiumStore((state) => state.spec.meta.colors)
   // Upper tiers are stored relative to the tier below; resolve them to real positions.
   const resolved = useMemo(() => resolveTiers(tiers), [tiers])
 
   return resolved.flatMap((tier) =>
     tier.sections.flatMap((section) => {
       if (!section.enabled) return []
-      return [<Stand key={section.id} tier={tier} placement={section.placement} field={field} seatColor={seatColor} />]
+      return [
+        <Stand
+          key={section.id}
+          tier={tier}
+          placement={section.placement}
+          field={field}
+          // A section's own seat color wins over the club seat color.
+          seatColor={section.seatColor ?? colors.seat}
+          primaryColor={colors.primary}
+          secondaryColor={colors.secondary}
+        />,
+      ]
     }),
   )
 }

@@ -3,6 +3,7 @@
 
 import type { Roof } from '../core/spec'
 import { useStadiumStore } from '../store/useStadiumStore'
+import ColorField from './ColorField'
 
 const OPTIONS: { value: Roof['coverage']; label: string }[] = [
   { value: 'none', label: 'Nenhuma' },
@@ -39,10 +40,7 @@ export default function RoofControls() {
       </div>
       <p className="slider-control__hint">{HINTS[roof.coverage]}</p>
       {roof.coverage !== 'none' && (
-        <label className="color-control">
-          <span>Cor da cobertura</span>
-          <input type="color" value={roof.color} onChange={(event) => setRoofColor(event.target.value)} />
-        </label>
+        <ColorField label="Cor da cobertura" value={roof.color} onChange={setRoofColor} />
       )}
     </section>
   )

@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { computeCapacity } from '../core/capacity'
 import { MERGE_WINDOW_MS } from '../core/history'
 import { createDefaultSpec, stadiumSpecSchema } from '../core/spec'
-import { useStadiumStore } from './useStadiumStore'
+import { MAX_NAME_LENGTH, useStadiumStore } from './useStadiumStore'
 
 const store = () => useStadiumStore.getState()
 const capacity = () => computeCapacity(store().spec)
@@ -174,5 +174,60 @@ describe('roof actions', () => {
     store().setRoofCoverage('partial')
     store().setRoofColor('#aa3300')
     expect(stadiumSpecSchema.safeParse(store().spec).success).toBe(true)
+  })
+})
+
+describe('club identity actions', () => {
+  beforeEach(() => {
+    now = 3_000_000
+    vi.spyOn(Date, 'now').mockImplementation(() => now)
+    store().setSpec(createDefaultSpec())
+  })
+  afterEach(() => vi.restoreAllMocks())
+
+  it('renames the stadium and the club, each as one undo step', () => {
+    store().setStadiumName('Estádio do Vale')
+    tick()
+    store().setClubName('Atlético Vale Verde')
+    expect(store().spec.meta).toMatchObject({ stadiumName: 'Estádio do Vale', clubName: 'Atlético Vale Verde' })
+    store().undo()
+    expect(store().spec.meta.clubName).toBe('Esporte Clube Exemplo')
+    store().undo()
+    expect(store().spec.meta.stadiumName).toBe('Arena Nova')
+  })
+
+  it('cuts names longer than the limit, so the stadium stays valid', () => {
+    store().setStadiumName('A'.repeat(MAX_NAME_LENGTH + 20))
+    expect(store().spec.meta.stadiumName).toHaveLength(MAX_NAME_LENGTH)
+    expect(stadiumSpecSchema.safeParse(store().spec).success).toBe(true)
+  })
+
+  it('does not add an undo step when the name did not change', () => {
+    store().setStadiumName('Arena Nova')
+    expect(store().history.past).toHaveLength(0)
+  })
+
+  it('changes one club color; dragging in the color picker is one step', () => {
+    for (const color of ['#110000', '#220000', '#cc0000']) {
+      store().setClubColor('primary', color)
+      tick(16)
+    }
+    expect(store().spec.meta.colors).toEqual({ primary: '#cc0000', secondary: '#ffffff', seat: '#1e5aa8' })
+    store().undo()
+    expect(store().spec.meta.colors.primary).toBe('#1e5aa8')
+  })
+
+  it('sets a seat color for one section and can go back to the default', () => {
+    store().setSectionSeatColor('tier-0', 'tier-0-north', '#c8102e')
+    const north = () => store().spec.tiers[0].sections.find((s) => s.id === 'tier-0-north')!
+    expect(north().seatColor).toBe('#c8102e')
+    expect(store().spec.tiers[0].sections.filter((s) => s.seatColor)).toHaveLength(1)
+    expect(stadiumSpecSchema.safeParse(store().spec).success).toBe(true)
+
+    tick()
+    store().setSectionSeatColor('tier-0', 'tier-0-north', null)
+    expect('seatColor' in north()).toBe(false)
+    store().undo()
+    expect(north().seatColor).toBe('#c8102e')
   })
 })

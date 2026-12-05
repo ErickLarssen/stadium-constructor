@@ -40,8 +40,9 @@ src/
   scene/
     StadiumCanvas.tsx  # <Canvas>, câmera, luzes, controles
     Field.tsx
-    Stand.tsx          # um setor de arquibancada (geometria + cadeiras instanciadas)
-    Roof.tsx
+    Stand.tsx          # um setor de arquibancada (degraus, mureta, parede de trás + cadeiras instanciadas)
+    Roof.tsx           # cobertura (laje + parede de fundo)
+    toBufferGeometry.ts # converte os triângulos de core/ em geometria do three.js
   ui/
     EditorPanel.tsx
     TierControls.tsx
@@ -50,6 +51,10 @@ src/
     SectionToggles.tsx # mapa 3x3 para ligar/desligar lados e cantos
     SliderControl.tsx  # controle deslizante reutilizável
     RoofControls.tsx   # seção "Cobertura" do painel
+    ClubIdentity.tsx   # seção "Clube": nomes e cores do clube
+    SectionSeatColors.tsx # cor das cadeiras por setor (em "Mais opções" do anel)
+    NameField.tsx      # caixa de texto que salva ao sair (um passo no desfazer)
+    ColorField.tsx     # seletor de cor com rótulo
     format.ts, labels.ts, editor.css
   persistence/
     localSave.ts
@@ -124,10 +129,26 @@ Todo spec que entra no app (do localStorage ou de um link) **passa pela validaç
 3. **Cantos curvos.** O perfil é girado em um arco de 90° (32 fatias) com centro no canto do campo, preenchendo o espaço entre dois lados. Sistema local do canto: ponto a distância `r` e ângulo `θ` (0 a 90°) = (r·sen θ, y, r·cos θ); `cornerTransform` gira e move cada canto (ne: leste→norte, nw: norte→oeste, sw: oeste→sul, se: sul→leste). As cadeiras do canto ficam em arcos no meio de cada degrau, cada uma girada para o canto do campo.
 4. **Anéis superiores.** Nos níveis 1 e 2, `setback` e `baseHeight` são **relativos ao anel de baixo** (recuo atrás da última fileira e vão acima do último degrau). `resolveTiers` (`core/tierLayout.ts`, com testes) converte para posições absolutas; capacidade e cena sempre usam os anéis resolvidos. Se o anel de baixo crescer, os de cima se movem sozinhos. Sem balanço no MVP (decisão de 2026-12-05).
 
+## Onde as cores do clube aparecem
+
+Aprovado em 2026-12-06 (Fase 7):
+
+| Cor | Onde |
+|---|---|
+| `meta.colors.primary` | Lado de fora: parede de trás de cada arquibancada e parede de fundo da cobertura |
+| `meta.colors.secondary` | Mureta da frente (do chão até a primeira fileira). Nos anéis de cima, vira uma faixa entre os anéis |
+| `meta.colors.seat` | Cor padrão de todas as cadeiras |
+| `section.seatColor` | Cor das cadeiras de um setor; quando existe, vence a cor padrão |
+
+- Os degraus ficam em concreto cinza e a laje da cobertura usa `roof.color`.
+- Para isso, `core/standGeometry.ts` gera cada setor em 3 partes (`steps`, `frontWall`, `backWall`) e `core/roofGeometry.ts` gera a cobertura em 2 (`slab`, `backWall`). Cada parte é um mesh com sua cor.
+- Trocar uma cor **não** recalcula geometria: só o material muda.
+- Nomes (estádio e clube, até 80 letras) são salvos ao sair da caixa de texto ou apertar Enter, então digitar um nome é um passo só no desfazer. O nome do estádio aparece no topo do painel e na aba do navegador; o letreiro 3D fica para a Fase 17.
+
 ## Como a cobertura é gerada
 
 - Cada setor (lado ou canto) com algum anel ligado ganha seu pedaço de cobertura, no mesmo sistema local das arquibancadas (lados esticados, cantos girados em arco).
-- **Fundo:** sobre a borda de trás do anel mais externo daquele setor, 3,5 m acima do último degrau, com uma parede de fundo ligando o último degrau à cobertura.
+- **Fundo:** sobre a borda de trás do anel mais externo daquele setor, 3,5 m acima do último degrau, com uma parede de fundo (cor primária do clube) ligando o último degrau à cobertura.
 - **Frente:** total = 1,5 m além da primeira fileira do anel mais baixo; parcial = metade do caminho entre esse ponto e o fundo (cobre a metade de trás). Aprovado em 2026-12-06.
 - A cobertura sobe 5° em direção ao campo. Setores com anéis diferentes têm coberturas em alturas diferentes.
 - Medidas em `core/roofGeometry.ts` (`ROOF_CLEARANCE`, `ROOF_SLOPE_DEGREES`…). Mudar só a cor não recalcula a geometria.

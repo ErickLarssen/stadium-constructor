@@ -3,6 +3,7 @@ import { allTrianglesFaceTheirNormals, meshBounds } from './meshTestUtils'
 import {
   BACK_WALL_THICKNESS,
   buildSectionRoofGeometry,
+  buildSectionRoofParts,
   PARTIAL_ROOF_FRACTION,
   ROOF_CLEARANCE,
   ROOF_FRONT_OVERHANG,
@@ -109,5 +110,18 @@ describe('buildSectionRoofGeometry', () => {
     const mesh = buildSectionRoofGeometry(ne, span, field)
     expect(mesh.positions.length).toBeGreaterThan(0)
     expect(allTrianglesFaceTheirNormals(mesh)).toBe(true)
+  })
+})
+
+describe('buildSectionRoofParts', () => {
+  it('splits a roof piece into the slab and the back wall', () => {
+    const span = roofSpan(oneTier, east, 'full')!
+    const parts = buildSectionRoofParts(east, span, defaultSpec.field)
+    const wall = meshBounds(parts.backWall)
+    expect(wall.min[1]).toBeCloseTo(span.standTop)
+    expect(wall.max[1]).toBeCloseTo(span.heightBack)
+    expect(meshBounds(parts.slab).min[1]).toBeCloseTo(span.heightBack)
+    const whole = buildSectionRoofGeometry(east, span, defaultSpec.field)
+    expect(parts.slab.positions.length + parts.backWall.positions.length).toBe(whole.positions.length)
   })
 })

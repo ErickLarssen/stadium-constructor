@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { extrudeProfile, type ProfilePoint, sweepProfile, TriangleBuilder } from './meshBuilder'
+import { extrudeProfile, mergeMeshData, type ProfilePoint, sweepProfile, TriangleBuilder } from './meshBuilder'
 import { allTrianglesFaceTheirNormals, meshBounds } from './meshTestUtils'
 
 // A 2 m deep, 1 m tall box seen from the side, starting 10 m from the field line.
@@ -59,5 +59,18 @@ describe('sweepProfile', () => {
 
   it('makes every face point outward', () => {
     expect(allTrianglesFaceTheirNormals(mesh)).toBe(true)
+  })
+})
+
+describe('mergeMeshData', () => {
+  it('joins meshes keeping every triangle', () => {
+    const a = new TriangleBuilder()
+    extrudeProfile(a, box, 4)
+    const b = new TriangleBuilder()
+    sweepProfile(b, box, 2)
+    const merged = mergeMeshData([a.build(), b.build()])
+    expect(merged.positions.length).toBe(a.positions.length + b.positions.length)
+    expect(merged.positions.slice(0, a.positions.length)).toEqual(new Float32Array(a.positions))
+    expect(merged.normals.length).toBe(merged.positions.length)
   })
 })

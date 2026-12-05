@@ -12,7 +12,7 @@
 // θ = 90° along local +X. cornerTransform() places each corner.
 
 import { sideLength } from './capacity'
-import { cornerDirection, cornerPoint, type MeshData, TriangleBuilder, type Vec3 } from './meshBuilder'
+import { cornerDirection, cornerPoint, type MeshData, mergeMeshData, TriangleBuilder, type Vec3 } from './meshBuilder'
 import type { Corner, SectionPlacement, Side, StadiumSpec, Tier } from './spec'
 
 /** One step of the stand, seen from the side. */
@@ -39,6 +39,27 @@ export function buildStepProfile(tier: StepTier): Step[] {
 /** Triangle data of a stand (same format as every generated mesh). */
 export type StandGeometryData = MeshData
 
+/**
+ * A stand split into the parts that get different colors (see docs/ARQUITETURA.md):
+ * - steps: treads, risers and end caps (concrete)
+ * - frontWall: the low wall between the field and the first row (club secondary color)
+ * - backWall: the outside wall behind the last row (club primary color)
+ */
+export interface StandParts {
+  steps: MeshData
+  frontWall: MeshData
+  backWall: MeshData
+}
+
+function buildParts(steps: TriangleBuilder, frontWall: TriangleBuilder, backWall: TriangleBuilder): StandParts {
+  return { steps: steps.build(), frontWall: frontWall.build(), backWall: backWall.build() }
+}
+
+/** All the parts of a stand as one mesh. */
+export function mergeStandParts(parts: StandParts): StandGeometryData {
+  return mergeMeshData([parts.steps, parts.frontWall, parts.backWall])
+}
+
 const UP: Vec3 = [0, 1, 0]
 const TOWARD_FIELD: Vec3 = [0, 0, -1]
 const AWAY_FROM_FIELD: Vec3 = [0, 0, 1]
@@ -50,10 +71,12 @@ const RIGHT_END: Vec3 = [1, 0, 0]
  * Surfaces: front wall, step floors (treads), step fronts (risers), back wall
  * and the two staircase-shaped end caps. The bottom sits on the ground and is not drawn.
  */
-export function buildSideStandGeometry(tier: StepTier, length: number): StandGeometryData {
+export function buildSideStandParts(tier: StepTier, length: number): StandParts {
   const steps = buildStepProfile(tier)
   const out = new TriangleBuilder()
-  if (steps.length === 0 || length <= 0) return out.build()
+  const front = new TriangleBuilder()
+  const back = new TriangleBuilder()
+  if (steps.length === 0 || length <= 0) return buildParts(out, front, back)
 
   const u0 = -length / 2
   const u1 = length / 2
@@ -62,7 +85,7 @@ export function buildSideStandGeometry(tier: StepTier, length: number): StandGeo
 
   // Front wall: from the ground up to the first row.
   if (first.y > 0) {
-    out.quad([u0, 0, first.dStart], [u1, 0, first.dStart], [u1, first.y, first.dStart], [u0, first.y, first.dStart], TOWARD_FIELD)
+    front.quad([u0, 0, first.dStart], [u1, 0, first.dStart], [u1, first.y, first.dStart], [u0, first.y, first.dStart], TOWARD_FIELD)
   }
 
   steps.forEach((step, i) => {
@@ -85,10 +108,15 @@ export function buildSideStandGeometry(tier: StepTier, length: number): StandGeo
 
   // Back wall: from the last row down to the ground.
   if (last.y > 0) {
-    out.quad([u0, 0, last.dEnd], [u1, 0, last.dEnd], [u1, last.y, last.dEnd], [u0, last.y, last.dEnd], AWAY_FROM_FIELD)
+    back.quad([u0, 0, last.dEnd], [u1, 0, last.dEnd], [u1, last.y, last.dEnd], [u0, last.y, last.dEnd], AWAY_FROM_FIELD)
   }
 
-  return out.build()
+  return buildParts(out, front, back)
+}
+
+/** The whole concrete of a straight stand as one mesh. */
+export function buildSideStandGeometry(tier: StepTier, length: number): StandGeometryData {
+  return mergeStandParts(buildSideStandParts(tier, length))
 }
 
 /** Where a side or corner goes: rotate its local frame around Y, then move it. */
@@ -137,10 +165,12 @@ export const CORNER_SEGMENTS = 32
  * centered on the field corner. Surfaces: front wall, treads, risers, back wall
  * and the two staircase-shaped end caps (where the corner meets the sides).
  */
-export function buildCornerStandGeometry(tier: StepTier, segments = CORNER_SEGMENTS): StandGeometryData {
+export function buildCornerStandParts(tier: StepTier, segments = CORNER_SEGMENTS): StandParts {
   const steps = buildStepProfile(tier)
   const out = new TriangleBuilder()
-  if (steps.length === 0 || segments < 1) return out.build()
+  const front = new TriangleBuilder()
+  const back = new TriangleBuilder()
+  if (steps.length === 0 || segments < 1) return buildParts(out, front, back)
 
   const first = steps[0]
   const last = steps[steps.length - 1]
@@ -154,7 +184,7 @@ export function buildCornerStandGeometry(tier: StepTier, segments = CORNER_SEGME
 
     if (first.y > 0) {
       const r = first.dStart
-      out.quad(cornerPoint(r, 0, a), cornerPoint(r, 0, b), cornerPoint(r, first.y, b), cornerPoint(r, first.y, a), inward)
+      front.quad(cornerPoint(r, 0, a), cornerPoint(r, 0, b), cornerPoint(r, first.y, b), cornerPoint(r, first.y, a), inward)
     }
 
     steps.forEach((step, i) => {
@@ -174,7 +204,7 @@ export function buildCornerStandGeometry(tier: StepTier, segments = CORNER_SEGME
 
     if (last.y > 0) {
       const r = last.dEnd
-      out.quad(cornerPoint(r, 0, a), cornerPoint(r, 0, b), cornerPoint(r, last.y, b), cornerPoint(r, last.y, a), outward)
+      back.quad(cornerPoint(r, 0, a), cornerPoint(r, 0, b), cornerPoint(r, last.y, b), cornerPoint(r, last.y, a), outward)
     }
   }
 
@@ -196,7 +226,12 @@ export function buildCornerStandGeometry(tier: StepTier, segments = CORNER_SEGME
     }
   }
 
-  return out.build()
+  return buildParts(out, front, back)
+}
+
+/** The whole concrete of a corner as one mesh. */
+export function buildCornerStandGeometry(tier: StepTier, segments = CORNER_SEGMENTS): StandGeometryData {
+  return mergeStandParts(buildCornerStandParts(tier, segments))
 }
 
 /**
@@ -230,7 +265,16 @@ export function buildSectionGeometry(
   tier: StepTier,
   field: StadiumSpec['field'],
 ): StandGeometryData {
+  return mergeStandParts(buildSectionStandParts(placement, tier, field))
+}
+
+/** The parts (steps, front wall, back wall) of any section, in its local frame. The tier must be resolved. */
+export function buildSectionStandParts(
+  placement: SectionPlacement,
+  tier: StepTier,
+  field: StadiumSpec['field'],
+): StandParts {
   return placement.kind === 'side'
-    ? buildSideStandGeometry(tier, sideLength(placement.side, field))
-    : buildCornerStandGeometry(tier)
+    ? buildSideStandParts(tier, sideLength(placement.side, field))
+    : buildCornerStandParts(tier)
 }

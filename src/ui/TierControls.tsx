@@ -7,6 +7,7 @@ import { lowerSetbackRange, stepAngleDegrees, TIER_LIMITS } from '../core/tierLi
 import { useStadiumStore } from '../store/useStadiumStore'
 import { formatCentimeters, formatInteger, formatMeters, formatMetersPrecise } from './format'
 import { tierName } from './labels'
+import SectionSeatColors from './SectionSeatColors'
 import SectionToggles from './SectionToggles'
 import SliderControl from './SliderControl'
 
@@ -139,6 +140,7 @@ export default function TierControls({ tier, tierCount, capacity, isTop, expande
               format={(v) => `${formatInteger(v)} cadeiras`}
               onChange={(aisleEvery) => updateTier(tier.id, { aisleEvery })}
             />
+            <SectionSeatColors tier={tier} />
           </details>
         </div>
       )}

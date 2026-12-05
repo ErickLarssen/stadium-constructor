@@ -1,5 +1,5 @@
-// The editor panel on the right: capacity, undo/redo, one card per tier and
-// the "add tier" button. Keyboard: Ctrl+Z undo, Ctrl+Y or Ctrl+Shift+Z redo.
+// The editor panel on the right: stadium name, capacity, undo/redo, the club
+// identity, one card per tier, the "add tier" button and the roof. Keyboard: Ctrl+Z undo, Ctrl+Y or Ctrl+Shift+Z redo.
 
 import { useEffect, useMemo, useState } from 'react'
 import { tierCapacity } from '../core/capacity'
@@ -7,7 +7,9 @@ import { MAX_TIERS } from '../core/tierLimits'
 import { resolveTiers } from '../core/tierLayout'
 import { useStadiumStore } from '../store/useStadiumStore'
 import CapacityBadge from './CapacityBadge'
+import ClubIdentity from './ClubIdentity'
 import './editor.css'
+import { UNNAMED_STADIUM } from './labels'
 import RoofControls from './RoofControls'
 import TierControls from './TierControls'
 
@@ -42,6 +44,12 @@ export default function EditorPanel() {
   const addTier = useStadiumStore((state) => state.addTier)
   useUndoRedoShortcuts(undo, redo)
 
+  // The stadium name also goes on the browser tab.
+  const stadiumName = spec.meta.stadiumName || UNNAMED_STADIUM
+  useEffect(() => {
+    document.title = `${stadiumName} — Construtor de Estádios`
+  }, [stadiumName])
+
   // Tiers from bottom to top, and the seats of each one (from the resolved positions).
   const tiers = useMemo(() => [...spec.tiers].sort((a, b) => a.level - b.level), [spec.tiers])
   const capacities = useMemo(() => {
@@ -64,6 +72,10 @@ export default function EditorPanel() {
   return (
     <aside className="editor-panel" aria-label="Editor do estádio">
       <header className="editor-panel__header">
+        <div className="editor-panel__names">
+          <p className="editor-panel__stadium-name">{stadiumName}</p>
+          {spec.meta.clubName && <p className="editor-panel__club-name">{spec.meta.clubName}</p>}
+        </div>
         <CapacityBadge />
         <div className="editor-panel__history">
           <button type="button" className="button" onClick={undo} disabled={!canUndo} title="Desfazer (Ctrl+Z)">
@@ -76,7 +88,9 @@ export default function EditorPanel() {
       </header>
 
       <div className="editor-panel__body">
-        <h2 className="editor-panel__title">Anéis</h2>
+        <ClubIdentity />
+
+        <h2 className="editor-panel__title editor-panel__title--spaced">Anéis</h2>
         {tiers.length === 0 && <p className="editor-panel__empty">Nenhum anel ainda. Adicione o primeiro abaixo.</p>}
         {tiers.map((tier) => (
           <TierControls

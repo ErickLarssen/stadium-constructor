@@ -1,5 +1,6 @@
 // Seat color of each enabled side/corner of one tier, inside "Mais opções".
-// A section without its own color uses the club seat color.
+// A section without its own color uses the tier color or pattern, or the club seat color.
+// A section with its own color is all in that color (the tier pattern does not paint it).
 
 import { isSectionBuilt, type PlanLayout } from '../core/sectionPlan'
 import type { Tier } from '../core/spec'
@@ -21,14 +22,14 @@ export default function SectionSeatColors({ tier, layout }: { tier: Tier; layout
         <ColorField
           key={section.id}
           label={sectionName(section.placement)}
-          value={section.seatColor ?? defaultColor}
+          value={section.seatColor ?? tier.seatColor ?? defaultColor}
           onChange={(color) => setSectionSeatColor(tier.id, section.id, color)}
         >
           {section.seatColor && (
             <button
               type="button"
               className="link-button"
-              title="Voltar à cor padrão das cadeiras"
+              title="Voltar à cor (ou padrão) do anel"
               onClick={(event) => {
                 // Inside a <label>: do not open the color picker.
                 event.preventDefault()

@@ -5,12 +5,13 @@
 // and old geometry is freed with dispose().
 
 import { memo, useEffect, useLayoutEffect, useMemo, useRef } from 'react'
-import type { BufferGeometry, InstancedMesh } from 'three'
-import { MATRIX_SIZE, sectionSeatGroups } from '../core/seatLayout'
+import { type BufferGeometry, InstancedBufferAttribute, type InstancedMesh } from 'three'
+import { MATRIX_SIZE, type SeatTags, sectionSeatGroups } from '../core/seatLayout'
+import { type SeatPaint, seatColors } from '../core/seatPattern'
 import { buildSeatModel, SEAT_MODELS } from '../core/seatModels'
 import type { PlanLayout } from '../core/sectionPlan'
 import type { SectionSeating } from '../core/seating'
-import type { SeatModel, SectionPlacement, StadiumSpec, Tier } from '../core/spec'
+import type { SeatModel, SeatPattern, SectionPlacement, StadiumSpec, Tier } from '../core/spec'
 import { buildSectionStandParts, sectionTransform } from '../core/standGeometry'
 import { toBufferGeometry } from './toBufferGeometry'
 
@@ -22,10 +23,22 @@ const SEAT_GEOMETRIES = Object.fromEntries(
   SEAT_MODELS.map((model) => [model, toBufferGeometry(buildSeatModel(model))]),
 ) as Record<SeatModel, BufferGeometry>
 
-/** The seats of one model: one InstancedMesh (one draw call for all of them). */
-function SeatInstances({ model, matrices, color }: { model: SeatModel; matrices: Float32Array; color: string }) {
+interface SeatInstancesProps {
+  model: SeatModel
+  matrices: Float32Array
+  tags: SeatTags
+  paint: SeatPaint
+}
+
+/**
+ * The seats of one model: one InstancedMesh (one draw call for all of them).
+ * Each seat has its own color ("instanceColor"), so patterns cost nothing extra to draw.
+ * Changing a color only recomputes the colors, never the positions.
+ */
+function SeatInstances({ model, matrices, tags, paint }: SeatInstancesProps) {
   const seatCount = matrices.length / MATRIX_SIZE
   const ref = useRef<InstancedMesh>(null)
+  const colors = useMemo(() => seatColors(tags, paint), [tags, paint])
   useLayoutEffect(() => {
     const mesh = ref.current
     if (!mesh) return
@@ -34,10 +47,20 @@ function SeatInstances({ model, matrices, color }: { model: SeatModel; matrices:
     // Lets three.js skip these seats when they are off-screen.
     mesh.computeBoundingSphere()
   }, [matrices])
+  useLayoutEffect(() => {
+    const mesh = ref.current
+    if (!mesh) return
+    if (!mesh.instanceColor || mesh.instanceColor.count !== seatCount) {
+      mesh.instanceColor = new InstancedBufferAttribute(new Float32Array(seatCount * 3), 3)
+    }
+    mesh.instanceColor.array.set(colors)
+    mesh.instanceColor.needsUpdate = true
+  }, [colors, seatCount])
   return (
     // key: an InstancedMesh has a fixed size, so a new count needs a new mesh.
+    // The material is white: each seat's own color (instanceColor) is the color drawn.
     <instancedMesh key={seatCount} ref={ref} args={[SEAT_GEOMETRIES[model], undefined, seatCount]}>
-      <meshLambertMaterial color={color} />
+      <meshLambertMaterial color="#ffffff" />
     </instancedMesh>
   )
 }
@@ -52,15 +75,36 @@ interface StandProps {
   layout: PlanLayout
   /** Sector type, seat model and tribune of this section (decide the seat widths and models). */
   seating: SectionSeating
-  /** Seat color of this section (its own color, or the club seat color). */
+  /** Plain seat color of this section: its own, the tier's or the club's. */
   seatColor: string
+  /** Whether the section has its own color (then the tier pattern is not used). */
+  ownSeatColor: boolean
+  /** The tier seat pattern, if any. */
+  seatPattern?: SeatPattern
+  /** Color of the tribuna de honra seats. */
+  tribuneColor: string
+  /** Section id: mixes the mosaic differently in each section. */
+  sectionId: string
   /** Club primary color: the outside (back) wall. */
   primaryColor: string
   /** Club secondary color: the front wall facing the field. */
   secondaryColor: string
 }
 
-function Stand({ tier, placement, field, layout, seating, seatColor, primaryColor, secondaryColor }: StandProps) {
+function Stand({
+  tier,
+  placement,
+  field,
+  layout,
+  seating,
+  seatColor,
+  ownSeatColor,
+  seatPattern,
+  tribuneColor,
+  sectionId,
+  primaryColor,
+  secondaryColor,
+}: StandProps) {
   const transform = useMemo(() => sectionTransform(placement, field), [placement, field])
 
   // Steps and walls: number arrays from core -> three.js geometries.
@@ -85,6 +129,11 @@ function Stand({ tier, placement, field, layout, seating, seatColor, primaryColo
 
   // Seats: one matrix per seat, all drawn in a single InstancedMesh.
   // Only the numbers of the seating are dependencies (the object is new on every spec change).
+  const paint = useMemo<SeatPaint>(
+    () => ({ base: seatColor, ownColor: ownSeatColor, pattern: seatPattern, tribune: tribuneColor, seed: sectionId }),
+    [seatColor, ownSeatColor, seatPattern, tribuneColor, sectionId],
+  )
+
   // One group (InstancedMesh) per seat model in this section.
   const seatingType = seating.seating
   const seatModel = seating.seatModel
@@ -111,7 +160,7 @@ function Stand({ tier, placement, field, layout, seating, seatColor, primaryColo
         <meshLambertMaterial color={primaryColor} />
       </mesh>
       {seatGroups.map((group) => (
-        <SeatInstances key={group.model} model={group.model} matrices={group.matrices} color={seatColor} />
+        <SeatInstances key={group.model} model={group.model} matrices={group.matrices} tags={group.tags} paint={paint} />
       ))}
     </group>
   )

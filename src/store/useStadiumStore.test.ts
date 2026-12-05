@@ -402,3 +402,35 @@ describe('seat models', () => {
     expect('seatModel' in store().spec.tiers[0].sections[0]).toBe(false)
   })
 })
+
+describe('tier seat colors and patterns', () => {
+  beforeEach(() => store().setSpec(createDefaultSpec()))
+  const tier = () => store().spec.tiers[0]
+
+  it('sets a tier color and goes back to the club color', () => {
+    store().setTierSeatColor('tier-0', '#ff0000')
+    expect(tier().seatColor).toBe('#ff0000')
+    store().setTierSeatColor('tier-0', null)
+    expect('seatColor' in tier()).toBe(false)
+  })
+
+  it('a new pattern kind is its own undo step; editing its colors groups', () => {
+    store().setTierSeatPattern('tier-0', { kind: 'rows', colors: ['#000000', '#ffffff'], band: 2 })
+    store().setTierSeatPattern('tier-0', { kind: 'rows', colors: ['#111111', '#ffffff'], band: 2 })
+    store().setTierSeatPattern('tier-0', { kind: 'rows', colors: ['#222222', '#ffffff'], band: 2 })
+    expect(stadiumSpecSchema.safeParse(store().spec).success).toBe(true)
+    store().undo()
+    expect(tier().seatPattern?.kind).toBe('rows')
+    expect(tier().seatPattern?.colors[0]).toBe('#000000')
+    store().setTierSeatPattern('tier-0', null)
+    expect('seatPattern' in tier()).toBe(false)
+  })
+
+  it('the tribune keeps its color when its width changes', () => {
+    const id = tier().sections.find((s) => s.placement.kind === 'side')!.id
+    store().setSectionTribune('tier-0', id, 20)
+    store().setTribuneColor('tier-0', id, '#ffcc00')
+    store().setSectionTribune('tier-0', id, 30)
+    expect(tier().sections.find((s) => s.id === id)!.tribune).toEqual({ width: 30, color: '#ffcc00' })
+  })
+})

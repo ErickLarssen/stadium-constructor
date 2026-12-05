@@ -100,7 +100,7 @@ interface Section {
   enabled: boolean;
   seatColor?: string;        // sobrescreve a cor padrão das cadeiras
   seating?: 'popular' | 'vip'; // tipo de setor (Fase 11); sem o campo = popular
-  tribune?: { width: number }; // só lados: tribuna de honra no meio (10 a 40 m)
+  tribune?: { width: number; color?: string }; // só lados: tribuna de honra no meio (10 a 40 m); cor padrão = secundária do clube
   seatModel?: 'simple' | 'highBack' | 'armchair'; // modelo da cadeira; sem o campo = padrão do tipo
 }
 
@@ -191,6 +191,7 @@ Aprovado em 2026-12-06 (Fase 7):
 | `meta.colors.seat` | Cor padrão de todas as cadeiras |
 | `section.seatColor` | Cor das cadeiras de um setor; quando existe, vence a cor padrão |
 | `section.seating`, `section.tribune` | Tipo de setor (Fase 11): popular 0,50 m, VIP 0,60 m, tribuna de honra 0,75 m. `core/seating.ts` (`zoneLegs`) corta cada fileira em trechos com sua largura de cadeira; capacidade e desenho usam os mesmos trechos. Corredores têm sempre pelo menos 1 m. O espaço para as pernas é o `rowDepth` do anel (degraus de um anel são uma peça só) |
+| `tier.seatColor`, `tier.seatPattern` | Cores das cadeiras do anel (Fase 11). Padrões: `rows` (faixas de `band` fileiras), `blocks` (cada bloco entre corredores), `mosaic` (mistura fixa por cadeira); 2 ou 3 cores. Ordem de força: tribuna (cor própria ou secundária do clube) > cor do setor > padrão do anel > cor do anel > cor das cadeiras do clube. `core/seatPattern.ts` dá uma cor por cadeira (`instanceColor`, já convertida para o espaço linear do three.js) a partir do "endereço" de cada cadeira (`SeatTags`: fileira, bloco, coluna, tribuna). Trocar cor não recalcula posições |
 | `section.seatModel` | Modelo da cadeira (Fase 11): `core/seatModels.ts` gera simples (20 triângulos), encosto alto (20) e poltrona (50), sem arquivos 3D. Padrão: popular = simples, VIP = encosto alto, tribuna = sempre poltrona. Cada setor desenha um `InstancedMesh` por modelo (`sectionSeatGroups`); cadeiras mais largas são o mesmo modelo esticado. Pior caso medido: 65.974 poltronas a 59 fps |
 
 - Os degraus ficam em concreto cinza e a laje da cobertura usa `roof.color`.

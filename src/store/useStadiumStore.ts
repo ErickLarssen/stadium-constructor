@@ -6,7 +6,7 @@
 
 import { create } from 'zustand'
 import { createHistory, recordChange, redo, undo, type History } from '../core/history'
-import { createDefaultSpec, type EndStyle, type PlacementKey, type Roof, type SeatModel, type RoofCoverage, type Section, type StadiumEnd, type StadiumShape, type StadiumSpec, type Tier } from '../core/spec'
+import { createDefaultSpec, type EndStyle, type PlacementKey, type Roof, type SeatModel, type SeatPattern, type RoofCoverage, type Section, type StadiumEnd, type StadiumShape, type StadiumSpec, type Tier } from '../core/spec'
 import { createLowerTier, createUpperTier, MAX_TIERS, nextTierId } from '../core/tierLimits'
 
 /** The three club colors. */
@@ -72,6 +72,15 @@ interface StadiumState {
   setSectionSeatModel: (tierId: string, sectionId: string, model: SeatModel | null) => void
   /** Tribuna de honra of one straight side: its width in meters, or null to remove it. Dragging is one undo step. */
   setSectionTribune: (tierId: string, sectionId: string, width: number | null) => void
+  /** Seat color of a whole tier; null = back to the club seat color. Moving around the color picker is one undo step. */
+  setTierSeatColor: (tierId: string, color: string | null) => void
+  /**
+   * Seat pattern of a whole tier; null = plain color. Changing only the colors or the band
+   * size of the same pattern groups into one undo step; changing the kind is its own step.
+   */
+  setTierSeatPattern: (tierId: string, pattern: SeatPattern | null) => void
+  /** Seat color of the tribuna de honra of a side; null = back to the club secondary color. */
+  setTribuneColor: (tierId: string, sectionId: string, color: string | null) => void
   undo: () => void
   redo: () => void
 }
@@ -276,8 +285,49 @@ export const useStadiumStore = create<StadiumState>()((set, get) => {
       } else {
         // Adding the tribune is its own undo step; then the same key makes dragging the width one step.
         const key = section.tribune ? `tribune:${sectionId}` : null
-        commit(mapSection(spec, tierId, sectionId, (s) => ({ ...s, tribune: { width } })), key)
+        // Keep the tribune color when only the width changes.
+        commit(mapSection(spec, tierId, sectionId, (s) => ({ ...s, tribune: { ...s.tribune, width } })), key)
       }
+    },
+
+    setTierSeatColor: (tierId, color) => {
+      const { spec } = get()
+      const tier = spec.tiers.find((t) => t.id === tierId)
+      if (!tier || (tier.seatColor ?? null) === color) return
+      const tiers = spec.tiers.map((t) => {
+        if (t.id !== tierId) return t
+        const { seatColor: _old, ...rest } = t
+        return color === null ? rest : { ...rest, seatColor: color }
+      })
+      commit({ ...spec, tiers }, color === null ? null : `tierSeatColor:${tierId}`)
+    },
+
+    setTierSeatPattern: (tierId, pattern) => {
+      const { spec } = get()
+      const tier = spec.tiers.find((t) => t.id === tierId)
+      if (!tier) return
+      if (!tier.seatPattern && pattern === null) return
+      const tiers = spec.tiers.map((t) => {
+        if (t.id !== tierId) return t
+        const { seatPattern: _old, ...rest } = t
+        return pattern === null ? rest : { ...rest, seatPattern: pattern }
+      })
+      const sameKind = pattern !== null && tier.seatPattern?.kind === pattern.kind
+      commit({ ...spec, tiers }, sameKind ? `tierSeatPattern:${tierId}` : null)
+    },
+
+    setTribuneColor: (tierId, sectionId, color) => {
+      const { spec } = get()
+      const section = spec.tiers.find((tier) => tier.id === tierId)?.sections.find((s) => s.id === sectionId)
+      if (!section?.tribune || (section.tribune.color ?? null) === color) return
+      commit(
+        mapSection(spec, tierId, sectionId, (s) => {
+          if (!s.tribune) return s
+          const { color: _old, ...tribune } = s.tribune
+          return { ...s, tribune: color === null ? tribune : { ...tribune, color } }
+        }),
+        color === null ? null : `tribuneColor:${sectionId}`,
+      )
     },
 
     undo: () => {

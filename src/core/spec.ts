@@ -28,8 +28,23 @@ export const sectionSchema = z.object({
   seating: z.enum(['popular', 'vip']).optional(),
   /** Seat model of the section (outside the tribune); without it, the sector type decides. See seatModels.ts. */
   seatModel: z.enum(['simple', 'highBack', 'armchair']).optional(),
-  /** Straight sides only: a "tribuna de honra" block of 0.75 m seats in the middle of the side. */
-  tribune: z.object({ width: z.number().min(10).max(40) }).optional(),
+  /**
+   * Straight sides only: a "tribuna de honra" block of 0.75 m seats in the middle of the side.
+   * color: its seats' color (without it, the club secondary color, so it stands out).
+   */
+  tribune: z.object({ width: z.number().min(10).max(40), color: hexColor.optional() }).optional(),
+})
+
+/**
+ * A seat pattern (phase 11):
+ *   rows   = bands of `band` rows, each band in the next color
+ *   blocks = each block of seats between two aisles in the next color
+ *   mosaic = colors mixed seat by seat (always the same mix for the same stadium)
+ */
+export const seatPatternSchema = z.object({
+  kind: z.enum(['rows', 'blocks', 'mosaic']),
+  colors: z.array(hexColor).min(2).max(3),
+  band: z.number().int().min(1).max(10),
 })
 
 export const tierSchema = z.object({
@@ -51,6 +66,10 @@ export const tierSchema = z.object({
   // negative = overhang over the tier below, limited in resolveTiers).
   setback: z.number().min(-10).max(200),
   aisleEvery: z.number().int().min(1).max(100),
+  /** Seat color of the whole tier (phase 11); without it, the club seat color. */
+  seatColor: hexColor.optional(),
+  /** Seat pattern of the whole tier (phase 11); without it, one plain color. See seatPattern.ts. */
+  seatPattern: seatPatternSchema.optional(),
   sections: z.array(sectionSchema),
 })
 
@@ -143,6 +162,7 @@ export type Corner = z.infer<typeof cornerSchema>
 export type SectionPlacement = z.infer<typeof sectionPlacementSchema>
 export type Section = z.infer<typeof sectionSchema>
 export type SeatModel = NonNullable<Section['seatModel']>
+export type SeatPattern = z.infer<typeof seatPatternSchema>
 export type Tier = z.infer<typeof tierSchema>
 export type Roof = z.infer<typeof roofSchema>
 export type RoofCoverage = z.infer<typeof roofCoverageSchema>

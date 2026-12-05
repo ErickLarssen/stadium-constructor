@@ -8,6 +8,7 @@ import { isSectionBuilt, type PlanLayout } from '../core/sectionPlan'
 import type { SeatModel, Tier } from '../core/spec'
 import { useStadiumStore } from '../store/useStadiumStore'
 import { formatCentimeters, formatMeters } from './format'
+import ColorField from './ColorField'
 import { SEAT_MODEL_NAMES, sectionName } from './labels'
 import SliderControl from './SliderControl'
 
@@ -15,6 +16,8 @@ export default function SectionSeatingControls({ tier, layout }: { tier: Tier; l
   const setSectionSeating = useStadiumStore((state) => state.setSectionSeating)
   const setSectionTribune = useStadiumStore((state) => state.setSectionTribune)
   const setSectionSeatModel = useStadiumStore((state) => state.setSectionSeatModel)
+  const setTribuneColor = useStadiumStore((state) => state.setTribuneColor)
+  const secondaryColor = useStadiumStore((state) => state.spec.meta.colors.secondary)
   // Only the sections really built in this layout.
   const built = tier.sections.filter((section) => isSectionBuilt(section, layout))
 
@@ -77,6 +80,28 @@ export default function SectionSeatingControls({ tier, layout }: { tier: Tier; l
                 format={formatMeters}
                 onChange={(width) => setSectionTribune(tier.id, section.id, width)}
               />
+            )}
+            {section.tribune && (
+              <ColorField
+                label="Cor da tribuna"
+                value={section.tribune.color ?? secondaryColor}
+                onChange={(color) => setTribuneColor(tier.id, section.id, color)}
+              >
+                {section.tribune.color && (
+                  <button
+                    type="button"
+                    className="link-button"
+                    title="Voltar à cor secundária do clube"
+                    onClick={(event) => {
+                      // Inside a <label>: do not open the color picker.
+                      event.preventDefault()
+                      setTribuneColor(tier.id, section.id, null)
+                    }}
+                  >
+                    usar padrão
+                  </button>
+                )}
+              </ColorField>
             )}
           </div>
         ))}

@@ -48,8 +48,13 @@ function Stands() {
           field={field}
           layout={layout}
           seating={section}
-          // A section's own seat color wins over the club seat color.
-          seatColor={section.seatColor ?? colors.seat}
+          // A section's own seat color wins over the tier color, which wins over the club seat color.
+          seatColor={section.seatColor ?? tier.seatColor ?? colors.seat}
+          ownSeatColor={section.seatColor !== undefined}
+          seatPattern={tier.seatPattern}
+          // The tribuna de honra stands out: club secondary color unless it has its own.
+          tribuneColor={section.tribune?.color ?? colors.secondary}
+          sectionId={section.id}
           primaryColor={colors.primary}
           secondaryColor={colors.secondary}
         />,

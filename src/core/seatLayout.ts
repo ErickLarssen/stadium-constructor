@@ -36,19 +36,14 @@ function writeSeat(matrices: Float32Array, offset: number, theta: number, x: num
   matrices[offset + 15] = 1
 }
 
-/** Places the seats of one leg; returns the next free offset. Used slots are centered on the leg. */
-function placeLeg(
-  matrices: Float32Array,
-  offset: number,
-  leg: SeatLeg,
-  y: number,
-  aisleEvery: number,
-  seatWidth: number = SEAT_WIDTH,
-): number {
+/** Called for every seat of a leg: its slot number (aisle slots count too), turn and position. */
+type PutSeat = (slot: number, theta: number, x: number, z: number) => void
+
+/** Places the seats of one leg, calling `put` for each one. Used slots are centered on the leg. */
+function placeLeg(leg: SeatLeg, aisleEvery: number, seatWidth: number, put: PutSeat) {
   const length = legLength(leg)
   const slots = slotsInRow(length, seatWidth)
   const aisle = aisleSlots(seatWidth)
-  const widen = seatWidth / SEAT_WIDTH
   if (leg.kind === 'polyline') {
     // Walk along the polyline: each seat goes at its distance s from the start.
     const first = (length - slots * seatWidth) / 2 + seatWidth / 2
@@ -70,10 +65,9 @@ function placeLeg(
       const dx = (b[0] - a[0]) / segmentLength
       const dz = (b[1] - a[1]) / segmentLength
       const along = s - segmentStart
-      writeSeat(matrices, offset, Math.atan2(-dz, dx), a[0] + dx * along, y, a[1] + dz * along, widen)
-      offset += MATRIX_SIZE
+      put(slot, Math.atan2(-dz, dx), a[0] + dx * along, a[1] + dz * along)
     }
-    return offset
+    return
   }
   if (leg.kind === 'line') {
     const dx = (leg.end[0] - leg.start[0]) / length
@@ -84,26 +78,44 @@ function placeLeg(
     for (let slot = 0; slot < slots; slot++) {
       if (!isSeatSlot(slot, aisleEvery, aisle)) continue
       const s = first + slot * seatWidth
-      writeSeat(matrices, offset, theta, leg.start[0] + dx * s, y, leg.start[1] + dz * s, widen)
-      offset += MATRIX_SIZE
+      put(slot, theta, leg.start[0] + dx * s, leg.start[1] + dz * s)
     }
-    return offset
+    return
   }
   const slotAngle = seatWidth / leg.radius
   const firstAngle = leg.from + (leg.to - leg.from - slots * slotAngle) / 2 + slotAngle / 2
   for (let slot = 0; slot < slots; slot++) {
     if (!isSeatSlot(slot, aisleEvery, aisle)) continue
     const theta = firstAngle + slot * slotAngle
-    writeSeat(matrices, offset, theta, leg.radius * Math.sin(theta), y, leg.radius * Math.cos(theta), widen)
-    offset += MATRIX_SIZE
+    put(slot, theta, leg.radius * Math.sin(theta), leg.radius * Math.cos(theta))
   }
-  return offset
+}
+
+/** Number of seat blocks (groups between aisles) in a leg. */
+function blocksInLeg(leg: SeatLeg, aisleEvery: number, seatWidth: number): number {
+  const slots = slotsInRow(legLength(leg), seatWidth)
+  return Math.ceil(slots / (aisleEvery + aisleSlots(seatWidth)))
+}
+
+/**
+ * Where each seat of a group is, for the color patterns (seatPattern.ts), one entry per seat:
+ *   row     = row number (0 = first row, next to the field)
+ *   block   = block of seats between two aisles, counted along the row (0, 1, 2…)
+ *   column  = seat number along the row (0, 1, 2…, every piece of the row together)
+ *   tribune = 1 for a seat of the tribuna de honra
+ */
+export interface SeatTags {
+  row: Uint16Array
+  block: Uint16Array
+  column: Uint16Array
+  tribune: Uint8Array
 }
 
 /** The seats of one model in a section: drawn together, in one InstancedMesh. */
 export interface SeatGroup {
   model: SeatModel
   matrices: Float32Array
+  tags: SeatTags
 }
 
 /**
@@ -122,30 +134,50 @@ export function planSeatGroups(
     pieces: zoneLegs(plan.seatLegs((step.dStart + step.dEnd) / 2), seating).map((piece) => ({
       ...piece,
       model: zoneSeatModel(piece.zone, seating),
-      seats: 0,
     })),
   }))
-  // First count the seats of each model, then fill one array per model.
+  // First count the seats of each model, then fill one set of arrays per model.
   const counts = new Map<SeatModel, number>()
   for (const row of rows) {
     for (const piece of row.pieces) {
-      piece.seats = seatsInRow(legLength(piece.leg), tier.aisleEvery, piece.seatWidth)
-      counts.set(piece.model, (counts.get(piece.model) ?? 0) + piece.seats)
+      const seats = seatsInRow(legLength(piece.leg), tier.aisleEvery, piece.seatWidth)
+      counts.set(piece.model, (counts.get(piece.model) ?? 0) + seats)
     }
   }
-  const groups = SEAT_MODELS.filter((model) => (counts.get(model) ?? 0) > 0).map((model) => ({
-    model,
-    matrices: new Float32Array((counts.get(model) ?? 0) * MATRIX_SIZE),
-    offset: 0,
-  }))
-  for (const row of rows) {
+  const groups = SEAT_MODELS.filter((model) => (counts.get(model) ?? 0) > 0).map((model) => {
+    const count = counts.get(model) ?? 0
+    return {
+      model,
+      matrices: new Float32Array(count * MATRIX_SIZE),
+      tags: {
+        row: new Uint16Array(count),
+        block: new Uint16Array(count),
+        column: new Uint16Array(count),
+        tribune: new Uint8Array(count),
+      },
+      next: 0,
+    }
+  })
+  rows.forEach((row, rowIndex) => {
+    let column = 0
+    let blocksBefore = 0
     for (const piece of row.pieces) {
       const group = groups.find((g) => g.model === piece.model)
       if (!group) continue
-      group.offset = placeLeg(group.matrices, group.offset, piece.leg, row.y, tier.aisleEvery, piece.seatWidth)
+      const period = tier.aisleEvery + aisleSlots(piece.seatWidth)
+      const widen = piece.seatWidth / SEAT_WIDTH
+      placeLeg(piece.leg, tier.aisleEvery, piece.seatWidth, (slot, theta, x, z) => {
+        const seat = group.next++
+        writeSeat(group.matrices, seat * MATRIX_SIZE, theta, x, row.y, z, widen)
+        group.tags.row[seat] = rowIndex
+        group.tags.block[seat] = blocksBefore + Math.floor(slot / period)
+        group.tags.column[seat] = column++
+        group.tags.tribune[seat] = piece.zone === 'tribune' ? 1 : 0
+      })
+      blocksBefore += blocksInLeg(piece.leg, tier.aisleEvery, piece.seatWidth)
     }
-  }
-  return groups.map(({ model, matrices }) => ({ model, matrices }))
+  })
+  return groups.map(({ model, matrices, tags }) => ({ model, matrices, tags }))
 }
 
 /** All the seat matrices of a section in one array (every model together). */

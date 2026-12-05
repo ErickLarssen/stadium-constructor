@@ -6,7 +6,7 @@ Caixa de areia: sem orçamento, sem metas, só criar.
 
 ![Arena Vale Verde, um estádio de 67 mil lugares montado no construtor](docs/print.png)
 
-**Site:** _em breve (publicação na Vercel)_
+**Experimente:** https://stadium-constructor.vercel.app/
 
 ## O que dá para fazer
 

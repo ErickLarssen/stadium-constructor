@@ -108,7 +108,7 @@ interface Tier {                // um "anel"
                                 // níveis 1-2: vão vertical acima do último degrau do anel de baixo
   setback: number;              // nível 0: distância horizontal entre a linha do campo e a primeira fileira
                                 // níveis 1-2: recuo atrás da última fileira do anel de baixo (0 = encostado;
-                                //   negativo = balanço sobre o anel de baixo, a partir da Etapa 3 da Fase 10)
+                                //   negativo = balanço sobre o anel de baixo, até −10 m)
   aisleEvery: number;           // a cada N cadeiras, um corredor
   sections: Section[];          // lados e cantos cobertos por este anel
 }
@@ -150,6 +150,8 @@ Todo spec que entra no app (do localStorage ou de um link) **passa pela validaç
 ## Como a arquibancada é gerada
 
 **Inclinação (Fase 10):** a altura de cada fileira vem de `rowRise()` em `core/tierLayout.ts`. Na constante, todo degrau sobe `riserHeight`; na progressiva, o primeiro sobe `riserHeight` e cada degrau seguinte um pouco mais, até `topRiserHeight` no último. Degraus, cadeiras, anéis de cima e cobertura usam a mesma função.
+
+**Balanço (Fase 10):** um anel de cima com recuo negativo avança por cima do anel de baixo. `resolveTiers` aplica as regras: no máximo 10 m e metade da profundidade do anel de baixo (se o anel de baixo diminuir depois, o balanço é cortado só no desenho) e, com balanço, primeira fileira pelo menos 4 m acima do anel de baixo (3 m livres + 1 m de laje). O anel recebe `supportFrom` (onde o anel de baixo termina). Em `standGeometry`, a arquibancada é dividida em "colunas" (uma por fileira): as que ficam antes de `supportFrom` ficam penduradas, com 1 m de concreto embaixo (`OVERHANG_THICKNESS`), e as outras vão até o chão. A mesma lógica desenha lados e cantos.
 
 1. **Perfil do degrau.** Para um anel, gera-se o contorno visto de lado: uma escada com `rows` degraus de `rowDepth` × `riserHeight`, começando em (`setback`, `baseHeight`).
 2. **Lados retos.** O perfil é extrudado ao longo do comprimento do lado do campo. Todo lado é gerado no mesmo **sistema local** (`u` ao longo do lado, centrado em 0; `d` = distância para fora do campo; `y` = altura) e depois girado e movido para o lugar por `sideTransform` (leste sem giro, oeste meia-volta, norte/sul um quarto de volta). As cadeiras usam o mesmo sistema local, ficam no meio do degrau (`setback + (n + 0.5) × rowDepth`) e seguem o mesmo padrão de espaços e corredores de `seatsInRow` (`isSeatSlot`).

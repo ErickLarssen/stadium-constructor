@@ -41,8 +41,9 @@ export const tierSchema = z.object({
   // Levels 1-2: vertical gap above the last step of the tier below (see tierLayout.ts).
   baseHeight: z.number().min(0).max(100),
   // Level 0: horizontal distance from the field line to the first row.
-  // Levels 1-2: horizontal gap behind the last row of the tier below (0 = touching).
-  setback: z.number().min(0).max(200),
+  // Levels 1-2: horizontal gap behind the last row of the tier below (0 = touching,
+  // negative = overhang over the tier below, limited in resolveTiers).
+  setback: z.number().min(-10).max(200),
   aisleEvery: z.number().int().min(1).max(100),
   sections: z.array(sectionSchema),
 })
@@ -99,6 +100,10 @@ export const stadiumSpecSchema = z.object({
       path: ['tiers'],
       message: 'Os anéis devem ter níveis 0, 1, 2 em sequência, sem repetir nem pular.',
     })
+  }
+  // Only upper tiers can overhang: the lower tier cannot start inside the field.
+  if (spec.tiers.some((tier) => tier.level === 0 && tier.setback < 0)) {
+    ctx.addIssue({ code: 'custom', path: ['tiers'], message: 'O anel inferior não pode ter recuo negativo.' })
   }
 })
 

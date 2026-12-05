@@ -111,6 +111,7 @@ export default function EditorPanel() {
           <TierControls
             key={tier.id}
             tier={tier}
+            below={tiers.find((other) => other.level === tier.level - 1)}
             tierCount={tiers.length}
             capacity={capacities.get(tier.id) ?? 0}
             isTop={tier.id === topId}

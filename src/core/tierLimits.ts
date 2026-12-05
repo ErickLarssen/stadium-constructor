@@ -3,6 +3,7 @@
 // guarantees the panel can never produce an invalid stadium.
 
 import { createDefaultSpec, createTierSections, type Tier } from './spec'
+import { MAX_OVERHANG, maxOverhang, OVERHANG_MIN_GAP } from './tierLayout'
 
 export interface Range {
   min: number
@@ -27,8 +28,8 @@ export const TIER_LIMITS = {
   lowerSetback: { min: 0, max: 30, step: 0.5 },
   /** Lower tier: height of the first row above the grass. */
   lowerBaseHeight: { min: 0, max: 5, step: 0.1 },
-  /** Upper tiers: gap behind the last row of the tier below. */
-  upperSetback: { min: 0, max: 10, step: 0.5 },
+  /** Upper tiers: gap behind the last row of the tier below; negative = overhang (real minimum: upperSetbackRange). */
+  upperSetback: { min: -MAX_OVERHANG, max: 10, step: 0.5 },
   /** Upper tiers: vertical gap above the last step of the tier below. */
   upperBaseHeight: { min: 0.5, max: 8, step: 0.1 },
 } satisfies Record<string, Range>
@@ -68,6 +69,27 @@ export function rakeChanges(tier: Pick<Tier, 'riserHeight' | 'topRiserHeight'>, 
   if (rake === 'constant') return { rake }
   const wanted = Math.max(tier.topRiserHeight, tier.riserHeight + PROGRESSIVE_START_EXTRA)
   return { rake, topRiserHeight: Math.min(TIER_LIMITS.topRiserHeight.max, Math.round(wanted * 100) / 100) }
+}
+
+/** Upper tier setback: can go negative (overhang) as far as the tier below allows. */
+export function upperSetbackRange(below: Pick<Tier, 'rows' | 'rowDepth'>): Range {
+  const limit = maxOverhang(below)
+  // Round down to the slider step, so the minimum is a value the slider can reach.
+  const step = TIER_LIMITS.upperSetback.step
+  return { ...TIER_LIMITS.upperSetback, min: -Math.floor(limit / step) * step }
+}
+
+/** Upper tier gap: at least OVERHANG_MIN_GAP (4 m) when it overhangs (people below need 3 m of headroom). */
+export function upperBaseHeightRange(setback: number): Range {
+  return setback < 0 ? { ...TIER_LIMITS.upperBaseHeight, min: OVERHANG_MIN_GAP } : TIER_LIMITS.upperBaseHeight
+}
+
+/**
+ * Changes for a new upper setback. Going into overhang lifts the gap to OVERHANG_MIN_GAP if it was lower.
+ * Always returns both fields, so a slider drag is one undo step.
+ */
+export function upperSetbackChanges(tier: Pick<Tier, 'baseHeight'>, setback: number) {
+  return { setback, baseHeight: setback < 0 ? Math.max(tier.baseHeight, OVERHANG_MIN_GAP) : tier.baseHeight }
 }
 
 /** First free id of the form "tier-N". */

@@ -12,9 +12,17 @@
 // θ = 90° along local +X. cornerTransform() places each corner.
 
 import { sideLength } from './capacity'
-import { cornerDirection, cornerPoint, type MeshData, mergeMeshData, TriangleBuilder, type Vec3 } from './meshBuilder'
+import {
+  cornerDirection,
+  cornerPoint,
+  type MeshData,
+  mergeMeshData,
+  type ProfilePoint,
+  TriangleBuilder,
+  type Vec3,
+} from './meshBuilder'
 import type { Corner, SectionPlacement, Side, StadiumSpec, Tier } from './spec'
-import { rowRise } from './tierLayout'
+import { OVERHANG_THICKNESS, rowRise } from './tierLayout'
 
 /** One step of the stand, seen from the side. */
 export interface Step {
@@ -25,7 +33,10 @@ export interface Step {
   y: number
 }
 
-export type StepTier = Pick<Tier, 'rows' | 'rowDepth' | 'riserHeight' | 'rake' | 'topRiserHeight' | 'baseHeight' | 'setback'>
+export type StepTier = Pick<Tier, 'rows' | 'rowDepth' | 'riserHeight' | 'rake' | 'topRiserHeight' | 'baseHeight' | 'setback'> & {
+  /** Overhang: distance from the field line where ground support starts (rows in front of it hang). See resolveTiers. */
+  supportFrom?: number
+}
 
 /** The stair profile: one step per row, starting at (setback, baseHeight). Step heights follow the rake (rowRise). */
 export function buildStepProfile(tier: StepTier): Step[] {
@@ -61,58 +72,104 @@ export function mergeStandParts(parts: StandParts): StandGeometryData {
   return mergeMeshData([parts.steps, parts.frontWall, parts.backWall])
 }
 
-const UP: Vec3 = [0, 1, 0]
-const TOWARD_FIELD: Vec3 = [0, 0, -1]
-const AWAY_FROM_FIELD: Vec3 = [0, 0, 1]
 const LEFT_END: Vec3 = [-1, 0, 0]
 const RIGHT_END: Vec3 = [1, 0, 0]
 
 /**
- * The concrete of a straight stand: the stair profile stretched along the side.
- * Surfaces: front wall, step floors (treads), step fronts (risers), back wall
- * and the two staircase-shaped end caps. The bottom sits on the ground and is not drawn.
+ * A vertical slice of the stand, seen from the side: concrete from `bottom` to `top`,
+ * between dStart and dEnd. bottom = 0 when it stands on the ground; above 0 when it
+ * hangs over the tier below (overhang, phase 10).
  */
-export function buildSideStandParts(tier: StepTier, length: number): StandParts {
-  const steps = buildStepProfile(tier)
+export interface StandColumn {
+  dStart: number
+  dEnd: number
+  top: number
+  bottom: number
+}
+
+/**
+ * Splits the stand into columns. Rows in front of `tier.supportFrom` (where the tier
+ * below ends) hang: their concrete is only OVERHANG_THICKNESS deep. A row that crosses
+ * supportFrom is split in two. Without supportFrom, every column stands on the ground.
+ */
+export function buildStandColumns(tier: StepTier): StandColumn[] {
+  const support = tier.supportFrom ?? -Infinity
+  const hanging = (y: number) => Math.max(0, y - OVERHANG_THICKNESS)
+  const columns: StandColumn[] = []
+  for (const step of buildStepProfile(tier)) {
+    if (step.dEnd <= support) {
+      columns.push({ dStart: step.dStart, dEnd: step.dEnd, top: step.y, bottom: hanging(step.y) })
+    } else if (step.dStart >= support) {
+      columns.push({ dStart: step.dStart, dEnd: step.dEnd, top: step.y, bottom: 0 })
+    } else {
+      columns.push({ dStart: step.dStart, dEnd: support, top: step.y, bottom: hanging(step.y) })
+      columns.push({ dStart: support, dEnd: step.dEnd, top: step.y, bottom: 0 })
+    }
+  }
+  return columns
+}
+
+/**
+ * Draws one surface of the stand that runs along the whole side (or arc), from profile
+ * point a to b, facing `normal` (given in the (d, y) plane: [toward d, toward y]).
+ */
+type SurfaceEmitter = (out: TriangleBuilder, a: ProfilePoint, b: ProfilePoint, normal: ProfilePoint) => void
+/** Draws the two end caps of one column. */
+type CapEmitter = (out: TriangleBuilder, column: StandColumn) => void
+
+/** Surfaces of a stand, shared by straight sides and corners (only the way of drawing changes). */
+function buildPartsFromColumns(columns: StandColumn[], surface: SurfaceEmitter, caps: CapEmitter): StandParts {
   const out = new TriangleBuilder()
   const front = new TriangleBuilder()
   const back = new TriangleBuilder()
-  if (steps.length === 0 || length <= 0) return buildParts(out, front, back)
+  if (columns.length === 0) return buildParts(out, front, back)
+  const first = columns[0]
+  const last = columns[columns.length - 1]
 
-  const u0 = -length / 2
-  const u1 = length / 2
-  const first = steps[0]
-  const last = steps[steps.length - 1]
+  // Front wall: the face of the first row toward the field.
+  if (first.top > first.bottom) surface(front, [first.dStart, first.bottom], [first.dStart, first.top], [-1, 0])
 
-  // Front wall: from the ground up to the first row.
-  if (first.y > 0) {
-    front.quad([u0, 0, first.dStart], [u1, 0, first.dStart], [u1, first.y, first.dStart], [u0, first.y, first.dStart], TOWARD_FIELD)
-  }
-
-  steps.forEach((step, i) => {
+  columns.forEach((column, i) => {
     // Tread: the floor of the step, where the seats stand.
-    out.quad([u0, step.y, step.dStart], [u1, step.y, step.dStart], [u1, step.y, step.dEnd], [u0, step.y, step.dEnd], UP)
+    surface(out, [column.dStart, column.top], [column.dEnd, column.top], [0, 1])
+    // Underside of a hanging row (seen from the tier below).
+    if (column.bottom > 0) surface(out, [column.dStart, column.bottom], [column.dEnd, column.bottom], [0, -1])
+    if (column.top > column.bottom) caps(out, column)
 
+    const next = columns[i + 1]
+    if (!next) return
+    const d = column.dEnd
     // Riser: the small vertical front of the next step.
-    const next = steps[i + 1]
-    if (next && next.y > step.y) {
-      out.quad([u0, step.y, step.dEnd], [u1, step.y, step.dEnd], [u1, next.y, step.dEnd], [u0, next.y, step.dEnd], TOWARD_FIELD)
-    }
-
-    // End caps: each step adds a column (ground to tread) to the staircase shape at both ends.
-    if (step.y > 0) {
-      for (const [u, normal] of [[u0, LEFT_END], [u1, RIGHT_END]] as const) {
-        out.quad([u, 0, step.dStart], [u, 0, step.dEnd], [u, step.y, step.dEnd], [u, step.y, step.dStart], normal)
-      }
-    }
+    if (next.top > column.top) surface(out, [d, column.top], [d, next.top], [-1, 0])
+    // Under a hanging part, each row is a step higher than the one in front of it.
+    if (next.bottom > column.bottom) surface(out, [d, column.bottom], [d, next.bottom], [1, 0])
+    // Where the tier starts standing on the ground again: a wall facing the field.
+    if (next.bottom < column.bottom) surface(out, [d, next.bottom], [d, column.bottom], [-1, 0])
   })
 
-  // Back wall: from the last row down to the ground.
-  if (last.y > 0) {
-    back.quad([u0, 0, last.dEnd], [u1, 0, last.dEnd], [u1, last.y, last.dEnd], [u0, last.y, last.dEnd], AWAY_FROM_FIELD)
-  }
+  // Back wall: behind the last row.
+  if (last.top > last.bottom) surface(back, [last.dEnd, last.bottom], [last.dEnd, last.top], [1, 0])
 
   return buildParts(out, front, back)
+}
+
+/**
+ * The concrete of a straight stand: the stair profile stretched along the side.
+ * Surfaces: front wall, treads, risers, back wall, the staircase-shaped end caps and,
+ * for hanging rows, their underside. Parts on the ground have no bottom face.
+ */
+export function buildSideStandParts(tier: StepTier, length: number): StandParts {
+  if (length <= 0) return buildPartsFromColumns([], () => {}, () => {})
+  const u0 = -length / 2
+  const u1 = length / 2
+  const surface: SurfaceEmitter = (out, a, b, [nd, ny]) =>
+    out.quad([u0, a[1], a[0]], [u1, a[1], a[0]], [u1, b[1], b[0]], [u0, b[1], b[0]], [0, ny, nd])
+  const caps: CapEmitter = (out, c) => {
+    for (const [u, normal] of [[u0, LEFT_END], [u1, RIGHT_END]] as const) {
+      out.quad([u, c.bottom, c.dStart], [u, c.bottom, c.dEnd], [u, c.top, c.dEnd], [u, c.top, c.dStart], normal)
+    }
+  }
+  return buildPartsFromColumns(buildStandColumns(tier), surface, caps)
 }
 
 /** The whole concrete of a straight stand as one mesh. */
@@ -162,72 +219,43 @@ export function applyTransform(transform: PlacementTransform, point: Vec3): Vec3
 export const CORNER_SEGMENTS = 32
 
 /**
- * The concrete of a corner: the same stair profile swept around a 90° arc
- * centered on the field corner. Surfaces: front wall, treads, risers, back wall
- * and the two staircase-shaped end caps (where the corner meets the sides).
+ * The concrete of a corner: the same columns swept around a 90° arc centered on
+ * the field corner, in `segments` straight slices, with end caps where it meets the sides.
  */
 export function buildCornerStandParts(tier: StepTier, segments = CORNER_SEGMENTS): StandParts {
-  const steps = buildStepProfile(tier)
-  const out = new TriangleBuilder()
-  const front = new TriangleBuilder()
-  const back = new TriangleBuilder()
-  if (steps.length === 0 || segments < 1) return buildParts(out, front, back)
-
-  const first = steps[0]
-  const last = steps[steps.length - 1]
+  if (segments < 1) return buildPartsFromColumns([], () => {}, () => {})
   const sliceAngle = Math.PI / 2 / segments
-
-  for (let k = 0; k < segments; k++) {
-    const a = k * sliceAngle
-    const b = (k + 1) * sliceAngle
-    const outward = cornerDirection((a + b) / 2)
-    const inward: Vec3 = [-outward[0], 0, -outward[2]]
-
-    if (first.y > 0) {
-      const r = first.dStart
-      front.quad(cornerPoint(r, 0, a), cornerPoint(r, 0, b), cornerPoint(r, first.y, b), cornerPoint(r, first.y, a), inward)
-    }
-
-    steps.forEach((step, i) => {
+  const surface: SurfaceEmitter = (out, a, b, [nd, ny]) => {
+    for (let k = 0; k < segments; k++) {
+      const t0 = k * sliceAngle
+      const t1 = (k + 1) * sliceAngle
+      const outward = cornerDirection((t0 + t1) / 2)
       out.quad(
-        cornerPoint(step.dStart, step.y, a),
-        cornerPoint(step.dStart, step.y, b),
-        cornerPoint(step.dEnd, step.y, b),
-        cornerPoint(step.dEnd, step.y, a),
-        UP,
+        cornerPoint(a[0], a[1], t0),
+        cornerPoint(a[0], a[1], t1),
+        cornerPoint(b[0], b[1], t1),
+        cornerPoint(b[0], b[1], t0),
+        [outward[0] * nd, ny, outward[2] * nd],
       )
-      const next = steps[i + 1]
-      if (next && next.y > step.y) {
-        const r = step.dEnd
-        out.quad(cornerPoint(r, step.y, a), cornerPoint(r, step.y, b), cornerPoint(r, next.y, b), cornerPoint(r, next.y, a), inward)
-      }
-    })
-
-    if (last.y > 0) {
-      const r = last.dEnd
-      back.quad(cornerPoint(r, 0, a), cornerPoint(r, 0, b), cornerPoint(r, last.y, b), cornerPoint(r, last.y, a), outward)
     }
   }
-
-  // End caps: at θ = 0 the cap faces local -X, at θ = 90° it faces local -Z.
-  const caps: [number, Vec3][] = [
+  // At θ = 0 the cap faces local -X, at θ = 90° it faces local -Z.
+  const capSides: [number, Vec3][] = [
     [0, [-1, 0, 0]],
     [Math.PI / 2, [0, 0, -1]],
   ]
-  for (const [theta, normal] of caps) {
-    for (const step of steps) {
-      if (step.y <= 0) continue
+  const caps: CapEmitter = (out, c) => {
+    for (const [theta, normal] of capSides) {
       out.quad(
-        cornerPoint(step.dStart, 0, theta),
-        cornerPoint(step.dEnd, 0, theta),
-        cornerPoint(step.dEnd, step.y, theta),
-        cornerPoint(step.dStart, step.y, theta),
+        cornerPoint(c.dStart, c.bottom, theta),
+        cornerPoint(c.dEnd, c.bottom, theta),
+        cornerPoint(c.dEnd, c.top, theta),
+        cornerPoint(c.dStart, c.top, theta),
         normal,
       )
     }
   }
-
-  return buildParts(out, front, back)
+  return buildPartsFromColumns(buildStandColumns(tier), surface, caps)
 }
 
 /** The whole concrete of a corner as one mesh. */

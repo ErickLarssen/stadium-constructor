@@ -97,7 +97,7 @@ Plano aprovado em 2026-12-06: o formato vale para o **estádio inteiro** (não p
 
 - [x] **Etapa 1:** spec versão 2 + conversão automática (`migrateSpec`): links e estádios salvos antigos continuam abrindo
 - [x] **Etapa 2:** inclinação **constante** ou **progressiva** (mais íngreme no alto), por anel
-- [ ] **Etapa 3:** anel superior em **balanço** (avança até 10 m e no máximo metade da profundidade do anel de baixo; com balanço, vão mínimo de 3 m)
+- [x] **Etapa 3:** anel superior em **balanço** (avança até 10 m e no máximo metade da profundidade do anel de baixo; com balanço, 3 m livres para quem senta embaixo, ou seja, primeira fileira a pelo menos 4 m por causa da laje de 1 m)
 - [ ] **Etapa 4:** formatos **retangular** (arquibancadas retas separadas, cantos sempre abertos; inspiração: estádios ingleses e espanhóis compactos) e **quadrado** (cantos fechados em ângulo reto; inspiração: arenas alemãs compactas). O **arredondado** (cantos em arco) continua como hoje
 - [ ] **Etapa 5:** formato **oval / elíptico** (anel contínuo, com o slider "Espaço atrás dos gols" e mínimo automático; inspiração: grandes estádios brasileiros)
 - [ ] **Etapa 6:** **pista de atletismo** entre as arquibancadas e o campo (só no oval): 8 raias com linhas brancas, liga/desliga e cor (terracota por padrão). Pedido do dono do projeto em 2026-12-06

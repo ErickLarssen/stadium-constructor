@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import { createDefaultSpec, stadiumSpecSchema, type Tier } from './spec'
 import {
+  upperBaseHeightRange,
+  upperSetbackChanges,
+  upperSetbackRange,
   rakeChanges,
   riserHeightChanges,
   topRiserRange,
@@ -115,5 +118,28 @@ describe('rake helpers', () => {
     const spec = createDefaultSpec()
     spec.tiers[0] = { ...spec.tiers[0], ...rakeChanges(spec.tiers[0], 'progressive') }
     expect(stadiumSpecSchema.safeParse(spec).success).toBe(true)
+  })
+})
+
+describe('overhang limits', () => {
+  it('the slider goes as far forward as the tier below allows, on a slider step', () => {
+    expect(upperSetbackRange({ rows: 25, rowDepth: 0.8 }).min).toBe(-10)
+    expect(upperSetbackRange({ rows: 9, rowDepth: 0.85 }).min).toBe(-3.5) // half of 7.65 m = 3.825 -> 3.5
+  })
+
+  it('with overhang the gap above the tier below starts at 4 m', () => {
+    expect(upperBaseHeightRange(-2).min).toBe(4)
+    expect(upperBaseHeightRange(0).min).toBe(TIER_LIMITS.upperBaseHeight.min)
+  })
+
+  it('going into overhang lifts a low gap to 4 m; both fields always sent (one undo step per drag)', () => {
+    expect(upperSetbackChanges({ baseHeight: 2.5 }, -3)).toEqual({ setback: -3, baseHeight: 4 })
+    expect(upperSetbackChanges({ baseHeight: 6 }, -3)).toEqual({ setback: -3, baseHeight: 6 })
+    expect(upperSetbackChanges({ baseHeight: 2.5 }, 1)).toEqual({ setback: 1, baseHeight: 2.5 })
+  })
+
+  it('the schema refuses a negative setback on the lower tier', () => {
+    expect(isValidWith(0, { setback: -1 })).toBe(false)
+    expect(isValidWith(1, { setback: -10, baseHeight: 4 })).toBe(true)
   })
 })

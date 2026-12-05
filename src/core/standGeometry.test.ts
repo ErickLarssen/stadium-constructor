@@ -8,10 +8,13 @@ import {
   buildSideStandGeometry,
   buildSideStandParts,
   cornerTransform,
+  mergeStandParts,
+  buildStandColumns,
   buildStepProfile,
   sideTransform,
   type StepTier,
 } from './standGeometry'
+import { OVERHANG_THICKNESS } from './tierLayout'
 
 const tier: StepTier = {
   rows: 25,
@@ -223,5 +226,47 @@ describe('stand parts (each gets its own color)', () => {
 
   it('has no front wall when the first row is on the ground', () => {
     expect(buildSideStandParts({ ...tier, baseHeight: 0 }, 105).frontWall.positions.length).toBe(0)
+  })
+})
+
+describe('overhang (hanging rows)', () => {
+  // 10 rows of 0.8 m from 20 m out; ground support starts at 24 m: rows 0-4 hang.
+  const hanging: StepTier = { ...tier, rows: 10, setback: 20, baseHeight: 15, supportFrom: 24 }
+
+  it('rows in front of the support hang, 1 m thick; the rest stand on the ground', () => {
+    const columns = buildStandColumns(hanging)
+    expect(columns).toHaveLength(10)
+    expect(columns[0].bottom).toBeCloseTo(15 - OVERHANG_THICKNESS)
+    expect(columns[4].bottom).toBeGreaterThan(columns[0].bottom)
+    expect(columns[5].bottom).toBe(0)
+  })
+
+  it('a row crossing the support is split in two', () => {
+    const columns = buildStandColumns({ ...hanging, supportFrom: 24.3 })
+    expect(columns).toHaveLength(11)
+    expect(columns[5]).toMatchObject({ dStart: 24, dEnd: 24.3 })
+    expect(columns[5].bottom).toBeGreaterThan(0)
+    expect(columns[6]).toMatchObject({ dStart: 24.3, bottom: 0 })
+  })
+
+  it('the hanging part leaves free space under it (nothing below 14 m in front of the support)', () => {
+    const side = buildSideStandParts(hanging, 50)
+    const p = mergeStandParts(side).positions
+    for (let i = 0; i < p.length; i += 3) {
+      if (p[i + 2] < 24 - 1e-6) expect(p[i + 1]).toBeGreaterThanOrEqual(15 - OVERHANG_THICKNESS - 1e-6)
+    }
+  })
+
+  it('every face of a hanging stand faces outward (side and corner)', () => {
+    expect(allTrianglesFaceTheirNormals(mergeStandParts(buildSideStandParts(hanging, 50)))).toBe(true)
+    expect(allTrianglesFaceTheirNormals(mergeStandParts(buildCornerStandParts(hanging, 8)))).toBe(true)
+  })
+
+  it('without supportFrom the stand is unchanged (same triangles as before)', () => {
+    const { supportFrom: _none, ...grounded } = hanging
+    expect(mergeStandParts(buildSideStandParts(grounded, 50)).positions.length).toBe(
+      buildSideStandGeometry({ ...grounded }, 50).positions.length,
+    )
+    expect(buildStandColumns(grounded).every((c) => c.bottom === 0)).toBe(true)
   })
 })

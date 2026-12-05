@@ -1,6 +1,14 @@
 import { describe, expect, it } from 'vitest'
 import { createDefaultSpec, type Tier } from './spec'
-import { resolveTiers, rowRise, tierBackEdge, tierTopHeight } from './tierLayout'
+import {
+  maxOverhang,
+  OVERHANG_MIN_GAP,
+  OVERHANG_THICKNESS,
+  resolveTiers,
+  rowRise,
+  tierBackEdge,
+  tierTopHeight,
+} from './tierLayout'
 
 const lower = createDefaultSpec().tiers[0] // setback 8, base 1, 25 rows of 0.8 x 0.4
 const upper = (level: 1 | 2, changes: Partial<Tier> = {}): Tier => ({
@@ -98,5 +106,35 @@ describe('rowRise (rake)', () => {
     const upper = { ...lower, id: 'tier-1', level: 1 as const, rake: 'constant' as const, baseHeight: 2.5, setback: 0 }
     const [, resolvedUpper] = resolveTiers([lower, upper])
     expect(resolvedUpper.baseHeight).toBeCloseTo(12.4 + 2.5)
+  })
+})
+
+describe('resolveTiers with overhang', () => {
+  const lower = createDefaultSpec().tiers[0] // 25 rows x 0.8 m = 20 m deep, back edge at 28 m, top at 10.6 m
+  const upper = (changes: Partial<Tier>): Tier => ({ ...lower, id: 'tier-1', level: 1, baseHeight: 4, setback: 0, ...changes })
+
+  it('a negative setback moves the tier forward, over the tier below, and marks where support starts', () => {
+    const [, resolved] = resolveTiers([lower, upper({ setback: -6 })])
+    expect(resolved.setback).toBeCloseTo(28 - 6)
+    expect(resolved.supportFrom).toBeCloseTo(28)
+  })
+
+  it('without overhang there is no supportFrom (the whole tier stands on the ground)', () => {
+    const [, resolved] = resolveTiers([lower, upper({ setback: 2 })])
+    expect(resolved.supportFrom).toBeUndefined()
+  })
+
+  it('never overhangs more than 10 m or half the depth of the tier below', () => {
+    expect(maxOverhang(lower)).toBe(10)
+    expect(maxOverhang({ rows: 10, rowDepth: 0.8 })).toBeCloseTo(4)
+    const small = { ...lower, rows: 10 } // 8 m deep, back edge at 16 m
+    const [, resolved] = resolveTiers([small, upper({ setback: -10 })])
+    expect(resolved.setback).toBeCloseTo(16 - 4)
+  })
+
+  it('keeps 3 m of free space above the tier below (4 m to the first row), even if the spec asks for less', () => {
+    const [, resolved] = resolveTiers([lower, upper({ setback: -6, baseHeight: 1 })])
+    expect(resolved.baseHeight).toBeCloseTo(tierTopHeight(lower) + OVERHANG_MIN_GAP)
+    expect(OVERHANG_MIN_GAP - OVERHANG_THICKNESS).toBe(3)
   })
 })

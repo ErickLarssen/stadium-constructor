@@ -19,6 +19,7 @@ import { useStadiumStore } from '../store/useStadiumStore'
 import { formatCentimeters, formatInteger, formatMeters, formatMetersPrecise } from './format'
 import { tierName } from './labels'
 import SectionSeatColors from './SectionSeatColors'
+import SectionSeatingControls from './SectionSeatingControls'
 import SectionToggles from './SectionToggles'
 import SliderControl from './SliderControl'
 
@@ -177,6 +178,8 @@ export default function TierControls({ tier, below, tierCount, capacity, isTop, 
               onToggle={(sectionId, enabled) => setSectionEnabled(tier.id, sectionId, enabled)}
             />
           </div>
+
+          <SectionSeatingControls tier={tier} layout={layout} />
 
           <details className="tier-card__more">
             <summary>Mais opções</summary>

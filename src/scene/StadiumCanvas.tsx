@@ -47,6 +47,7 @@ function Stands() {
           placement={section.placement}
           field={field}
           layout={layout}
+          seating={section}
           // A section's own seat color wins over the club seat color.
           seatColor={section.seatColor ?? colors.seat}
           primaryColor={colors.primary}

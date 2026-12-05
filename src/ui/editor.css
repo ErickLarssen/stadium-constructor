@@ -578,3 +578,17 @@
   font: inherit;
   font-size: 12px;
 }
+
+.choice-rows__item {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.choice-rows__check {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: #9aa3b2;
+}

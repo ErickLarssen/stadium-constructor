@@ -9,6 +9,7 @@ import { BoxGeometry, type BufferGeometry, type InstancedMesh } from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { MATRIX_SIZE, sectionSeatMatrices } from '../core/seatLayout'
 import type { PlanLayout } from '../core/sectionPlan'
+import type { SectionSeating } from '../core/seating'
 import type { SectionPlacement, StadiumSpec, Tier } from '../core/spec'
 import { buildSectionStandParts, sectionTransform } from '../core/standGeometry'
 import { toBufferGeometry } from './toBufferGeometry'
@@ -37,6 +38,8 @@ interface StandProps {
   field: StadiumSpec['field']
   /** Stadium shape (and oval offsets): decides the plan of the section seen from above. */
   layout: PlanLayout
+  /** Sector type and tribune of this section (decide the seat widths). */
+  seating: SectionSeating
   /** Seat color of this section (its own color, or the club seat color). */
   seatColor: string
   /** Club primary color: the outside (back) wall. */
@@ -45,7 +48,7 @@ interface StandProps {
   secondaryColor: string
 }
 
-function Stand({ tier, placement, field, layout, seatColor, primaryColor, secondaryColor }: StandProps) {
+function Stand({ tier, placement, field, layout, seating, seatColor, primaryColor, secondaryColor }: StandProps) {
   const transform = useMemo(() => sectionTransform(placement, field), [placement, field])
 
   // Steps and walls: number arrays from core -> three.js geometries.
@@ -69,7 +72,17 @@ function Stand({ tier, placement, field, layout, seatColor, primaryColor, second
   )
 
   // Seats: one matrix per seat, all drawn in a single InstancedMesh.
-  const matrices = useMemo(() => sectionSeatMatrices(placement, tier, field, layout), [placement, tier, field, layout])
+  // Only the numbers of the seating are dependencies (the object is new on every spec change).
+  const seatingType = seating.seating
+  const tribuneWidth = seating.tribune?.width
+  const matrices = useMemo(
+    () =>
+      sectionSeatMatrices(placement, tier, field, layout, {
+        seating: seatingType,
+        tribune: tribuneWidth === undefined ? undefined : { width: tribuneWidth },
+      }),
+    [placement, tier, field, layout, seatingType, tribuneWidth],
+  )
   const seatCount = matrices.length / MATRIX_SIZE
   const seatsRef = useRef<InstancedMesh>(null)
 

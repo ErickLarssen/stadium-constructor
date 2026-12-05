@@ -24,6 +24,10 @@ export const sectionSchema = z.object({
   placement: sectionPlacementSchema,
   enabled: z.boolean(),
   seatColor: hexColor.optional(),
+  /** Sector type (phase 11): popular (0.50 m seats, the default) or vip (0.60 m). See seating.ts. */
+  seating: z.enum(['popular', 'vip']).optional(),
+  /** Straight sides only: a "tribuna de honra" block of 0.75 m seats in the middle of the side. */
+  tribune: z.object({ width: z.number().min(10).max(40) }).optional(),
 })
 
 export const tierSchema = z.object({
@@ -125,6 +129,10 @@ export const stadiumSpecSchema = z.object({
   // Only upper tiers can overhang: the lower tier cannot start inside the field.
   if (spec.tiers.some((tier) => tier.level === 0 && tier.setback < 0)) {
     ctx.addIssue({ code: 'custom', path: ['tiers'], message: 'O anel inferior não pode ter recuo negativo.' })
+  }
+  // The tribuna de honra is a block in the middle of a straight side: never in a corner.
+  if (spec.tiers.some((tier) => tier.sections.some((section) => section.tribune && section.placement.kind === 'corner'))) {
+    ctx.addIssue({ code: 'custom', path: ['tiers'], message: 'A tribuna de honra só pode ficar em um lado, não em um canto.' })
   }
 })
 

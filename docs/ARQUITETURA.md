@@ -99,6 +99,8 @@ interface Section {
   placement: SectionPlacement;
   enabled: boolean;
   seatColor?: string;        // sobrescreve a cor padrão das cadeiras
+  seating?: 'popular' | 'vip'; // tipo de setor (Fase 11); sem o campo = popular
+  tribune?: { width: number }; // só lados: tribuna de honra no meio (10 a 40 m)
 }
 
 interface Tier {                // um "anel"
@@ -187,6 +189,7 @@ Aprovado em 2026-12-06 (Fase 7):
 | `meta.colors.secondary` | Mureta da frente (do chão até a primeira fileira). Nos anéis de cima, vira uma faixa entre os anéis |
 | `meta.colors.seat` | Cor padrão de todas as cadeiras |
 | `section.seatColor` | Cor das cadeiras de um setor; quando existe, vence a cor padrão |
+| `section.seating`, `section.tribune` | Tipo de setor (Fase 11): popular 0,50 m, VIP 0,60 m, tribuna de honra 0,75 m. `core/seating.ts` (`zoneLegs`) corta cada fileira em trechos com sua largura de cadeira; capacidade e desenho usam os mesmos trechos. Corredores têm sempre pelo menos 1 m. O espaço para as pernas é o `rowDepth` do anel (degraus de um anel são uma peça só) |
 
 - Os degraus ficam em concreto cinza e a laje da cobertura usa `roof.color`.
 - Para isso, `core/standGeometry.ts` gera cada setor em 3 partes (`steps`, `frontWall`, `backWall`) e `core/roofGeometry.ts` gera a cobertura em 2 (`slab`, `backWall`). Cada parte é um mesh com sua cor.

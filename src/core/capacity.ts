@@ -4,25 +4,31 @@
 
 import { AISLE_WIDTH, SEAT_WIDTH } from './constants'
 import { isSectionBuilt, legLength, type PlanLayout, resolvePlanLayout, ROUNDED_LAYOUT, sectionPlan, sideLength } from './sectionPlan'
+import { zoneLegs } from './seating'
 import type { Section, SectionPlacement, StadiumSpec, Tier } from './spec'
 import { resolveTiers } from './tierLayout'
 
 export { sideLength }
 
-/** An aisle takes the space of this many seats (1.0 m / 0.5 m = 2). */
-const AISLE_SLOTS = Math.round(AISLE_WIDTH / SEAT_WIDTH)
+/**
+ * An aisle takes the space of this many seats: at least AISLE_WIDTH (1.0 m).
+ * 0.50 m seats -> 2 slots (1.0 m); 0.60 m -> 2 (1.2 m); 0.75 m -> 2 (1.5 m).
+ */
+export function aisleSlots(seatWidth: number = SEAT_WIDTH): number {
+  return Math.ceil(AISLE_WIDTH / seatWidth - 1e-9)
+}
 
-/** Number of 0.5 m slots in a row. The tiny epsilon avoids losing a slot to rounding. */
-export function slotsInRow(rowLength: number): number {
-  return rowLength <= 0 ? 0 : Math.floor(rowLength / SEAT_WIDTH + 1e-9)
+/** Number of seat-wide slots in a row (0.5 m each by default). The tiny epsilon avoids losing a slot to rounding. */
+export function slotsInRow(rowLength: number, seatWidth: number = SEAT_WIDTH): number {
+  return rowLength <= 0 ? 0 : Math.floor(rowLength / seatWidth + 1e-9)
 }
 
 /**
  * Whether slot number `slot` (0, 1, 2…) of a row holds a seat (true) or is part of an aisle (false).
  * Used by seatLayout to place the seats with the same pattern that seatsInRow counts.
  */
-export function isSeatSlot(slot: number, aisleEvery: number): boolean {
-  return slot % (aisleEvery + AISLE_SLOTS) < aisleEvery
+export function isSeatSlot(slot: number, aisleEvery: number, aisle: number = aisleSlots()): boolean {
+  return slot % (aisleEvery + aisle) < aisleEvery
 }
 
 /**
@@ -32,10 +38,10 @@ export function isSeatSlot(slot: number, aisleEvery: number): boolean {
  *
  * Example: 105 m = 210 slots, aisle every 20 seats -> 9 blocks of 20 + 12 = 192.
  */
-export function seatsInRow(rowLength: number, aisleEvery: number): number {
+export function seatsInRow(rowLength: number, aisleEvery: number, seatWidth: number = SEAT_WIDTH): number {
   if (rowLength <= 0 || aisleEvery < 1) return 0
-  const slots = slotsInRow(rowLength)
-  const period = aisleEvery + AISLE_SLOTS
+  const slots = slotsInRow(rowLength, seatWidth)
+  const period = aisleEvery + aisleSlots(seatWidth)
   const fullBlocks = Math.floor(slots / period)
   const leftover = slots - fullBlocks * period
   return fullBlocks * aisleEvery + Math.min(leftover, aisleEvery)
@@ -73,7 +79,7 @@ export function rowLength(
 /**
  * Seats in one section of a tier (0 if it is off, or if the shape has no such section).
  * Each row follows the section plan (sectionPlan.ts), measured at the middle of the step,
- * the same legs the seats are drawn on.
+ * the same legs the seats are drawn on, cut into zones (popular, VIP, tribune; see seating.ts).
  * The tier must be RESOLVED (absolute setback; see tierLayout.ts).
  */
 export function sectionCapacity(
@@ -86,7 +92,9 @@ export function sectionCapacity(
   const plan = sectionPlan(section.placement, layout, field)
   let total = 0
   for (let row = 0; row < tier.rows; row++) {
-    for (const leg of plan.seatLegs(cornerRowRadius(tier, row))) total += seatsInRow(legLength(leg), tier.aisleEvery)
+    for (const piece of zoneLegs(plan.seatLegs(cornerRowRadius(tier, row)), section)) {
+      total += seatsInRow(legLength(piece.leg), tier.aisleEvery, piece.seatWidth)
+    }
   }
   return total
 }

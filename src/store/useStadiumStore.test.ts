@@ -363,3 +363,29 @@ describe('end styles', () => {
     expect(store().spec.layout.ends?.south).toBe('open')
   })
 })
+
+describe('sector types', () => {
+  beforeEach(() => store().setSpec(createDefaultSpec()))
+  const side = () => store().spec.tiers[0].sections.find((s) => s.placement.kind === 'side')!
+  const corner = () => store().spec.tiers[0].sections.find((s) => s.placement.kind === 'corner')!
+
+  it('sets VIP and back to popular (field removed)', () => {
+    store().setSectionSeating('tier-0', side().id, 'vip')
+    expect(side().seating).toBe('vip')
+    store().setSectionSeating('tier-0', side().id, 'popular')
+    expect('seating' in side()).toBe(false)
+  })
+
+  it('adds a tribune only on a side; dragging its width is one undo step', () => {
+    store().setSectionTribune('tier-0', corner().id, 20)
+    expect(corner().tribune).toBeUndefined()
+    store().setSectionTribune('tier-0', side().id, 20)
+    store().setSectionTribune('tier-0', side().id, 24)
+    store().setSectionTribune('tier-0', side().id, 28)
+    expect(side().tribune).toEqual({ width: 28 })
+    store().undo()
+    expect(side().tribune).toEqual({ width: 20 })
+    store().setSectionTribune('tier-0', side().id, null)
+    expect('tribune' in side()).toBe(false)
+  })
+})

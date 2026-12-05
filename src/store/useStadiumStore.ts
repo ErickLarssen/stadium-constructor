@@ -66,6 +66,10 @@ interface StadiumState {
   setClubColor: (which: ClubColor, color: string) => void
   /** Seat color of one side or corner of a tier; null = back to the default seat color. */
   setSectionSeatColor: (tierId: string, sectionId: string, color: string | null) => void
+  /** Sector type of one side or corner of a tier: popular (default) or vip. */
+  setSectionSeating: (tierId: string, sectionId: string, seating: 'popular' | 'vip') => void
+  /** Tribuna de honra of one straight side: its width in meters, or null to remove it. Dragging is one undo step. */
+  setSectionTribune: (tierId: string, sectionId: string, width: number | null) => void
   undo: () => void
   redo: () => void
 }
@@ -235,6 +239,32 @@ export const useStadiumStore = create<StadiumState>()((set, get) => {
         )
       } else {
         commit(mapSection(spec, tierId, sectionId, (section) => ({ ...section, seatColor: color })), `seatColor:${sectionId}`)
+      }
+    },
+
+    setSectionSeating: (tierId, sectionId, seating) => {
+      const { spec } = get()
+      const section = spec.tiers.find((tier) => tier.id === tierId)?.sections.find((s) => s.id === sectionId)
+      if (!section || (section.seating ?? 'popular') === seating) return
+      // Popular is the default: drop the field (keeps the stadium and its link small).
+      commit(
+        mapSection(spec, tierId, sectionId, ({ seating: _old, ...rest }) => (seating === 'popular' ? rest : { ...rest, seating })),
+        null,
+      )
+    },
+
+    setSectionTribune: (tierId, sectionId, width) => {
+      const { spec } = get()
+      const section = spec.tiers.find((tier) => tier.id === tierId)?.sections.find((s) => s.id === sectionId)
+      // Only straight sides can have a tribune.
+      if (!section || section.placement.kind !== 'side') return
+      if ((section.tribune?.width ?? null) === width) return
+      if (width === null) {
+        commit(mapSection(spec, tierId, sectionId, ({ tribune: _old, ...rest }) => rest), null)
+      } else {
+        // Adding the tribune is its own undo step; then the same key makes dragging the width one step.
+        const key = section.tribune ? `tribune:${sectionId}` : null
+        commit(mapSection(spec, tierId, sectionId, (s) => ({ ...s, tribune: { width } })), key)
       }
     },
 

@@ -5,7 +5,8 @@
 // (capacity.ts), so the number of seats drawn is always the number in the capacity badge.
 
 import { SEAT_WIDTH } from './constants'
-import { isSeatSlot, seatsInRow, slotsInRow } from './capacity'
+import { aisleSlots, isSeatSlot, seatsInRow, slotsInRow } from './capacity'
+import { type SectionSeating, zoneLegs } from './seating'
 import { legLength, type PlanLayout, ROUNDED_LAYOUT, type SeatLeg, sectionPlan, type SectionPlan } from './sectionPlan'
 import type { SectionPlacement, StadiumSpec } from './spec'
 import { buildStepProfile, type StepTier } from './standGeometry'
@@ -16,14 +17,15 @@ export type SeatTier = StepTier & { aisleEvery: number }
 export const MATRIX_SIZE = 16
 
 /**
- * Writes one seat matrix: turned by θ around Y (θ = 0 faces local -Z, toward the field)
- * and moved to (x, y, z). Column-major, the format three.js expects.
+ * Writes one seat matrix: stretched sideways by `widen` (wider seats: VIP, tribune),
+ * turned by θ around Y (θ = 0 faces local -Z, toward the field) and moved to (x, y, z).
+ * Column-major, the format three.js expects.
  */
-function writeSeat(matrices: Float32Array, offset: number, theta: number, x: number, y: number, z: number) {
+function writeSeat(matrices: Float32Array, offset: number, theta: number, x: number, y: number, z: number, widen = 1) {
   const cos = Math.cos(theta)
   const sin = Math.sin(theta)
-  matrices[offset + 0] = cos
-  matrices[offset + 2] = -sin
+  matrices[offset + 0] = cos * widen
+  matrices[offset + 2] = -sin * widen
   matrices[offset + 5] = 1
   matrices[offset + 8] = sin
   matrices[offset + 10] = cos
@@ -34,17 +36,26 @@ function writeSeat(matrices: Float32Array, offset: number, theta: number, x: num
 }
 
 /** Places the seats of one leg; returns the next free offset. Used slots are centered on the leg. */
-function placeLeg(matrices: Float32Array, offset: number, leg: SeatLeg, y: number, aisleEvery: number): number {
+function placeLeg(
+  matrices: Float32Array,
+  offset: number,
+  leg: SeatLeg,
+  y: number,
+  aisleEvery: number,
+  seatWidth: number = SEAT_WIDTH,
+): number {
   const length = legLength(leg)
-  const slots = slotsInRow(length)
+  const slots = slotsInRow(length, seatWidth)
+  const aisle = aisleSlots(seatWidth)
+  const widen = seatWidth / SEAT_WIDTH
   if (leg.kind === 'polyline') {
     // Walk along the polyline: each seat goes at its distance s from the start.
-    const first = (length - slots * SEAT_WIDTH) / 2 + SEAT_WIDTH / 2
+    const first = (length - slots * seatWidth) / 2 + seatWidth / 2
     let segment = 0
     let segmentStart = 0
     for (let slot = 0; slot < slots; slot++) {
-      if (!isSeatSlot(slot, aisleEvery)) continue
-      const s = first + slot * SEAT_WIDTH
+      if (!isSeatSlot(slot, aisleEvery, aisle)) continue
+      const s = first + slot * seatWidth
       let a = leg.points[segment]
       let b = leg.points[segment + 1]
       let segmentLength = Math.hypot(b[0] - a[0], b[1] - a[1])
@@ -58,7 +69,7 @@ function placeLeg(matrices: Float32Array, offset: number, leg: SeatLeg, y: numbe
       const dx = (b[0] - a[0]) / segmentLength
       const dz = (b[1] - a[1]) / segmentLength
       const along = s - segmentStart
-      writeSeat(matrices, offset, Math.atan2(-dz, dx), a[0] + dx * along, y, a[1] + dz * along)
+      writeSeat(matrices, offset, Math.atan2(-dz, dx), a[0] + dx * along, y, a[1] + dz * along, widen)
       offset += MATRIX_SIZE
     }
     return offset
@@ -68,37 +79,50 @@ function placeLeg(matrices: Float32Array, offset: number, leg: SeatLeg, y: numbe
     const dz = (leg.end[1] - leg.start[1]) / length
     // The seat faces the field: its back points outward, (-dz, dx) (see meshBuilder PlanPath).
     const theta = Math.atan2(-dz, dx)
-    const first = (length - slots * SEAT_WIDTH) / 2 + SEAT_WIDTH / 2
+    const first = (length - slots * seatWidth) / 2 + seatWidth / 2
     for (let slot = 0; slot < slots; slot++) {
-      if (!isSeatSlot(slot, aisleEvery)) continue
-      const s = first + slot * SEAT_WIDTH
-      writeSeat(matrices, offset, theta, leg.start[0] + dx * s, y, leg.start[1] + dz * s)
+      if (!isSeatSlot(slot, aisleEvery, aisle)) continue
+      const s = first + slot * seatWidth
+      writeSeat(matrices, offset, theta, leg.start[0] + dx * s, y, leg.start[1] + dz * s, widen)
       offset += MATRIX_SIZE
     }
     return offset
   }
-  const slotAngle = SEAT_WIDTH / leg.radius
+  const slotAngle = seatWidth / leg.radius
   const firstAngle = leg.from + (leg.to - leg.from - slots * slotAngle) / 2 + slotAngle / 2
   for (let slot = 0; slot < slots; slot++) {
-    if (!isSeatSlot(slot, aisleEvery)) continue
+    if (!isSeatSlot(slot, aisleEvery, aisle)) continue
     const theta = firstAngle + slot * slotAngle
-    writeSeat(matrices, offset, theta, leg.radius * Math.sin(theta), y, leg.radius * Math.cos(theta))
+    writeSeat(matrices, offset, theta, leg.radius * Math.sin(theta), y, leg.radius * Math.cos(theta), widen)
     offset += MATRIX_SIZE
   }
   return offset
 }
 
-/** Seat matrices of a section, following its plan. Each row sits at the middle of its step. */
-export function planSeatMatrices(tier: SeatTier, plan: Pick<SectionPlan, 'seatLegs'>): Float32Array {
-  const rows = buildStepProfile(tier).map((step) => ({ y: step.y, legs: plan.seatLegs((step.dStart + step.dEnd) / 2) }))
+/**
+ * Seat matrices of a section, following its plan. Each row sits at the middle of its step.
+ * `seating` (sector type, tribune) decides the width of the seats of each piece of a row.
+ */
+export function planSeatMatrices(
+  tier: SeatTier,
+  plan: Pick<SectionPlan, 'seatLegs'>,
+  seating: SectionSeating = {},
+): Float32Array {
+  const rows = buildStepProfile(tier).map((step) => ({
+    y: step.y,
+    pieces: zoneLegs(plan.seatLegs((step.dStart + step.dEnd) / 2), seating),
+  }))
   const total = rows.reduce(
-    (sum, row) => sum + row.legs.reduce((legs, leg) => legs + seatsInRow(legLength(leg), tier.aisleEvery), 0),
+    (sum, row) =>
+      sum + row.pieces.reduce((seats, piece) => seats + seatsInRow(legLength(piece.leg), tier.aisleEvery, piece.seatWidth), 0),
     0,
   )
   const matrices = new Float32Array(total * MATRIX_SIZE)
   let offset = 0
   for (const row of rows) {
-    for (const leg of row.legs) offset = placeLeg(matrices, offset, leg, row.y, tier.aisleEvery)
+    for (const piece of row.pieces) {
+      offset = placeLeg(matrices, offset, piece.leg, row.y, tier.aisleEvery, piece.seatWidth)
+    }
   }
   return matrices
 }
@@ -121,8 +145,9 @@ export function sectionSeatMatrices(
   tier: SeatTier,
   field: StadiumSpec['field'],
   layout: PlanLayout = ROUNDED_LAYOUT,
+  seating: SectionSeating = {},
 ): Float32Array {
-  return planSeatMatrices(tier, sectionPlan(placement, layout, field))
+  return planSeatMatrices(tier, sectionPlan(placement, layout, field), seating)
 }
 
 /** Reads the position (translation) of seat number `index` from a matrices array. */

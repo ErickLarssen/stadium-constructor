@@ -105,10 +105,12 @@ Plano aprovado em 2026-12-06: o formato vale para o **estádio inteiro** (não p
 - [x] **Etapa 8:** **fundos com estilo próprio** (norte e sul): "igual ao estádio", "reto com cantos fechados" ou "reto com cantos abertos", em qualquer formato (no oval vira uma ferradura com fundo reto). Inspiração: estádios de "dupla característica", como ovais com um fundo reto e descoberto
 
 ## Fase 11 — Setores, camarotes e cadeiras
-- [ ] Tipos de setor: **popular**, **VIP** e **tribuna de honra**, com cadeiras e espaçamentos diferentes
-- [ ] **Camarotes:** faixa de camarotes envidraçados entre anéis, com estilos e posição escolhidos
-- [ ] Modelos de cadeira (simples, com encosto alto, poltrona VIP)
-- [ ] Cores por anel e por setor, faixas e padrões nas cadeiras
+Plano aprovado em 2026-12-05, em 5 etapas:
+- [x] **Etapa 1:** tipos de setor: **popular** (cadeira de 0,50 m), **VIP** (0,60 m) e **tribuna de honra** (0,75 m, bloco no meio de um lado, largura ajustável). O espaço para as pernas continua sendo a profundidade do degrau do anel
+- [ ] **Etapa 2:** modelos de cadeira (simples, com encosto alto, poltrona VIP)
+- [ ] **Etapa 3:** cores por anel e por setor, faixas e padrões nas cadeiras
+- [ ] **Etapa 4:** **camarotes:** faixa de camarotes envidraçados entre anéis, com estilos e posição escolhidos (contados à parte: "N camarotes")
+- [ ] **Etapa 5:** **cabines de transmissão de TV**, como na maioria dos estádios (pedido do dono do projeto)
 
 ## Fase 12 — Coberturas avançadas
 - [ ] Estilos: membrana tensionada, metálica, em arco, translúcida, retrátil (aberta/fechada)

@@ -39,10 +39,10 @@ Marque `[x]` ao concluir.
 
 **Pronto quando:** o anel inferior aparece nos 4 lados e a capacidade na tela bate com as cadeiras desenhadas.
 
-## Fase 4 — Cantos e anéis
+## Fase 4 — Cantos e anéis ✅ concluída
 - [x] Cantos curvos (arco de 90°) fechando o anel
 - [x] Até 3 anéis empilhados, cada um começando onde o de baixo termina
-- [ ] Teste de desempenho: estádio de ~60 mil lugares a 60 fps — estádio de teste com 67.024 lugares pronto (`/?estadio=grande`, só em desenvolvimento); 120 fps no navegador de teste; **falta medir no notebook**
+- [x] Teste de desempenho: estádio de ~60 mil lugares a 60 fps — estádio de teste com 67.024 lugares (`/?estadio=grande`, só em desenvolvimento): 60 fps no notebook de desenvolvimento (2026-12-05)
 
 **Pronto quando:** um estádio fechado de 3 anéis roda liso no notebook de desenvolvimento.
 

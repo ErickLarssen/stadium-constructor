@@ -1,0 +1,89 @@
+import { describe, expect, it } from 'vitest'
+import { createDefaultSpec, stadiumSpecSchema, type Tier } from './spec'
+import {
+  createLowerTier,
+  createUpperTier,
+  lowerSetbackRange,
+  nextTierId,
+  stepAngleDegrees,
+  TIER_LIMITS,
+} from './tierLimits'
+
+/** Whether the zod schema accepts a spec whose lower (level 0) or upper (level 1) tier has these changes. */
+function isValidWith(level: 0 | 1, changes: Partial<Tier>): boolean {
+  const spec = createDefaultSpec()
+  const lower = spec.tiers[0]
+  if (level === 0) {
+    spec.tiers = [{ ...lower, ...changes }]
+  } else {
+    spec.tiers = [lower, { ...createUpperTier(lower, 'tier-1'), ...changes }]
+  }
+  return stadiumSpecSchema.safeParse(spec).success
+}
+
+describe('TIER_LIMITS', () => {
+  it('only allows values the schema accepts (the panel can never break the stadium)', () => {
+    const checks: [0 | 1, keyof Tier, { min: number; max: number }][] = [
+      [0, 'rows', TIER_LIMITS.rows],
+      [0, 'riserHeight', TIER_LIMITS.riserHeight],
+      [0, 'rowDepth', TIER_LIMITS.rowDepth],
+      [0, 'aisleEvery', TIER_LIMITS.aisleEvery],
+      [0, 'setback', TIER_LIMITS.lowerSetback],
+      [0, 'baseHeight', TIER_LIMITS.lowerBaseHeight],
+      [1, 'setback', TIER_LIMITS.upperSetback],
+      [1, 'baseHeight', TIER_LIMITS.upperBaseHeight],
+    ]
+    for (const [level, field, range] of checks) {
+      expect(isValidWith(level, { [field]: range.min })).toBe(true)
+      expect(isValidWith(level, { [field]: range.max })).toBe(true)
+    }
+  })
+
+  it('keeps the default stadium inside the limits', () => {
+    const tier = createDefaultSpec().tiers[0]
+    expect(tier.rows).toBeGreaterThanOrEqual(TIER_LIMITS.rows.min)
+    expect(tier.riserHeight).toBeGreaterThanOrEqual(TIER_LIMITS.riserHeight.min)
+    expect(tier.setback).toBeGreaterThanOrEqual(lowerSetbackRange(5).min)
+  })
+})
+
+describe('lowerSetbackRange', () => {
+  it('starts at the runoff strip', () => {
+    expect(lowerSetbackRange(5).min).toBe(5)
+    expect(lowerSetbackRange(5).max).toBe(TIER_LIMITS.lowerSetback.max)
+  })
+})
+
+describe('stepAngleDegrees', () => {
+  it('gives about 27° for 0.4 m risers on 0.8 m steps', () => {
+    expect(stepAngleDegrees(0.4, 0.8)).toBeCloseTo(26.57, 1)
+  })
+})
+
+describe('nextTierId', () => {
+  it('returns the first free tier-N id', () => {
+    expect(nextTierId([])).toBe('tier-0')
+    expect(nextTierId([{ id: 'tier-0' }, { id: 'tier-1' }])).toBe('tier-2')
+    expect(nextTierId([{ id: 'tier-1' }])).toBe('tier-0')
+  })
+})
+
+describe('createLowerTier / createUpperTier', () => {
+  it('creates a lower tier like the default one, with its own section ids', () => {
+    const tier = createLowerTier('tier-5')
+    expect(tier.level).toBe(0)
+    expect(tier.rows).toBe(createDefaultSpec().tiers[0].rows)
+    expect(tier.sections.every((s) => s.id.startsWith('tier-5-'))).toBe(true)
+  })
+
+  it('creates an upper tier one level up, touching the tier below, with the same sections on', () => {
+    const below = createDefaultSpec().tiers[0]
+    below.sections = below.sections.map((s) => (s.id === 'tier-0-ne' ? { ...s, enabled: true } : s))
+    const upper = createUpperTier(below, 'tier-1')
+    expect(upper.level).toBe(1)
+    expect(upper.setback).toBe(0)
+    const enabled = (t: Tier) => t.sections.filter((s) => s.enabled).map((s) => JSON.stringify(s.placement))
+    expect(enabled(upper)).toEqual(enabled(below))
+    expect(upper.sections.every((s) => s.id.startsWith('tier-1-'))).toBe(true)
+  })
+})

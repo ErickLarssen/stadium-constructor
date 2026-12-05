@@ -1,33 +1,141 @@
-import { beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { computeCapacity } from '../core/capacity'
+import { MERGE_WINDOW_MS } from '../core/history'
+import { createDefaultSpec, stadiumSpecSchema } from '../core/spec'
 import { useStadiumStore } from './useStadiumStore'
 
-const capacity = () => computeCapacity(useStadiumStore.getState().spec)
+const store = () => useStadiumStore.getState()
+const capacity = () => computeCapacity(store().spec)
+
+// A fake clock, so we decide whether two changes are "quick" (merged) or not.
+let now = 0
+const tick = (ms = MERGE_WINDOW_MS + 1) => {
+  now += ms
+}
 
 describe('useStadiumStore', () => {
-  beforeEach(() => useStadiumStore.getState().resetSpec())
+  beforeEach(() => {
+    now = 1_000_000
+    vi.spyOn(Date, 'now').mockImplementation(() => now)
+    store().setSpec(createDefaultSpec())
+  })
+  afterEach(() => vi.restoreAllMocks())
 
   it('starts with the default stadium', () => {
     expect(capacity()).toBe(15800)
   })
 
   it('updateTier changes one tier without touching the old spec object', () => {
-    const before = useStadiumStore.getState().spec
-    useStadiumStore.getState().updateTier('tier-0', { rows: 30 })
-    const after = useStadiumStore.getState().spec
-    expect(after.tiers[0].rows).toBe(30)
+    const before = store().spec
+    store().updateTier('tier-0', { rows: 30 })
+    expect(store().spec.tiers[0].rows).toBe(30)
     expect(before.tiers[0].rows).toBe(25)
     expect(capacity()).toBe(30 * (2 * 192 + 2 * 124))
   })
 
   it('setSectionEnabled turns a side off', () => {
-    useStadiumStore.getState().setSectionEnabled('tier-0', 'tier-0-north', false)
+    store().setSectionEnabled('tier-0', 'tier-0-north', false)
     expect(capacity()).toBe(15800 - 25 * 124)
   })
 
-  it('resetSpec brings back the default stadium', () => {
-    useStadiumStore.getState().updateTier('tier-0', { rows: 5 })
-    useStadiumStore.getState().resetSpec()
+  it('resetSpec brings back the default stadium, and can be undone', () => {
+    store().updateTier('tier-0', { rows: 5 })
+    tick()
+    store().resetSpec()
     expect(capacity()).toBe(15800)
+    store().undo()
+    expect(store().spec.tiers[0].rows).toBe(5)
+  })
+
+  describe('add / remove tiers', () => {
+    it('adds tiers on top, up to 3', () => {
+      store().addTier()
+      store().addTier()
+      store().addTier() // ignored: already 3
+      expect(store().spec.tiers.map((t) => t.level)).toEqual([0, 1, 2])
+      expect(stadiumSpecSchema.safeParse(store().spec).success).toBe(true)
+    })
+
+    it('removes only the top tier', () => {
+      store().addTier()
+      store().addTier()
+      store().removeTopTier()
+      expect(store().spec.tiers.map((t) => t.level)).toEqual([0, 1])
+    })
+
+    it('can build a stadium from zero: remove everything, then add again', () => {
+      store().removeTopTier()
+      expect(store().spec.tiers).toHaveLength(0)
+      expect(capacity()).toBe(0)
+      store().removeTopTier() // nothing to remove: no error
+      store().addTier()
+      expect(store().spec.tiers[0].level).toBe(0)
+      expect(capacity()).toBe(15800)
+      expect(stadiumSpecSchema.safeParse(store().spec).success).toBe(true)
+    })
+
+    it('gives every tier and section a unique id', () => {
+      store().addTier()
+      store().removeTopTier()
+      store().addTier()
+      store().addTier()
+      const ids = store().spec.tiers.flatMap((t) => [t.id, ...t.sections.map((s) => s.id)])
+      expect(new Set(ids).size).toBe(ids.length)
+    })
+  })
+
+  describe('undo / redo', () => {
+    it('undoes and redoes changes', () => {
+      store().updateTier('tier-0', { rows: 30 })
+      tick()
+      store().addTier()
+      store().undo()
+      expect(store().spec.tiers).toHaveLength(1)
+      store().undo()
+      expect(store().spec.tiers[0].rows).toBe(25)
+      store().redo()
+      expect(store().spec.tiers[0].rows).toBe(30)
+      store().redo()
+      expect(store().spec.tiers).toHaveLength(2)
+    })
+
+    it('treats a slider drag (quick changes of the same control) as one step', () => {
+      for (let rows = 26; rows <= 40; rows++) {
+        store().updateTier('tier-0', { rows })
+        tick(16) // one animation frame
+      }
+      store().undo()
+      expect(store().spec.tiers[0].rows).toBe(25)
+    })
+
+    it('keeps quick changes of different controls as separate steps', () => {
+      store().updateTier('tier-0', { rows: 30 })
+      tick(16)
+      store().updateTier('tier-0', { setback: 10 })
+      store().undo()
+      expect(store().spec.tiers[0]).toMatchObject({ rows: 30, setback: 8 })
+    })
+
+    it('keeps at least 20 steps', () => {
+      for (let i = 0; i < 25; i++) {
+        store().updateTier('tier-0', { rows: 10 + i })
+        tick()
+      }
+      for (let i = 0; i < 20; i++) store().undo()
+      expect(store().spec.tiers[0].rows).toBe(14)
+    })
+
+    it('does nothing when there is nothing to undo or redo', () => {
+      const spec = store().spec
+      store().undo()
+      store().redo()
+      expect(store().spec).toBe(spec)
+    })
+
+    it('setSpec clears the history (a loaded stadium starts fresh)', () => {
+      store().updateTier('tier-0', { rows: 30 })
+      store().setSpec(createDefaultSpec())
+      expect(store().history.past).toHaveLength(0)
+    })
   })
 })

@@ -4,8 +4,7 @@
 import { useMemo } from 'react'
 import { computeCapacity } from '../core/capacity'
 import { useStadiumStore } from '../store/useStadiumStore'
-
-const numberFormat = new Intl.NumberFormat('pt-BR')
+import { formatInteger } from './format'
 
 export default function CapacityBadge() {
   const spec = useStadiumStore((state) => state.spec)
@@ -14,7 +13,7 @@ export default function CapacityBadge() {
   return (
     <div className="capacity-badge" aria-live="polite">
       <span className="capacity-badge__label">Capacidade</span>
-      <span className="capacity-badge__value">{numberFormat.format(capacity)} lugares</span>
+      <span className="capacity-badge__value">{formatInteger(capacity)} lugares</span>
     </div>
   )
 }

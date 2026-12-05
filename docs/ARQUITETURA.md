@@ -28,6 +28,8 @@ src/
     standGeometry.ts   # gera vértices da arquibancada (perfil de degrau)
     seatLayout.ts      # gera matrizes de posição das cadeiras
     tierLayout.ts      # empilhamento dos anéis (posições relativas → absolutas)
+    tierLimits.ts      # limites dos controles do painel + criação de anéis novos
+    history.ts         # desfazer/refazer (função pura)
     testStadiums.ts    # estádios prontos para testes (ex.: ~67 mil lugares)
     constants.ts       # medidas padrão (campo, cadeira, degrau)
     fieldLines.ts      # linhas pintadas do campo como formas simples (com testes)
@@ -43,6 +45,9 @@ src/
     TierControls.tsx
     ClubIdentity.tsx
     CapacityBadge.tsx
+    SectionToggles.tsx # mapa 3x3 para ligar/desligar lados e cantos
+    SliderControl.tsx  # controle deslizante reutilizável
+    format.ts, labels.ts, editor.css
   persistence/
     localSave.ts
     shareLink.ts
@@ -134,6 +139,14 @@ Todo spec que entra no app (do localStorage ou de um link) **passa pela validaç
 - Liberar geometrias antigas com `geometry.dispose()`.
 - Sem sombras no MVP. Iluminação: ambiente + uma luz direcional.
 
+## Painel de edição
+
+- Painel fixo à direita; a cena ocupa o resto da tela.
+- Controles "básicos" sempre visíveis e "Mais opções" (avançado) fechado, conforme o princípio de personalização profunda da `VISAO.md`.
+- Os limites de cada controle ficam em `core/tierLimits.ts` e são testados contra o schema zod: o painel nunca produz um estádio inválido.
+- **Remover anel: só o do topo** (decisão de 2026-12-05). Os anéis de cima guardam medidas relativas ao de baixo; remover um do meio faria os de cima mudarem de lugar.
+- **Desfazer/refazer:** até 50 passos, na store (`core/history.ts`). Mudanças seguidas no mesmo controle com menos de 0,5 s entre elas viram um passo só (um arraste = um passo). Atalhos: Ctrl+Z, Ctrl+Y, Ctrl+Shift+Z. Carregar um estádio (`setSpec`) limpa o histórico.
+
 ## Persistência
 
 - **Salvar no navegador:** `localStorage`, chave `stadium-builder:current`, com salvamento automático (debounce de 1 s).
@@ -150,4 +163,5 @@ Todo spec que entra no app (do localStorage ou de um link) **passa pela validaç
 | Spec único validado por zod | Salvar, compartilhar e galeria futura viram "ler e validar dados" |
 | Link com dados comprimidos na URL | Compartilhar sem precisar de backend |
 | Anéis superiores com `setback`/`baseHeight` relativos ao anel de baixo | Os anéis se reposicionam sozinhos quando o de baixo muda; aprovado em 2026-12-05 |
+| Painel à direita; remover só o anel do topo | Aprovado em 2026-12-05 |
 | oxlint em vez de ESLint | Padrão do modelo atual do Vite; 1 dependência só, mais rápido, sem atrito com o TypeScript 7 |

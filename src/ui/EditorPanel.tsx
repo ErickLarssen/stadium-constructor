@@ -1,3 +1,103 @@
-// Side editing panel.
-// Placeholder created in phase 0. Implemented in phase 5 (see docs/ROADMAP.md).
-export {}
+// The editor panel on the right: capacity, undo/redo, one card per tier and
+// the "add tier" button. Keyboard: Ctrl+Z undo, Ctrl+Y or Ctrl+Shift+Z redo.
+
+import { useEffect, useMemo, useState } from 'react'
+import { tierCapacity } from '../core/capacity'
+import { MAX_TIERS } from '../core/tierLimits'
+import { resolveTiers } from '../core/tierLayout'
+import { useStadiumStore } from '../store/useStadiumStore'
+import CapacityBadge from './CapacityBadge'
+import './editor.css'
+import TierControls from './TierControls'
+
+/** Undo/redo with the keyboard, except while typing in a text box. */
+function useUndoRedoShortcuts(undo: () => void, redo: () => void) {
+  useEffect(() => {
+    function onKeyDown(event: KeyboardEvent) {
+      if (!(event.ctrlKey || event.metaKey)) return
+      const target = event.target as HTMLElement | null
+      const typing = target?.tagName === 'TEXTAREA' || (target?.tagName === 'INPUT' && (target as HTMLInputElement).type !== 'range')
+      if (typing) return
+      const key = event.key.toLowerCase()
+      if (key === 'z' && !event.shiftKey) {
+        event.preventDefault()
+        undo()
+      } else if (key === 'y' || (key === 'z' && event.shiftKey)) {
+        event.preventDefault()
+        redo()
+      }
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [undo, redo])
+}
+
+export default function EditorPanel() {
+  const spec = useStadiumStore((state) => state.spec)
+  const canUndo = useStadiumStore((state) => state.history.past.length > 0)
+  const canRedo = useStadiumStore((state) => state.history.future.length > 0)
+  const undo = useStadiumStore((state) => state.undo)
+  const redo = useStadiumStore((state) => state.redo)
+  const addTier = useStadiumStore((state) => state.addTier)
+  useUndoRedoShortcuts(undo, redo)
+
+  // Tiers from bottom to top, and the seats of each one (from the resolved positions).
+  const tiers = useMemo(() => [...spec.tiers].sort((a, b) => a.level - b.level), [spec.tiers])
+  const capacities = useMemo(() => {
+    const byId = new Map<string, number>()
+    for (const tier of resolveTiers(spec.tiers)) byId.set(tier.id, tierCapacity(tier, spec.field))
+    return byId
+  }, [spec.tiers, spec.field])
+
+  // Which tier card is open (only screen state, not part of the stadium).
+  const [expandedId, setExpandedId] = useState<string | null>(tiers[0]?.id ?? null)
+  const topId = tiers[tiers.length - 1]?.id
+
+  function handleAddTier() {
+    addTier()
+    // Open the new tier: it is the new top one.
+    const added = useStadiumStore.getState().spec.tiers.find((t) => !tiers.some((old) => old.id === t.id))
+    if (added) setExpandedId(added.id)
+  }
+
+  return (
+    <aside className="editor-panel" aria-label="Editor do estádio">
+      <header className="editor-panel__header">
+        <CapacityBadge />
+        <div className="editor-panel__history">
+          <button type="button" className="button" onClick={undo} disabled={!canUndo} title="Desfazer (Ctrl+Z)">
+            ↶ Desfazer
+          </button>
+          <button type="button" className="button" onClick={redo} disabled={!canRedo} title="Refazer (Ctrl+Y)">
+            Refazer ↷
+          </button>
+        </div>
+      </header>
+
+      <div className="editor-panel__body">
+        <h2 className="editor-panel__title">Anéis</h2>
+        {tiers.length === 0 && <p className="editor-panel__empty">Nenhum anel ainda. Adicione o primeiro abaixo.</p>}
+        {tiers.map((tier) => (
+          <TierControls
+            key={tier.id}
+            tier={tier}
+            tierCount={tiers.length}
+            capacity={capacities.get(tier.id) ?? 0}
+            isTop={tier.id === topId}
+            expanded={expandedId === tier.id}
+            onToggleExpanded={() => setExpandedId(expandedId === tier.id ? null : tier.id)}
+          />
+        ))}
+        <button
+          type="button"
+          className="button button--primary editor-panel__add"
+          onClick={handleAddTier}
+          disabled={tiers.length >= MAX_TIERS}
+        >
+          + Adicionar anel
+        </button>
+        {tiers.length >= MAX_TIERS && <p className="editor-panel__note">Máximo de {MAX_TIERS} anéis.</p>}
+      </div>
+    </aside>
+  )
+}

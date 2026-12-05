@@ -46,11 +46,11 @@ Marque `[x]` ao concluir.
 
 **Pronto quando:** um estádio fechado de 3 anéis roda liso no notebook de desenvolvimento.
 
-## Fase 5 — Painel de edição
-- [ ] Painel lateral com a lista de anéis
-- [ ] Controles por anel: fileiras, inclinação (altura do degrau), distância do campo, ligar/desligar cada lado e canto
-- [ ] Adicionar e remover anel
-- [ ] Desfazer/refazer (pelo menos 20 passos)
+## Fase 5 — Painel de edição ✅ concluída
+- [x] Painel lateral com a lista de anéis
+- [x] Controles por anel: fileiras, inclinação (altura do degrau), distância do campo, ligar/desligar cada lado e canto
+- [x] Adicionar e remover anel
+- [x] Desfazer/refazer (pelo menos 20 passos)
 
 **Pronto quando:** dá para montar um estádio do zero só pelo painel, sem mexer no código.
 

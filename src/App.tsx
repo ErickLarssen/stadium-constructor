@@ -1,12 +1,14 @@
 // Root component: the 3D scene on the left, the editor panel on the right.
 import StadiumCanvas from './scene/StadiumCanvas'
 import EditorPanel from './ui/EditorPanel'
+import Notice from './ui/Notice'
 
 function App() {
   return (
     <div className="app">
       <main className="app__scene">
         <StadiumCanvas />
+        <Notice />
       </main>
       <EditorPanel />
     </div>

@@ -26,6 +26,8 @@ interface StadiumState {
   setSpec: (spec: StadiumSpec) => void
   /** Goes back to the default stadium (can be undone). */
   resetSpec: () => void
+  /** Replaces the whole stadium, as one step that can be undone (e.g. "Voltar ao meu estádio"). */
+  loadSpec: (spec: StadiumSpec) => void
   /** Changes some fields of one tier, e.g. updateTier('tier-0', { rows: 30 }). */
   updateTier: (tierId: string, changes: TierChanges) => void
   /** Turns one side or corner of a tier on or off. */
@@ -84,6 +86,8 @@ export const useStadiumStore = create<StadiumState>()((set, get) => {
     setSpec: (spec) => set({ spec, history: createHistory() }),
 
     resetSpec: () => commit(createDefaultSpec(), null),
+
+    loadSpec: (spec) => commit(spec, null),
 
     updateTier: (tierId, changes) => {
       const { spec } = get()

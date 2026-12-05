@@ -63,11 +63,12 @@ Marque `[x]` ao concluir.
 - [x] Cores primária, secundária e das cadeiras, aplicadas na cena
 - [x] Cor de cadeira por setor (sobrescreve a padrão)
 
-## Fase 8 — Salvar e compartilhar
-- [ ] Salvamento automático no navegador
-- [ ] Botão "Copiar link" com o spec comprimido na URL
-- [ ] Abrir link inválido mostra aviso e carrega o estádio padrão
-- [ ] Botão "Novo estádio"
+## Fase 8 — Salvar e compartilhar ✅ concluída
+- [x] Salvamento automático no navegador
+- [x] Botão "Copiar link" com o spec comprimido na URL
+- [x] Abrir link inválido mostra aviso e carrega o último estádio salvo (ou o padrão, se não houver) — mudança aprovada em 2026-12-06
+- [x] Abrir o link de outra pessoa guarda uma cópia do seu estádio, com o botão "Voltar ao meu estádio"
+- [x] Botão "Novo estádio"
 
 **Pronto quando:** um link aberto em outro navegador mostra o mesmo estádio.
 

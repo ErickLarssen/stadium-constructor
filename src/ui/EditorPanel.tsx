@@ -11,6 +11,7 @@ import ClubIdentity from './ClubIdentity'
 import './editor.css'
 import { UNNAMED_STADIUM } from './labels'
 import RoofControls from './RoofControls'
+import ShareControls from './ShareControls'
 import TierControls from './TierControls'
 
 /** Undo/redo with the keyboard, except while typing in a text box. */
@@ -76,6 +77,7 @@ export default function EditorPanel() {
           <p className="editor-panel__stadium-name">{stadiumName}</p>
           {spec.meta.clubName && <p className="editor-panel__club-name">{spec.meta.clubName}</p>}
         </div>
+        <ShareControls />
         <CapacityBadge />
         <div className="editor-panel__history">
           <button type="button" className="button" onClick={undo} disabled={!canUndo} title="Desfazer (Ctrl+Z)">

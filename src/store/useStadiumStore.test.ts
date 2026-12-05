@@ -231,3 +231,15 @@ describe('club identity actions', () => {
     expect(north().seatColor).toBe('#c8102e')
   })
 })
+
+describe('loadSpec', () => {
+  beforeEach(() => store().setSpec(createDefaultSpec()))
+
+  it('replaces the stadium as one step that can be undone', () => {
+    const other = { ...createDefaultSpec(), meta: { ...createDefaultSpec().meta, stadiumName: 'Outro' } }
+    store().loadSpec(other)
+    expect(store().spec.meta.stadiumName).toBe('Outro')
+    store().undo()
+    expect(store().spec.meta.stadiumName).toBe('Arena Nova')
+  })
+})

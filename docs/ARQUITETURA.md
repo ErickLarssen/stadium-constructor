@@ -37,6 +37,7 @@ src/
     fieldLines.ts      # linhas pintadas do campo como formas simples (com testes)
   store/
     useStadiumStore.ts
+    useNoticeStore.ts  # avisos na tela (fora do estádio: não vão para o link nem para o desfazer)
   scene/
     StadiumCanvas.tsx  # <Canvas>, câmera, luzes, controles
     Field.tsx
@@ -55,10 +56,16 @@ src/
     SectionSeatColors.tsx # cor das cadeiras por setor (em "Mais opções" do anel)
     NameField.tsx      # caixa de texto que salva ao sair (um passo no desfazer)
     ColorField.tsx     # seletor de cor com rótulo
+    ShareControls.tsx  # botões "Copiar link" e "Novo estádio"
+    Notice.tsx         # caixa de aviso sobre a cena
     format.ts, labels.ts, editor.css
   persistence/
-    localSave.ts
-    shareLink.ts
+    specJson.ts        # texto JSON <-> spec validado pelo zod
+    shareLink.ts       # spec <-> link compactado (#s=...)
+    localSave.ts       # salvar/ler no localStorage
+    autoSave.ts        # salvamento automático (1 s depois da última mudança)
+    startup.ts         # decide qual estádio abrir (função pura, com testes)
+  startApp.ts          # liga a decisão de abertura ao navegador e às stores
   App.tsx
   main.tsx
 ```
@@ -120,7 +127,7 @@ interface StadiumSpec {
 
 Os níveis dos anéis devem ser 0, 1, 2 em sequência, sem repetir nem pular (validado no schema).
 
-Todo spec que entra no app (do localStorage ou de um link) **passa pela validação zod**. Se for inválido, o app carrega o spec padrão e avisa o usuário.
+Todo spec que entra no app (do localStorage ou de um link) **passa pela validação zod**. Se for inválido, o app avisa o usuário e nunca joga fora o estádio salvo (ver "Persistência").
 
 ## Como a arquibancada é gerada
 
@@ -192,8 +199,13 @@ As Fases 10 a 20 do `ROADMAP.md` acrescentam muitas partes novas (formato dos an
 
 ## Persistência
 
-- **Salvar no navegador:** `localStorage`, chave `stadium-builder:current`, com salvamento automático (debounce de 1 s).
-- **Link compartilhável:** `JSON.stringify(spec)` → `lz-string.compressToEncodedURIComponent` → `#s=<dados>` na URL. Ao abrir, ler o hash, descompactar, validar com zod.
+- **Salvar no navegador:** `localStorage`, chave `stadium-builder:current`, com salvamento automático (debounce de 1 s) e salvamento imediato ao fechar a página (`pagehide`). Se o navegador bloquear o armazenamento, o app continua funcionando sem salvar.
+- **Link compartilhável:** `JSON.stringify(spec)` → `lz-string.compressToEncodedURIComponent` → `#s=<dados>` na URL. Ao abrir, ler o hash, descompactar, validar com zod. O hash é lido à mão (não com `URLSearchParams`), porque o texto compactado pode ter `+`. O estádio grande de 3 anéis gera um link de cerca de 800 caracteres.
+- **Ordem ao abrir o site** (`persistence/startup.ts`): link válido → último estádio salvo → estádio padrão.
+- **Abrir o link de outra pessoa** (aprovado em 2026-12-06): antes, o seu estádio é copiado para `stadium-builder:before-link`, e o aviso oferece "Voltar ao meu estádio". Abrir um link do mesmo estádio que você já tem não mostra aviso.
+- **Link inválido** (aprovado em 2026-12-06, substitui "carrega o estádio padrão"): avisa e abre o seu último estádio salvo; o padrão só entra se não houver nenhum salvo. Assim um link quebrado nunca apaga o seu trabalho.
+- Depois de abrir um link, o `#s=...` sai do endereço: recarregar a página mostra as suas edições. Um link colado numa aba já aberta (só muda o `#`) também é aberto, e pode ser desfeito.
+- **Novo estádio:** volta ao padrão como um passo do desfazer (sem janela de confirmação).
 - Sem servidor e sem login no MVP.
 
 ## Decisões registradas
@@ -207,4 +219,5 @@ As Fases 10 a 20 do `ROADMAP.md` acrescentam muitas partes novas (formato dos an
 | Link com dados comprimidos na URL | Compartilhar sem precisar de backend |
 | Anéis superiores com `setback`/`baseHeight` relativos ao anel de baixo | Os anéis se reposicionam sozinhos quando o de baixo muda; aprovado em 2026-12-05 |
 | Painel à direita; remover só o anel do topo | Aprovado em 2026-12-05 |
+| Link inválido abre o último estádio salvo, não o padrão; link de outra pessoa guarda cópia do seu | Um link quebrado ou alheio nunca apaga o trabalho do usuário; aprovado em 2026-12-06 |
 | oxlint em vez de ESLint | Padrão do modelo atual do Vite; 1 dependência só, mais rápido, sem atrito com o TypeScript 7 |

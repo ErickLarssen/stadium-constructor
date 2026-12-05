@@ -3,11 +3,28 @@
 
 import { OrbitControls, Sky, Stats } from '@react-three/drei'
 import { Canvas } from '@react-three/fiber'
+import { useStadiumStore } from '../store/useStadiumStore'
 import Field from './Field'
+import Stand from './Stand'
 
 // Where the sun is. Used by both the sky and the directional light,
 // so the light comes from where the sun appears.
 const SUN_POSITION: [number, number, number] = [150, 120, 80]
+
+/** Draws one Stand for every enabled straight side of every tier in the spec. */
+function Stands() {
+  const tiers = useStadiumStore((state) => state.spec.tiers)
+  const field = useStadiumStore((state) => state.spec.field)
+  const seatColor = useStadiumStore((state) => state.spec.meta.colors.seat)
+
+  return tiers.flatMap((tier) =>
+    tier.sections.flatMap((section) => {
+      // Corners are drawn in phase 4.
+      if (!section.enabled || section.placement.kind !== 'side') return []
+      return [<Stand key={section.id} tier={tier} side={section.placement.side} field={field} seatColor={seatColor} />]
+    }),
+  )
+}
 
 export default function StadiumCanvas() {
   return (
@@ -22,6 +39,7 @@ export default function StadiumCanvas() {
       <directionalLight position={SUN_POSITION} intensity={1.6} />
 
       <Field />
+      <Stands />
 
       <OrbitControls
         target={[0, 0, 0]}

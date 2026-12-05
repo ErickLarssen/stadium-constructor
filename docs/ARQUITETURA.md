@@ -105,7 +105,7 @@ Todo spec que entra no app (do localStorage ou de um link) **passa pela validaç
 ## Como a arquibancada é gerada
 
 1. **Perfil do degrau.** Para um anel, gera-se o contorno visto de lado: uma escada com `rows` degraus de `rowDepth` × `riserHeight`, começando em (`setback`, `baseHeight`).
-2. **Lados retos.** O perfil é extrudado ao longo do comprimento do lado do campo.
+2. **Lados retos.** O perfil é extrudado ao longo do comprimento do lado do campo. Todo lado é gerado no mesmo **sistema local** (`u` ao longo do lado, centrado em 0; `d` = distância para fora do campo; `y` = altura) e depois girado e movido para o lugar por `sideTransform` (leste sem giro, oeste meia-volta, norte/sul um quarto de volta). As cadeiras usam o mesmo sistema local, ficam no meio do degrau (`setback + (n + 0.5) × rowDepth`) e seguem o mesmo padrão de espaços e corredores de `seatsInRow` (`isSeatSlot`).
 3. **Cantos curvos.** O perfil é girado em um arco de 90° com centro no canto do campo, preenchendo o espaço entre dois lados.
 4. **Anéis superiores.** O `setback` e o `baseHeight` de um anel acima devem começar onde o anel de baixo termina (com um recuo configurável). A função que monta isso fica em `core/` e tem teste.
 

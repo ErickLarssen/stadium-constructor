@@ -3,10 +3,23 @@
 // number on screen always matches the seats that are drawn.
 
 import { AISLE_WIDTH, SEAT_WIDTH } from './constants'
-import type { Section, SectionPlacement, StadiumSpec, Tier } from './spec'
+import type { Section, SectionPlacement, Side, StadiumSpec, Tier } from './spec'
 
 /** An aisle takes the space of this many seats (1.0 m / 0.5 m = 2). */
 const AISLE_SLOTS = Math.round(AISLE_WIDTH / SEAT_WIDTH)
+
+/** Number of 0.5 m slots in a row. The tiny epsilon avoids losing a slot to rounding. */
+export function slotsInRow(rowLength: number): number {
+  return rowLength <= 0 ? 0 : Math.floor(rowLength / SEAT_WIDTH + 1e-9)
+}
+
+/**
+ * Whether slot number `slot` (0, 1, 2…) of a row holds a seat (true) or is part of an aisle (false).
+ * Used by seatLayout to place the seats with the same pattern that seatsInRow counts.
+ */
+export function isSeatSlot(slot: number, aisleEvery: number): boolean {
+  return slot % (aisleEvery + AISLE_SLOTS) < aisleEvery
+}
 
 /**
  * How many seats fit in a row of the given length.
@@ -17,12 +30,16 @@ const AISLE_SLOTS = Math.round(AISLE_WIDTH / SEAT_WIDTH)
  */
 export function seatsInRow(rowLength: number, aisleEvery: number): number {
   if (rowLength <= 0 || aisleEvery < 1) return 0
-  // The tiny epsilon avoids losing a seat to rounding (e.g. 104.99999 / 0.5).
-  const slots = Math.floor(rowLength / SEAT_WIDTH + 1e-9)
+  const slots = slotsInRow(rowLength)
   const period = aisleEvery + AISLE_SLOTS
   const fullBlocks = Math.floor(slots / period)
   const leftover = slots - fullBlocks * period
   return fullBlocks * aisleEvery + Math.min(leftover, aisleEvery)
+}
+
+/** Length of a straight side: east/west follow the touchlines, north/south the goal lines. */
+export function sideLength(side: Side, field: StadiumSpec['field']): number {
+  return side === 'east' || side === 'west' ? field.length : field.width
 }
 
 /**
@@ -39,7 +56,7 @@ export function rowLength(
   rowIndex: number,
 ): number {
   if (placement.kind === 'side') {
-    return placement.side === 'east' || placement.side === 'west' ? field.length : field.width
+    return sideLength(placement.side, field)
   }
   const radius = tier.setback + (rowIndex + 0.5) * tier.rowDepth
   return radius * (Math.PI / 2)

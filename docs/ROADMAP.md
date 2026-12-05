@@ -31,11 +31,11 @@ Marque `[x]` ao concluir.
 
 **Pronto quando:** os testes passam e o número na tela muda se o spec padrão for alterado no código.
 
-## Fase 3 — Primeira arquibancada (lados retos)
-- [ ] `core/standGeometry.ts`: perfil de degrau extrudado em um lado
-- [ ] `core/seatLayout.ts`: matrizes das cadeiras de um lado
-- [ ] `scene/Stand.tsx`: concreto + cadeiras com `InstancedMesh`
-- [ ] Os 4 lados do anel inferior desenhados a partir do spec
+## Fase 3 — Primeira arquibancada (lados retos) ✅ concluída
+- [x] `core/standGeometry.ts`: perfil de degrau extrudado em um lado
+- [x] `core/seatLayout.ts`: matrizes das cadeiras de um lado
+- [x] `scene/Stand.tsx`: concreto + cadeiras com `InstancedMesh`
+- [x] Os 4 lados do anel inferior desenhados a partir do spec
 
 **Pronto quando:** o anel inferior aparece nos 4 lados e a capacidade na tela bate com as cadeiras desenhadas.
 

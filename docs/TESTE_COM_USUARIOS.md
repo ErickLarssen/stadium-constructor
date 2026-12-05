@@ -31,11 +31,19 @@ Faça com 2 ou 3 pessoas, uma de cada vez. De preferência pessoas que não prog
 
 ## Resultados
 
+### Rodada 1 (2026-12-06), informal
+
+O dono do projeto testou sozinho (notebook com touchpad) e depois mandou o link do site publicado para 3 pessoas, que usaram por conta própria, sem o roteiro acima.
+
+- **Dono do projeto:** sentiu falta de aproximar/afastar a câmera. Virou o enquadramento automático e os botões +, − e ⌖. A pinça no touchpad também funciona bem.
+- **3 pessoas:** gostaram e disseram que navegaram bem. Nenhum problema relatado.
+- **Não medido:** tempo de cada pessoa e se fizeram as 4 tarefas. A meta de "estádio pronto em menos de 10 minutos" não foi cronometrada.
+
+Para uma próxima rodada (por exemplo, depois de fases grandes), vale usar o roteiro e a tabela abaixo.
+
 | Pessoa | Tempo total | Tarefas concluídas | Onde travou | Perguntas / comentários |
 |---|---|---|---|---|
-| 1 | | | | |
-| 2 | | | | |
-| 3 | | | | |
+| | | | | |
 
 ## Depois
 

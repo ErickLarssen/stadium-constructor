@@ -1,11 +1,13 @@
-// Seat positions of a stand section (straight side or corner), as instance matrices for InstancedMesh.
+// Seat positions of a stand section, as instance matrices for InstancedMesh.
 // Pure function: no React, no three.js.
-// Uses the same slot pattern as seatsInRow (capacity.ts), so the number of
-// seats drawn is always the number shown in the capacity badge.
+// Seats follow the section plan (sectionPlan.ts): each row is split into "legs"
+// (straight lines or arcs) and each leg uses the same slot pattern as seatsInRow
+// (capacity.ts), so the number of seats drawn is always the number in the capacity badge.
 
 import { SEAT_WIDTH } from './constants'
-import { cornerRowLength, cornerRowRadius, isSeatSlot, seatsInRow, sideLength, slotsInRow } from './capacity'
-import type { SectionPlacement, StadiumSpec } from './spec'
+import { isSeatSlot, seatsInRow, slotsInRow } from './capacity'
+import { legLength, type SeatLeg, sectionPlan, type SectionPlan } from './sectionPlan'
+import type { SectionPlacement, StadiumShape, StadiumSpec } from './spec'
 import { buildStepProfile, type StepTier } from './standGeometry'
 
 export type SeatTier = StepTier & { aisleEvery: number }
@@ -14,93 +16,87 @@ export type SeatTier = StepTier & { aisleEvery: number }
 export const MATRIX_SIZE = 16
 
 /**
- * Instance matrices of every seat of one straight side, in the side's local frame
- * (u along the side, d away from the field, y up; see standGeometry.ts).
- * Each matrix only moves the seat (no rotation): the seat model already faces the field.
- * Layout: 16 floats per seat, column-major, the format three.js expects.
+ * Writes one seat matrix: turned by θ around Y (θ = 0 faces local -Z, toward the field)
+ * and moved to (x, y, z). Column-major, the format three.js expects.
  */
-export function sideSeatMatrices(tier: SeatTier, length: number): Float32Array {
-  const steps = buildStepProfile(tier)
+function writeSeat(matrices: Float32Array, offset: number, theta: number, x: number, y: number, z: number) {
+  const cos = Math.cos(theta)
+  const sin = Math.sin(theta)
+  matrices[offset + 0] = cos
+  matrices[offset + 2] = -sin
+  matrices[offset + 5] = 1
+  matrices[offset + 8] = sin
+  matrices[offset + 10] = cos
+  matrices[offset + 12] = x
+  matrices[offset + 13] = y
+  matrices[offset + 14] = z
+  matrices[offset + 15] = 1
+}
+
+/** Places the seats of one leg; returns the next free offset. Used slots are centered on the leg. */
+function placeLeg(matrices: Float32Array, offset: number, leg: SeatLeg, y: number, aisleEvery: number): number {
+  const length = legLength(leg)
   const slots = slotsInRow(length)
-  const seatsPerRow = seatsInRow(length, tier.aisleEvery)
-  const matrices = new Float32Array(seatsPerRow * steps.length * MATRIX_SIZE)
-
-  // The slots are centered on the side: the first slot's center is here.
-  const firstU = -(slots * SEAT_WIDTH) / 2 + SEAT_WIDTH / 2
-
-  let offset = 0
-  for (const step of steps) {
-    const d = (step.dStart + step.dEnd) / 2 // middle of the step
+  if (leg.kind === 'line') {
+    const dx = (leg.end[0] - leg.start[0]) / length
+    const dz = (leg.end[1] - leg.start[1]) / length
+    // The seat faces the field: its back points outward, (-dz, dx) (see meshBuilder PlanPath).
+    const theta = Math.atan2(-dz, dx)
+    const first = (length - slots * SEAT_WIDTH) / 2 + SEAT_WIDTH / 2
     for (let slot = 0; slot < slots; slot++) {
-      if (!isSeatSlot(slot, tier.aisleEvery)) continue
-      const u = firstU + slot * SEAT_WIDTH
-      // Identity matrix with a translation (u, y, d) in the last column.
-      matrices[offset + 0] = 1
-      matrices[offset + 5] = 1
-      matrices[offset + 10] = 1
-      matrices[offset + 12] = u
-      matrices[offset + 13] = step.y
-      matrices[offset + 14] = d
-      matrices[offset + 15] = 1
+      if (!isSeatSlot(slot, aisleEvery)) continue
+      const s = first + slot * SEAT_WIDTH
+      writeSeat(matrices, offset, theta, leg.start[0] + dx * s, y, leg.start[1] + dz * s)
       offset += MATRIX_SIZE
     }
+    return offset
   }
-  return matrices
+  const slotAngle = SEAT_WIDTH / leg.radius
+  const firstAngle = leg.from + (leg.to - leg.from - slots * slotAngle) / 2 + slotAngle / 2
+  for (let slot = 0; slot < slots; slot++) {
+    if (!isSeatSlot(slot, aisleEvery)) continue
+    const theta = firstAngle + slot * slotAngle
+    writeSeat(matrices, offset, theta, leg.radius * Math.sin(theta), y, leg.radius * Math.cos(theta))
+    offset += MATRIX_SIZE
+  }
+  return offset
 }
 
-/**
- * Instance matrices of every seat of one corner, in the corner's local frame
- * (centered on the field corner; angle θ from 0 to 90°, see standGeometry.ts).
- * Each row is an arc at the middle of its step. Seats are spread along the arc
- * with the same slot/aisle pattern as seatsInRow, and each one is turned so it
- * faces the field corner (rotation θ around Y).
- */
-export function cornerSeatMatrices(tier: SeatTier): Float32Array {
-  const steps = buildStepProfile(tier)
-
-  let total = 0
-  for (let row = 0; row < steps.length; row++) {
-    total += seatsInRow(cornerRowLength(tier, row), tier.aisleEvery)
-  }
+/** Seat matrices of a section, following its plan. Each row sits at the middle of its step. */
+export function planSeatMatrices(tier: SeatTier, plan: Pick<SectionPlan, 'seatLegs'>): Float32Array {
+  const rows = buildStepProfile(tier).map((step) => ({ y: step.y, legs: plan.seatLegs((step.dStart + step.dEnd) / 2) }))
+  const total = rows.reduce(
+    (sum, row) => sum + row.legs.reduce((legs, leg) => legs + seatsInRow(legLength(leg), tier.aisleEvery), 0),
+    0,
+  )
   const matrices = new Float32Array(total * MATRIX_SIZE)
-
   let offset = 0
-  steps.forEach((step, row) => {
-    const radius = cornerRowRadius(tier, row)
-    const slots = slotsInRow(cornerRowLength(tier, row))
-    const slotAngle = SEAT_WIDTH / radius
-    // Center the used slots on the 90° arc.
-    const firstAngle = (Math.PI / 2 - slots * slotAngle) / 2 + slotAngle / 2
-    for (let slot = 0; slot < slots; slot++) {
-      if (!isSeatSlot(slot, tier.aisleEvery)) continue
-      const theta = firstAngle + slot * slotAngle
-      const cos = Math.cos(theta)
-      const sin = Math.sin(theta)
-      // Rotation θ around Y + translation, column-major.
-      matrices[offset + 0] = cos
-      matrices[offset + 2] = -sin
-      matrices[offset + 5] = 1
-      matrices[offset + 8] = sin
-      matrices[offset + 10] = cos
-      matrices[offset + 12] = radius * sin
-      matrices[offset + 13] = step.y
-      matrices[offset + 14] = radius * cos
-      matrices[offset + 15] = 1
-      offset += MATRIX_SIZE
-    }
-  })
+  for (const row of rows) {
+    for (const leg of row.legs) offset = placeLeg(matrices, offset, leg, row.y, tier.aisleEvery)
+  }
   return matrices
 }
 
-/** Seat matrices of any section (side or corner), in its local frame. The tier must be resolved. */
+/** Seats of one straight side, in the side's local frame (u along the side, d away from the field). */
+export function sideSeatMatrices(tier: SeatTier, length: number): Float32Array {
+  return planSeatMatrices(tier, {
+    seatLegs: (d) => [{ kind: 'line', start: [-length / 2, d], end: [length / 2, d] }],
+  })
+}
+
+/** Seats of one rounded corner (a 90° arc per row), each turned to face the field corner. */
+export function cornerSeatMatrices(tier: SeatTier): Float32Array {
+  return planSeatMatrices(tier, { seatLegs: (d) => [{ kind: 'arc', radius: d, from: 0, to: Math.PI / 2 }] })
+}
+
+/** Seat matrices of any section, in its local frame. The tier must be resolved. */
 export function sectionSeatMatrices(
   placement: SectionPlacement,
   tier: SeatTier,
   field: StadiumSpec['field'],
+  shape: StadiumShape = 'rounded',
 ): Float32Array {
-  return placement.kind === 'side'
-    ? sideSeatMatrices(tier, sideLength(placement.side, field))
-    : cornerSeatMatrices(tier)
+  return planSeatMatrices(tier, sectionPlan(placement, shape, field))
 }
 
 /** Reads the position (translation) of seat number `index` from a matrices array. */

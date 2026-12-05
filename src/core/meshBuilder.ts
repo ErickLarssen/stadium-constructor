@@ -105,31 +105,107 @@ function profileEdgeNormals(profile: ProfilePoint[]): ProfilePoint[] {
   })
 }
 
+/** A point seen from above, in a section's local frame: [x, z]. */
+export type PlanPoint = [number, number]
+
+/**
+ * The plan of a section: for a distance d from the field line, the line a row follows,
+ * seen from above, as points [x, z] in the section's local frame. Every d must give the
+ * same number of points (point i at one d joins point i at another d).
+ * The points run so that "away from the field" is to the left of the direction of travel:
+ * for a segment with direction (tx, tz), the outward direction is (-tz, tx).
+ */
+export type PlanPath = (d: number) => PlanPoint[]
+
+/** A straight side, from u = -length/2 to +length/2 (local x), at z = d. */
+export function straightPath(length: number): PlanPath {
+  return (d) => [
+    [-length / 2, d],
+    [length / 2, d],
+  ]
+}
+
+/** A 90° arc of radius d around the local origin, in `segments` straight slices (θ from 0 to 90°). */
+export function arcPath(segments: number): PlanPath {
+  return (d) => {
+    const points: PlanPoint[] = []
+    for (let k = 0; k <= segments; k++) {
+      const theta = (k / segments) * (Math.PI / 2)
+      points.push([d * Math.sin(theta), d * Math.cos(theta)])
+    }
+    return points
+  }
+}
+
+/** Unit direction from a to b (or null if they are the same point). */
+function direction(a: PlanPoint, b: PlanPoint): PlanPoint | null {
+  const length = Math.hypot(b[0] - a[0], b[1] - a[1])
+  return length < 1e-9 ? null : [(b[0] - a[0]) / length, (b[1] - a[1]) / length]
+}
+
+/** Direction of segment i, measured on the path at d1 (or at d2 if it is a single point there). */
+function segmentDirection(pa: PlanPoint[], pb: PlanPoint[], i: number): PlanPoint {
+  return direction(pb[i], pb[i + 1]) ?? direction(pa[i], pa[i + 1]) ?? [1, 0]
+}
+
+/**
+ * Draws the surface swept by the profile edge a -> b (points [d, y]) along the whole path,
+ * one quad per path segment, facing `normal` (given in the profile plane: [toward d, toward y]).
+ */
+export function pathSurface(out: TriangleBuilder, path: PlanPath, a: ProfilePoint, b: ProfilePoint, normal: ProfilePoint) {
+  const pa = path(a[0])
+  const pb = path(b[0])
+  const [nd, ny] = normal
+  for (let i = 0; i < pa.length - 1; i++) {
+    const [tx, tz] = segmentDirection(pa, pb, i)
+    out.quad(
+      [pa[i][0], a[1], pa[i][1]],
+      [pa[i + 1][0], a[1], pa[i + 1][1]],
+      [pb[i + 1][0], b[1], pb[i + 1][1]],
+      [pb[i][0], b[1], pb[i][1]],
+      [-tz * nd, ny, tx * nd],
+    )
+  }
+}
+
+/**
+ * Closes both ends of the path with a convex outline (points [d, y]), split into a fan of
+ * triangles. The start cap faces back along the path, the end cap forward.
+ */
+export function pathCaps(out: TriangleBuilder, path: PlanPath, outline: ProfilePoint[]) {
+  if (outline.length < 3) return
+  const reference = path(Math.max(...outline.map((p) => p[0])))
+  const n = reference.length
+  const start = direction(reference[0], reference[1]) ?? [1, 0]
+  const end = direction(reference[n - 2], reference[n - 1]) ?? [1, 0]
+  const ends: [number, Vec3][] = [
+    [0, [-start[0], 0, -start[1]]],
+    [n - 1, [end[0], 0, end[1]]],
+  ]
+  for (const [index, normal] of ends) {
+    const at = (p: ProfilePoint): Vec3 => {
+      const point = path(p[0])[index]
+      return [point[0], p[1], point[1]]
+    }
+    for (let i = 1; i < outline.length - 1; i++) out.triangle(at(outline[0]), at(outline[i]), at(outline[i + 1]), normal)
+  }
+}
+
+/** Sweeps a closed CONVEX profile along a plan path and closes both ends. */
+export function sweepAlongPath(out: TriangleBuilder, profile: ProfilePoint[], path: PlanPath) {
+  if (profile.length < 3) return
+  const normals = profileEdgeNormals(profile)
+  profile.forEach((a, i) => pathSurface(out, path, a, profile[(i + 1) % profile.length], normals[i]))
+  pathCaps(out, path, profile)
+}
+
 /**
  * Stretches a closed convex profile along a straight side, from u = -length/2 to +length/2,
  * and closes both ends. Local frame: x = u, y = y, z = d.
  */
 export function extrudeProfile(out: TriangleBuilder, profile: ProfilePoint[], length: number) {
-  if (profile.length < 3 || length <= 0) return
-  const u0 = -length / 2
-  const u1 = length / 2
-  const normals = profileEdgeNormals(profile)
-
-  profile.forEach((a, i) => {
-    const b = profile[(i + 1) % profile.length]
-    const [nd, ny] = normals[i]
-    out.quad([u0, a[1], a[0]], [u1, a[1], a[0]], [u1, b[1], b[0]], [u0, b[1], b[0]], [0, ny, nd])
-  })
-
-  // End caps: the profile itself, split into triangles from its first point (a "fan").
-  for (const [u, normal] of [[u0, [-1, 0, 0]], [u1, [1, 0, 0]]] as const) {
-    for (let i = 1; i < profile.length - 1; i++) {
-      const p0 = profile[0]
-      const p1 = profile[i]
-      const p2 = profile[i + 1]
-      out.triangle([u, p0[1], p0[0]], [u, p1[1], p1[0]], [u, p2[1], p2[0]], [...normal])
-    }
-  }
+  if (length <= 0) return
+  sweepAlongPath(out, profile, straightPath(length))
 }
 
 /**
@@ -138,31 +214,6 @@ export function extrudeProfile(out: TriangleBuilder, profile: ProfilePoint[], le
  * Corner local frame: point = (r·sin θ, y, r·cos θ), θ from 0 to 90°.
  */
 export function sweepProfile(out: TriangleBuilder, profile: ProfilePoint[], segments: number) {
-  if (profile.length < 3 || segments < 1) return
-  const normals = profileEdgeNormals(profile)
-  const sliceAngle = Math.PI / 2 / segments
-
-  for (let k = 0; k < segments; k++) {
-    const a = k * sliceAngle
-    const b = (k + 1) * sliceAngle
-    const outward = cornerDirection((a + b) / 2)
-    profile.forEach((p, i) => {
-      const q = profile[(i + 1) % profile.length]
-      const [nd, ny] = normals[i]
-      const normal: Vec3 = [outward[0] * nd, ny, outward[2] * nd]
-      out.quad(cornerPoint(p[0], p[1], a), cornerPoint(p[0], p[1], b), cornerPoint(q[0], q[1], b), cornerPoint(q[0], q[1], a), normal)
-    })
-  }
-
-  // End caps: at θ = 0 the cap faces local -X, at θ = 90° it faces local -Z.
-  for (const [theta, normal] of [[0, [-1, 0, 0]], [Math.PI / 2, [0, 0, -1]]] as const) {
-    for (let i = 1; i < profile.length - 1; i++) {
-      const p0 = profile[0]
-      const p1 = profile[i]
-      const p2 = profile[i + 1]
-      out.triangle(cornerPoint(p0[0], p0[1], theta), cornerPoint(p1[0], p1[1], theta), cornerPoint(p2[0], p2[1], theta), [
-        ...normal,
-      ])
-    }
-  }
+  if (segments < 1) return
+  sweepAlongPath(out, profile, arcPath(segments))
 }

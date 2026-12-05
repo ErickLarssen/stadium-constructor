@@ -1,15 +1,17 @@
 // Seat color of each enabled side/corner of one tier, inside "Mais opções".
 // A section without its own color uses the club seat color.
 
-import type { Tier } from '../core/spec'
+import { isSectionBuilt } from '../core/sectionPlan'
+import type { StadiumShape, Tier } from '../core/spec'
 import { useStadiumStore } from '../store/useStadiumStore'
 import ColorField from './ColorField'
 import { sectionName } from './labels'
 
-export default function SectionSeatColors({ tier }: { tier: Tier }) {
+export default function SectionSeatColors({ tier, shape }: { tier: Tier; shape: StadiumShape }) {
   const defaultColor = useStadiumStore((state) => state.spec.meta.colors.seat)
   const setSectionSeatColor = useStadiumStore((state) => state.setSectionSeatColor)
-  const enabled = tier.sections.filter((section) => section.enabled)
+  // Only the sections really built in this shape (no corners in a rectangular stadium).
+  const enabled = tier.sections.filter((section) => isSectionBuilt(section, shape))
 
   return (
     <div className="tier-card__group">

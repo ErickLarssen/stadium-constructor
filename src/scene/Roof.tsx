@@ -1,7 +1,7 @@
 // Draws the roof: one piece over each side and corner that has stands.
 // The slab uses the roof color; the back wall under it uses the club primary color.
 // It only draws: where each piece goes and its triangles come from core/roofGeometry.ts.
-// Geometry is rebuilt only when the tiers, the field or the coverage change
+// Geometry is rebuilt only when the tiers, the field, the coverage or the shape change
 // (changing only the color does not rebuild it), and old geometry is disposed.
 
 import { useEffect, useMemo } from 'react'
@@ -15,13 +15,14 @@ export default function Roof() {
   const tiers = useStadiumStore((state) => state.spec.tiers)
   const field = useStadiumStore((state) => state.spec.field)
   const coverage = useStadiumStore((state) => state.spec.roof.coverage)
+  const shape = useStadiumStore((state) => state.spec.layout.shape)
   const color = useStadiumStore((state) => state.spec.roof.color)
   const wallColor = useStadiumStore((state) => state.spec.meta.colors.primary)
 
   const pieces = useMemo(() => {
     const resolved = resolveTiers(tiers)
-    return stadiumRoofSpans(resolved, coverage).map(({ placement, span }) => {
-      const data = buildSectionRoofParts(placement, span, field)
+    return stadiumRoofSpans(resolved, coverage, shape).map(({ placement, span }) => {
+      const data = buildSectionRoofParts(placement, span, field, shape)
       return {
         placement,
         slab: toBufferGeometry(data.slab),
@@ -29,7 +30,7 @@ export default function Roof() {
         transform: sectionTransform(placement, field),
       }
     })
-  }, [tiers, field, coverage])
+  }, [tiers, field, coverage, shape])
 
   // Free the old geometries from GPU memory when they are replaced or removed.
   useEffect(

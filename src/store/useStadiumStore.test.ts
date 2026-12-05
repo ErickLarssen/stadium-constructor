@@ -265,3 +265,23 @@ describe('framingRequest (camera framing)', () => {
     expect(store().framingRequest).toBe(start)
   })
 })
+
+describe('stadium shape', () => {
+  beforeEach(() => store().setSpec(createDefaultSpec()))
+
+  it('changes the shape as one undo step, keeping the corner choices', () => {
+    store().setSectionEnabled('tier-0', 'tier-0-ne', true)
+    store().setStadiumShape('rectangular')
+    expect(store().spec.layout.shape).toBe('rectangular')
+    expect(capacity()).toBe(15800) // the NE corner is on, but not built
+    store().setStadiumShape('rounded')
+    expect(capacity()).toBeGreaterThan(15800) // back again
+    store().undo()
+    expect(store().spec.layout.shape).toBe('rectangular')
+  })
+
+  it('does not add an undo step when choosing the shape already selected', () => {
+    store().setStadiumShape('rounded')
+    expect(store().history.past).toHaveLength(0)
+  })
+})

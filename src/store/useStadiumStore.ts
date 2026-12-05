@@ -6,7 +6,7 @@
 
 import { create } from 'zustand'
 import { createHistory, recordChange, redo, undo, type History } from '../core/history'
-import { createDefaultSpec, type Roof, type Section, type StadiumSpec, type Tier } from '../core/spec'
+import { createDefaultSpec, type Roof, type Section, type StadiumShape, type StadiumSpec, type Tier } from '../core/spec'
 import { createLowerTier, createUpperTier, MAX_TIERS, nextTierId } from '../core/tierLimits'
 
 /** The three club colors. */
@@ -42,6 +42,8 @@ interface StadiumState {
   addTier: () => void
   /** Removes the top tier (only the top one: the others rest on the tiers below them). */
   removeTopTier: () => void
+  /** Shape of the whole stadium (all tiers): rounded, rectangular or square corners. */
+  setStadiumShape: (shape: StadiumShape) => void
   /** Roof: none, partial (back half of the stands) or full. */
   setRoofCoverage: (coverage: Roof['coverage']) => void
   /** Roof color, e.g. "#d9d9d9". */
@@ -130,6 +132,13 @@ export const useStadiumStore = create<StadiumState>()((set, get) => {
       const top = topTier(spec)
       if (!top) return
       commit({ ...spec, tiers: spec.tiers.filter((tier) => tier !== top) }, null)
+    },
+
+    setStadiumShape: (shape) => {
+      const { spec } = get()
+      if (spec.layout.shape === shape) return
+      // Only the shape changes: corner on/off choices are kept, so going back restores them.
+      commit({ ...spec, layout: { ...spec.layout, shape } }, null)
     },
 
     setRoofCoverage: (coverage) => {

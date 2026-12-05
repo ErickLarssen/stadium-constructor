@@ -29,7 +29,9 @@ src/
     seatLayout.ts      # gera matrizes de posição das cadeiras
     tierLayout.ts      # empilhamento dos anéis (posições relativas → absolutas)
     tierLimits.ts      # limites dos controles do painel + criação de anéis novos
-    meshBuilder.ts     # ajudante de triângulos + esticar/girar perfis (lados e cantos)
+    meshBuilder.ts     # ajudante de triângulos + varrer perfis ao longo de um caminho visto de cima
+    sectionPlan.ts     # planta de cada lado/canto conforme o formato (caminho + pernas de cadeiras, com testes)
+    migrateSpec.ts     # converte estádios de versões antigas (com testes)
     roofGeometry.ts    # onde fica a cobertura de cada setor e seus triângulos (com testes)
     cameraFraming.ts   # tamanho do estádio e distância da câmera para caber na tela (com testes)
     history.ts         # desfazer/refazer (função pura)
@@ -57,6 +59,7 @@ src/
     SectionToggles.tsx # mapa 3x3 para ligar/desligar lados e cantos
     SliderControl.tsx  # controle deslizante reutilizável
     RoofControls.tsx   # seção "Cobertura" do painel
+    ShapeControls.tsx  # seção "Formato do estádio" do painel
     ClubIdentity.tsx   # seção "Clube": nomes e cores do clube
     SectionSeatColors.tsx # cor das cadeiras por setor (em "Mais opções" do anel)
     NameField.tsx      # caixa de texto que salva ao sair (um passo no desfazer)
@@ -148,6 +151,11 @@ Os níveis dos anéis devem ser 0, 1, 2 em sequência, sem repetir nem pular (va
 Todo spec que entra no app (do localStorage ou de um link) **passa pela validação zod**. Se for inválido, o app avisa o usuário e nunca joga fora o estádio salvo (ver "Persistência").
 
 ## Como a arquibancada é gerada
+
+**Planta de cada setor (Fase 10):** `core/sectionPlan.ts` descreve cada lado ou canto visto de cima, conforme o formato do estádio. Para cada distância d do campo, ele dá o **caminho** (`path(d)`: os pontos por onde a arquibancada passa) e as **pernas de cadeiras** (`seatLegs(d)`: retas ou arcos onde as cadeiras de uma fileira ficam). Degraus e cobertura são "varridos" ao longo do caminho (`sweepAlongPath` e `pathSurface` em `meshBuilder.ts`); cadeiras e capacidade usam as mesmas pernas, por isso as cadeiras desenhadas sempre batem com a capacidade, em qualquer formato (há teste para isso).
+- **Arredondado:** canto em arco de 90°.
+- **Quadrado:** canto em "L" em volta da bandeirinha; cada perna deixa uma cadeira de folga na quina, para as cadeiras das duas pernas não se encostarem.
+- **Retangular:** os cantos nunca são construídos (`isSectionBuilt`), mas a escolha liga/desliga de cada canto fica guardada para os outros formatos.
 
 **Inclinação (Fase 10):** a altura de cada fileira vem de `rowRise()` em `core/tierLayout.ts`. Na constante, todo degrau sobe `riserHeight`; na progressiva, o primeiro sobe `riserHeight` e cada degrau seguinte um pouco mais, até `topRiserHeight` no último. Degraus, cadeiras, anéis de cima e cobertura usam a mesma função.
 

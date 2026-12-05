@@ -3,8 +3,11 @@
 // number on screen always matches the seats that are drawn.
 
 import { AISLE_WIDTH, SEAT_WIDTH } from './constants'
-import type { Section, SectionPlacement, Side, StadiumSpec, Tier } from './spec'
+import { isSectionBuilt, legLength, sectionPlan, sideLength } from './sectionPlan'
+import type { Section, SectionPlacement, StadiumShape, StadiumSpec, Tier } from './spec'
 import { resolveTiers } from './tierLayout'
+
+export { sideLength }
 
 /** An aisle takes the space of this many seats (1.0 m / 0.5 m = 2). */
 const AISLE_SLOTS = Math.round(AISLE_WIDTH / SEAT_WIDTH)
@@ -38,12 +41,7 @@ export function seatsInRow(rowLength: number, aisleEvery: number): number {
   return fullBlocks * aisleEvery + Math.min(leftover, aisleEvery)
 }
 
-/** Length of a straight side: east/west follow the touchlines, north/south the goal lines. */
-export function sideLength(side: Side, field: StadiumSpec['field']): number {
-  return side === 'east' || side === 'west' ? field.length : field.width
-}
-
-/** Radius of a corner row, measured at the middle of the step. */
+/** Distance of a row from the field line (the radius of a corner row), measured at the middle of the step. */
 export function cornerRowRadius(tier: Pick<Tier, 'setback' | 'rowDepth'>, rowIndex: number): number {
   return tier.setback + (rowIndex + 0.5) * tier.rowDepth
 }
@@ -73,24 +71,32 @@ export function rowLength(
 }
 
 /**
- * Seats in one section of a tier (0 if the section is disabled).
+ * Seats in one section of a tier (0 if it is off, or if the shape has no such section).
+ * Each row follows the section plan (sectionPlan.ts), measured at the middle of the step,
+ * the same legs the seats are drawn on.
  * The tier must be RESOLVED (absolute setback; see tierLayout.ts).
  */
-export function sectionCapacity(section: Section, tier: Tier, field: StadiumSpec['field']): number {
-  if (!section.enabled) return 0
+export function sectionCapacity(
+  section: Section,
+  tier: Tier,
+  field: StadiumSpec['field'],
+  shape: StadiumShape = 'rounded',
+): number {
+  if (!isSectionBuilt(section, shape)) return 0
+  const plan = sectionPlan(section.placement, shape, field)
   let total = 0
   for (let row = 0; row < tier.rows; row++) {
-    total += seatsInRow(rowLength(section.placement, tier, field, row), tier.aisleEvery)
+    for (const leg of plan.seatLegs(cornerRowRadius(tier, row))) total += seatsInRow(legLength(leg), tier.aisleEvery)
   }
   return total
 }
 
 /** Seats in one RESOLVED tier (ring): the sum of its sections. */
-export function tierCapacity(tier: Tier, field: StadiumSpec['field']): number {
-  return tier.sections.reduce((sum, section) => sum + sectionCapacity(section, tier, field), 0)
+export function tierCapacity(tier: Tier, field: StadiumSpec['field'], shape: StadiumShape = 'rounded'): number {
+  return tier.sections.reduce((sum, section) => sum + sectionCapacity(section, tier, field, shape), 0)
 }
 
 /** Total seats in the stadium. */
 export function computeCapacity(spec: StadiumSpec): number {
-  return resolveTiers(spec.tiers).reduce((sum, tier) => sum + tierCapacity(tier, spec.field), 0)
+  return resolveTiers(spec.tiers).reduce((sum, tier) => sum + tierCapacity(tier, spec.field, spec.layout.shape), 0)
 }

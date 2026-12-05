@@ -7,6 +7,7 @@
 
 import { BACK_WALL_THICKNESS, ROOF_THICKNESS, stadiumRoofSpans } from './roofGeometry'
 import type { StadiumSpec } from './spec'
+import { isSectionBuilt } from './sectionPlan'
 import { resolveTiers, tierBackEdge, tierTopHeight } from './tierLayout'
 
 type Vec3 = [number, number, number]
@@ -35,7 +36,8 @@ export interface StadiumBounds {
 /** How far the stadium reaches. Only tiers with at least one side/corner turned on count. */
 export function stadiumBounds(spec: StadiumSpec): StadiumBounds {
   const { field } = spec
-  const tiers = resolveTiers(spec.tiers).filter((tier) => tier.sections.some((section) => section.enabled))
+  const shape = spec.layout.shape
+  const tiers = resolveTiers(spec.tiers).filter((tier) => tier.sections.some((section) => isSectionBuilt(section, shape)))
 
   let depth = field.runoff // with no stands, the runoff area is the edge
   let height = 0
@@ -43,7 +45,7 @@ export function stadiumBounds(spec: StadiumSpec): StadiumBounds {
     depth = Math.max(depth, tierBackEdge(tier))
     height = Math.max(height, tierTopHeight(tier))
   }
-  for (const { span } of stadiumRoofSpans(tiers, spec.roof.coverage)) {
+  for (const { span } of stadiumRoofSpans(tiers, spec.roof.coverage, shape)) {
     depth = Math.max(depth, span.dBack + BACK_WALL_THICKNESS)
     height = Math.max(height, span.heightFront + ROOF_THICKNESS)
   }

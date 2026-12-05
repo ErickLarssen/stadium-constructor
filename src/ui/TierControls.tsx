@@ -41,6 +41,7 @@ interface TierControlsProps {
 
 export default function TierControls({ tier, below, tierCount, capacity, isTop, expanded, onToggleExpanded }: TierControlsProps) {
   const runoff = useStadiumStore((state) => state.spec.field.runoff)
+  const shape = useStadiumStore((state) => state.spec.layout.shape)
   const updateTier = useStadiumStore((state) => state.updateTier)
   const setSectionEnabled = useStadiumStore((state) => state.setSectionEnabled)
   const removeTopTier = useStadiumStore((state) => state.removeTopTier)
@@ -170,6 +171,7 @@ export default function TierControls({ tier, below, tierCount, capacity, isTop, 
             <span className="tier-card__label">Lados e cantos</span>
             <SectionToggles
               sections={tier.sections}
+              shape={shape}
               onToggle={(sectionId, enabled) => setSectionEnabled(tier.id, sectionId, enabled)}
             />
           </div>
@@ -191,7 +193,7 @@ export default function TierControls({ tier, below, tierCount, capacity, isTop, 
               format={(v) => `${formatInteger(v)} cadeiras`}
               onChange={(aisleEvery) => updateTier(tier.id, { aisleEvery })}
             />
-            <SectionSeatColors tier={tier} />
+            <SectionSeatColors tier={tier} shape={shape} />
           </details>
         </div>
       )}

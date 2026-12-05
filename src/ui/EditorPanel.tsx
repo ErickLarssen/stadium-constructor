@@ -12,6 +12,7 @@ import ClubIdentity from './ClubIdentity'
 import './editor.css'
 import { UNNAMED_STADIUM } from './labels'
 import RoofControls from './RoofControls'
+import ShapeControls from './ShapeControls'
 import ShareControls from './ShareControls'
 import TierControls from './TierControls'
 
@@ -57,9 +58,9 @@ export default function EditorPanel() {
   const tiers = useMemo(() => [...spec.tiers].sort((a, b) => a.level - b.level), [spec.tiers])
   const capacities = useMemo(() => {
     const byId = new Map<string, number>()
-    for (const tier of resolveTiers(spec.tiers)) byId.set(tier.id, tierCapacity(tier, spec.field))
+    for (const tier of resolveTiers(spec.tiers)) byId.set(tier.id, tierCapacity(tier, spec.field, spec.layout.shape))
     return byId
-  }, [spec.tiers, spec.field])
+  }, [spec.tiers, spec.field, spec.layout.shape])
 
   // Which tier card is open (only screen state, not part of the stadium).
   const [expandedId, setExpandedId] = useState<string | null>(tiers[0]?.id ?? null)
@@ -104,6 +105,7 @@ export default function EditorPanel() {
 
       <div className="editor-panel__body">
         <ClubIdentity />
+        <ShapeControls />
 
         <h2 className="editor-panel__title editor-panel__title--spaced">Anéis</h2>
         {tiers.length === 0 && <p className="editor-panel__empty">Nenhum anel ainda. Adicione o primeiro abaixo.</p>}

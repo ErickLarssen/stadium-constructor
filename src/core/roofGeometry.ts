@@ -9,10 +9,9 @@
 //            partial = halfway between that point and the back (covers the back half)
 //   - slope: the roof rises slightly toward the field (ROOF_SLOPE_DEGREES)
 
-import { extrudeProfile, type MeshData, mergeMeshData, type ProfilePoint, sweepProfile, TriangleBuilder } from './meshBuilder'
-import { sideLength } from './capacity'
-import type { Corner, Roof, SectionPlacement, Side, StadiumSpec, Tier } from './spec'
-import { CORNER_SEGMENTS } from './standGeometry'
+import { type MeshData, mergeMeshData, type ProfilePoint, sweepAlongPath, TriangleBuilder } from './meshBuilder'
+import { isSectionBuilt, sectionPlan } from './sectionPlan'
+import type { Corner, Roof, SectionPlacement, Side, StadiumShape, StadiumSpec, Tier } from './spec'
 import { tierBackEdge, tierTopHeight } from './tierLayout'
 
 /** Free height between the top step and the roof, at the back. */
@@ -57,10 +56,15 @@ function samePlacement(a: SectionPlacement, b: SectionPlacement): boolean {
  * (no roof chosen, or no tier turned on in that section).
  * `tiers` must be RESOLVED (absolute setback and baseHeight).
  */
-export function roofSpan(tiers: readonly Tier[], placement: SectionPlacement, coverage: Roof['coverage']): RoofSpan | null {
+export function roofSpan(
+  tiers: readonly Tier[],
+  placement: SectionPlacement,
+  coverage: Roof['coverage'],
+  shape: StadiumShape = 'rounded',
+): RoofSpan | null {
   if (coverage === 'none') return null
   const covered = tiers.filter((tier) =>
-    tier.sections.some((section) => section.enabled && samePlacement(section.placement, placement)),
+    tier.sections.some((section) => isSectionBuilt(section, shape) && samePlacement(section.placement, placement)),
   )
   if (covered.length === 0) return null
 
@@ -102,14 +106,13 @@ export function buildSectionRoofParts(
   placement: SectionPlacement,
   span: RoofSpan,
   field: StadiumSpec['field'],
+  shape: StadiumShape = 'rounded',
 ): RoofParts {
+  // The roof follows the same plan as the stands under it.
+  const path = sectionPlan(placement, shape, field).path
   const build = (profile: ProfilePoint[]) => {
     const out = new TriangleBuilder()
-    if (placement.kind === 'side') {
-      extrudeProfile(out, profile, sideLength(placement.side, field))
-    } else {
-      sweepProfile(out, profile, CORNER_SEGMENTS)
-    }
+    sweepAlongPath(out, profile, path)
     return out.build()
   }
   const profiles = roofProfiles(span)
@@ -121,8 +124,9 @@ export function buildSectionRoofGeometry(
   placement: SectionPlacement,
   span: RoofSpan,
   field: StadiumSpec['field'],
+  shape: StadiumShape = 'rounded',
 ): MeshData {
-  const parts = buildSectionRoofParts(placement, span, field)
+  const parts = buildSectionRoofParts(placement, span, field, shape)
   return mergeMeshData([parts.slab, parts.backWall])
 }
 
@@ -130,9 +134,10 @@ export function buildSectionRoofGeometry(
 export function stadiumRoofSpans(
   tiers: readonly Tier[],
   coverage: Roof['coverage'],
+  shape: StadiumShape = 'rounded',
 ): { placement: SectionPlacement; span: RoofSpan }[] {
   return ALL_PLACEMENTS.flatMap((placement) => {
-    const span = roofSpan(tiers, placement, coverage)
+    const span = roofSpan(tiers, placement, coverage, shape)
     return span ? [{ placement, span }] : []
   })
 }

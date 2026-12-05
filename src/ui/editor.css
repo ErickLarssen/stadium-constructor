@@ -234,6 +234,17 @@
   border-radius: 12px;
 }
 
+/* Square stadium: the corner buttons are square too. */
+.section-toggles--square .section-toggles__button--corner {
+  border-radius: 4px;
+}
+
+/* Rectangular stadium: corners are always open. */
+.section-toggles__button:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
 /* Panel sections below the tiers (e.g. Cobertura) */
 .panel-section {
   margin-top: 22px;

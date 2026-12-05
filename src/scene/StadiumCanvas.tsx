@@ -5,6 +5,7 @@ import { OrbitControls, Sky, Stats } from '@react-three/drei'
 import { Canvas } from '@react-three/fiber'
 import { useMemo } from 'react'
 import { BASE_MAX_DISTANCE, MIN_CAMERA_DISTANCE } from '../core/cameraFraming'
+import { isSectionBuilt } from '../core/sectionPlan'
 import { resolveTiers } from '../core/tierLayout'
 import { useStadiumStore } from '../store/useStadiumStore'
 import CameraFraming from './CameraFraming'
@@ -22,18 +23,21 @@ function Stands() {
   const tiers = useStadiumStore((state) => state.spec.tiers)
   const field = useStadiumStore((state) => state.spec.field)
   const colors = useStadiumStore((state) => state.spec.meta.colors)
+  const shape = useStadiumStore((state) => state.spec.layout.shape)
   // Upper tiers are stored relative to the tier below; resolve them to real positions.
   const resolved = useMemo(() => resolveTiers(tiers), [tiers])
 
   return resolved.flatMap((tier) =>
     tier.sections.flatMap((section) => {
-      if (!section.enabled) return []
+      // Off, or not part of this shape (a rectangular stadium has no corners).
+      if (!isSectionBuilt(section, shape)) return []
       return [
         <Stand
           key={section.id}
           tier={tier}
           placement={section.placement}
           field={field}
+          shape={shape}
           // A section's own seat color wins over the club seat color.
           seatColor={section.seatColor ?? colors.seat}
           primaryColor={colors.primary}

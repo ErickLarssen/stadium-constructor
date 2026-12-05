@@ -11,17 +11,22 @@
 // and angle θ (0 to 90°) is (r·sin θ, y, r·cos θ). θ = 0 points along local +Z,
 // θ = 90° along local +X. cornerTransform() places each corner.
 
-import { sideLength } from './capacity'
 import {
-  cornerDirection,
-  cornerPoint,
+  arcPath,
   type MeshData,
   mergeMeshData,
+  pathCaps,
+  pathSurface,
+  type PlanPath,
   type ProfilePoint,
+  straightPath,
   TriangleBuilder,
   type Vec3,
 } from './meshBuilder'
-import type { Corner, SectionPlacement, Side, StadiumSpec, Tier } from './spec'
+import { CORNER_SEGMENTS, sectionPlan } from './sectionPlan'
+
+export { CORNER_SEGMENTS }
+import type { Corner, SectionPlacement, Side, StadiumShape, StadiumSpec, Tier } from './spec'
 import { OVERHANG_THICKNESS, rowRise } from './tierLayout'
 
 /** One step of the stand, seen from the side. */
@@ -72,9 +77,6 @@ export function mergeStandParts(parts: StandParts): StandGeometryData {
   return mergeMeshData([parts.steps, parts.frontWall, parts.backWall])
 }
 
-const LEFT_END: Vec3 = [-1, 0, 0]
-const RIGHT_END: Vec3 = [1, 0, 0]
-
 /**
  * A vertical slice of the stand, seen from the side: concrete from `bottom` to `top`,
  * between dStart and dEnd. bottom = 0 when it stands on the ground; above 0 when it
@@ -110,19 +112,18 @@ export function buildStandColumns(tier: StepTier): StandColumn[] {
 }
 
 /**
- * Draws one surface of the stand that runs along the whole side (or arc), from profile
- * point a to b, facing `normal` (given in the (d, y) plane: [toward d, toward y]).
+ * The concrete of a stand swept along a plan path (see sectionPlan.ts): front wall,
+ * treads, risers, back wall, end caps and, for hanging rows, their underside.
+ * Straight sides, arcs and square corners only differ in the path.
  */
-type SurfaceEmitter = (out: TriangleBuilder, a: ProfilePoint, b: ProfilePoint, normal: ProfilePoint) => void
-/** Draws the two end caps of one column. */
-type CapEmitter = (out: TriangleBuilder, column: StandColumn) => void
-
-/** Surfaces of a stand, shared by straight sides and corners (only the way of drawing changes). */
-function buildPartsFromColumns(columns: StandColumn[], surface: SurfaceEmitter, caps: CapEmitter): StandParts {
+export function buildStandPartsAlongPath(tier: StepTier, path: PlanPath): StandParts {
   const out = new TriangleBuilder()
   const front = new TriangleBuilder()
   const back = new TriangleBuilder()
+  const columns = buildStandColumns(tier)
   if (columns.length === 0) return buildParts(out, front, back)
+  const surface = (target: TriangleBuilder, a: ProfilePoint, b: ProfilePoint, normal: ProfilePoint) =>
+    pathSurface(target, path, a, b, normal)
   const first = columns[0]
   const last = columns[columns.length - 1]
 
@@ -134,7 +135,15 @@ function buildPartsFromColumns(columns: StandColumn[], surface: SurfaceEmitter, 
     surface(out, [column.dStart, column.top], [column.dEnd, column.top], [0, 1])
     // Underside of a hanging row (seen from the tier below).
     if (column.bottom > 0) surface(out, [column.dStart, column.bottom], [column.dEnd, column.bottom], [0, -1])
-    if (column.top > column.bottom) caps(out, column)
+    // End caps: the column's outline at both ends of the path.
+    if (column.top > column.bottom) {
+      pathCaps(out, path, [
+        [column.dStart, column.bottom],
+        [column.dEnd, column.bottom],
+        [column.dEnd, column.top],
+        [column.dStart, column.top],
+      ])
+    }
 
     const next = columns[i + 1]
     if (!next) return
@@ -153,23 +162,10 @@ function buildPartsFromColumns(columns: StandColumn[], surface: SurfaceEmitter, 
   return buildParts(out, front, back)
 }
 
-/**
- * The concrete of a straight stand: the stair profile stretched along the side.
- * Surfaces: front wall, treads, risers, back wall, the staircase-shaped end caps and,
- * for hanging rows, their underside. Parts on the ground have no bottom face.
- */
+/** The concrete of a straight stand: the stair profile stretched along the side. */
 export function buildSideStandParts(tier: StepTier, length: number): StandParts {
-  if (length <= 0) return buildPartsFromColumns([], () => {}, () => {})
-  const u0 = -length / 2
-  const u1 = length / 2
-  const surface: SurfaceEmitter = (out, a, b, [nd, ny]) =>
-    out.quad([u0, a[1], a[0]], [u1, a[1], a[0]], [u1, b[1], b[0]], [u0, b[1], b[0]], [0, ny, nd])
-  const caps: CapEmitter = (out, c) => {
-    for (const [u, normal] of [[u0, LEFT_END], [u1, RIGHT_END]] as const) {
-      out.quad([u, c.bottom, c.dStart], [u, c.bottom, c.dEnd], [u, c.top, c.dEnd], [u, c.top, c.dStart], normal)
-    }
-  }
-  return buildPartsFromColumns(buildStandColumns(tier), surface, caps)
+  if (length <= 0) return buildStandPartsAlongPath({ ...tier, rows: 0 }, straightPath(0))
+  return buildStandPartsAlongPath(tier, straightPath(length))
 }
 
 /** The whole concrete of a straight stand as one mesh. */
@@ -215,47 +211,10 @@ export function applyTransform(transform: PlacementTransform, point: Vec3): Vec3
   ]
 }
 
-/** Number of straight slices used to draw a 90° corner arc. */
-export const CORNER_SEGMENTS = 32
-
-/**
- * The concrete of a corner: the same columns swept around a 90° arc centered on
- * the field corner, in `segments` straight slices, with end caps where it meets the sides.
- */
+/** The concrete of a rounded corner: the stand swept around a 90° arc centered on the field corner. */
 export function buildCornerStandParts(tier: StepTier, segments = CORNER_SEGMENTS): StandParts {
-  if (segments < 1) return buildPartsFromColumns([], () => {}, () => {})
-  const sliceAngle = Math.PI / 2 / segments
-  const surface: SurfaceEmitter = (out, a, b, [nd, ny]) => {
-    for (let k = 0; k < segments; k++) {
-      const t0 = k * sliceAngle
-      const t1 = (k + 1) * sliceAngle
-      const outward = cornerDirection((t0 + t1) / 2)
-      out.quad(
-        cornerPoint(a[0], a[1], t0),
-        cornerPoint(a[0], a[1], t1),
-        cornerPoint(b[0], b[1], t1),
-        cornerPoint(b[0], b[1], t0),
-        [outward[0] * nd, ny, outward[2] * nd],
-      )
-    }
-  }
-  // At θ = 0 the cap faces local -X, at θ = 90° it faces local -Z.
-  const capSides: [number, Vec3][] = [
-    [0, [-1, 0, 0]],
-    [Math.PI / 2, [0, 0, -1]],
-  ]
-  const caps: CapEmitter = (out, c) => {
-    for (const [theta, normal] of capSides) {
-      out.quad(
-        cornerPoint(c.dStart, c.bottom, theta),
-        cornerPoint(c.dEnd, c.bottom, theta),
-        cornerPoint(c.dEnd, c.top, theta),
-        cornerPoint(c.dStart, c.top, theta),
-        normal,
-      )
-    }
-  }
-  return buildPartsFromColumns(buildStandColumns(tier), surface, caps)
+  if (segments < 1) return buildStandPartsAlongPath({ ...tier, rows: 0 }, arcPath(1))
+  return buildStandPartsAlongPath(tier, arcPath(segments))
 }
 
 /** The whole concrete of a corner as one mesh. */
@@ -293,8 +252,9 @@ export function buildSectionGeometry(
   placement: SectionPlacement,
   tier: StepTier,
   field: StadiumSpec['field'],
+  shape: StadiumShape = 'rounded',
 ): StandGeometryData {
-  return mergeStandParts(buildSectionStandParts(placement, tier, field))
+  return mergeStandParts(buildSectionStandParts(placement, tier, field, shape))
 }
 
 /** The parts (steps, front wall, back wall) of any section, in its local frame. The tier must be resolved. */
@@ -302,8 +262,7 @@ export function buildSectionStandParts(
   placement: SectionPlacement,
   tier: StepTier,
   field: StadiumSpec['field'],
+  shape: StadiumShape = 'rounded',
 ): StandParts {
-  return placement.kind === 'side'
-    ? buildSideStandParts(tier, sideLength(placement.side, field))
-    : buildCornerStandParts(tier)
+  return buildStandPartsAlongPath(tier, sectionPlan(placement, shape, field).path)
 }

@@ -1,0 +1,142 @@
+# Arquitetura
+
+## Visão geral
+
+```
+StadiumSpec (dados)  ──►  src/core (funções puras)  ──►  src/scene (three.js / R3F)
+       ▲                                                         │
+       │                                                         ▼
+ src/store (zustand)  ◄──────────  src/ui (painel de edição)    tela
+       │
+       ▼
+ src/persistence (localStorage + link compartilhável)
+```
+
+- **StadiumSpec** é a única fonte da verdade sobre o estádio.
+- **core** transforma o spec em números: posições de cadeiras, vértices da arquibancada, capacidade.
+- **scene** desenha o resultado do core. Não decide nada sozinha.
+- **ui** edita o spec pela store.
+- **persistence** salva e carrega o spec.
+
+## Estrutura de pastas
+
+```
+src/
+  core/
+    spec.ts            # tipos + schema zod do StadiumSpec + spec padrão
+    capacity.ts        # cálculo de capacidade (com testes)
+    standGeometry.ts   # gera vértices da arquibancada (perfil de degrau)
+    seatLayout.ts      # gera matrizes de posição das cadeiras
+    constants.ts       # medidas padrão (campo, cadeira, degrau)
+  store/
+    useStadiumStore.ts
+  scene/
+    StadiumCanvas.tsx  # <Canvas>, câmera, luzes, controles
+    Field.tsx
+    Stand.tsx          # um setor de arquibancada (geometria + cadeiras instanciadas)
+    Roof.tsx
+  ui/
+    EditorPanel.tsx
+    TierControls.tsx
+    ClubIdentity.tsx
+    CapacityBadge.tsx
+  persistence/
+    localSave.ts
+    shareLink.ts
+  App.tsx
+  main.tsx
+```
+
+## Modelo de dados: StadiumSpec
+
+Versão inicial (pode evoluir, mas **sempre com o campo `version`** para migrar arquivos antigos).
+
+```ts
+type Side = 'north' | 'south' | 'east' | 'west';    // north/south = atrás dos gols (eixo X)
+type Corner = 'ne' | 'nw' | 'se' | 'sw';
+type SectionPlacement =
+  | { kind: 'side'; side: Side }
+  | { kind: 'corner'; corner: Corner };
+
+interface Section {
+  id: string;
+  placement: SectionPlacement;
+  enabled: boolean;
+  seatColor?: string;        // sobrescreve a cor padrão das cadeiras
+}
+
+interface Tier {                // um "anel"
+  id: string;
+  level: 0 | 1 | 2;             // 0 = inferior
+  rows: number;                 // fileiras (ex.: 5 a 60)
+  rowDepth: number;             // profundidade de cada degrau em metros (padrão 0.8)
+  riserHeight: number;          // altura de cada degrau em metros (padrão 0.4) — define a inclinação
+  baseHeight: number;           // altura da primeira fileira em relação ao gramado
+  setback: number;              // distância horizontal entre a linha do campo e a primeira fileira
+  aisleEvery: number;           // a cada N cadeiras, um corredor
+  sections: Section[];          // lados e cantos cobertos por este anel
+}
+
+interface Roof {
+  coverage: 'none' | 'partial' | 'full';
+  color: string;
+}
+
+interface StadiumSpec {
+  version: 1;
+  meta: {
+    stadiumName: string;
+    clubName: string;
+    colors: { primary: string; secondary: string; seat: string };
+  };
+  field: {
+    length: number;             // padrão 105
+    width: number;              // padrão 68
+    runoff: number;             // faixa ao redor do gramado (padrão 5)
+  };
+  tiers: Tier[];
+  roof: Roof;
+}
+```
+
+Todo spec que entra no app (do localStorage ou de um link) **passa pela validação zod**. Se for inválido, o app carrega o spec padrão e avisa o usuário.
+
+## Como a arquibancada é gerada
+
+1. **Perfil do degrau.** Para um anel, gera-se o contorno visto de lado: uma escada com `rows` degraus de `rowDepth` × `riserHeight`, começando em (`setback`, `baseHeight`).
+2. **Lados retos.** O perfil é extrudado ao longo do comprimento do lado do campo.
+3. **Cantos curvos.** O perfil é girado em um arco de 90° com centro no canto do campo, preenchendo o espaço entre dois lados.
+4. **Anéis superiores.** O `setback` e o `baseHeight` de um anel acima devem começar onde o anel de baixo termina (com um recuo configurável). A função que monta isso fica em `core/` e tem teste.
+
+## Como as cadeiras são posicionadas
+
+- Largura de cada cadeira: 0.5 m (constante).
+- Por fileira: `quantidade = floor(comprimento_da_fileira / 0.5)`, descontando os corredores a cada `aisleEvery` cadeiras.
+- Nos cantos, o comprimento da fileira é o arco: `raio × π/2`, e o raio cresce a cada fileira.
+- `seatLayout.ts` retorna um `Float32Array` de matrizes, usado direto pelo `InstancedMesh`.
+- **A capacidade é a soma das cadeiras geradas.** O contador e a cena usam a mesma função, para nunca divergirem.
+
+## Desempenho
+
+- Uma `InstancedMesh` por setor (ou por anel) para as cadeiras, com geometria de cadeira simples (caixa ou cadeira low-poly feita por código).
+- Uma `BufferGeometry` por setor para o concreto da arquibancada.
+- Regerar geometria só quando o trecho do spec daquele setor mudar.
+- Liberar geometrias antigas com `geometry.dispose()`.
+- Sem sombras no MVP. Iluminação: ambiente + uma luz direcional.
+
+## Persistência
+
+- **Salvar no navegador:** `localStorage`, chave `stadium-builder:current`, com salvamento automático (debounce de 1 s).
+- **Link compartilhável:** `JSON.stringify(spec)` → `lz-string.compressToEncodedURIComponent` → `#s=<dados>` na URL. Ao abrir, ler o hash, descompactar, validar com zod.
+- Sem servidor e sem login no MVP.
+
+## Decisões registradas
+
+| Decisão | Motivo |
+|---|---|
+| Caixa de areia, não jogo com economia | Escopo viável para 1 dev; o foco é criar e mostrar |
+| Geometria gerada por código, sem modelos externos | Leve, parametrizável, sem dependência de Blender |
+| Estádios só fictícios | Evitar uso de marcas registradas de clubes |
+| Spec único validado por zod | Salvar, compartilhar e galeria futura viram "ler e validar dados" |
+| Link com dados comprimidos na URL | Compartilhar sem precisar de backend |
+| oxlint em vez de ESLint | Padrão do modelo atual do Vite; 1 dependência só, mais rápido, sem atrito com o TypeScript 7 |

@@ -11,8 +11,10 @@
 // offset.z is automatic: the smallest value that keeps the first row of the lower tier
 // outside every "keep-out" point (the corner of the runoff strip, plus a margin).
 // A long oval (more space behind the goals) can come closer along the touchlines.
+// With the athletics track on, the outside of the track is a keep-out area too.
 
 import type { StadiumSpec } from './spec'
+import { trackKeepOut } from './track'
 
 /** Margin between the corner of the runoff strip and the first row. */
 export const OVAL_CORNER_MARGIN = 1
@@ -73,4 +75,14 @@ export function ovalOffset(
 /** Where the first row of the lower tier starts (or the runoff, with no tiers). */
 export function firstRowDistance(spec: Pick<StadiumSpec, 'tiers' | 'field'>): number {
   return spec.tiers.find((tier) => tier.level === 0)?.setback ?? spec.field.runoff
+}
+
+/** Every point the first row must go around: the runoff corner and, with the track on, the track. */
+export function ovalKeepOut(spec: Pick<StadiumSpec, 'field' | 'layout'>): KeepOutPoint[] {
+  return spec.layout.track.enabled ? [runoffKeepOut(spec.field), ...trackKeepOut()] : [runoffKeepOut(spec.field)]
+}
+
+/** Whether the athletics track is drawn: only in oval stadiums, when turned on. */
+export function hasTrack(spec: Pick<StadiumSpec, 'layout'>): boolean {
+  return spec.layout.shape === 'oval' && spec.layout.track.enabled
 }

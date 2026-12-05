@@ -32,6 +32,7 @@ src/
     meshBuilder.ts     # ajudante de triângulos + varrer perfis ao longo de um caminho visto de cima
     sectionPlan.ts     # planta de cada lado/canto conforme o formato (caminho + pernas de cadeiras, com testes)
     ovalLayout.ts      # onde ficam as elipses do formato oval (com testes)
+    track.ts           # pista de atletismo: medidas oficiais e triângulos (com testes)
     migrateSpec.ts     # converte estádios de versões antigas (com testes)
     roofGeometry.ts    # onde fica a cobertura de cada setor e seus triângulos (com testes)
     cameraFraming.ts   # tamanho do estádio e distância da câmera para caber na tela (com testes)
@@ -157,6 +158,7 @@ Todo spec que entra no app (do localStorage ou de um link) **passa pela validaç
 - **Arredondado:** canto em arco de 90°.
 - **Quadrado:** canto em "L" em volta da bandeirinha; cada perna deixa uma cadeira de folga na quina, para as cadeiras das duas pernas não se encostarem.
 - **Oval:** cada fileira é uma elipse em volta do centro do campo (`core/ovalLayout.ts`). Uma fileira à distância d tem semieixos `comprimento/2 + d + oval.x` e `largura/2 + d + oval.z`. O `oval.x` vem do slider "Espaço atrás dos gols" (`layout.ovalEndSpace`); o `oval.z` é automático, o menor valor que faz a 1ª fileira contornar a quina da faixa ao redor do campo (+1 m). Quanto mais espaço atrás dos gols, mais perto do campo ficam as laterais. Há um mínimo automático para o espaço atrás dos gols (as laterais nunca ficam mais de 25 m além de uma arquibancada normal); um valor menor salvo é elevado só no cálculo. A elipse continua cortada nos mesmos 8 setores (nas linhas x = ±comprimento/2 e z = ±largura/2), então os lados e cantos se encaixam e continuam podendo ser ligados e desligados. As cadeiras seguem a elipse como uma linha de vários pedaços (`polyline`).
+- **Pista de atletismo (só no oval):** pista oficial de 400 m (`core/track.ts`: retas de 84,39 m, curvas de raio interno 36,5 m, 8 raias de 1,22 m), centrada no campo. Com a pista ligada, o lado de fora da pista (+1,5 m) também entra nos pontos que a elipse precisa contornar (`ovalKeepOut`), então o espaço atrás dos gols e as laterais crescem sozinhos. A pista é desenhada em camadas planas (pista, linhas das raias e grama dentro das curvas) e nunca muda de tamanho.
 - As funções de planta recebem um `PlanLayout` (formato + deslocamentos do oval), calculado por `resolvePlanLayout(spec)`.
 - **Retangular:** os cantos nunca são construídos (`isSectionBuilt`), mas a escolha liga/desliga de cada canto fica guardada para os outros formatos.
 
@@ -263,5 +265,7 @@ As Fases 10 a 20 do `ROADMAP.md` acrescentam muitas partes novas (formato dos an
 | Painel à direita; remover só o anel do topo | Aprovado em 2026-12-05 |
 | Link inválido abre o último estádio salvo, não o padrão; link de outra pessoa guarda cópia do seu | Um link quebrado ou alheio nunca apaga o trabalho do usuário; aprovado em 2026-12-06 |
 | Formato do estádio (`layout.shape`) vale para todos os anéis | Misturar formatos cria colisões entre anéis; aprovado em 2026-12-06 |
+| Fundos (norte/sul) podem ter estilo próprio, por cima do formato do estádio | Pedido do dono do projeto para estádios de "dupla característica" (2026-12-06); variar por fundo, e não por anel, evita anéis atravessando uns aos outros |
+| Cobertura por setor (nenhuma/parcial/total) | Trazida da Fase 12 para a Fase 10 a pedido do dono do projeto (2026-12-06) |
 | Pista de atletismo só no formato oval | A pista cabe naturalmente na elipse; nos outros formatos as arquibancadas atrás dos gols ficariam ~36 m longe; aprovado em 2026-12-06 |
 | oxlint em vez de ESLint | Padrão do modelo atual do Vite; 1 dependência só, mais rápido, sem atrito com o TypeScript 7 |

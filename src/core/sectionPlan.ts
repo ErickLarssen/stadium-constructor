@@ -17,7 +17,7 @@
 
 import { SEAT_WIDTH } from './constants'
 import { arcPath, type PlanPath, type PlanPoint, straightPath } from './meshBuilder'
-import { firstRowDistance, type OvalOffset, ovalOffset } from './ovalLayout'
+import { firstRowDistance, type OvalOffset, ovalKeepOut, ovalOffset } from './ovalLayout'
 import type { Section, SectionPlacement, Side, StadiumShape, StadiumSpec } from './spec'
 import { sectionTransform } from './standGeometry'
 
@@ -41,7 +41,7 @@ export const ROUNDED_LAYOUT: PlanLayout = shapeLayout('rounded')
 /** The plan layout of a stadium: its shape and, for an oval, where the ellipses go. */
 export function resolvePlanLayout(spec: Pick<StadiumSpec, 'layout' | 'tiers' | 'field'>): PlanLayout {
   if (spec.layout.shape !== 'oval') return shapeLayout(spec.layout.shape)
-  return shapeLayout('oval', ovalOffset(spec.field, firstRowDistance(spec), spec.layout.ovalEndSpace))
+  return shapeLayout('oval', ovalOffset(spec.field, firstRowDistance(spec), spec.layout.ovalEndSpace, ovalKeepOut(spec)))
 }
 
 /** Straight slices of an oval side and of an oval corner. */

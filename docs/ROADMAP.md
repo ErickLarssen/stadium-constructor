@@ -100,7 +100,9 @@ Plano aprovado em 2026-12-06: o formato vale para o **estádio inteiro** (não p
 - [x] **Etapa 3:** anel superior em **balanço** (avança até 10 m e no máximo metade da profundidade do anel de baixo; com balanço, 3 m livres para quem senta embaixo, ou seja, primeira fileira a pelo menos 4 m por causa da laje de 1 m)
 - [x] **Etapa 4:** formatos **retangular** (arquibancadas retas separadas, cantos sempre abertos; inspiração: estádios ingleses e espanhóis compactos) e **quadrado** (cantos fechados em ângulo reto; inspiração: arenas alemãs compactas). O **arredondado** (cantos em arco) continua como hoje
 - [x] **Etapa 5:** formato **oval / elíptico** (anel contínuo, com o slider "Espaço atrás dos gols" e mínimo automático; inspiração: grandes estádios brasileiros)
-- [ ] **Etapa 6:** **pista de atletismo** entre as arquibancadas e o campo (só no oval): 8 raias com linhas brancas, liga/desliga e cor (terracota por padrão). Pedido do dono do projeto em 2026-12-06
+- [x] **Etapa 6:** **pista de atletismo** entre as arquibancadas e o campo (só no oval): 8 raias com linhas brancas, liga/desliga e cor (terracota por padrão). Pedido do dono do projeto em 2026-12-06
+- [ ] **Etapa 7:** **cobertura por setor**: cada lado ou canto pode ter a sua própria (nenhuma, parcial ou total); os outros seguem a escolha geral. Trazida da Fase 12 a pedido do dono do projeto (2026-12-06)
+- [ ] **Etapa 8:** **fundos com estilo próprio** (norte e sul): "igual ao estádio", "reto com cantos fechados" ou "reto com cantos abertos", em qualquer formato (no oval vira uma ferradura com fundo reto). Inspiração: estádios de "dupla característica", como ovais com um fundo reto e descoberto
 
 ## Fase 11 — Setores, camarotes e cadeiras
 - [ ] Tipos de setor: **popular**, **VIP** e **tribuna de honra**, com cadeiras e espaçamentos diferentes
@@ -111,7 +113,7 @@ Plano aprovado em 2026-12-06: o formato vale para o **estádio inteiro** (não p
 ## Fase 12 — Coberturas avançadas
 - [ ] Estilos: membrana tensionada, metálica, em arco, translúcida, retrátil (aberta/fechada)
 - [ ] Estrutura aparente: treliças, cabos, mastros
-- [ ] Cobertura por anel ou por setor; cor e material
+- [ ] Cobertura por anel; cor e material (cobertura por setor foi feita na Fase 10, Etapa 7)
 
 ## Fase 13 — Dentro do campo
 - [ ] Gols: estilos de rede (**retangular** ou **véu de noiva**), cor da rede

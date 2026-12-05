@@ -46,6 +46,10 @@ interface StadiumState {
   setStadiumShape: (shape: StadiumShape) => void
   /** Oval only: extra meters behind the goals ("Espaço atrás dos gols"). Dragging the slider is one undo step. */
   setOvalEndSpace: (meters: number) => void
+  /** Oval only: athletics track on or off. */
+  setTrackEnabled: (enabled: boolean) => void
+  /** Color of the track surface. Moving around the color picker is one undo step. */
+  setTrackColor: (color: string) => void
   /** Roof: none, partial (back half of the stands) or full. */
   setRoofCoverage: (coverage: Roof['coverage']) => void
   /** Roof color, e.g. "#d9d9d9". */
@@ -147,6 +151,17 @@ export const useStadiumStore = create<StadiumState>()((set, get) => {
       const { spec } = get()
       const ovalEndSpace = Math.min(100, Math.max(0, meters))
       commit({ ...spec, layout: { ...spec.layout, ovalEndSpace } }, 'layout:ovalEndSpace')
+    },
+
+    setTrackEnabled: (enabled) => {
+      const { spec } = get()
+      if (spec.layout.track.enabled === enabled) return
+      commit({ ...spec, layout: { ...spec.layout, track: { ...spec.layout.track, enabled } } }, null)
+    },
+
+    setTrackColor: (color) => {
+      const { spec } = get()
+      commit({ ...spec, layout: { ...spec.layout, track: { ...spec.layout.track, color } } }, 'layout:trackColor')
     },
 
     setRoofCoverage: (coverage) => {

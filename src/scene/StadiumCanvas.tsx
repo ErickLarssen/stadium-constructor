@@ -13,6 +13,7 @@ import CameraZoom from './CameraZoom'
 import Field from './Field'
 import Roof from './Roof'
 import Stand from './Stand'
+import Track from './Track'
 
 // Where the sun is. Used by both the sky and the directional light,
 // so the light comes from where the sun appears.
@@ -66,6 +67,7 @@ export default function StadiumCanvas() {
       <directionalLight position={SUN_POSITION} intensity={1.6} />
 
       <Field />
+      <Track />
       <Stands />
       <Roof />
 

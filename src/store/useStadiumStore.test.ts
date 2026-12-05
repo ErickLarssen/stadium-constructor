@@ -307,3 +307,20 @@ describe('oval end space', () => {
     expect(store().spec.layout).toMatchObject({ shape: 'oval', ovalEndSpace: 30 })
   })
 })
+
+describe('athletics track', () => {
+  beforeEach(() => store().setSpec(createDefaultSpec()))
+
+  it('turns the track on and off as undo steps, and changes its color', () => {
+    store().setStadiumShape('oval')
+    store().setTrackEnabled(true)
+    expect(store().spec.layout.track.enabled).toBe(true)
+    store().setTrackEnabled(true) // already on: no new step
+    store().setTrackColor('#3355aa')
+    expect(store().spec.layout.track.color).toBe('#3355aa')
+    expect(stadiumSpecSchema.safeParse(store().spec).success).toBe(true)
+    store().undo()
+    store().undo()
+    expect(store().spec.layout.track.enabled).toBe(false)
+  })
+})

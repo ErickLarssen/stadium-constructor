@@ -75,3 +75,12 @@ export function framingView(bounds: StadiumBounds, fovDegrees: number, aspect: n
   const position = VIEW_DIRECTION.map((v) => (v / length) * distance) as Vec3
   return { position, distance, maxDistance: Math.max(BASE_MAX_DISTANCE, distance * 1.5) }
 }
+
+/** Each "+" or "−" click moves the camera this many times closer or farther (about 20%). */
+export const ZOOM_STEP = 1.25
+
+/** Camera distance after one zoom click, kept between the zoom limits. */
+export function zoomDistance(current: number, direction: 'in' | 'out', min: number, max: number): number {
+  const next = direction === 'in' ? current / ZOOM_STEP : current * ZOOM_STEP
+  return Math.min(max, Math.max(min, next))
+}

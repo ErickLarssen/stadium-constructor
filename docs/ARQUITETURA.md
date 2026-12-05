@@ -40,9 +40,11 @@ src/
     useStadiumStore.ts
     useNoticeStore.ts  # avisos na tela (fora do estádio: não vão para o link nem para o desfazer)
     useWelcomeStore.ts # tela inicial aberta ou fechada
+    useCameraStore.ts  # pedidos dos botões de câmera para a cena (fora do estádio)
   scene/
     StadiumCanvas.tsx  # <Canvas>, câmera, luzes, controles
-    CameraFraming.tsx  # enquadra o estádio quando um estádio inteiro chega
+    CameraFraming.tsx  # enquadra o estádio quando um estádio inteiro chega (ou no botão ⌖)
+    CameraZoom.tsx     # zoom suave dos botões + e −
     Field.tsx
     Stand.tsx          # um setor de arquibancada (degraus, mureta, parede de trás + cadeiras instanciadas)
     Roof.tsx           # cobertura (laje + parede de fundo)
@@ -62,6 +64,7 @@ src/
     ShareControls.tsx  # botões "Copiar link" e "Novo estádio"
     Notice.tsx         # caixa de aviso sobre a cena
     WelcomeScreen.tsx  # tela inicial (primeira visita e botão "?")
+    CameraButtons.tsx  # botões + (aproximar), − (afastar) e ⌖ (ver o estádio inteiro)
     format.ts, labels.ts, editor.css
   persistence/
     specJson.ts        # texto JSON <-> spec validado pelo zod
@@ -208,6 +211,7 @@ As Fases 10 a 20 do `ROADMAP.md` acrescentam muitas partes novas (formato dos an
 - **Enquadramento automático:** quando um estádio inteiro chega (abrir o site, abrir um link, "Novo estádio", "Voltar ao meu estádio"), a câmera se afasta ou se aproxima para o estádio caber na tela (`core/cameraFraming.ts`). A store sinaliza isso com `framingRequest`.
 - Edições pequenas (sliders, cores, desfazer) **não** movem a câmera, para não atrapalhar quem está editando.
 - O zoom máximo cresce para estádios muito grandes (mínimo 400 m).
+- **Botões na tela** (canto inferior esquerdo), pedidos no teste do dono do projeto com touchpad em 2026-12-06: + e − aproximam/afastam ~20% por clique com movimento suave; ⌖ enquadra o estádio inteiro. Os botões ficam fora do canvas e mandam pedidos pelo `useCameraStore`; a cena move a câmera.
 
 ## Persistência
 

@@ -8,6 +8,7 @@ import { BASE_MAX_DISTANCE, MIN_CAMERA_DISTANCE } from '../core/cameraFraming'
 import { resolveTiers } from '../core/tierLayout'
 import { useStadiumStore } from '../store/useStadiumStore'
 import CameraFraming from './CameraFraming'
+import CameraZoom from './CameraZoom'
 import Field from './Field'
 import Roof from './Roof'
 import Stand from './Stand'
@@ -74,6 +75,7 @@ export default function StadiumCanvas() {
       />
 
       <CameraFraming />
+      <CameraZoom />
 
       {/* FPS counter, only while developing (npm run dev). */}
       {import.meta.env.DEV && <Stats />}

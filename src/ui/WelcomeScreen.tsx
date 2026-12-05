@@ -44,8 +44,8 @@ export default function WelcomeScreen() {
         )}
         <ol className="welcome__steps">
           <li>
-            <strong>Olhe em volta:</strong> arraste para girar, use a roda do mouse para aproximar e o botão direito
-            para mover.
+            <strong>Olhe em volta:</strong> arraste para girar, use a roda do mouse (ou dois dedos no touchpad) ou os
+            botões + e − no canto da tela para aproximar, e o botão direito para mover.
           </li>
           <li>
             <strong>Monte o seu estádio</strong> no painel à direita: anéis, lados e cantos, cobertura e as cores do

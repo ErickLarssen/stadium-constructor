@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { framingView, MIN_CAMERA_DISTANCE, stadiumBounds } from './cameraFraming'
+import { framingView, MIN_CAMERA_DISTANCE, stadiumBounds, zoomDistance } from './cameraFraming'
 import { createDefaultSpec } from './spec'
 import { createLargeStadiumSpec } from './testStadiums'
 
@@ -55,5 +55,21 @@ describe('framingView', () => {
   it('never gets closer than the minimum, even with an empty stadium', () => {
     const view = framingView({ halfLength: 1, halfWidth: 1, height: 0 }, fov, WIDE)
     expect(view.distance).toBe(MIN_CAMERA_DISTANCE)
+  })
+})
+
+describe('zoomDistance', () => {
+  it('moves about 20% closer or farther per click', () => {
+    expect(zoomDistance(100, 'in', 20, 400)).toBeCloseTo(80)
+    expect(zoomDistance(100, 'out', 20, 400)).toBeCloseTo(125)
+  })
+
+  it('in then out comes back to the same place', () => {
+    expect(zoomDistance(zoomDistance(150, 'in', 20, 400), 'out', 20, 400)).toBeCloseTo(150)
+  })
+
+  it('stops at the zoom limits', () => {
+    expect(zoomDistance(22, 'in', 20, 400)).toBe(20)
+    expect(zoomDistance(380, 'out', 20, 400)).toBe(400)
   })
 })

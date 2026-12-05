@@ -74,6 +74,7 @@ Marque `[x]` ao concluir.
 
 ## Fase 9 — Polimento e publicação
 - [x] Tela inicial curta explicando o que fazer (botão "?" mostra de novo)
+- [x] Câmera: enquadra o estádio sozinha e tem botões de aproximar, afastar e ver o estádio inteiro (pedido do primeiro teste)
 - [ ] Teste com 2 ou 3 pessoas leigas (meta: estádio pronto em menos de 10 min) — roteiro em `docs/TESTE_COM_USUARIOS.md`; feito pelo dono do projeto
 - [x] README com print
 - [x] Deploy (Vercel) e link no README: https://stadium-constructor.vercel.app/ (cada envio ao GitHub atualiza o site)

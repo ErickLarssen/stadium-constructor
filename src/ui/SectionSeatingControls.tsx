@@ -2,17 +2,19 @@
 // tribuna de honra (a block of wider seats in the middle of a straight side).
 // It only changes the spec through the store actions.
 
-import { TRIBUNE_WIDTH, ZONE_SEAT_WIDTH } from '../core/seating'
+import { sectionZone, TRIBUNE_WIDTH, ZONE_SEAT_MODEL, ZONE_SEAT_WIDTH } from '../core/seating'
+import { SEAT_MODELS } from '../core/seatModels'
 import { isSectionBuilt, type PlanLayout } from '../core/sectionPlan'
-import type { Tier } from '../core/spec'
+import type { SeatModel, Tier } from '../core/spec'
 import { useStadiumStore } from '../store/useStadiumStore'
 import { formatCentimeters, formatMeters } from './format'
-import { sectionName } from './labels'
+import { SEAT_MODEL_NAMES, sectionName } from './labels'
 import SliderControl from './SliderControl'
 
 export default function SectionSeatingControls({ tier, layout }: { tier: Tier; layout: PlanLayout }) {
   const setSectionSeating = useStadiumStore((state) => state.setSectionSeating)
   const setSectionTribune = useStadiumStore((state) => state.setSectionTribune)
+  const setSectionSeatModel = useStadiumStore((state) => state.setSectionSeatModel)
   // Only the sections really built in this layout.
   const built = tier.sections.filter((section) => isSectionBuilt(section, layout))
 
@@ -21,8 +23,8 @@ export default function SectionSeatingControls({ tier, layout }: { tier: Tier; l
       <span className="tier-card__label">Tipo de setor</span>
       <p className="slider-control__hint">
         Popular: cadeiras de {formatCentimeters(ZONE_SEAT_WIDTH.popular)}. VIP: {formatCentimeters(ZONE_SEAT_WIDTH.vip)}.
-        Tribuna de honra: {formatCentimeters(ZONE_SEAT_WIDTH.tribune)}, no meio de um lado. O espaço para as pernas é a
-        profundidade do degrau do anel.
+        Tribuna de honra: {formatCentimeters(ZONE_SEAT_WIDTH.tribune)}, no meio de um lado, sempre com poltronas. O
+        espaço para as pernas é a profundidade do degrau do anel.
       </p>
       {built.length === 0 && <p className="slider-control__hint">Nenhum lado ou canto ligado.</p>}
       <div className="choice-rows">
@@ -36,6 +38,23 @@ export default function SectionSeatingControls({ tier, layout }: { tier: Tier; l
               >
                 <option value="popular">Popular</option>
                 <option value="vip">VIP</option>
+              </select>
+            </label>
+            <label className="choice-rows__row choice-rows__row--sub">
+              <span>Cadeira</span>
+              <select
+                value={section.seatModel ?? 'default'}
+                onChange={(event) => {
+                  const value = event.target.value
+                  setSectionSeatModel(tier.id, section.id, value === 'default' ? null : (value as SeatModel))
+                }}
+              >
+                <option value="default">Padrão do tipo ({SEAT_MODEL_NAMES[ZONE_SEAT_MODEL[sectionZone(section)]]})</option>
+                {SEAT_MODELS.map((model) => (
+                  <option key={model} value={model}>
+                    {SEAT_MODEL_NAMES[model]}
+                  </option>
+                ))}
               </select>
             </label>
             {section.placement.kind === 'side' && (

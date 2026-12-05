@@ -5,30 +5,42 @@
 // and old geometry is freed with dispose().
 
 import { memo, useEffect, useLayoutEffect, useMemo, useRef } from 'react'
-import { BoxGeometry, type BufferGeometry, type InstancedMesh } from 'three'
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
-import { MATRIX_SIZE, sectionSeatMatrices } from '../core/seatLayout'
+import type { BufferGeometry, InstancedMesh } from 'three'
+import { MATRIX_SIZE, sectionSeatGroups } from '../core/seatLayout'
+import { buildSeatModel, SEAT_MODELS } from '../core/seatModels'
 import type { PlanLayout } from '../core/sectionPlan'
 import type { SectionSeating } from '../core/seating'
-import type { SectionPlacement, StadiumSpec, Tier } from '../core/spec'
+import type { SeatModel, SectionPlacement, StadiumSpec, Tier } from '../core/spec'
 import { buildSectionStandParts, sectionTransform } from '../core/standGeometry'
 import { toBufferGeometry } from './toBufferGeometry'
 
 /**
- * The seat model, made by code and shared by every seat of every stand:
- * a block (seat + base) and a backrest. The seat faces the field (local -Z),
- * so the backrest is on the +Z side. 24 triangles per seat.
+ * The seat models (core/seatModels.ts), made once and shared by every seat of every stand.
+ * They are never disposed: they live as long as the page.
  */
-function createSeatGeometry(): BufferGeometry {
-  const seat = new BoxGeometry(0.44, 0.42, 0.4).translate(0, 0.21, 0)
-  const backrest = new BoxGeometry(0.44, 0.35, 0.06).translate(0, 0.42 + 0.175, 0.17)
-  const merged = mergeGeometries([seat, backrest])
-  seat.dispose()
-  backrest.dispose()
-  return merged
-}
+const SEAT_GEOMETRIES = Object.fromEntries(
+  SEAT_MODELS.map((model) => [model, toBufferGeometry(buildSeatModel(model))]),
+) as Record<SeatModel, BufferGeometry>
 
-const SEAT_GEOMETRY = createSeatGeometry()
+/** The seats of one model: one InstancedMesh (one draw call for all of them). */
+function SeatInstances({ model, matrices, color }: { model: SeatModel; matrices: Float32Array; color: string }) {
+  const seatCount = matrices.length / MATRIX_SIZE
+  const ref = useRef<InstancedMesh>(null)
+  useLayoutEffect(() => {
+    const mesh = ref.current
+    if (!mesh) return
+    mesh.instanceMatrix.array.set(matrices)
+    mesh.instanceMatrix.needsUpdate = true
+    // Lets three.js skip these seats when they are off-screen.
+    mesh.computeBoundingSphere()
+  }, [matrices])
+  return (
+    // key: an InstancedMesh has a fixed size, so a new count needs a new mesh.
+    <instancedMesh key={seatCount} ref={ref} args={[SEAT_GEOMETRIES[model], undefined, seatCount]}>
+      <meshLambertMaterial color={color} />
+    </instancedMesh>
+  )
+}
 const CONCRETE_COLOR = '#a19d94'
 
 interface StandProps {
@@ -38,7 +50,7 @@ interface StandProps {
   field: StadiumSpec['field']
   /** Stadium shape (and oval offsets): decides the plan of the section seen from above. */
   layout: PlanLayout
-  /** Sector type and tribune of this section (decide the seat widths). */
+  /** Sector type, seat model and tribune of this section (decide the seat widths and models). */
   seating: SectionSeating
   /** Seat color of this section (its own color, or the club seat color). */
   seatColor: string
@@ -73,27 +85,19 @@ function Stand({ tier, placement, field, layout, seating, seatColor, primaryColo
 
   // Seats: one matrix per seat, all drawn in a single InstancedMesh.
   // Only the numbers of the seating are dependencies (the object is new on every spec change).
+  // One group (InstancedMesh) per seat model in this section.
   const seatingType = seating.seating
+  const seatModel = seating.seatModel
   const tribuneWidth = seating.tribune?.width
-  const matrices = useMemo(
+  const seatGroups = useMemo(
     () =>
-      sectionSeatMatrices(placement, tier, field, layout, {
+      sectionSeatGroups(placement, tier, field, layout, {
         seating: seatingType,
+        seatModel,
         tribune: tribuneWidth === undefined ? undefined : { width: tribuneWidth },
       }),
-    [placement, tier, field, layout, seatingType, tribuneWidth],
+    [placement, tier, field, layout, seatingType, seatModel, tribuneWidth],
   )
-  const seatCount = matrices.length / MATRIX_SIZE
-  const seatsRef = useRef<InstancedMesh>(null)
-
-  useLayoutEffect(() => {
-    const mesh = seatsRef.current
-    if (!mesh) return
-    mesh.instanceMatrix.array.set(matrices)
-    mesh.instanceMatrix.needsUpdate = true
-    // Lets three.js skip the whole stand when it is off-screen.
-    mesh.computeBoundingSphere()
-  }, [matrices])
 
   return (
     <group position={transform.position} rotation={[0, transform.rotationY, 0]}>
@@ -106,12 +110,9 @@ function Stand({ tier, placement, field, layout, seating, seatColor, primaryColo
       <mesh geometry={parts.backWall}>
         <meshLambertMaterial color={primaryColor} />
       </mesh>
-      {seatCount > 0 && (
-        // key: an InstancedMesh has a fixed size, so a new count needs a new mesh.
-        <instancedMesh key={seatCount} ref={seatsRef} args={[SEAT_GEOMETRY, undefined, seatCount]}>
-          <meshLambertMaterial color={seatColor} />
-        </instancedMesh>
-      )}
+      {seatGroups.map((group) => (
+        <SeatInstances key={group.model} model={group.model} matrices={group.matrices} color={seatColor} />
+      ))}
     </group>
   )
 }

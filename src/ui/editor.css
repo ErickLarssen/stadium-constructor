@@ -592,3 +592,9 @@
   font-size: 12px;
   color: #9aa3b2;
 }
+
+.choice-rows__row--sub {
+  font-size: 12px;
+  color: #9aa3b2;
+  padding-left: 10px;
+}

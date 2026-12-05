@@ -15,7 +15,7 @@
 
 import { AISLE_WIDTH, SEAT_WIDTH } from './constants'
 import { legLength, type SeatLeg } from './sectionPlan'
-import type { Section } from './spec'
+import type { SeatModel, Section } from './spec'
 
 /** Where a seat is: a popular sector, a VIP sector or the tribuna de honra. */
 export type SeatZone = 'popular' | 'vip' | 'tribune'
@@ -30,8 +30,21 @@ export const ZONE_SEAT_WIDTH: Record<SeatZone, number> = {
 /** Width of the tribuna de honra block, in meters (slider range). */
 export const TRIBUNE_WIDTH = { min: 10, max: 40, step: 1, default: 20 } as const
 
-/** The seating choices of a section (both optional: popular, no tribune). */
-export type SectionSeating = Pick<Section, 'seating' | 'tribune'>
+/** The seating choices of a section (all optional: popular, its default seat, no tribune). */
+export type SectionSeating = Pick<Section, 'seating' | 'tribune' | 'seatModel'>
+
+/** The seat model each zone gets when the section does not choose one. */
+export const ZONE_SEAT_MODEL: Record<SeatZone, SeatModel> = {
+  popular: 'simple',
+  vip: 'highBack',
+  tribune: 'armchair',
+}
+
+/** The seat model of a zone in a section: the tribune always has armchairs; elsewhere the section's choice wins. */
+export function zoneSeatModel(zone: SeatZone, seating: SectionSeating): SeatModel {
+  if (zone === 'tribune') return ZONE_SEAT_MODEL.tribune
+  return seating.seatModel ?? ZONE_SEAT_MODEL[zone]
+}
 
 /** A piece of a row: where its seats go, their zone and their width. */
 export interface ZoneLeg {

@@ -6,9 +6,10 @@
 
 import { SEAT_WIDTH } from './constants'
 import { aisleSlots, isSeatSlot, seatsInRow, slotsInRow } from './capacity'
-import { type SectionSeating, zoneLegs } from './seating'
+import { SEAT_MODELS } from './seatModels'
+import { type SectionSeating, zoneLegs, zoneSeatModel } from './seating'
 import { legLength, type PlanLayout, ROUNDED_LAYOUT, type SeatLeg, sectionPlan, type SectionPlan } from './sectionPlan'
-import type { SectionPlacement, StadiumSpec } from './spec'
+import type { SeatModel, SectionPlacement, StadiumSpec } from './spec'
 import { buildStepProfile, type StepTier } from './standGeometry'
 
 export type SeatTier = StepTier & { aisleEvery: number }
@@ -99,30 +100,66 @@ function placeLeg(
   return offset
 }
 
+/** The seats of one model in a section: drawn together, in one InstancedMesh. */
+export interface SeatGroup {
+  model: SeatModel
+  matrices: Float32Array
+}
+
 /**
- * Seat matrices of a section, following its plan. Each row sits at the middle of its step.
- * `seating` (sector type, tribune) decides the width of the seats of each piece of a row.
+ * Seat matrices of a section, grouped by seat model, following its plan.
+ * Each row sits at the middle of its step. `seating` (sector type, tribune, seat model)
+ * decides the width and the model of the seats of each piece of a row.
+ * Only models with at least one seat are returned, in the order of SEAT_MODELS.
  */
+export function planSeatGroups(
+  tier: SeatTier,
+  plan: Pick<SectionPlan, 'seatLegs'>,
+  seating: SectionSeating = {},
+): SeatGroup[] {
+  const rows = buildStepProfile(tier).map((step) => ({
+    y: step.y,
+    pieces: zoneLegs(plan.seatLegs((step.dStart + step.dEnd) / 2), seating).map((piece) => ({
+      ...piece,
+      model: zoneSeatModel(piece.zone, seating),
+      seats: 0,
+    })),
+  }))
+  // First count the seats of each model, then fill one array per model.
+  const counts = new Map<SeatModel, number>()
+  for (const row of rows) {
+    for (const piece of row.pieces) {
+      piece.seats = seatsInRow(legLength(piece.leg), tier.aisleEvery, piece.seatWidth)
+      counts.set(piece.model, (counts.get(piece.model) ?? 0) + piece.seats)
+    }
+  }
+  const groups = SEAT_MODELS.filter((model) => (counts.get(model) ?? 0) > 0).map((model) => ({
+    model,
+    matrices: new Float32Array((counts.get(model) ?? 0) * MATRIX_SIZE),
+    offset: 0,
+  }))
+  for (const row of rows) {
+    for (const piece of row.pieces) {
+      const group = groups.find((g) => g.model === piece.model)
+      if (!group) continue
+      group.offset = placeLeg(group.matrices, group.offset, piece.leg, row.y, tier.aisleEvery, piece.seatWidth)
+    }
+  }
+  return groups.map(({ model, matrices }) => ({ model, matrices }))
+}
+
+/** All the seat matrices of a section in one array (every model together). */
 export function planSeatMatrices(
   tier: SeatTier,
   plan: Pick<SectionPlan, 'seatLegs'>,
   seating: SectionSeating = {},
 ): Float32Array {
-  const rows = buildStepProfile(tier).map((step) => ({
-    y: step.y,
-    pieces: zoneLegs(plan.seatLegs((step.dStart + step.dEnd) / 2), seating),
-  }))
-  const total = rows.reduce(
-    (sum, row) =>
-      sum + row.pieces.reduce((seats, piece) => seats + seatsInRow(legLength(piece.leg), tier.aisleEvery, piece.seatWidth), 0),
-    0,
-  )
-  const matrices = new Float32Array(total * MATRIX_SIZE)
+  const groups = planSeatGroups(tier, plan, seating)
+  const matrices = new Float32Array(groups.reduce((sum, group) => sum + group.matrices.length, 0))
   let offset = 0
-  for (const row of rows) {
-    for (const piece of row.pieces) {
-      offset = placeLeg(matrices, offset, piece.leg, row.y, tier.aisleEvery, piece.seatWidth)
-    }
+  for (const group of groups) {
+    matrices.set(group.matrices, offset)
+    offset += group.matrices.length
   }
   return matrices
 }
@@ -137,6 +174,17 @@ export function sideSeatMatrices(tier: SeatTier, length: number): Float32Array {
 /** Seats of one rounded corner (a 90° arc per row), each turned to face the field corner. */
 export function cornerSeatMatrices(tier: SeatTier): Float32Array {
   return planSeatMatrices(tier, { seatLegs: (d) => [{ kind: 'arc', radius: d, from: 0, to: Math.PI / 2 }] })
+}
+
+/** Seat matrices of any section, grouped by seat model, in its local frame. The tier must be resolved. */
+export function sectionSeatGroups(
+  placement: SectionPlacement,
+  tier: SeatTier,
+  field: StadiumSpec['field'],
+  layout: PlanLayout = ROUNDED_LAYOUT,
+  seating: SectionSeating = {},
+): SeatGroup[] {
+  return planSeatGroups(tier, sectionPlan(placement, layout, field), seating)
 }
 
 /** Seat matrices of any section, in its local frame. The tier must be resolved. */

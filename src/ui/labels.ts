@@ -1,6 +1,6 @@
 // Texts shown in the interface that depend on the stadium data.
 
-import type { Corner, SectionPlacement, Side } from '../core/spec'
+import type { Corner, SeatModel, SectionPlacement, Side } from '../core/spec'
 
 /** Name shown for a tier, depending on its level and on how many tiers there are. */
 export function tierName(level: number, tierCount: number): string {
@@ -31,3 +31,10 @@ export function sectionName(placement: SectionPlacement): string {
 
 /** Shown when the stadium has no name. */
 export const UNNAMED_STADIUM = 'Estádio sem nome'
+
+/** Names of the seat models, as shown in the panel. */
+export const SEAT_MODEL_NAMES: Record<SeatModel, string> = {
+  simple: 'Simples',
+  highBack: 'Encosto alto',
+  armchair: 'Poltrona',
+}

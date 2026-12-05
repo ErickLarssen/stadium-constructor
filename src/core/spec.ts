@@ -26,6 +26,8 @@ export const sectionSchema = z.object({
   seatColor: hexColor.optional(),
   /** Sector type (phase 11): popular (0.50 m seats, the default) or vip (0.60 m). See seating.ts. */
   seating: z.enum(['popular', 'vip']).optional(),
+  /** Seat model of the section (outside the tribune); without it, the sector type decides. See seatModels.ts. */
+  seatModel: z.enum(['simple', 'highBack', 'armchair']).optional(),
   /** Straight sides only: a "tribuna de honra" block of 0.75 m seats in the middle of the side. */
   tribune: z.object({ width: z.number().min(10).max(40) }).optional(),
 })
@@ -140,6 +142,7 @@ export type Side = z.infer<typeof sideSchema>
 export type Corner = z.infer<typeof cornerSchema>
 export type SectionPlacement = z.infer<typeof sectionPlacementSchema>
 export type Section = z.infer<typeof sectionSchema>
+export type SeatModel = NonNullable<Section['seatModel']>
 export type Tier = z.infer<typeof tierSchema>
 export type Roof = z.infer<typeof roofSchema>
 export type RoofCoverage = z.infer<typeof roofCoverageSchema>

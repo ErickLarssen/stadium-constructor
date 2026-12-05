@@ -6,7 +6,7 @@
 
 import { create } from 'zustand'
 import { createHistory, recordChange, redo, undo, type History } from '../core/history'
-import { createDefaultSpec, type EndStyle, type PlacementKey, type Roof, type RoofCoverage, type Section, type StadiumEnd, type StadiumShape, type StadiumSpec, type Tier } from '../core/spec'
+import { createDefaultSpec, type EndStyle, type PlacementKey, type Roof, type SeatModel, type RoofCoverage, type Section, type StadiumEnd, type StadiumShape, type StadiumSpec, type Tier } from '../core/spec'
 import { createLowerTier, createUpperTier, MAX_TIERS, nextTierId } from '../core/tierLimits'
 
 /** The three club colors. */
@@ -68,6 +68,8 @@ interface StadiumState {
   setSectionSeatColor: (tierId: string, sectionId: string, color: string | null) => void
   /** Sector type of one side or corner of a tier: popular (default) or vip. */
   setSectionSeating: (tierId: string, sectionId: string, seating: 'popular' | 'vip') => void
+  /** Seat model of one side or corner (outside the tribune); null = the sector type's default. */
+  setSectionSeatModel: (tierId: string, sectionId: string, model: SeatModel | null) => void
   /** Tribuna de honra of one straight side: its width in meters, or null to remove it. Dragging is one undo step. */
   setSectionTribune: (tierId: string, sectionId: string, width: number | null) => void
   undo: () => void
@@ -249,6 +251,16 @@ export const useStadiumStore = create<StadiumState>()((set, get) => {
       // Popular is the default: drop the field (keeps the stadium and its link small).
       commit(
         mapSection(spec, tierId, sectionId, ({ seating: _old, ...rest }) => (seating === 'popular' ? rest : { ...rest, seating })),
+        null,
+      )
+    },
+
+    setSectionSeatModel: (tierId, sectionId, model) => {
+      const { spec } = get()
+      const section = spec.tiers.find((tier) => tier.id === tierId)?.sections.find((s) => s.id === sectionId)
+      if (!section || (section.seatModel ?? null) === model) return
+      commit(
+        mapSection(spec, tierId, sectionId, ({ seatModel: _old, ...rest }) => (model === null ? rest : { ...rest, seatModel: model })),
         null,
       )
     },

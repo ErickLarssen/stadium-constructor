@@ -389,3 +389,16 @@ describe('sector types', () => {
     expect('tribune' in side()).toBe(false)
   })
 })
+
+describe('seat models', () => {
+  beforeEach(() => store().setSpec(createDefaultSpec()))
+
+  it('chooses a model for a section and goes back to the default (field removed)', () => {
+    const id = store().spec.tiers[0].sections[0].id
+    store().setSectionSeatModel('tier-0', id, 'armchair')
+    expect(store().spec.tiers[0].sections[0].seatModel).toBe('armchair')
+    expect(stadiumSpecSchema.safeParse(store().spec).success).toBe(true)
+    store().setSectionSeatModel('tier-0', id, null)
+    expect('seatModel' in store().spec.tiers[0].sections[0]).toBe(false)
+  })
+})

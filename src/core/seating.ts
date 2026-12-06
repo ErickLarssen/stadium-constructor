@@ -104,6 +104,8 @@ export function subLeg(leg: SeatLeg, from: number, to: number): SeatLeg {
  * Phase 13: the dressing-room tunnel takes the front rows (tunnelGap, from = -Infinity).
  * Phase 18: a substitutes' bench in the stand takes the front rows away from the middle: those gaps
  * give `x`, the stretch of the section's own plan x they take (instead of `width` in the middle).
+ * They do NOT cut the row in pieces (that would move its aisles): the row is laid out whole and
+ * only the seats in the stretch are left out (rowPieces gives them as `drops`).
  */
 export interface RowGap {
   from: number
@@ -160,12 +162,10 @@ export type SeatingWithGaps = SectionSeating & { gaps?: readonly RowGap[] }
 export function zoneLegs(legs: readonly SeatLeg[], seating: SeatingWithGaps, d = 0): ZoneLeg[] {
   const zone = sectionZone(seating)
   const plain = (leg: SeatLeg): ZoneLeg => ({ leg, zone, seatWidth: ZONE_SEAT_WIDTH[zone] })
-  // The gaps of this row: of the centered ones the widest wins; every off-center one counts.
-  const active = (seating.gaps ?? []).filter((g) => d >= g.from && d < g.to)
-  const centered = active.filter((g) => !g.x)
-  const gap = centered.length > 0 ? centered.reduce((a, b) => (b.width > a.width ? b : a)) : undefined
-  const offCenter = active.filter((g) => g.x)
-  if ((!seating.tribune && !gap && offCenter.length === 0) || legs.length !== 1) return legs.map(plain)
+  // The centered gaps of this row (the widest one wins). Off-center gaps do not cut (see RowGap).
+  const active = (seating.gaps ?? []).filter((g) => d >= g.from && d < g.to && !g.x)
+  const gap = active.length > 0 ? active.reduce((a, b) => (b.width > a.width ? b : a)) : undefined
+  if ((!seating.tribune && !gap) || legs.length !== 1) return legs.map(plain)
   const leg = legs[0]
   const length = legLength(leg)
 
@@ -181,14 +181,10 @@ export function zoneLegs(legs: readonly SeatLeg[], seating: SeatingWithGaps, d =
       { from: length - sideLength, to: length, zone },
     ]
   }
-  // Every gap as a stretch along the leg, taken out of every range.
-  const cuts: [number, number][] = []
-  if (gap) cuts.push([(length - gap.width) / 2, (length + gap.width) / 2])
-  for (const g of offCenter) {
-    const span = g.x ? legSpanAtX(leg, g.x[0], g.x[1]) : null
-    if (span) cuts.push(span)
-  }
-  for (const [g0, g1] of cuts) {
+  if (gap) {
+    // Take the middle out of every range.
+    const g0 = (length - gap.width) / 2
+    const g1 = (length + gap.width) / 2
     ranges = ranges.flatMap((range) => [
       { ...range, to: Math.min(range.to, g0) },
       { ...range, from: Math.max(range.from, g1) },

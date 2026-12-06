@@ -85,7 +85,7 @@ export function planSeatGroups(
   const counts = new Map<SeatModel, number>()
   for (const row of rows) {
     for (const piece of row.pieces) {
-      const seats = legRowSeats(legLength(piece.leg), piece.seatWidth, tier.aisleEvery, piece.rule, piece.holes)
+      const seats = legRowSeats(legLength(piece.leg), piece.seatWidth, tier.aisleEvery, piece.rule, piece.holes, piece.drops)
       counts.set(piece.model, (counts.get(piece.model) ?? 0) + seats)
     }
   }
@@ -110,7 +110,7 @@ export function planSeatGroups(
       const group = groups.find((g) => g.model === piece.model)
       if (!group) continue
       const widen = piece.seatWidth / SEAT_WIDTH
-      const layout = legRow(legLength(piece.leg), piece.seatWidth, tier.aisleEvery, piece.rule, piece.holes)
+      const layout = legRow(legLength(piece.leg), piece.seatWidth, tier.aisleEvery, piece.rule, piece.holes, piece.drops)
       layout.seats.forEach((at, i) => {
         const { x, z, theta } = legPointAt(piece.leg, at)
         const seat = group.next++

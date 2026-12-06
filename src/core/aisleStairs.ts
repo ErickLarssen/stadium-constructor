@@ -70,6 +70,8 @@ export function planAisleStairs(tier: SeatTier, plan: Pick<SectionPlan, 'seatLeg
       for (const center of legRow(legLength(piece.leg), piece.seatWidth, tier.aisleEvery, piece.rule).aisles) {
         // No stair where a vomitory opens (its walls and landing are there).
         if (piece.holes.includes(center)) continue
+        // No stair inside a bench in the stand (it takes those rows there).
+        if (piece.drops.some(([a, b]) => center + width / 2 > a && center - width / 2 < b)) continue
         const { x, z, theta } = legPointAt(piece.leg, center)
         // Outward from the middle of the row (the leg is at the middle of the step).
         const at = (d: number): [number, number] => [x + Math.sin(theta) * (d - middle), z + Math.cos(theta) * (d - middle)]

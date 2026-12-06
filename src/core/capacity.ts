@@ -104,7 +104,7 @@ export function sectionCapacity(
   for (let row = 0; row < tier.rows; row++) {
     const d = cornerRowRadius(tier, row)
     for (const piece of rowPieces(plan, seating, d, rules, tier.aisleEvery, band)) {
-      total += legRowSeats(legLength(piece.leg), piece.seatWidth, tier.aisleEvery, piece.rule, piece.holes)
+      total += legRowSeats(legLength(piece.leg), piece.seatWidth, tier.aisleEvery, piece.rule, piece.holes, piece.drops)
     }
   }
   return total

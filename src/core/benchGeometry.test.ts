@@ -13,6 +13,8 @@ import {
   PIT_WALL,
   pitHoles,
   SUNKEN_CANOPY,
+  STAND_COVER_BACK,
+  STAND_COVER_FRONT,
   SUNKEN_COVER_TOP,
   SEAT_O,
 } from './benchGeometry'
@@ -31,6 +33,8 @@ import {
 } from './benches'
 import { computeCapacity } from './capacity'
 import { SEAT_WIDTH } from './constants'
+import { sectionAisleStairs } from './aisleStairs'
+import { legRow, rowPieces } from './rowLayout'
 import { sectionSeatMatrices } from './seatLayout'
 import { legSpanAtX, zoneLegs } from './seating'
 import { resolvePlanLayout, type SeatLeg } from './sectionPlan'
@@ -39,6 +43,7 @@ import { resolveTiers } from './tierLayout'
 import { allTrianglesFaceTheirNormals } from './meshTestUtils'
 import type { StadiumShape, StadiumSpec } from './spec'
 import { createLargeStadiumSpec } from './testStadiums'
+import { TRACK_INNER_RADIUS } from './track'
 
 function withBenches(benches: Partial<Benches> = {}, shape: StadiumShape = 'rounded'): StadiumSpec {
   const spec = createLargeStadiumSpec()
@@ -300,18 +305,74 @@ describe('benches in the stand', () => {
       expect(Math.abs(x)).toBeGreaterThan(cut.inner)
       expect(Math.abs(x)).toBeLessThan(cut.outer)
     }
-    // A wall at each end of each bench, on every bench row; no cover, no ribs.
+    // A wall at each end of each bench, on every bench row.
     expect(parts.floors.length / 16).toBe(2 * 2 * STAND_BENCH_ROWS)
-    expect(parts.canopy.positions.length + parts.ribs.length).toBe(0)
     // The dashed line reaches back to the stand.
     expect(parts.dashes.length).toBeGreaterThan(0)
   })
+
+  it('separated from the public: side and back panels and a low cover, over the heads, under the view of the row behind', () => {
+    const spec = inStand({ seats: 14 })
+    const tier = lowerTier(spec)
+    const profile = buildStepProfile(tier)
+    const parts = buildBenchParts(spec)
+    expect(parts.canopy.positions.length).toBeGreaterThan(0)
+    expect(parts.ribs.length).toBeGreaterThan(0)
+    expect(allTrianglesFaceTheirNormals(parts.canopy)).toBe(true)
+    // Nothing of it higher than STAND_COVER_BACK above the floor of the row behind the bench.
+    const highest = Math.max(...Array.from({ length: parts.canopy.positions.length / 3 }, (_, i) => parts.canopy.positions[i * 3 + 1]))
+    expect(highest).toBeCloseTo(profile[STAND_BENCH_ROWS].y + STAND_COVER_BACK)
+    // Room for a seated head (1.3 m above the floor) under the cover, over every bench seat.
+    const dFront = profile[0].dStart
+    const dBack = profile[STAND_BENCH_ROWS - 1].dEnd
+    const coverAt = (d: number) => profile[0].y + STAND_COVER_FRONT + ((highest - profile[0].y - STAND_COVER_FRONT) * (d - dFront)) / (dBack - dFront)
+    for (const [, y, z] of centers(parts.seats)) {
+      const d = -z - spec.field.width / 2
+      expect(coverAt(d)).toBeGreaterThan(y + 1.3)
+    }
+    // Panels at both ends of each bench, facing out along x; the back panel at the back of the last bench row.
+    const xs = new Set<number>()
+    for (let i = 0; i < parts.canopy.normals.length; i += 9) if (Math.abs(parts.canopy.normals[i]) > 0.9) xs.add(Math.round(parts.canopy.positions[i] * 100) / 100)
+    expect(xs.size).toBe(4)
+  })
+
+  for (const shape of ['rounded', 'oval'] as StadiumShape[]) {
+    it(`${shape}: the aisle stairs stay where they were; only those inside a bench go`, () => {
+      const none = withBenches({}, shape)
+      delete none.benches
+      const spec = inStand({ seats: 25, distance: 4 }, shape)
+      const stairs = (s: StadiumSpec) => {
+        const tier = lowerTier(s)
+        const section = tier.sections.find((x) => x.placement.kind === 'side' && x.placement.side === 'west')!
+        const nosings = sectionAisleStairs(west, tier, s.field, resolvePlanLayout(s), { ...section, bench: standBenchCut(s.benches) }).nosings
+        return centers(nosings).map(([x, y, z]) => `${x.toFixed(3)} ${y.toFixed(3)} ${z.toFixed(3)}`)
+      }
+      const before = new Set(stairs(none))
+      const after = stairs(spec)
+      // Every stair with the benches is one that was there before, in the same place.
+      for (const key of after) expect(before.has(key)).toBe(true)
+      // The ones that went are in the bench stretches of the first rows.
+      const cut = standBenchCut(spec.benches)!
+      const tier = lowerTier(spec)
+      const top = buildStepProfile(tier)[STAND_BENCH_ROWS].y
+      const kept = new Set(after)
+      for (const key of before) {
+        if (kept.has(key)) continue
+        const [x, y] = key.split(' ').map(Number)
+        expect(y).toBeLessThan(top)
+        expect(Math.abs(x)).toBeGreaterThan(cut.inner - 1.5)
+        expect(Math.abs(x)).toBeLessThan(cut.outer + 1.5)
+      }
+    })
+  }
 
   it('allowed with the athletics track (the only style left there)', () => {
     const spec = inStand({}, 'oval')
     spec.layout = { ...spec.layout, track: { ...spec.layout.track, enabled: true } }
     expect(benchIssues(spec)).toEqual([])
     expect(benchIssues({ ...spec, benches: { ...spec.benches!, style: 'pitch' } }).length).toBe(1)
+    // The technical area stops at the inner edge of the track (not marked across the lanes).
+    for (const place of benchPlaces(spec)) expect(-spec.field.width / 2 - place.area.zFar).toBeCloseTo(TRACK_INNER_RADIUS - spec.field.width / 2)
   })
 
   it('splits the seats over the rows, so the technical area is shorter', () => {
@@ -328,21 +389,25 @@ describe('off-center row gaps', () => {
     expect(legSpanAtX({ kind: 'line', start: [-10, 0], end: [10, 0] }, 20, 25)).toBeNull()
   })
 
-  it('a centered gap and off-center gaps cut the same row together', () => {
+  it('off-center gaps do not cut the row (its aisles stay): they become drops of seats', () => {
     const leg: SeatLeg = { kind: 'line', start: [-10, 0], end: [10, 0] }
-    const pieces = zoneLegs([leg], {
-      gaps: [
-        { from: -Infinity, to: Infinity, width: 4 },
-        { from: -Infinity, to: Infinity, width: 0, x: [5, 7] },
-        { from: -Infinity, to: Infinity, width: 0, x: [-7, -5] },
-      ],
-    })
-    const spans = pieces.map((p) => (p.leg.kind === 'line' ? [p.leg.start[0], p.leg.end[0]] : [])).map((s) => s.map((v) => Math.round(v * 1000) / 1000))
-    expect(spans).toEqual([
-      [-10, -7],
-      [-5, -2],
-      [2, 5],
-      [7, 10],
+    const gaps = [
+      { from: -Infinity, to: Infinity, width: 0, x: [5, 7] as const },
+      { from: -Infinity, to: Infinity, width: 0, x: [-7, -5] as const },
+    ]
+    expect(zoneLegs([leg], { gaps }).map((piece) => piece.leg)).toEqual([leg])
+    const pieces = rowPieces({ seatLegs: () => [leg] }, { gaps }, 0, [{ kind: 'classic' }], 10)
+    expect(pieces.length).toBe(1)
+    expect(pieces[0].drops).toEqual([
+      [15, 17],
+      [3, 5],
     ])
+    // The same aisles as without the gaps; no seat touches a dropped stretch.
+    const whole = legRow(20, 0.5, 10)
+    const dropped = legRow(20, 0.5, 10, { kind: 'classic' }, [], pieces[0].drops)
+    expect(dropped.aisles).toEqual(whole.aisles)
+    for (const seat of dropped.seats) for (const [a, b] of pieces[0].drops) expect(seat + 0.25 <= a + 1e-9 || seat - 0.25 >= b - 1e-9).toBe(true)
+    expect(dropped.seats.length).toBe(whole.seats.length - 8)
   })
+
 })

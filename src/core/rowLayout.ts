@@ -19,7 +19,7 @@
 //                                           field corner
 
 import { aisleSlots, isSeatSlot, seatsInRow, slotsInRow } from './capacity'
-import { type SeatingWithGaps, type ZoneLeg, zoneLegs } from './seating'
+import { legSpanAtX, type SeatingWithGaps, type ZoneLeg, zoneLegs } from './seating'
 import { legLength, type SeatLeg, type SectionPlan } from './sectionPlan'
 import type { Tier } from './spec'
 
@@ -81,11 +81,17 @@ export function legRow(
   aisleEvery: number,
   rule: AisleRule = CLASSIC,
   holes: readonly number[] = [],
+  drops: readonly (readonly [number, number])[] = [],
 ): LegRow {
   const row = legRowAisles(length, seatWidth, aisleEvery, rule)
-  if (holes.length === 0) return row
+  if (holes.length === 0 && drops.length === 0) return row
   // Vomitories: no seat within VOMITORY_HOLE of their aisle (counting the seat's own half width).
-  const keep = row.seats.map((s) => holes.every((h) => Math.abs(s - h) >= VOMITORY_HOLE + seatWidth / 2 - 1e-9))
+  // Drops (benches in the stand): no seat touching the stretch; the aisles stay where they are.
+  const keep = row.seats.map(
+    (s) =>
+      holes.every((h) => Math.abs(s - h) >= VOMITORY_HOLE + seatWidth / 2 - 1e-9) &&
+      drops.every(([a, b]) => s + seatWidth / 2 <= a + 1e-9 || s - seatWidth / 2 >= b - 1e-9),
+  )
   return { ...row, seats: row.seats.filter((_, i) => keep[i]), blocks: row.blocks.filter((_, i) => keep[i]) }
 }
 
@@ -134,9 +140,10 @@ export function legRowSeats(
   aisleEvery: number,
   rule: AisleRule = CLASSIC,
   holes: readonly number[] = [],
+  drops: readonly (readonly [number, number])[] = [],
 ): number {
-  if (rule.kind === 'classic' && holes.length === 0) return seatsInRow(length, aisleEvery, seatWidth)
-  return legRow(length, seatWidth, aisleEvery, rule, holes).seats.length
+  if (rule.kind === 'classic' && holes.length === 0 && drops.length === 0) return seatsInRow(length, aisleEvery, seatWidth)
+  return legRow(length, seatWidth, aisleEvery, rule, holes, drops).seats.length
 }
 
 /** A point of a leg at distance `s` from its start, with the turn θ of a seat there (θ = 0 faces local -Z). */
@@ -202,6 +209,8 @@ export interface RowPiece extends ZoneLeg {
   rule: AisleRule
   /** Middles of the aisles with a vomitory in this row (empty outside the vomitory rows). */
   holes: number[]
+  /** Stretches along the piece (from, to) left without seats: benches in the stand (off-center gaps). */
+  drops: [number, number][]
 }
 
 /**
@@ -220,9 +229,14 @@ export function rowPieces(
   const pieces = zoneLegs(legs, seating, d)
   const whole = pieces.length === legs.length && pieces.every((piece, i) => piece.leg === legs[i])
   const inBand = vomitories !== undefined && d >= vomitories.from && d < vomitories.to
+  const offCenter = (seating.gaps ?? []).filter((g) => g.x && d >= g.from && d < g.to)
   return pieces.map((piece, i) => {
     const rule = whole && legs.length === rules.length ? rules[i] : CLASSIC
     const holes = inBand ? vomitoryAisles(legRowAisles(legLength(piece.leg), piece.seatWidth, aisleEvery, rule).aisles) : []
-    return { ...piece, rule, holes }
+    const drops = offCenter.flatMap((g) => {
+      const span = g.x ? legSpanAtX(piece.leg, g.x[0], g.x[1]) : null
+      return span ? [span] : []
+    })
+    return { ...piece, rule, holes, drops }
   })
 }

@@ -18,6 +18,7 @@
 import { TUNNEL_OPENING } from './adBoards'
 import { type PlanPoint } from './meshBuilder'
 import { hasTrack } from './ovalLayout'
+import { TRACK_INNER_RADIUS } from './track'
 import { isSectionBuilt, resolvePlanLayout, sectionPlan } from './sectionPlan'
 import type { StadiumSpec } from './spec'
 import { applyTransform, sectionTransform } from './standGeometry'
@@ -141,7 +142,10 @@ export function benchPlaces(spec: Pick<StadiumSpec, 'tiers' | 'field' | 'layout'
   const touchline = -spec.field.width / 2
   const inner = benches.distance
   const outer = inner + areaLength(rowSeats(benches))
-  const back = benches.style === 'stand' ? standFront(spec, inner, outer) : AREA_TOUCHLINE_GAP + BENCH_FRONT_SPACE + BENCH_DEPTH
+  // In the stand the area reaches the first row; with the athletics track, only the inner edge of the
+  // track (it is not marked across the lanes).
+  const stand = Math.min(standFront(spec, inner, outer), hasTrack(spec) ? TRACK_INNER_RADIUS - spec.field.width / 2 : Infinity)
+  const back = benches.style === 'stand' ? Math.max(AREA_TOUCHLINE_GAP + 0.5, stand) : AREA_TOUCHLINE_GAP + BENCH_FRONT_SPACE + BENCH_DEPTH
   return ([1, -1] as const).map((half) => {
     const [xMin, xMax] = half === 1 ? [inner, outer] : [-outer, -inner]
     return {

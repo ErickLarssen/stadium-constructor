@@ -152,7 +152,7 @@ Pedido do dono em 2026-12-06, para decidir depois (não planejado ainda): **mais
 
 Decisão do dono em 2026-12-06: com torres estruturais nos cantos, os refletores de torre (Fase 16) passam para o topo delas, em vez de terem mastros próprios.
 
-## Fase 18 — Bancos de reservas
+## Fase 18 — Bancos de reservas ✅ concluída
 Decisão do dono em 2026-12-06: logo depois da Fase 17 (as fases seguintes foram renumeradas).
 
 Dois bancos (mandante e visitante) no lado principal (lateral oeste, o mesmo das cabines de TV e do túnel), simétricos em relação à linha do meio. Três estilos, com nomes genéricos na tela (os estádios reais citados são só inspiração):
@@ -172,7 +172,8 @@ Opções: assentos por banco, estilo da cadeira (concha esportiva ou poltrona), 
   **Pronto quando:** testes de que o assento fica abaixo do gramado, de que a cobertura fica baixa (até uma altura máxima definida no plano da etapa) e de que o fosso não invade o gramado nem a arquibancada; visual conferido de cima e de perto; fps mantido.
 - [x] **Etapa 4 — Estilo "na arquibancada":** banco embutido nas primeiras fileiras do anel inferior, com muretas laterais; as cadeiras ocupadas saem pelo mesmo caminho dos vãos do túnel e das cabines de TV (`core/rowGaps.ts`), usado igual pela capacidade e pelo desenho.
   **Pronto quando:** teste de que a capacidade com os bancos é a capacidade sem eles menos as cadeiras tiradas (número exato); teste de que as cadeiras desenhadas continuam iguais à capacidade; a validação da tribuna de honra da Etapa 1 cobre esse estilo; visual com as muretas; fps mantido.
-- [ ] **Etapa 5 — Fechamento:** medir o estádio grande com cada estilo e tudo ligado (noite, refletores, telões), revisar os textos da tela, atualizar `docs/ARQUITETURA.md`.
+- [x] **Etapa 5 — Fechamento:** medir o estádio grande com cada estilo e tudo ligado (noite, refletores, telões), revisar os textos da tela, atualizar `docs/ARQUITETURA.md`.
+  Pedidos do dono na revisão (2026-12-06): (1) com o banco na arquibancada, as escadas das 3 primeiras fileiras saíam do lugar: agora a fileira é montada inteira e só as cadeiras do trecho do banco saem (as escadas ficam alinhadas; uma escada que caia dentro do banco some nessas fileiras); (2) separação entre torcida e reservas: painéis de acrílico nas laterais (sobre as muretas) e no fundo, e cobertura baixa de acrílico, com molduras de aço. Também na revisão: com pista de atletismo, a área técnica do banco na arquibancada vai só até a borda interna da pista. Conferido nos 4 formatos e no oval com pista, sem erros; estádio grande com os bancos na arquibancada: ~94 fps de dia, ~97 à noite.
   **Pronto quando:** build, test e lint passando; fase marcada aqui; fps medido e anotado.
 
 ## Fase 19 — Escudo e logos do clube

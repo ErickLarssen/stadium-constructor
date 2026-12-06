@@ -17,6 +17,14 @@
 // In the stand (step 4): the seats go on the first STAND_BENCH_ROWS steps of the west lower tier,
 // in the stretch the public seats leave free (rowGaps.ts), with a low concrete wall at each end
 // (STAND_WALL_HEIGHT above each step). Rows follow the stand, even where it curves (oval).
+// Step 5 (to keep the public and the bench apart): acrylic panels on the end walls and behind the
+// last bench row, and a low sloping acrylic cover on them, all with steel frames:
+//
+//   side view                 ╱ back top: STAND_COVER_BACK above the floor of the row behind
+//            cover  ╱‾‾‾‾‾‾‾‾‾│
+//   front top ->  ╱  panel    │ <- back panel (the public sits behind it)
+//   (STAND_COVER_FRONT ▔▔▔▔╗  │
+//    above row 1)     wall  ╚═╗ <- steps
 //
 // All in world coordinates. The west touchline is z = -width/2; o grows outward (toward -z).
 
@@ -80,6 +88,10 @@ export const SUNKEN_CANOPY: CanopyShape = {
 /** Steps at each end of the pit: how many, and how far each goes along the pit. */
 /** In the stand: height of the end walls above each step. */
 export const STAND_WALL_HEIGHT = 1.1
+/** In the stand: the cover is this high above the floor of the first bench row (front) and of the row behind the bench (back). */
+export const STAND_COVER_FRONT = 2.1
+export const STAND_COVER_BACK = 1
+const FRAME_SIZE = 0.06
 const PIT_STEPS = 3
 const PIT_STEP_GOING = 0.3
 const CANOPY_STEPS = 12
@@ -237,7 +249,7 @@ export function buildBenchParts(spec: BenchSpec): BenchParts {
       areaDashes(place.area, dashes)
     }
   }
-  if (benches?.style === 'stand') buildStandBenches(spec, seats, floors, dashes)
+  if (benches?.style === 'stand') buildStandBenches(spec, { seats, walls: floors, frames: ribs, dashes, acrylic: canopy })
   return {
     seats: new Float32Array(seats),
     floors: new Float32Array(floors),
@@ -247,8 +259,30 @@ export function buildBenchParts(spec: BenchSpec): BenchParts {
   }
 }
 
-/** In the stand: the seats on the first steps of the west lower tier, the end walls and the dashed lines. */
-function buildStandBenches(spec: BenchSpec, seats: number[], walls: number[], dashes: number[]) {
+/** A unit box from p to q (any angle), `size` thick: a frame bar. */
+function writeBar(out: number[], p: Vec3, q: Vec3, size: number) {
+  const d: Vec3 = [q[0] - p[0], q[1] - p[1], q[2] - p[2]]
+  const length = Math.hypot(...d) || 1
+  const unit: Vec3 = [d[0] / length, d[1] / length, d[2] / length]
+  let side: Vec3 = [unit[2], 0, -unit[0]]
+  if (Math.hypot(...side) < 1e-6) side = [1, 0, 0]
+  const sideLength = Math.hypot(...side)
+  side = [side[0] / sideLength, side[1] / sideLength, side[2] / sideLength]
+  const third: Vec3 = [side[1] * unit[2] - side[2] * unit[1], side[2] * unit[0] - side[0] * unit[2], side[0] * unit[1] - side[1] * unit[0]]
+  out.push(side[0] * size, side[1] * size, side[2] * size, 0, d[0], d[1], d[2], 0, third[0] * size, third[1] * size, third[2] * size, 0)
+  out.push((p[0] + q[0]) / 2, (p[1] + q[1]) / 2, (p[2] + q[2]) / 2, 1)
+}
+
+interface StandOut {
+  seats: number[]
+  walls: number[]
+  frames: number[]
+  dashes: number[]
+  acrylic: TriangleBuilder
+}
+
+/** In the stand: the seats on the first steps of the west lower tier, the end walls, the panels and cover, and the dashed lines. */
+function buildStandBenches(spec: BenchSpec, { seats, walls, frames, dashes, acrylic }: StandOut) {
   const benches = spec.benches
   const tier = westLowerTier(spec)
   const cut = standBenchCut(benches)
@@ -266,7 +300,19 @@ function buildStandBenches(spec: BenchSpec, seats: number[], walls: number[], da
     }
     return null
   }
-  const steps = buildStepProfile(tier).slice(0, cut.rows)
+  const profile = buildStepProfile(tier)
+  const steps = profile.slice(0, cut.rows)
+  // The cover: a straight slope from the front of the first bench row to the back of the last one.
+  const dFront = steps[0].dStart
+  const dBack = steps[steps.length - 1].dEnd
+  const frontTop = steps[0].y + STAND_COVER_FRONT
+  const behind = profile[cut.rows]?.y ?? steps[steps.length - 1].y + tier.riserHeight
+  const backTop = behind + STAND_COVER_BACK
+  const coverAt = (d: number) => frontTop + ((backTop - frontTop) * (d - dFront)) / (dBack - dFront)
+  const world = (d: number, X: number, y: number): Vec3 | null => {
+    const p = rowPoint(d, X)
+    return p ? applyTransform(transform, [p.x, y, p.z]) : null
+  }
   for (const place of benchPlaces(spec)) {
     steps.forEach((step, row) => {
       const d = (step.dStart + step.dEnd) / 2
@@ -289,6 +335,52 @@ function buildStandBenches(spec: BenchSpec, seats: number[], walls: number[], da
         axisBox(walls, [x, y + STAND_WALL_HEIGHT / 2, z], STAND_BENCH_WALL, STAND_WALL_HEIGHT, tier.rowDepth)
       }
     })
+    const ends = [place.xMin - STAND_BENCH_WALL / 2, place.xMax + STAND_BENCH_WALL / 2]
+    // Side panels: on each end wall, from its top up to the cover, row by row (with a frame on top).
+    for (const [e, X] of ends.entries()) {
+      // ends[0] is always the end with the smaller x: its panel faces -x.
+      const outward: Vec3 = [e === 0 ? -1 : 1, 0, 0]
+      for (const step of steps) {
+        const bottom = step.y + STAND_WALL_HEIGHT
+        const a = world(step.dStart, X, bottom)
+        const b = world(step.dEnd, X, bottom)
+        const c = world(step.dEnd, X, coverAt(step.dEnd))
+        const d = world(step.dStart, X, coverAt(step.dStart))
+        if (!a || !b || !c || !d) continue
+        acrylic.triangle(a, b, c, outward)
+        acrylic.triangle(a, c, d, outward)
+        writeBar(frames, d, c, FRAME_SIZE)
+      }
+      // The front post: from the wall up to the front of the cover.
+      const foot = world(dFront, X, steps[0].y + STAND_WALL_HEIGHT)
+      const head = world(dFront, X, frontTop)
+      if (foot && head) writeBar(frames, foot, head, FRAME_SIZE * 1.5)
+    }
+    // Back panel and cover, in strips across the bench (they follow the stand where it curves).
+    const strips = 4
+    const x0 = ends[0] - STAND_BENCH_WALL / 2
+    const x1 = ends[1] + STAND_BENCH_WALL / 2
+    for (let k = 0; k < strips; k++) {
+      const xa = x0 + ((x1 - x0) * k) / strips
+      const xb = x0 + ((x1 - x0) * (k + 1)) / strips
+      const backA = world(dBack, xa, behind)
+      const backB = world(dBack, xb, behind)
+      const topA = world(dBack, xa, backTop)
+      const topB = world(dBack, xb, backTop)
+      const frontA = world(dFront, xa, frontTop)
+      const frontB = world(dFront, xb, frontTop)
+      if (!backA || !backB || !topA || !topB || !frontA || !frontB) continue
+      acrylic.triangle(backA, backB, topB, [0, 0, 1])
+      acrylic.triangle(backA, topB, topA, [0, 0, 1])
+      // The cover faces up (and a little toward the field, where it is lower).
+      const up: Vec3 = [0, dBack - dFront, backTop - frontTop]
+      const length = Math.hypot(...up)
+      const normal: Vec3 = [0, up[1] / length, up[2] / length]
+      acrylic.triangle(frontA, frontB, topB, normal)
+      acrylic.triangle(frontA, topB, topA, normal)
+      writeBar(frames, frontA, frontB, FRAME_SIZE * 1.5)
+      writeBar(frames, topA, topB, FRAME_SIZE * 1.5)
+    }
     areaDashes(place.area, dashes)
   }
 }

@@ -10,6 +10,7 @@ import type { SectionSeating } from '../core/seating'
 import type { SectionPlacement, StadiumSpec } from '../core/spec'
 import { buildVomitoryUnit, sectionVomitoryMatrices } from '../core/vomitoryGeometry'
 import { toBufferGeometry } from './toBufferGeometry'
+import { useStandBenchCut } from './useStandBenchCut'
 
 const DARK_COLOR = '#161616'
 const RAIL_COLOR = '#8a8f96'
@@ -53,13 +54,15 @@ export default function Vomitories({ placement, tier, field, layout, seating }: 
   )
   const seatingType = seating.seating
   const tribuneWidth = seating.tribune?.width
+  const bench = useStandBenchCut(tier, placement)
   const matrices = useMemo(
     () =>
       sectionVomitoryMatrices(placement, tier, field, layout, {
         seating: seatingType,
         tribune: tribuneWidth === undefined ? undefined : { width: tribuneWidth },
+        bench,
       }),
-    [placement, tier, field, layout, seatingType, tribuneWidth],
+    [placement, tier, field, layout, seatingType, tribuneWidth, bench],
   )
   if (matrices.length === 0) return null
   return (

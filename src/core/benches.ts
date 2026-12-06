@@ -46,23 +46,32 @@ export const BENCH_BACK_CLEARANCE = 0.3
 /** Room a pitch-level or sunken bench needs between the touchline and the first row of the stand. */
 export const PITCH_BENCH_ROOM = AREA_TOUCHLINE_GAP + BENCH_FRONT_SPACE + BENCH_DEPTH + BENCH_BACK_CLEARANCE
 
+/** In the stand (step 4): the bench takes this many front rows of the lower tier, with a low concrete wall at each end. */
+export const STAND_BENCH_ROWS = 3
+export const STAND_BENCH_WALL = 0.2
+
 /** What the panel turns on (step 2): pitch level, 14 shell seats, 6 m from the halfway line. */
 export const DEFAULT_BENCHES: Benches = { style: 'pitch', seats: 14, seatModel: 'shell', distance: 6 }
 
 type BenchSpec = Pick<StadiumSpec, 'tiers' | 'field' | 'layout'>
 
-/** Length of the seats of one bench. */
+/** Seats in one row of a bench: all of them, or split over STAND_BENCH_ROWS rows in the stand. */
+export function rowSeats(benches: Pick<Benches, 'style' | 'seats'>): number {
+  return benches.style === 'stand' ? Math.ceil(benches.seats / STAND_BENCH_ROWS) : benches.seats
+}
+
+/** Length of one row of seats of a bench (`seats` = seats in that row, see rowSeats). */
 export function benchLength(seats: number): number {
   return seats * BENCH_SEAT_WIDTH
 }
 
-/** Length of one technical area (the seats plus AREA_SIDE on each side). */
+/** Length of one technical area (a row of `seats` seats plus AREA_SIDE on each side). */
 export function areaLength(seats: number): number {
   return benchLength(seats) + 2 * AREA_SIDE
 }
 
-/** The lower tier with a built west side, or undefined. */
-function westLowerTier(spec: BenchSpec) {
+/** The lower tier (resolved) with a built west side, or undefined. */
+export function westLowerTier(spec: BenchSpec) {
   const layout = resolvePlanLayout(spec)
   return resolveTiers(spec.tiers).find(
     (tier) => tier.level === 0 && tier.sections.some((s) => isSectionBuilt(s, layout) && s.placement.kind === 'side' && s.placement.side === 'west'),
@@ -131,7 +140,7 @@ export function benchPlaces(spec: Pick<StadiumSpec, 'tiers' | 'field' | 'layout'
   if (!benches) return []
   const touchline = -spec.field.width / 2
   const inner = benches.distance
-  const outer = inner + areaLength(benches.seats)
+  const outer = inner + areaLength(rowSeats(benches))
   const back = benches.style === 'stand' ? standFront(spec, inner, outer) : AREA_TOUCHLINE_GAP + BENCH_FRONT_SPACE + BENCH_DEPTH
   return ([1, -1] as const).map((half) => {
     const [xMin, xMax] = half === 1 ? [inner, outer] : [-outer, -inner]
@@ -180,7 +189,7 @@ export function benchIssues(spec: Pick<StadiumSpec, 'tiers' | 'field' | 'layout'
   const benches = spec.benches
   if (!benches) return []
   const issues: string[] = []
-  const limits = distanceLimits(spec, benches.seats)
+  const limits = distanceLimits(spec, rowSeats(benches))
   const meters = (value: number) => `${Math.round(value * 10) / 10}`.replace('.', ',')
   if (limits.max < limits.min) {
     issues.push('Os bancos não cabem na lateral: diminua o número de assentos.')
@@ -192,7 +201,7 @@ export function benchIssues(spec: Pick<StadiumSpec, 'tiers' | 'field' | 'layout'
     issues.push('Os bancos não podem invadir a saída do túnel de vestiário.')
   }
   const inner = benches.distance
-  const outer = inner + areaLength(benches.seats)
+  const outer = inner + areaLength(rowSeats(benches))
   if (benches.style !== 'stand') {
     // With the athletics track, the lanes start 2.5 m from the touchline: right where these benches go.
     if (hasTrack(spec)) {
@@ -212,6 +221,21 @@ export function benchIssues(spec: Pick<StadiumSpec, 'tiers' | 'field' | 'layout'
   return issues
 }
 
+/**
+ * In the stand: the stretch of |world x| each bench takes out of the front rows of the west lower
+ * tier (its seats and a wall at each end), and how many rows. Undefined for the other styles.
+ */
+export interface StandBenchCut {
+  inner: number
+  outer: number
+  rows: number
+}
+export function standBenchCut(benches: Benches | undefined): StandBenchCut | undefined {
+  if (benches?.style !== 'stand') return undefined
+  const inner = benches.distance + AREA_SIDE - STAND_BENCH_WALL
+  return { inner, outer: inner + benchLength(rowSeats(benches)) + 2 * STAND_BENCH_WALL, rows: STAND_BENCH_ROWS }
+}
+
 /** The stretches of the west touchline (x from, to) the ad boards leave free: the technical areas. */
 export function benchOpenings(spec: Pick<StadiumSpec, 'tiers' | 'field' | 'layout' | 'benches'>): [number, number][] {
   return benchPlaces(spec).map((place) => [place.area.xMin, place.area.xMax])
@@ -225,7 +249,7 @@ export function benchOpenings(spec: Pick<StadiumSpec, 'tiers' | 'field' | 'layou
 export function withFittedBenches<T extends Pick<StadiumSpec, 'tiers' | 'field' | 'layout' | 'benches'>>(spec: T): { spec: T; dropped: string | null } {
   const benches = spec.benches
   if (!benches) return { spec, dropped: null }
-  const { min, max } = distanceLimits(spec, benches.seats)
+  const { min, max } = distanceLimits(spec, rowSeats(benches))
   const distance = Math.min(max, Math.max(min, benches.distance))
   const fitted = distance === benches.distance ? spec : { ...spec, benches: { ...benches, distance } }
   const issues = max < min ? benchIssues(spec) : benchIssues(fitted)

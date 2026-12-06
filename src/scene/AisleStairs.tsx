@@ -9,6 +9,7 @@ import type { SeatTier } from '../core/seatLayout'
 import type { PlanLayout } from '../core/sectionPlan'
 import type { SectionSeating } from '../core/seating'
 import type { SectionPlacement, StadiumSpec } from '../core/spec'
+import { useStandBenchCut } from './useStandBenchCut'
 
 const UNIT_BOX = new BoxGeometry(1, 1, 1)
 const STEP_COLOR = '#b9b5ac'
@@ -44,14 +45,16 @@ interface AisleStairsProps {
 export default function AisleStairs({ placement, tier, field, layout, seating }: AisleStairsProps) {
   const seatingType = seating.seating
   const tribuneWidth = seating.tribune?.width
+  const bench = useStandBenchCut(tier, placement)
   // Rebuilt only when the stand or the seat widths change (not for colors or seat models).
   const stairs = useMemo(
     () =>
       sectionAisleStairs(placement, tier, field, layout, {
         seating: seatingType,
         tribune: tribuneWidth === undefined ? undefined : { width: tribuneWidth },
+        bench,
       }),
-    [placement, tier, field, layout, seatingType, tribuneWidth],
+    [placement, tier, field, layout, seatingType, tribuneWidth, bench],
   )
   return (
     <>

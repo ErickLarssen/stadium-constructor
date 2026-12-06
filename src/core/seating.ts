@@ -102,11 +102,49 @@ export function subLeg(leg: SeatLeg, from: number, to: number): SeatLeg {
  * `to` meters from the field line lose `width` meters of seats in the middle.
  * Phase 11: the TV booths take the back rows (broadcastGap, to = Infinity).
  * Phase 13: the dressing-room tunnel takes the front rows (tunnelGap, from = -Infinity).
+ * Phase 18: a substitutes' bench in the stand takes the front rows away from the middle: those gaps
+ * give `x`, the stretch of the section's own plan x they take (instead of `width` in the middle).
  */
 export interface RowGap {
   from: number
   to: number
   width: number
+  /** Off-center gap: the part of the row whose plan x (local frame of the section) is in [x[0], x[1]]. */
+  x?: readonly [number, number]
+}
+
+/**
+ * Where a leg is inside the plan-x stretch [x0, x1]: [from, to] meters along the leg, or null if
+ * it never is. Straight legs and polylines only (sides); arcs (corners) never have such gaps.
+ */
+export function legSpanAtX(leg: SeatLeg, x0: number, x1: number): [number, number] | null {
+  const points = leg.kind === 'line' ? [leg.start, leg.end] : leg.kind === 'polyline' ? leg.points : []
+  let walked = 0
+  let from = Infinity
+  let to = -Infinity
+  for (let i = 1; i < points.length; i++) {
+    const a = points[i - 1]
+    const b = points[i]
+    const segment = Math.hypot(b[0] - a[0], b[1] - a[1])
+    // The part of this segment with x inside [x0, x1], as fractions of it.
+    let t0 = 0
+    let t1 = 1
+    const dx = b[0] - a[0]
+    if (Math.abs(dx) < 1e-12) {
+      if (a[0] < x0 || a[0] > x1) t1 = -1
+    } else {
+      const ta = (x0 - a[0]) / dx
+      const tb = (x1 - a[0]) / dx
+      t0 = Math.max(0, Math.min(ta, tb))
+      t1 = Math.min(1, Math.max(ta, tb))
+    }
+    if (t1 >= t0 && segment > 0) {
+      from = Math.min(from, walked + t0 * segment)
+      to = Math.max(to, walked + t1 * segment)
+    }
+    walked += segment
+  }
+  return to > from ? [from, to] : null
 }
 
 /** The seating choices of a section plus the gaps of its rows. */
@@ -122,10 +160,12 @@ export type SeatingWithGaps = SectionSeating & { gaps?: readonly RowGap[] }
 export function zoneLegs(legs: readonly SeatLeg[], seating: SeatingWithGaps, d = 0): ZoneLeg[] {
   const zone = sectionZone(seating)
   const plain = (leg: SeatLeg): ZoneLeg => ({ leg, zone, seatWidth: ZONE_SEAT_WIDTH[zone] })
-  // The gaps of this row (all centered: the widest one wins).
+  // The gaps of this row: of the centered ones the widest wins; every off-center one counts.
   const active = (seating.gaps ?? []).filter((g) => d >= g.from && d < g.to)
-  const gap = active.length > 0 ? active.reduce((a, b) => (b.width > a.width ? b : a)) : undefined
-  if ((!seating.tribune && !gap) || legs.length !== 1) return legs.map(plain)
+  const centered = active.filter((g) => !g.x)
+  const gap = centered.length > 0 ? centered.reduce((a, b) => (b.width > a.width ? b : a)) : undefined
+  const offCenter = active.filter((g) => g.x)
+  if ((!seating.tribune && !gap && offCenter.length === 0) || legs.length !== 1) return legs.map(plain)
   const leg = legs[0]
   const length = legLength(leg)
 
@@ -141,10 +181,14 @@ export function zoneLegs(legs: readonly SeatLeg[], seating: SeatingWithGaps, d =
       { from: length - sideLength, to: length, zone },
     ]
   }
-  if (gap) {
-    // Take the middle out of every range.
-    const g0 = (length - gap.width) / 2
-    const g1 = (length + gap.width) / 2
+  // Every gap as a stretch along the leg, taken out of every range.
+  const cuts: [number, number][] = []
+  if (gap) cuts.push([(length - gap.width) / 2, (length + gap.width) / 2])
+  for (const g of offCenter) {
+    const span = g.x ? legSpanAtX(leg, g.x[0], g.x[1]) : null
+    if (span) cuts.push(span)
+  }
+  for (const [g0, g1] of cuts) {
     ranges = ranges.flatMap((range) => [
       { ...range, to: Math.min(range.to, g0) },
       { ...range, from: Math.max(range.from, g1) },

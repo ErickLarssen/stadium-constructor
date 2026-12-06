@@ -6,10 +6,10 @@
 
 import { SEAT_WIDTH } from './constants'
 import { SEAT_MODELS } from './seatModels'
-import { sectionRowGaps } from './rowGaps'
+import { type SeatingWithBench, sectionRowGaps } from './rowGaps'
 import { legPointAt, legRow, legRowSeats, rowPieces, sectionAisleRules } from './rowLayout'
 import { vomitoryBand } from './vomitoryGeometry'
-import { type SeatingWithGaps, type SectionSeating, sectionZone, ZONE_SEAT_WIDTH, zoneSeatModel } from './seating'
+import { type SeatingWithGaps, sectionZone, ZONE_SEAT_WIDTH, zoneSeatModel } from './seating'
 import { legLength, type PlanLayout, ROUNDED_LAYOUT, sectionPlan, type SectionPlan } from './sectionPlan'
 import type { SeatModel, SectionPlacement, StadiumSpec, Tier } from './spec'
 import { buildStepProfile, type StepTier } from './standGeometry'
@@ -160,10 +160,10 @@ export function sectionSeatGroups(
   tier: SeatTier,
   field: StadiumSpec['field'],
   layout: PlanLayout = ROUNDED_LAYOUT,
-  seating: SectionSeating = {},
+  seating: SeatingWithBench = {},
 ): SeatGroup[] {
   // The TV booths and the tunnel take the middle of some rows.
-  return planSeatGroups(tier, sectionPlan(placement, layout, field), { ...seating, gaps: sectionRowGaps(tier, placement) })
+  return planSeatGroups(tier, sectionPlan(placement, layout, field), { ...seating, gaps: sectionRowGaps(tier, placement, seating.bench) })
 }
 
 /** Seat matrices of any section, in its local frame. The tier must be resolved. */
@@ -172,9 +172,9 @@ export function sectionSeatMatrices(
   tier: SeatTier,
   field: StadiumSpec['field'],
   layout: PlanLayout = ROUNDED_LAYOUT,
-  seating: SectionSeating = {},
+  seating: SeatingWithBench = {},
 ): Float32Array {
-  return planSeatMatrices(tier, sectionPlan(placement, layout, field), { ...seating, gaps: sectionRowGaps(tier, placement) })
+  return planSeatMatrices(tier, sectionPlan(placement, layout, field), { ...seating, gaps: sectionRowGaps(tier, placement, seating.bench) })
 }
 
 /** Reads the position (translation) of seat number `index` from a matrices array. */

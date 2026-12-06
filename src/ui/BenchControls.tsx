@@ -3,7 +3,7 @@
 // StadiumSpec through the store.
 
 import { useMemo } from 'react'
-import { type Benches, type BenchStyle, benchesToTurnOn, distanceLimits, MAX_BENCH_SEATS, MIN_BENCH_SEATS, withFittedBenches } from '../core/benches'
+import { type Benches, type BenchStyle, benchesToTurnOn, distanceLimits, MAX_BENCH_SEATS, MIN_BENCH_SEATS, rowSeats, withFittedBenches } from '../core/benches'
 import { useStadiumStore } from '../store/useStadiumStore'
 import ColorField from './ColorField'
 import { formatInteger, formatMeters } from './format'
@@ -13,6 +13,7 @@ const STYLES: { value: 'none' | BenchStyle; label: string; hint: string }[] = [
   { value: 'none', label: 'Nenhum', hint: 'Dois bancos na lateral oeste (o lado principal), um de cada lado da linha do meio.' },
   { value: 'pitch', label: 'Nível do campo', hint: 'Bancos sobre a faixa ao lado do gramado, com cobertura curva de acrílico transparente.' },
   { value: 'sunken', label: 'Afundado', hint: 'Bancos num fosso rebaixado: o assento fica abaixo do gramado, com uma cobertura baixa.' },
+  { value: 'stand', label: 'Na arquibancada', hint: 'Bancos nas 3 primeiras fileiras do anel inferior, com muretas dos lados. As cadeiras do público nesse lugar saem da capacidade.' },
 ]
 
 const SEAT_MODELS: { value: Benches['seatModel']; label: string }[] = [
@@ -41,9 +42,9 @@ export default function BenchControls() {
       if (benches) return withFittedBenches({ ...spec, benches: { ...benches, style } }).dropped
       return benchesToTurnOn(spec, style).reason
     }
-    return { pitch: reason('pitch'), sunken: reason('sunken') } as Record<string, string | null>
+    return { pitch: reason('pitch'), sunken: reason('sunken'), stand: reason('stand') } as Record<string, string | null>
   }, [benches, tiers, field, layout])
-  const limits = useMemo(() => (benches ? distanceLimits({ tiers, field }, benches.seats) : null), [benches, tiers, field])
+  const limits = useMemo(() => (benches ? distanceLimits({ tiers, field }, rowSeats(benches)) : null), [benches, tiers, field])
   const style = benches?.style ?? 'none'
   const disabled = STYLES.filter((option) => option.value !== 'none' && option.value !== style && blockers[option.value])
 

@@ -25,6 +25,7 @@ import Vomitories from './Vomitories'
 import { sectionVomitoryCut } from '../core/vomitoryGeometry'
 import Boxes from './Boxes'
 import { toBufferGeometry } from './toBufferGeometry'
+import { useStandBenchCut } from './useStandBenchCut'
 
 /**
  * The seat models (core/seatModels.ts), made once and shared by every seat of every stand.
@@ -127,12 +128,14 @@ function Stand({
   // Colors are not dependencies: changing a color only repaints, it does not rebuild.
   // Vomitories cut trenches into the steps (core/vomitoryGeometry.ts).
   const cutSeating = seating.seating
+  const bench = useStandBenchCut(tier, placement)
   const cutTribune = seating.tribune?.width
   const parts = useMemo(() => {
     const cut = tier.vomitories
       ? sectionVomitoryCut(placement, tier, field, layout, {
           seating: cutSeating,
           tribune: cutTribune === undefined ? undefined : { width: cutTribune },
+          bench,
         })
       : undefined
     const data = buildSectionStandParts(placement, tier, field, layout, cut)
@@ -141,7 +144,7 @@ function Stand({
       frontWall: toBufferGeometry(data.frontWall),
       backWall: toBufferGeometry(data.backWall),
     }
-  }, [placement, tier, field, layout, cutSeating, cutTribune])
+  }, [placement, tier, field, layout, cutSeating, cutTribune, bench])
   // Free the old geometries from GPU memory when they are replaced or removed.
   useEffect(
     () => () => {
@@ -169,8 +172,9 @@ function Stand({
         seating: seatingType,
         seatModel,
         tribune: tribuneWidth === undefined ? undefined : { width: tribuneWidth },
+        bench,
       }),
-    [placement, tier, field, layout, seatingType, seatModel, tribuneWidth],
+    [placement, tier, field, layout, seatingType, seatModel, tribuneWidth, bench],
   )
 
   return (

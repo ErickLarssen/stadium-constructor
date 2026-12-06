@@ -2,6 +2,7 @@
 // Pure functions. The 3D scene (phase 3) uses the same seatsInRow, so the
 // number on screen always matches the seats that are drawn.
 
+import { type StandBenchCut, standBenchCut } from './benches'
 import { AISLE_WIDTH, SEAT_WIDTH } from './constants'
 import { isSectionBuilt, legLength, type PlanLayout, resolvePlanLayout, ROUNDED_LAYOUT, sectionPlan, sideLength } from './sectionPlan'
 import { sectionRowGaps } from './rowGaps'
@@ -90,11 +91,12 @@ export function sectionCapacity(
   tier: Tier,
   field: StadiumSpec['field'],
   layout: PlanLayout = ROUNDED_LAYOUT,
+  bench?: StandBenchCut,
 ): number {
   if (!isSectionBuilt(section, layout)) return 0
   const plan = sectionPlan(section.placement, layout, field)
-  // The TV booths and the tunnel take the middle of some rows.
-  const seating = { ...section, gaps: sectionRowGaps(tier, section.placement) }
+  // The TV booths, the tunnel and the benches in the stand take some rows.
+  const seating = { ...section, gaps: sectionRowGaps(tier, section.placement, bench) }
   // Straight aisles in the legs that grow from row to row (rowLayout.ts).
   const rules = sectionAisleRules(tier, plan, ZONE_SEAT_WIDTH[sectionZone(section)])
   const band = vomitoryBand(tier)
@@ -108,13 +110,14 @@ export function sectionCapacity(
   return total
 }
 
-/** Seats in one RESOLVED tier (ring): the sum of its sections. */
-export function tierCapacity(tier: Tier, field: StadiumSpec['field'], layout: PlanLayout = ROUNDED_LAYOUT): number {
-  return tier.sections.reduce((sum, section) => sum + sectionCapacity(section, tier, field, layout), 0)
+/** Seats in one RESOLVED tier (ring): the sum of its sections (without the seats the benches in the stand take). */
+export function tierCapacity(tier: Tier, field: StadiumSpec['field'], layout: PlanLayout = ROUNDED_LAYOUT, bench?: StandBenchCut): number {
+  return tier.sections.reduce((sum, section) => sum + sectionCapacity(section, tier, field, layout, bench), 0)
 }
 
 /** Total seats in the stadium. */
 export function computeCapacity(spec: StadiumSpec): number {
   const layout = resolvePlanLayout(spec)
-  return resolveTiers(spec.tiers).reduce((sum, tier) => sum + tierCapacity(tier, spec.field, layout), 0)
+  const bench = standBenchCut(spec.benches)
+  return resolveTiers(spec.tiers).reduce((sum, tier) => sum + tierCapacity(tier, spec.field, layout, bench), 0)
 }

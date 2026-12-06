@@ -21,7 +21,7 @@
 
 import { fractionAlong, type MeshData, TriangleBuilder, block, type Vec3 } from './meshBuilder'
 import { legPointAt, rowPieces, sectionAisleRules, VOMITORY_WALL, VOMITORY_WIDTH, type VomitoryBand } from './rowLayout'
-import { sectionRowGaps } from './rowGaps'
+import { type SeatingWithBench, sectionRowGaps } from './rowGaps'
 import type { SeatTier } from './seatLayout'
 import { type SectionSeating, sectionZone, ZONE_SEAT_WIDTH } from './seating'
 import { type PlanLayout, ROUNDED_LAYOUT, sectionPlan, type SectionPlan } from './sectionPlan'
@@ -150,9 +150,9 @@ export function sectionVomitoryCut(
   tier: SeatTier,
   field: StadiumSpec['field'],
   layout: PlanLayout = ROUNDED_LAYOUT,
-  seating: SectionSeating = {},
+  seating: SeatingWithBench = {},
 ): StandCut | undefined {
-  return planVomitoryCut(tier, sectionPlan(placement, layout, field), { ...seating, gaps: sectionRowGaps(tier, placement) })
+  return planVomitoryCut(tier, sectionPlan(placement, layout, field), { ...seating, gaps: sectionRowGaps(tier, placement, seating.bench) })
 }
 
 /** Where every vomitory of a section is: one matrix each (column-major), in the section's local frame. */
@@ -197,7 +197,7 @@ export function sectionVomitoryMatrices(
   tier: SeatTier,
   field: StadiumSpec['field'],
   layout: PlanLayout = ROUNDED_LAYOUT,
-  seating: SectionSeating = {},
+  seating: SeatingWithBench = {},
 ): Float32Array {
-  return planVomitoryMatrices(tier, sectionPlan(placement, layout, field), { ...seating, gaps: sectionRowGaps(tier, placement) })
+  return planVomitoryMatrices(tier, sectionPlan(placement, layout, field), { ...seating, gaps: sectionRowGaps(tier, placement, seating.bench) })
 }

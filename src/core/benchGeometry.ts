@@ -1,4 +1,4 @@
-// Substitutes' benches, pitch-level and sunken styles (phase 18, steps 2 and 3): what is drawn. Pure functions: no
+// Substitutes' benches, all three styles (phase 18, steps 2 to 4): what is drawn. Pure functions: no
 // React, no three.js. Where the benches go comes from core/benches.ts.
 //
 //   cross-section of one bench (o = meters out from the touchline, west side)
@@ -14,9 +14,28 @@
 // concrete walls, a few steps at each end and a low cover (at most SUNKEN_COVER_TOP above the
 // grass). The ground around has holes where the pits are (pitHoles).
 //
+// In the stand (step 4): the seats go on the first STAND_BENCH_ROWS steps of the west lower tier,
+// in the stretch the public seats leave free (rowGaps.ts), with a low concrete wall at each end
+// (STAND_WALL_HEIGHT above each step). Rows follow the stand, even where it curves (oval).
+//
 // All in world coordinates. The west touchline is z = -width/2; o grows outward (toward -z).
 
-import { AREA_TOUCHLINE_GAP, BENCH_DEPTH, BENCH_FRONT_SPACE, BENCH_SEAT_WIDTH, benchPlaces, type GroundRect } from './benches'
+import {
+  AREA_TOUCHLINE_GAP,
+  BENCH_DEPTH,
+  BENCH_FRONT_SPACE,
+  BENCH_SEAT_WIDTH,
+  benchPlaces,
+  type GroundRect,
+  rowSeats,
+  STAND_BENCH_WALL,
+  standBenchCut,
+  westLowerTier,
+} from './benches'
+import { legPointAt } from './rowLayout'
+import { legSpanAtX } from './seating'
+import { resolvePlanLayout, sectionPlan } from './sectionPlan'
+import { applyTransform, buildStepProfile, sectionTransform } from './standGeometry'
 import { type MeshData, TriangleBuilder, type Vec3 } from './meshBuilder'
 import type { StadiumSpec } from './spec'
 
@@ -59,6 +78,8 @@ export const SUNKEN_CANOPY: CanopyShape = {
   endAngle: (140 * Math.PI) / 180,
 }
 /** Steps at each end of the pit: how many, and how far each goes along the pit. */
+/** In the stand: height of the end walls above each step. */
+export const STAND_WALL_HEIGHT = 1.1
 const PIT_STEPS = 3
 const PIT_STEP_GOING = 0.3
 const CANOPY_STEPS = 12
@@ -216,11 +237,58 @@ export function buildBenchParts(spec: BenchSpec): BenchParts {
       areaDashes(place.area, dashes)
     }
   }
+  if (benches?.style === 'stand') buildStandBenches(spec, seats, floors, dashes)
   return {
     seats: new Float32Array(seats),
     floors: new Float32Array(floors),
     ribs: new Float32Array(ribs),
     dashes: new Float32Array(dashes),
     canopy: canopy.build(),
+  }
+}
+
+/** In the stand: the seats on the first steps of the west lower tier, the end walls and the dashed lines. */
+function buildStandBenches(spec: BenchSpec, seats: number[], walls: number[], dashes: number[]) {
+  const benches = spec.benches
+  const tier = westLowerTier(spec)
+  const cut = standBenchCut(benches)
+  if (!benches || !tier || !cut) return
+  const placement = { kind: 'side', side: 'west' } as const
+  const transform = sectionTransform(placement, spec.field)
+  const plan = sectionPlan(placement, resolvePlanLayout(spec), spec.field)
+  const perRow = rowSeats(benches)
+  const widen = BENCH_SEAT_WIDTH / MODEL_SLOT
+  // The point of the row at distance d whose world x is X (the west side is turned half a turn: plan x = -X).
+  const rowPoint = (d: number, X: number) => {
+    for (const leg of plan.seatLegs(d)) {
+      const span = legSpanAtX(leg, -X - 1e-3, -X + 1e-3)
+      if (span) return legPointAt(leg, (span[0] + span[1]) / 2)
+    }
+    return null
+  }
+  const steps = buildStepProfile(tier).slice(0, cut.rows)
+  for (const place of benchPlaces(spec)) {
+    steps.forEach((step, row) => {
+      const d = (step.dStart + step.dEnd) / 2
+      // Full rows from the front; a shorter last row is centered.
+      const count = Math.min(perRow, benches.seats - row * perRow)
+      const start = place.xMin + ((perRow - count) / 2) * BENCH_SEAT_WIDTH
+      for (let k = 0; k < count; k++) {
+        const p = rowPoint(d, start + (k + 0.5) * BENCH_SEAT_WIDTH)
+        if (!p) continue
+        // The seat as the stand draws it (seatLayout writeSeat), turned with the section to world.
+        const c = Math.cos(p.theta)
+        const s = Math.sin(p.theta)
+        const [x, y, z] = applyTransform(transform, [p.x, step.y, p.z])
+        seats.push(-c * widen, 0, s * widen, 0, 0, 1, 0, 0, -s, 0, -c, 0, x, y, z, 1)
+      }
+      for (const X of [place.xMin - STAND_BENCH_WALL / 2, place.xMax + STAND_BENCH_WALL / 2]) {
+        const p = rowPoint(d, X)
+        if (!p) continue
+        const [x, y, z] = applyTransform(transform, [p.x, step.y, p.z])
+        axisBox(walls, [x, y + STAND_WALL_HEIGHT / 2, z], STAND_BENCH_WALL, STAND_WALL_HEIGHT, tier.rowDepth)
+      }
+    })
+    areaDashes(place.area, dashes)
   }
 }

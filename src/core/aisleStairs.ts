@@ -15,9 +15,9 @@
 // Every step and every yellow safety edge is an instance matrix (InstancedMesh, unit box).
 
 import { MATRIX_SIZE } from './seatLayout'
-import { sectionRowGaps } from './rowGaps'
+import { type SeatingWithBench, sectionRowGaps } from './rowGaps'
 import { aisleWidth, legPointAt, legRow, rowPieces, sectionAisleRules } from './rowLayout'
-import { type SeatingWithGaps, type SectionSeating, sectionZone, ZONE_SEAT_WIDTH } from './seating'
+import { type SeatingWithGaps, sectionZone, ZONE_SEAT_WIDTH } from './seating'
 import { legLength, type PlanLayout, ROUNDED_LAYOUT, sectionPlan, type SectionPlan } from './sectionPlan'
 import type { SectionPlacement, StadiumSpec } from './spec'
 import { buildStepProfile } from './standGeometry'
@@ -95,9 +95,9 @@ export function sectionAisleStairs(
   tier: SeatTier,
   field: StadiumSpec['field'],
   layout: PlanLayout = ROUNDED_LAYOUT,
-  seating: SectionSeating = {},
+  seating: SeatingWithBench = {},
 ): AisleStairs {
-  return planAisleStairs(tier, sectionPlan(placement, layout, field), { ...seating, gaps: sectionRowGaps(tier, placement) })
+  return planAisleStairs(tier, sectionPlan(placement, layout, field), { ...seating, gaps: sectionRowGaps(tier, placement, seating.bench) })
 }
 
 /** Number of instances in a matrix array. */

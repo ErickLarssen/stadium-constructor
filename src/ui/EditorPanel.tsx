@@ -3,6 +3,7 @@
 
 import { useEffect, useMemo, useState } from 'react'
 import { tierBoxCounts } from '../core/boxGeometry'
+import { standBenchCut } from '../core/benches'
 import { tierCapacity } from '../core/capacity'
 import { resolvePlanLayout } from '../core/sectionPlan'
 import { MAX_TIERS } from '../core/tierLimits'
@@ -69,7 +70,8 @@ export default function EditorPanel() {
   const capacities = useMemo(() => {
     const byId = new Map<string, number>()
     const layout = resolvePlanLayout(spec)
-    for (const tier of resolveTiers(spec.tiers)) byId.set(tier.id, tierCapacity(tier, spec.field, layout))
+    const bench = standBenchCut(spec.benches)
+    for (const tier of resolveTiers(spec.tiers)) byId.set(tier.id, tierCapacity(tier, spec.field, layout, bench))
     return byId
   }, [spec])
   const boxCounts = useMemo(() => tierBoxCounts(spec, resolvePlanLayout(spec)), [spec])

@@ -16,7 +16,26 @@ import {
   SUNKEN_COVER_TOP,
   SEAT_O,
 } from './benchGeometry'
-import { BENCH_BACK_CLEARANCE, benchIssues, benchOpenings, benchPlaces, type Benches, DEFAULT_BENCHES, standFront, withFittedBenches } from './benches'
+import {
+  BENCH_BACK_CLEARANCE,
+  benchIssues,
+  benchOpenings,
+  benchPlaces,
+  type Benches,
+  DEFAULT_BENCHES,
+  rowSeats,
+  STAND_BENCH_ROWS,
+  standBenchCut,
+  standFront,
+  withFittedBenches,
+} from './benches'
+import { computeCapacity } from './capacity'
+import { SEAT_WIDTH } from './constants'
+import { sectionSeatMatrices } from './seatLayout'
+import { legSpanAtX, zoneLegs } from './seating'
+import { resolvePlanLayout, type SeatLeg } from './sectionPlan'
+import { buildStepProfile } from './standGeometry'
+import { resolveTiers } from './tierLayout'
 import { allTrianglesFaceTheirNormals } from './meshTestUtils'
 import type { StadiumShape, StadiumSpec } from './spec'
 import { createLargeStadiumSpec } from './testStadiums'
@@ -215,5 +234,115 @@ describe('sunken needs room too', () => {
     const spec = withBenches({ style: 'sunken' })
     spec.tiers = spec.tiers.map((tier) => (tier.level === 0 ? { ...tier, setback: 2 } : tier))
     expect(benchIssues(spec)).toEqual(['Os bancos afundados precisam de 4,8 m entre a linha lateral e a primeira fileira: afaste o anel inferior do campo.'])
+  })
+})
+
+describe('benches in the stand', () => {
+  const inStand = (benches: Partial<Benches> = {}, shape: StadiumShape = 'rounded') => withBenches({ style: 'stand', ...benches }, shape)
+  const west = { kind: 'side', side: 'west' } as const
+  const lowerTier = (spec: StadiumSpec) => resolveTiers(spec.tiers).find((tier) => tier.level === 0)!
+
+  /** Public seats of the west side of the lower tier, as drawn (world x, height of the step). */
+  function westSeats(spec: StadiumSpec): { x: number; y: number }[] {
+    const tier = lowerTier(spec)
+    const section = tier.sections.find((s) => s.placement.kind === 'side' && s.placement.side === 'west')!
+    const matrices = sectionSeatMatrices(west, tier, spec.field, resolvePlanLayout(spec), { ...section, bench: standBenchCut(spec.benches) })
+    // The west side is turned half a turn: world x is minus the local x.
+    return centers(matrices).map(([x, y]) => ({ x: -x, y }))
+  }
+
+  for (const shape of ['rounded', 'oval', 'square', 'rectangular'] as StadiumShape[]) {
+    it(`${shape}: the public seats leave the bench stretches of the first rows, and capacity drops by exactly those`, () => {
+      const none = withBenches({}, shape)
+      delete none.benches
+      const spec = inStand({}, shape)
+      const tier = lowerTier(spec)
+      const cut = standBenchCut(spec.benches)!
+      // The first rows are the ones below the step after them (the stand curves in the oval: z does not say the row).
+      const front = buildStepProfile(tier)[STAND_BENCH_ROWS].y - 1e-6
+      const before = westSeats(none)
+      const after = westSeats(spec)
+      // No public seat left in the bench stretches of the first rows; behind them, nothing changed.
+      for (const seat of after) {
+        if (seat.y < front) expect(Math.abs(seat.x) <= cut.inner + 0.01 || Math.abs(seat.x) >= cut.outer - 0.01).toBe(true)
+      }
+      expect(after.filter((s) => s.y >= front).length).toBe(before.filter((s) => s.y >= front).length)
+      const removed = before.length - after.length
+      // About the seats that fit in the two stretches on the first rows (aisles can take a few).
+      const fit = Math.floor((cut.outer - cut.inner) / SEAT_WIDTH)
+      expect(removed).toBeGreaterThan(0)
+      expect(removed).toBeLessThanOrEqual(2 * STAND_BENCH_ROWS * (fit + 1))
+      // Capacity and drawing agree.
+      expect(computeCapacity(none) - computeCapacity(spec)).toBe(removed)
+    })
+  }
+
+  it('the bench seats sit on the first steps, in two mirrored benches facing the field, with walls at the ends', () => {
+    const spec = inStand({ seats: 14 })
+    const tier = lowerTier(spec)
+    const steps = buildStepProfile(tier).slice(0, STAND_BENCH_ROWS)
+    const parts = buildBenchParts(spec)
+    const seats = centers(parts.seats)
+    expect(seats.length).toBe(28)
+    // 5 + 5 + 4 per bench (front rows full).
+    for (const [i, step] of steps.entries()) {
+      expect(seats.filter(([, y]) => Math.abs(y - step.y) < 1e-6).length).toBe(i < 2 ? 10 : 8)
+    }
+    // Mirrored across the halfway line.
+    const north = seats.filter(([x]) => x > 0).map(([x, y, z]) => `${x.toFixed(3)} ${y.toFixed(3)} ${z.toFixed(3)}`).sort()
+    const south = seats.filter(([x]) => x < 0).map(([x, y, z]) => `${(-x).toFixed(3)} ${y.toFixed(3)} ${z.toFixed(3)}`).sort()
+    expect(north).toEqual(south)
+    // Facing the field (+z): the model faces its -z axis, which is the third column turned.
+    for (let i = 0; i < parts.seats.length / 16; i++) expect(parts.seats[i * 16 + 10]).toBeLessThan(0)
+    // Inside the stretch the public seats leave free.
+    const cut = standBenchCut(spec.benches)!
+    for (const [x] of seats) {
+      expect(Math.abs(x)).toBeGreaterThan(cut.inner)
+      expect(Math.abs(x)).toBeLessThan(cut.outer)
+    }
+    // A wall at each end of each bench, on every bench row; no cover, no ribs.
+    expect(parts.floors.length / 16).toBe(2 * 2 * STAND_BENCH_ROWS)
+    expect(parts.canopy.positions.length + parts.ribs.length).toBe(0)
+    // The dashed line reaches back to the stand.
+    expect(parts.dashes.length).toBeGreaterThan(0)
+  })
+
+  it('allowed with the athletics track (the only style left there)', () => {
+    const spec = inStand({}, 'oval')
+    spec.layout = { ...spec.layout, track: { ...spec.layout.track, enabled: true } }
+    expect(benchIssues(spec)).toEqual([])
+    expect(benchIssues({ ...spec, benches: { ...spec.benches!, style: 'pitch' } }).length).toBe(1)
+  })
+
+  it('splits the seats over the rows, so the technical area is shorter', () => {
+    expect(rowSeats({ style: 'stand', seats: 14 })).toBe(5)
+    expect(rowSeats({ style: 'stand', seats: 6 })).toBe(2)
+    expect(rowSeats({ style: 'pitch', seats: 14 })).toBe(14)
+  })
+})
+
+describe('off-center row gaps', () => {
+  it('legSpanAtX finds the stretch of a leg inside an x range, either way along it', () => {
+    expect(legSpanAtX({ kind: 'line', start: [-10, 0], end: [10, 0] }, 2, 5)).toEqual([12, 15])
+    expect(legSpanAtX({ kind: 'line', start: [10, 0], end: [-10, 0] }, 2, 5)).toEqual([5, 8])
+    expect(legSpanAtX({ kind: 'line', start: [-10, 0], end: [10, 0] }, 20, 25)).toBeNull()
+  })
+
+  it('a centered gap and off-center gaps cut the same row together', () => {
+    const leg: SeatLeg = { kind: 'line', start: [-10, 0], end: [10, 0] }
+    const pieces = zoneLegs([leg], {
+      gaps: [
+        { from: -Infinity, to: Infinity, width: 4 },
+        { from: -Infinity, to: Infinity, width: 0, x: [5, 7] },
+        { from: -Infinity, to: Infinity, width: 0, x: [-7, -5] },
+      ],
+    })
+    const spans = pieces.map((p) => (p.leg.kind === 'line' ? [p.leg.start[0], p.leg.end[0]] : [])).map((s) => s.map((v) => Math.round(v * 1000) / 1000))
+    expect(spans).toEqual([
+      [-10, -7],
+      [-5, -2],
+      [2, 5],
+      [7, 10],
+    ])
   })
 })

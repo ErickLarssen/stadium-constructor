@@ -697,3 +697,18 @@ describe('floodlights', () => {
     expect(store().spec.lighting).toBeUndefined()
   })
 })
+
+describe('LED facade', () => {
+  beforeEach(() => store().setSpec(createDefaultSpec()))
+
+  it('lives next to the floodlights; the block goes away only when both are off', () => {
+    store().setFacadePattern('waves')
+    expect(store().spec.lighting).toEqual({ facade: { pattern: 'waves' } })
+    store().setFloodlights('towers')
+    expect(store().spec.lighting).toEqual({ facade: { pattern: 'waves' }, floodlights: 'towers' })
+    store().setFacadePattern('none')
+    expect(store().spec.lighting).toEqual({ floodlights: 'towers' })
+    store().setFloodlights('none')
+    expect(store().spec.lighting).toBeUndefined()
+  })
+})

@@ -205,7 +205,16 @@ export const stadiumSpecSchema = z.object({
    * under it (the last two need a roof; without one they are not drawn). They light
    * up at night (a viewer choice, not part of the stadium). Without it, none.
    */
-  lighting: z.object({ floodlights: z.enum(['towers', 'roof-edge', 'ring']) }).optional(),
+  lighting: z
+    .object({
+      floodlights: z.enum(['towers', 'roof-edge', 'ring']).optional(),
+      /** LED on the outside wall and the back of the roof, in the club colors (step 4). */
+      facade: z.object({ pattern: z.enum(['solid', 'gradient', 'stripes', 'pulse', 'waves']) }).optional(),
+    })
+    .refine((lighting) => lighting.floodlights !== undefined || lighting.facade !== undefined, {
+      message: 'A iluminação precisa de refletores ou de LED na fachada.',
+    })
+    .optional(),
   /**
    * Video screens (phase 15): where (behind the goals, in the corners, hung over the center, a 360° LED ring, or the halo: a tall band of screens hung all around the roof edge), size and what they show
    * (score, stadium name, crest, or each in turn). Without it, none.
@@ -345,7 +354,9 @@ export function createDefaultSpec(): StadiumSpec {
 
 /** Outside exits choice in the panel: none, or the kind stored in spec.exits. */
 /** Floodlight style, or none. */
-export type FloodlightKind = 'none' | NonNullable<StadiumSpec['lighting']>['floodlights']
+export type FloodlightKind = 'none' | NonNullable<NonNullable<StadiumSpec['lighting']>['floodlights']>
+/** Pattern of the LED facade, or none. */
+export type FacadePattern = 'none' | NonNullable<NonNullable<StadiumSpec['lighting']>['facade']>['pattern']
 export type ExitKind = 'none' | NonNullable<StadiumSpec['exits']>
 
 /** Whether the roof is full everywhere: the whole stadium and every section with its own coverage. */

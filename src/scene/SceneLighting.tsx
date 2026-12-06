@@ -13,7 +13,7 @@ import { nightAmount } from './nightAmount'
 
 export default function SceneLighting() {
   const night = useViewStore((state) => state.night)
-  const floodlit = useStadiumStore((state) => state.spec.lighting !== undefined)
+  const floodlit = useStadiumStore((state) => state.spec.lighting?.floodlights !== undefined)
   const ambient = useRef<AmbientLight>(null)
   const sun = useRef<DirectionalLight>(null)
   const sky = useRef<Group>(null)

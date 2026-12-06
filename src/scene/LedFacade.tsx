@@ -1,0 +1,52 @@
+// The LED facade (core/ledFacade.ts gives the shape; ledFacadeMaterial.ts draws the pattern).
+// One mesh; per frame only the time and the day/night glow change.
+
+import { useFrame } from '@react-three/fiber'
+import { useEffect, useMemo, useRef } from 'react'
+import { BufferAttribute, type ShaderMaterial } from 'three'
+import { buildLedFacade, DAY_GLOW, NIGHT_GLOW } from '../core/ledFacade'
+import { useStadiumStore } from '../store/useStadiumStore'
+import { createLedFacadeMaterial, setLedFacade } from './ledFacadeMaterial'
+import { nightAmount } from './nightAmount'
+import { toBufferGeometry } from './toBufferGeometry'
+
+export default function LedFacade() {
+  const tiers = useStadiumStore((state) => state.spec.tiers)
+  const field = useStadiumStore((state) => state.spec.field)
+  const layout = useStadiumStore((state) => state.spec.layout)
+  const roof = useStadiumStore((state) => state.spec.roof)
+  const lighting = useStadiumStore((state) => state.spec.lighting)
+  const colors = useStadiumStore((state) => state.spec.meta.colors)
+
+  const geometry = useMemo(() => {
+    const mesh = buildLedFacade({ tiers, field, layout, roof, lighting })
+    if (mesh.positions.length === 0) return null
+    const built = toBufferGeometry(mesh)
+    built.setAttribute('height', new BufferAttribute(mesh.heights, 1))
+    return built
+  }, [tiers, field, layout, roof, lighting])
+  useEffect(() => () => geometry?.dispose(), [geometry])
+
+  const material = useMemo(() => createLedFacadeMaterial(), [])
+  useEffect(() => () => material.dispose(), [material])
+  const materialRef = useRef<ShaderMaterial>(null)
+  const pattern = lighting?.facade?.pattern
+
+  useEffect(() => {
+    if (materialRef.current && pattern) setLedFacade(materialRef.current, pattern, colors.primary, colors.secondary)
+  }, [pattern, colors.primary, colors.secondary, geometry])
+
+  useFrame(({ clock }) => {
+    const current = materialRef.current
+    if (!current) return
+    current.uniforms.seconds.value = clock.elapsedTime
+    current.uniforms.glow.value = DAY_GLOW + (NIGHT_GLOW - DAY_GLOW) * nightAmount.current
+  })
+
+  if (!geometry) return null
+  return (
+    <mesh geometry={geometry}>
+      <primitive object={material} ref={materialRef} attach="material" />
+    </mesh>
+  )
+}

@@ -2,7 +2,7 @@
 // corner of the scene). It only reads and changes the StadiumSpec through the store.
 
 import { floodlightBlocker } from '../core/floodlights'
-import type { FloodlightKind } from '../core/spec'
+import type { FacadePattern, FloodlightKind } from '../core/spec'
 import { useStadiumStore } from '../store/useStadiumStore'
 import { useViewStore } from '../store/useViewStore'
 
@@ -11,6 +11,15 @@ const FLOODLIGHT_OPTIONS: { value: FloodlightKind; label: string }[] = [
   { value: 'towers', label: 'Torres nos cantos' },
   { value: 'roof-edge', label: 'Linha na borda da cobertura' },
   { value: 'ring', label: 'Anel de luz sob a cobertura' },
+]
+
+const FACADE_OPTIONS: { value: FacadePattern; label: string }[] = [
+  { value: 'none', label: 'Desligado' },
+  { value: 'solid', label: 'Cor sólida' },
+  { value: 'gradient', label: 'Degradê' },
+  { value: 'stripes', label: 'Listras correndo' },
+  { value: 'pulse', label: 'Pulsar' },
+  { value: 'waves', label: 'Ondas' },
 ]
 
 const HINTS: Record<FloodlightKind, string> = {
@@ -24,6 +33,8 @@ export default function LightingControls() {
   const floodlights: FloodlightKind = useStadiumStore((state) => state.spec.lighting?.floodlights ?? 'none')
   const setFloodlights = useStadiumStore((state) => state.setFloodlights)
   const night = useViewStore((state) => state.night)
+  const facade: FacadePattern = useStadiumStore((state) => state.spec.lighting?.facade?.pattern ?? 'none')
+  const setFacadePattern = useStadiumStore((state) => state.setFacadePattern)
   // The roof styles need a roof somewhere.
   const blocked = useStadiumStore((state) => floodlightBlocker(state.spec) !== null)
 
@@ -53,6 +64,23 @@ export default function LightingControls() {
             ? ' Sem cobertura não há onde prendê-los: escolha uma cobertura ou as torres.'
             : ' A linha e o anel precisam de cobertura.')}
         {floodlights !== 'none' && !night && ' Use o botão ☾ no canto da cena para ver acesos.'}
+      </p>
+      <div className="choice-rows">
+        <label className="choice-rows__row">
+          <span>LED na fachada</span>
+          <select value={facade} onChange={(event) => setFacadePattern(event.target.value as FacadePattern)}>
+            {FACADE_OPTIONS.map((option) => (
+              <option key={option.value} value={option.value}>
+                {option.label}
+              </option>
+            ))}
+          </select>
+        </label>
+      </div>
+      <p className="slider-control__hint">
+        {facade === 'none'
+          ? 'Parede de fora e fundo da cobertura iluminados nas cores do clube.'
+          : 'Nas cores do clube (primária e secundária). Discreto de dia, forte de noite.'}
       </p>
     </section>
   )

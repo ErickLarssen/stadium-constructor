@@ -7,7 +7,7 @@
 import { type BoardKind, DEFAULT_BOARDS, MAX_BOARD_TEXT_LENGTH, MAX_BOARD_TEXTS } from '../core/adBoards'
 import { create } from 'zustand'
 import { createHistory, recordChange, redo, undo, type History } from '../core/history'
-import { createDefaultSpec, type EndStyle, type PlacementKey, type Roof, type SeatModel, type SeatPattern, type TierBoxes, type RoofCoverage, type RoofStyle, type Section, type StadiumEnd, type StadiumShape, type StadiumSpec, type Tier, DEFAULT_GOALS, type GoalNetStyle, type Goals, type GrassPattern, type ExitKind, type FloodlightKind, isFullRoof } from '../core/spec'
+import { createDefaultSpec, type EndStyle, type PlacementKey, type Roof, type SeatModel, type SeatPattern, type TierBoxes, type RoofCoverage, type RoofStyle, type Section, type StadiumEnd, type StadiumShape, type StadiumSpec, type Tier, DEFAULT_GOALS, type GoalNetStyle, type Goals, type GrassPattern, type ExitKind, type FloodlightKind, type FacadePattern, isFullRoof } from '../core/spec'
 import { createLowerTier, createUpperTier, MAX_TIERS, nextTierId } from '../core/tierLimits'
 import { BOX_MIN_GAP } from '../core/tierLayout'
 import { BOOTH_COUNT } from '../core/broadcastGeometry'
@@ -52,6 +52,7 @@ interface StadiumState {
   /** Outside exits at the four corners: none or stair towers. */
   setExits: (exits: ExitKind) => void
   setFloodlights: (floodlights: FloodlightKind) => void
+  setFacadePattern: (pattern: FacadePattern) => void
   /** Vomitories (openings in the middle of the tiers) on every tier, or off. */
   setVomitories: (on: boolean) => void
   /** Removes the top tier (only the top one: the others rest on the tiers below them). */
@@ -259,8 +260,15 @@ export const useStadiumStore = create<StadiumState>()((set, get) => {
     setFloodlights: (floodlights) => {
       const { spec } = get()
       if ((spec.lighting?.floodlights ?? 'none') === floodlights) return
-      const { lighting: _old, ...rest } = spec
-      commit(floodlights === 'none' ? rest : { ...rest, lighting: { floodlights } }, null)
+      const { floodlights: _old, ...others } = spec.lighting ?? {}
+      commit(withLighting(spec, floodlights === 'none' ? others : { ...others, floodlights }), null)
+    },
+
+    setFacadePattern: (pattern) => {
+      const { spec } = get()
+      if ((spec.lighting?.facade?.pattern ?? 'none') === pattern) return
+      const { facade: _old, ...others } = spec.lighting ?? {}
+      commit(withLighting(spec, pattern === 'none' ? others : { ...others, facade: { pattern } }), null)
     },
 
     setVomitories: (on) => {
@@ -637,4 +645,10 @@ function withoutBrokenHalo(spec: StadiumSpec): StadiumSpec {
   const positions = spec.screens.positions.filter((p) => p !== 'halo')
   const { screens, ...rest } = spec
   return positions.length === 0 ? rest : { ...rest, screens: { ...screens, positions } }
+}
+
+/** The stadium with this lighting block; an empty one (no floodlights, no facade) is dropped. */
+function withLighting(spec: StadiumSpec, lighting: NonNullable<StadiumSpec['lighting']>): StadiumSpec {
+  const { lighting: _old, ...rest } = spec
+  return lighting.floodlights === undefined && lighting.facade === undefined ? rest : { ...rest, lighting }
 }

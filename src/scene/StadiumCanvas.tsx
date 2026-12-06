@@ -15,6 +15,7 @@ import AdBoards from './AdBoards'
 import ExitStairs from './ExitStairs'
 import Field from './Field'
 import Floodlights from './Floodlights'
+import LedFacade from './LedFacade'
 import Goals from './Goals'
 import RetractableRoof from './RetractableRoof'
 import SceneLighting from './SceneLighting'
@@ -98,6 +99,7 @@ export default function StadiumCanvas() {
       <RetractableRoof />
       <Screens />
       <Floodlights />
+      <LedFacade />
 
       <OrbitControls
         target={[0, 0, 0]}

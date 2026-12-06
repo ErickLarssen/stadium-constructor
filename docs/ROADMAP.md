@@ -123,7 +123,7 @@ Plano aprovado em 2026-12-05, em 5 etapas:
 - [x] Gols: estilos de rede (**retangular** ou **véu de noiva**), cor da rede (**Etapa 1**)
 - [ ] **Túneis de vestiário:** túnel fixo sob a arquibancada, túnel retrátil (sanfona), posição (lateral ou atrás do gol)
 - [ ] **Placas de publicidade:** estáticas ou de LED, em volta do campo e entre anéis, com textos e cores do usuário (patrocinadores fictícios)
-- [ ] Padrão do gramado (listras, xadrez, círculos)
+- [x] Padrão do gramado (listras, xadrez, círculos) (**Etapa 2**)
 
 ## Fase 14 — Circulação e saídas de emergência
 - [ ] Estilos de **saídas de emergência**: vomitórios (aberturas na arquibancada), escadas externas, rampas helicoidais

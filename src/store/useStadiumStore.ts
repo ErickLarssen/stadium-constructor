@@ -6,7 +6,7 @@
 
 import { create } from 'zustand'
 import { createHistory, recordChange, redo, undo, type History } from '../core/history'
-import { createDefaultSpec, type EndStyle, type PlacementKey, type Roof, type SeatModel, type SeatPattern, type TierBoxes, type RoofCoverage, type RoofStyle, type Section, type StadiumEnd, type StadiumShape, type StadiumSpec, type Tier, DEFAULT_GOALS, type GoalNetStyle, type Goals } from '../core/spec'
+import { createDefaultSpec, type EndStyle, type PlacementKey, type Roof, type SeatModel, type SeatPattern, type TierBoxes, type RoofCoverage, type RoofStyle, type Section, type StadiumEnd, type StadiumShape, type StadiumSpec, type Tier, DEFAULT_GOALS, type GoalNetStyle, type Goals, type GrassPattern } from '../core/spec'
 import { createLowerTier, createUpperTier, MAX_TIERS, nextTierId } from '../core/tierLimits'
 import { BOX_MIN_GAP } from '../core/tierLayout'
 import { BOOTH_COUNT } from '../core/broadcastGeometry'
@@ -72,6 +72,8 @@ interface StadiumState {
   setRoofStructure: (structure: 'none' | 'truss' | 'masts') => void
   /** Roof color, e.g. "#d9d9d9". */
   setRoofColor: (color: string) => void
+  /** Mowing pattern of the grass. */
+  setGrassPattern: (pattern: GrassPattern) => void
   /** Goal net style: box (rectangular) or veil (véu de noiva). */
   setGoalNetStyle: (netStyle: GoalNetStyle) => void
   /** Goal net color. Moving around in the color picker is one undo step. */
@@ -294,6 +296,14 @@ export const useStadiumStore = create<StadiumState>()((set, get) => {
       // Opaque is the default: drop the field (keeps the stadium and its link small).
       const { material: _old, ...roof } = spec.roof
       commit({ ...spec, roof: material === 'opaque' ? roof : { ...roof, material } }, null)
+    },
+
+    setGrassPattern: (pattern) => {
+      const { spec } = get()
+      if ((spec.pitch?.pattern ?? 'plain') === pattern) return
+      // Plain is the default: drop the block (keeps the stadium and its link small).
+      const { pitch: _old, ...rest } = spec
+      commit(pattern === 'plain' ? rest : { ...rest, pitch: { pattern } }, null)
     },
 
     setGoalNetStyle: (netStyle) => {

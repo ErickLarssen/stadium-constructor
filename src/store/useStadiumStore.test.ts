@@ -549,3 +549,14 @@ describe('goals', () => {
     expect('goals' in store().spec).toBe(false)
   })
 })
+
+describe('grass pattern', () => {
+  beforeEach(() => store().setSpec(createDefaultSpec()))
+
+  it('sets the pattern and drops the block for plain', () => {
+    store().setGrassPattern('stripes')
+    expect(store().spec.pitch).toEqual({ pattern: 'stripes' })
+    store().setGrassPattern('plain')
+    expect('pitch' in store().spec).toBe(false)
+  })
+})

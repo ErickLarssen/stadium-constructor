@@ -176,6 +176,8 @@ export const stadiumSpecSchema = z.object({
    * The goals are always drawn; without this block, box nets in white.
    */
   goals: z.object({ netStyle: z.enum(['box', 'veil']), netColor: hexColor }).optional(),
+  /** The grass (phase 13): mowing pattern. Without it, plain (one color). */
+  pitch: z.object({ pattern: z.enum(['plain', 'stripes', 'checker', 'circles']) }).optional(),
 }).superRefine((spec, ctx) => {
   // Tier levels must be 0, 1, 2… in sequence, without repeats or gaps,
   // because each upper tier starts where the one below ends.
@@ -225,6 +227,7 @@ export type StadiumEnd = 'north' | 'south'
 export type StadiumSpec = z.infer<typeof stadiumSpecSchema>
 export type Goals = NonNullable<StadiumSpec['goals']>
 export type GoalNetStyle = Goals['netStyle']
+export type GrassPattern = NonNullable<StadiumSpec['pitch']>['pattern']
 /** The goals of a stadium that does not choose: box nets in white. */
 export const DEFAULT_GOALS: Goals = { netStyle: 'box', netColor: '#ffffff' }
 

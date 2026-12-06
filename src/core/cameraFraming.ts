@@ -7,6 +7,7 @@
 
 import { BACK_WALL_THICKNESS, roofTopHeight, stadiumRoofSpans } from './roofGeometry'
 import { BACKSTAY_LENGTH, MAST_OFFSET, mastTopHeight } from './roofStructure'
+import { buildRetractableRoof } from './retractableRoof'
 import type { StadiumSpec } from './spec'
 import { isSectionBuilt, resolvePlanLayout } from './sectionPlan'
 import { resolveTiers, tierBackEdge, tierTopHeight } from './tierLayout'
@@ -53,6 +54,14 @@ export function stadiumBounds(spec: StadiumSpec): StadiumBounds {
       // Masts stand behind the stands and rise above the roof; their back-stays reach farther out.
       depth = Math.max(depth, span.dBack + BACK_WALL_THICKNESS + MAST_OFFSET + BACKSTAY_LENGTH)
       height = Math.max(height, mastTopHeight(span, spec.roof.style))
+    }
+  }
+  if (spec.roof.retractable) {
+    // The rails run over the side roofs, above everything; the open panels can stick out past them.
+    const retractable = buildRetractableRoof(stadiumRoofSpans(tiers, spec.roof, layout), field, layout, spec.roof.style)
+    if (retractable) {
+      height = Math.max(height, retractable.top)
+      depth = Math.max(depth, retractable.reachZ - field.width / 2 - layout.oval.z)
     }
   }
   // An oval reaches farther: its ellipses are pushed out by the oval offsets.

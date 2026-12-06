@@ -2,8 +2,10 @@
 // coverage of each section ("Escolher por setor") and color.
 // It only changes the spec through the store actions.
 
-import { ALL_PLACEMENTS } from '../core/roofGeometry'
-import { isSectionBuilt, sectionsLayout } from '../core/sectionPlan'
+import { hasRetractableSupport } from '../core/retractableRoof'
+import { ALL_PLACEMENTS, stadiumRoofSpans } from '../core/roofGeometry'
+import { resolveTiers } from '../core/tierLayout'
+import { isSectionBuilt, resolvePlanLayout, sectionsLayout } from '../core/sectionPlan'
 import { placementKey, type Roof, type RoofCoverage, type RoofStyle } from '../core/spec'
 import { useStadiumStore } from '../store/useStadiumStore'
 import ColorField from './ColorField'
@@ -47,6 +49,13 @@ export default function RoofControls() {
   const setRoofMaterial = useStadiumStore((state) => state.setRoofMaterial)
   const setRoofStructure = useStadiumStore((state) => state.setRoofStructure)
   const setRoofReach = useStadiumStore((state) => state.setRoofReach)
+  const setRetractable = useStadiumStore((state) => state.setRetractable)
+  const setRoofClosed = useStadiumStore((state) => state.setRoofClosed)
+  const field = useStadiumStore((state) => state.spec.field)
+  // The retractable roof rests on the roofs of both touchline sides (east and west).
+  const retractableSupported = hasRetractableSupport(
+    stadiumRoofSpans(resolveTiers(tiers), roof, resolvePlanLayout({ layout: layoutSpec, tiers, field })),
+  )
   // Roof per tier: with 2 tiers, "all" or "only the upper one"; with 3, also "upper and middle".
   // A reach as big as the number of tiers means all of them.
   const reach = roof.reach !== undefined && roof.reach < tiers.length ? roof.reach : null
@@ -189,6 +198,37 @@ export default function RoofControls() {
             </label>
           </div>
           <p className="slider-control__hint">{STRUCTURE_OPTIONS.find((option) => option.value === (roof.structure ?? 'none'))?.hint}</p>
+          <div className="choice-rows">
+            <label className="choice-rows__check">
+              <input
+                type="checkbox"
+                checked={roof.retractable !== undefined}
+                disabled={!retractableSupported && roof.retractable === undefined}
+                onChange={(event) => setRetractable(event.target.checked)}
+              />
+              Cobertura retrátil sobre o campo
+            </label>
+          </div>
+          {roof.retractable && retractableSupported && (
+            <div className="segmented" role="group" aria-label="Cobertura retrátil">
+              {([false, true] as const).map((closed) => (
+                <button
+                  key={String(closed)}
+                  type="button"
+                  className="segmented__button"
+                  aria-pressed={roof.retractable?.closed === closed}
+                  onClick={() => setRoofClosed(closed)}
+                >
+                  {closed ? 'Fechada' : 'Aberta'}
+                </button>
+              ))}
+            </div>
+          )}
+          <p className="slider-control__hint">
+            {retractableSupported
+              ? 'Dois painéis deslizam sobre trilhos apoiados nas coberturas das laterais leste e oeste.'
+              : 'Para a cobertura retrátil, as laterais leste e oeste precisam ter cobertura: os trilhos se apoiam nelas.'}
+          </p>
           <ColorField label="Cor da cobertura" value={roof.color} onChange={setRoofColor} />
         </>
       )}

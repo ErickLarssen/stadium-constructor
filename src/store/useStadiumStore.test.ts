@@ -518,3 +518,18 @@ describe('roof reach', () => {
     expect('reach' in store().spec.roof).toBe(false)
   })
 })
+
+describe('retractable roof', () => {
+  beforeEach(() => store().setSpec(createDefaultSpec()))
+
+  it('turns on closed, opens, closes and turns off', () => {
+    store().setRetractable(true)
+    expect(store().spec.roof.retractable).toEqual({ closed: true })
+    store().setRoofClosed(false)
+    expect(store().spec.roof.retractable).toEqual({ closed: false })
+    store().undo()
+    expect(store().spec.roof.retractable).toEqual({ closed: true })
+    store().setRetractable(false)
+    expect('retractable' in store().spec.roof).toBe(false)
+  })
+})

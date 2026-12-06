@@ -64,6 +64,10 @@ interface StadiumState {
   setRoofMaterial: (material: 'opaque' | 'translucent') => void
   /** Roof per tier: how many tiers from the top the roof reaches (1 or 2), or null for all of them. */
   setRoofReach: (reach: number | null) => void
+  /** Retractable roof over the field: on (closed at first) or off. */
+  setRetractable: (on: boolean) => void
+  /** Opens or closes the retractable roof (the scene animates the panels). */
+  setRoofClosed: (closed: boolean) => void
   /** Exposed roof structure: none, trusses or masts with cables. */
   setRoofStructure: (structure: 'none' | 'truss' | 'masts') => void
   /** Roof color, e.g. "#d9d9d9". */
@@ -250,6 +254,19 @@ export const useStadiumStore = create<StadiumState>()((set, get) => {
       // All tiers is the default: drop the field (keeps the stadium and its link small).
       const { reach: _old, ...roof } = spec.roof
       commit({ ...spec, roof: reach === null ? roof : { ...roof, reach } }, null)
+    },
+
+    setRetractable: (on) => {
+      const { spec } = get()
+      if ((spec.roof.retractable !== undefined) === on) return
+      const { retractable: _old, ...roof } = spec.roof
+      commit({ ...spec, roof: on ? { ...roof, retractable: { closed: true } } : roof }, null)
+    },
+
+    setRoofClosed: (closed) => {
+      const { spec } = get()
+      if (!spec.roof.retractable || spec.roof.retractable.closed === closed) return
+      commit({ ...spec, roof: { ...spec.roof, retractable: { closed } } }, null)
     },
 
     setRoofStructure: (structure) => {

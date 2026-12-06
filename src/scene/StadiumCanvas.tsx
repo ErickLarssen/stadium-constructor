@@ -12,6 +12,7 @@ import { useStadiumStore } from '../store/useStadiumStore'
 import CameraFraming from './CameraFraming'
 import CameraZoom from './CameraZoom'
 import Field from './Field'
+import RetractableRoof from './RetractableRoof'
 import Roof from './Roof'
 import Stand from './Stand'
 import Track from './Track'
@@ -88,6 +89,7 @@ export default function StadiumCanvas() {
       <Track />
       <Stands />
       <Roof />
+      <RetractableRoof />
 
       <OrbitControls
         target={[0, 0, 0]}

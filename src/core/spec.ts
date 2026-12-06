@@ -119,6 +119,11 @@ export const roofSchema = z.object({
    * stadium has), it reaches every tier.
    */
   reach: z.number().int().min(1).max(2).optional(),
+  /**
+   * Retractable roof (phase 12): two panels over the field sliding on rails that rest on the
+   * east and west roofs (drawn only when both have a roof). closed: whether it is closed.
+   */
+  retractable: z.object({ closed: z.boolean() }).optional(),
   color: hexColor,
 })
 

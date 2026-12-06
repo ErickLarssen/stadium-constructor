@@ -201,12 +201,12 @@ export const stadiumSpecSchema = z.object({
     })
     .optional(),
   /**
-   * Video screens (phase 15): where (behind the goals, in the corners, hung over the center, a 360° LED ring), size and what they show
+   * Video screens (phase 15): where (behind the goals, in the corners, hung over the center, a 360° LED ring, or the halo: a tall band of screens hung all around the roof edge), size and what they show
    * (score, stadium name, crest, or each in turn). Without it, none.
    */
   screens: z
     .object({
-      positions: z.array(z.enum(['ends', 'corners', 'center', 'ring'])).min(1).max(4),
+      positions: z.array(z.enum(['ends', 'corners', 'center', 'ring', 'halo'])).min(1).max(4),
       size: z.enum(['small', 'medium', 'large']),
       content: z.enum(['score', 'name', 'crest', 'rotate']),
     })
@@ -243,6 +243,13 @@ export const stadiumSpecSchema = z.object({
   // The tribuna de honra is a block in the middle of a straight side: never in a corner.
   if (spec.tiers.some((tier) => tier.sections.some((section) => section.tribune && section.placement.kind === 'corner'))) {
     ctx.addIssue({ code: 'custom', path: ['tiers'], message: 'A tribuna de honra só pode ficar em um lado, não em um canto.' })
+  }
+  // The halo hangs from the roof all around the field (phase 15, step 5).
+  if (spec.screens?.positions.includes('halo') && !isFullRoof(spec.roof)) {
+    ctx.addIssue({ code: 'custom', path: ['screens'], message: 'O halo 360° precisa de cobertura total em todos os lados e cantos.' })
+  }
+  if (spec.screens?.positions.includes('halo') && spec.screens.positions.includes('ring')) {
+    ctx.addIssue({ code: 'custom', path: ['screens'], message: 'O halo 360° e o anel de LED ocupam o mesmo lugar: escolha só um.' })
   }
 })
 
@@ -332,3 +339,8 @@ export function createDefaultSpec(): StadiumSpec {
 
 /** Outside exits choice in the panel: none, or the kind stored in spec.exits. */
 export type ExitKind = 'none' | NonNullable<StadiumSpec['exits']>
+
+/** Whether the roof is full everywhere: the whole stadium and every section with its own coverage. */
+export function isFullRoof(roof: Pick<Roof, 'coverage' | 'sectionCoverage'>): boolean {
+  return roof.coverage === 'full' && Object.values(roof.sectionCoverage ?? {}).every((coverage) => coverage === 'full')
+}

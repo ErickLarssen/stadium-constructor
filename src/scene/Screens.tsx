@@ -6,7 +6,9 @@
 import { useFrame } from '@react-three/fiber'
 import { useEffect, useLayoutEffect, useMemo, useRef } from 'react'
 import { BoxGeometry, BufferAttribute, BufferGeometry, CanvasTexture, type InstancedMesh, type MeshBasicMaterial, Object3D, PlaneGeometry, SRGBColorSpace } from 'three'
+import { buildHalo } from '../core/halo'
 import { ringLayout, screenLayout, screenPage } from '../core/screens'
+import type { StripPanel } from '../core/tierStrips'
 import { useStadiumStore } from '../store/useStadiumStore'
 import { UNNAMED_STADIUM } from '../ui/labels'
 import { drawPicture, drawRingPicture, PICTURE_HEIGHT, PICTURE_WIDTH, RING_PICTURE_HEIGHT, RING_PICTURE_WIDTH } from './screenPicture'
@@ -15,6 +17,27 @@ import { toBufferGeometry } from './toBufferGeometry'
 const PLANE = new PlaneGeometry(1, 1)
 const UNIT_BOX = new BoxGeometry(1, 1, 1)
 const STEEL_COLOR = '#2b2e33'
+const TRUSS_COLOR = '#9aa0a8'
+const EMPTY = new Float32Array(0)
+
+/** One geometry for many LED panels (each shows the whole picture). */
+function mergePanels(panels: readonly StripPanel[]): BufferGeometry {
+  const merge = (key: 'positions' | 'normals' | 'uvs') => {
+    const out = new Float32Array(panels.reduce((sum, panel) => sum + panel[key].length, 0))
+    let at = 0
+    for (const panel of panels) {
+      out.set(panel[key], at)
+      at += panel[key].length
+    }
+    return out
+  }
+  const geometry = new BufferGeometry()
+  geometry.setAttribute('position', new BufferAttribute(merge('positions'), 3))
+  geometry.setAttribute('normal', new BufferAttribute(merge('normals'), 3))
+  geometry.setAttribute('uv', new BufferAttribute(merge('uvs'), 2))
+  geometry.computeBoundingSphere()
+  return geometry
+}
 
 function useInstanceMatrices(ref: React.RefObject<InstancedMesh | null>, matrices: Float32Array) {
   useLayoutEffect(() => {
@@ -65,21 +88,7 @@ export default function Screens() {
   const ring = useMemo(() => {
     const data = ringLayout({ screens, tiers, field, layout: layoutSpec, roof })
     if (data.panels.length === 0) return null
-    const merge = (key: 'positions' | 'normals' | 'uvs') => {
-      const parts = data.panels.map((panel) => panel[key])
-      const out = new Float32Array(parts.reduce((sum, part) => sum + part.length, 0))
-      let at = 0
-      for (const part of parts) {
-        out.set(part, at)
-        at += part.length
-      }
-      return out
-    }
-    const face = new BufferGeometry()
-    face.setAttribute('position', new BufferAttribute(merge('positions'), 3))
-    face.setAttribute('normal', new BufferAttribute(merge('normals'), 3))
-    face.setAttribute('uv', new BufferAttribute(merge('uvs'), 2))
-    face.computeBoundingSphere()
+    const face = mergePanels(data.panels)
     return { face, back: toBufferGeometry(data.backs) }
   }, [screens, tiers, field, layoutSpec, roof])
   useEffect(
@@ -100,6 +109,24 @@ export default function Screens() {
   }, [])
   useEffect(() => () => ringPicture.dispose(), [ringPicture])
   const ringMaterial = useRef<MeshBasicMaterial>(null)
+
+  // The halo (core/halo.ts): its screen panels show the same picture as the screens (same
+  // texture), plus a dark shell and the truss (InstancedMesh of a unit box).
+  const halo = useMemo(() => {
+    const data = buildHalo({ screens, tiers, field, layout: layoutSpec, roof })
+    if (!data) return null
+    return { face: mergePanels(data.panels), shell: toBufferGeometry(data.shell), truss: data.truss }
+  }, [screens, tiers, field, layoutSpec, roof])
+  useEffect(
+    () => () => {
+      halo?.face.dispose()
+      halo?.shell.dispose()
+    },
+    [halo],
+  )
+  const trussRef = useRef<InstancedMesh>(null)
+  const haloMaterial = useRef<MeshBasicMaterial>(null)
+  useInstanceMatrices(trussRef, halo?.truss ?? EMPTY)
   // The texture is changed through the material (not the memo value itself).
   const material = useRef<MeshBasicMaterial>(null)
 
@@ -108,7 +135,7 @@ export default function Screens() {
   const content = screens?.content ?? 'score'
   const ringDrawn = useRef('')
   useFrame(({ clock }) => {
-    if (layout.slots.length === 0 && !ring) return
+    if (layout.slots.length === 0 && !ring && !halo) return
     const seconds = Math.floor(clock.elapsedTime)
     const page = screenPage(content, seconds)
     const info = {
@@ -126,7 +153,8 @@ export default function Screens() {
       ringMap.needsUpdate = true
     }
     if (key === drawn.current) return
-    const map = material.current?.map
+    // The screens and the halo share the texture: either material reaches it.
+    const map = material.current?.map ?? haloMaterial.current?.map
     const ctx = (map?.image as HTMLCanvasElement | undefined)?.getContext('2d')
     if (!map || !ctx) return
     drawn.current = key
@@ -139,7 +167,7 @@ export default function Screens() {
   useInstanceMatrices(faceRef, faces)
   useInstanceMatrices(steelRef, layout.steel)
   const count = layout.slots.length
-  if (count === 0 && !ring) return null
+  if (count === 0 && !ring && !halo) return null
   return (
     <group>
       {ring && (
@@ -150,6 +178,20 @@ export default function Screens() {
           <mesh geometry={ring.back}>
             <meshLambertMaterial color={STEEL_COLOR} />
           </mesh>
+        </>
+      )}
+      {halo && (
+        <>
+          <mesh geometry={halo.face}>
+            {/* The same picture as the screens (the texture is shared). */}
+            <meshBasicMaterial ref={haloMaterial} map={picture} toneMapped={false} />
+          </mesh>
+          <mesh geometry={halo.shell}>
+            <meshLambertMaterial color={STEEL_COLOR} />
+          </mesh>
+          <instancedMesh key={`t${halo.truss.length}`} ref={trussRef} args={[UNIT_BOX, undefined, halo.truss.length / 16]}>
+            <meshLambertMaterial color={TRUSS_COLOR} />
+          </instancedMesh>
         </>
       )}
       {count > 0 && (

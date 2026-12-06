@@ -73,7 +73,7 @@ export interface ScreenLayout {
 type ScreensSpec = Pick<StadiumSpec, 'tiers' | 'field' | 'layout' | 'roof' | 'screens'>
 
 /** Height of the stand surface at distance d of a side (the highest tier there), or 0. */
-function standHeightAt(tiers: readonly ResolvedTier[], d: number): number {
+export function standHeightAt(tiers: readonly ResolvedTier[], d: number): number {
   let height = 0
   for (const tier of tiers) {
     for (const step of buildStepProfile(tier)) if (d >= step.dStart && d < step.dEnd) height = Math.max(height, step.y)
@@ -82,7 +82,7 @@ function standHeightAt(tiers: readonly ResolvedTier[], d: number): number {
 }
 
 /** Height of a profile (points [d, y], d growing) at d. */
-function profileAt(points: readonly [number, number][], d: number): number {
+export function profileAt(points: readonly [number, number][], d: number): number {
   for (let i = 1; i < points.length; i++) {
     const [d0, y0] = points[i - 1]
     const [d1, y1] = points[i]
@@ -92,7 +92,7 @@ function profileAt(points: readonly [number, number][], d: number): number {
 }
 
 /** Same section (side or corner)? */
-function samePlacement(a: SectionPlacement, b: SectionPlacement): boolean {
+export function samePlacement(a: SectionPlacement, b: SectionPlacement): boolean {
   return a.kind === 'side' ? b.kind === 'side' && a.side === b.side : b.kind === 'corner' && a.corner === b.corner
 }
 
@@ -232,7 +232,7 @@ function centerSlots(
 }
 
 /** The sections that get a screen for each position. */
-const POSITION_PLACEMENTS: Record<Exclude<ScreenPosition, 'center' | 'ring'>, SectionPlacement[]> = {
+const POSITION_PLACEMENTS: Record<Exclude<ScreenPosition, 'center' | 'ring' | 'halo'>, SectionPlacement[]> = {
   ends: [
     { kind: 'side', side: 'north' },
     { kind: 'side', side: 'south' },
@@ -295,7 +295,8 @@ export function screenLayout(spec: ScreensSpec): ScreenLayout {
   const steel: number[] = []
   for (const position of screens.positions) {
     // The LED ring is a band, not a screen (ringLayout).
-    if (position === 'ring') continue
+    // The halo is a band too (halo.ts).
+    if (position === 'ring' || position === 'halo') continue
     if (position === 'center') {
       const center = centerSlots(spec, full, context)
       if (center === 'missing') {

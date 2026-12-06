@@ -661,3 +661,28 @@ describe('screens', () => {
     expect('screens' in store().spec).toBe(false)
   })
 })
+
+describe('halo', () => {
+  beforeEach(() => {
+    const spec = createDefaultSpec()
+    store().setSpec({ ...spec, roof: { ...spec.roof, coverage: 'full' } })
+  })
+
+  it('halo and LED ring exclude each other', () => {
+    store().setScreenPosition('ring', true)
+    store().setScreenPosition('halo', true)
+    expect(store().spec.screens?.positions).toEqual(['halo'])
+    store().setScreenPosition('ring', true)
+    expect(store().spec.screens?.positions).toEqual(['ring'])
+  })
+
+  it('leaves with the full roof, in the same change; undo brings both back', () => {
+    store().setScreenPosition('halo', true)
+    store().setScreenPosition('ends', true)
+    store().setRoofCoverage('partial')
+    expect(store().spec.screens?.positions).toEqual(['ends'])
+    store().undo()
+    expect(store().spec.roof.coverage).toBe('full')
+    expect(store().spec.screens?.positions).toEqual(['halo', 'ends'])
+  })
+})

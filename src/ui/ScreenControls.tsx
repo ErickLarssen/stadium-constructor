@@ -2,6 +2,7 @@
 // It only reads and changes the StadiumSpec through the store.
 
 import { useMemo } from 'react'
+import { haloBlocker, haloOutline } from '../core/halo'
 import { centerScreenBlocker, screenLayout, type ScreenContent, type ScreenPosition, type ScreenSize } from '../core/screens'
 import { useStadiumStore } from '../store/useStadiumStore'
 
@@ -10,6 +11,7 @@ const POSITIONS: { value: ScreenPosition; label: string }[] = [
   { value: 'corners', label: 'Nos cantos' },
   { value: 'center', label: 'Central, pendurado na cobertura' },
   { value: 'ring', label: 'Anel de LED 360°' },
+  { value: 'halo', label: 'Halo 360° (pendurado na cobertura)' },
 ]
 
 const SIZES: { value: ScreenSize; label: string }[] = [
@@ -36,6 +38,10 @@ export default function ScreenControls() {
   // The center screen needs a roof on every side, and not a retractable one.
   const blocker = useMemo(() => centerScreenBlocker(spec), [spec])
   const centerOn = screens?.positions.includes('center') ?? false
+  // The halo needs a full roof everywhere and stands on all four sides.
+  const haloBlock = useMemo(() => haloBlocker(spec), [spec])
+  const haloOn = screens?.positions.includes('halo') ?? false
+  const haloMissing = useMemo(() => haloOn && haloBlock === null && haloOutline(spec) === null, [spec, haloOn, haloBlock])
 
   return (
     <section className="panel-section">
@@ -46,7 +52,7 @@ export default function ScreenControls() {
             <input
               type="checkbox"
               checked={screens?.positions.includes(position.value) ?? false}
-              disabled={position.value === 'center' && blocker !== null && !centerOn}
+              disabled={(position.value === 'center' && blocker !== null && !centerOn) || (position.value === 'halo' && haloBlock !== null && !haloOn)}
               onChange={(event) => setScreenPosition(position.value, event.target.checked)}
             />
             {position.label}
@@ -77,6 +83,19 @@ export default function ScreenControls() {
           </>
         )}
       </div>
+      {haloBlock && (
+        <p className="slider-control__hint">
+          {haloBlock === 'roof'
+            ? 'O halo 360° precisa de cobertura total em todos os lados e cantos (se a cobertura deixar de ser total, ele sai sozinho).'
+            : 'O halo 360° precisa de arquibancada com cobertura nos quatro lados para ficar pendurado.'}
+        </p>
+      )}
+      {haloMissing && (
+        <p className="slider-control__hint">A cobertura fica baixa demais sobre as cadeiras para pendurar o halo.</p>
+      )}
+      {(haloOn || screens?.positions.includes('ring')) && (
+        <p className="slider-control__hint">O halo e o anel de LED ocupam o mesmo lugar: ligar um desliga o outro.</p>
+      )}
       {blocker && (
         <p className="slider-control__hint">
           {blocker === 'retractable'

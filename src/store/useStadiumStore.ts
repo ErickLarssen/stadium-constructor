@@ -7,7 +7,7 @@
 import { type BoardKind, DEFAULT_BOARDS, MAX_BOARD_TEXT_LENGTH, MAX_BOARD_TEXTS } from '../core/adBoards'
 import { create } from 'zustand'
 import { createHistory, recordChange, redo, undo, type History } from '../core/history'
-import { createDefaultSpec, type EndStyle, type PlacementKey, type Roof, type SeatModel, type SeatPattern, type TierBoxes, type RoofCoverage, type RoofStyle, type Section, type StadiumEnd, type StadiumShape, type StadiumSpec, type Tier, DEFAULT_GOALS, type GoalNetStyle, type Goals, type GrassPattern, type ExitKind } from '../core/spec'
+import { createDefaultSpec, type EndStyle, type PlacementKey, type Roof, type SeatModel, type SeatPattern, type TierBoxes, type RoofCoverage, type RoofStyle, type Section, type StadiumEnd, type StadiumShape, type StadiumSpec, type Tier, DEFAULT_GOALS, type GoalNetStyle, type Goals, type GrassPattern, type ExitKind, isFullRoof } from '../core/spec'
 import { createLowerTier, createUpperTier, MAX_TIERS, nextTierId } from '../core/tierLimits'
 import { BOX_MIN_GAP } from '../core/tierLayout'
 import { BOOTH_COUNT } from '../core/broadcastGeometry'
@@ -176,7 +176,8 @@ export const useStadiumStore = create<StadiumState>()((set, get) => {
    */
   function commit(next: StadiumSpec, key: string | null) {
     const { spec, history } = get()
-    set({ spec: next, history: recordChange(history, spec, key, Date.now()) })
+    const fixed = withoutBrokenHalo(next)
+    set({ spec: fixed, history: recordChange(history, spec, key, Date.now()) })
   }
 
   return {
@@ -226,7 +227,11 @@ export const useStadiumStore = create<StadiumState>()((set, get) => {
       const current = spec.screens ?? DEFAULT_SCREENS
       const has = spec.screens?.positions.includes(position) ?? false
       if (has === on) return
-      const positions = on ? [...(spec.screens?.positions ?? []), position] : current.positions.filter((p) => p !== position)
+      // The halo and the LED ring hang in the same place: turning one on turns the other off.
+      const other = position === 'halo' ? 'ring' : position === 'ring' ? 'halo' : null
+      const positions = on
+        ? [...(spec.screens?.positions ?? []).filter((p) => p !== other), position]
+        : current.positions.filter((p) => p !== position)
       const { screens: _old, ...rest } = spec
       commit(positions.length === 0 ? rest : { ...rest, screens: { ...current, positions } }, null)
     },
@@ -614,3 +619,14 @@ export const useStadiumStore = create<StadiumState>()((set, get) => {
     },
   }
 })
+
+/**
+ * The halo needs a full roof everywhere (spec validation). When a change leaves the roof not
+ * full, the halo goes away in that same change (undo brings both back).
+ */
+function withoutBrokenHalo(spec: StadiumSpec): StadiumSpec {
+  if (!spec.screens?.positions.includes('halo') || isFullRoof(spec.roof)) return spec
+  const positions = spec.screens.positions.filter((p) => p !== 'halo')
+  const { screens, ...rest } = spec
+  return positions.length === 0 ? rest : { ...rest, screens: { ...screens, positions } }
+}

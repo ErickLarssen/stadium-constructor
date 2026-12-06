@@ -17,6 +17,7 @@ import CameraFraming from './CameraFraming'
 import CameraZoom from './CameraZoom'
 import AdBoards from './AdBoards'
 import ExitStairs from './ExitStairs'
+import Facade from './Facade'
 import Field from './Field'
 import Floodlights from './Floodlights'
 import LedFacade from './LedFacade'
@@ -104,6 +105,7 @@ export default function StadiumCanvas() {
       <RetractableRoof />
       <Screens />
       <Floodlights />
+      <Facade />
       <LedFacade />
       <FpsWatch />
 

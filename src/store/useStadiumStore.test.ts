@@ -712,3 +712,21 @@ describe('LED facade', () => {
     expect(store().spec.lighting).toBeUndefined()
   })
 })
+
+describe('facade style', () => {
+  beforeEach(() => store().setSpec(createDefaultSpec()))
+
+  it('style and color; the color stays when the style changes; none drops the block', () => {
+    store().setFacadeStyle('metal')
+    expect(store().spec.facade).toEqual({ style: 'metal' })
+    store().setFacadeColor('#123456')
+    store().setFacadeStyle('glass')
+    expect(store().spec.facade).toEqual({ style: 'glass', color: '#123456' })
+    store().setFacadeColor(null)
+    expect(store().spec.facade).toEqual({ style: 'glass' })
+    store().setFacadeStyle('none')
+    expect(store().spec.facade).toBeUndefined()
+    store().undo()
+    expect(store().spec.facade).toEqual({ style: 'glass' })
+  })
+})

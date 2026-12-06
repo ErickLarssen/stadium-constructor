@@ -7,7 +7,7 @@
 import { type BoardKind, DEFAULT_BOARDS, MAX_BOARD_TEXT_LENGTH, MAX_BOARD_TEXTS } from '../core/adBoards'
 import { create } from 'zustand'
 import { createHistory, recordChange, redo, undo, type History } from '../core/history'
-import { createDefaultSpec, type EndStyle, type PlacementKey, type Roof, type SeatModel, type SeatPattern, type TierBoxes, type RoofCoverage, type RoofStyle, type Section, type StadiumEnd, type StadiumShape, type StadiumSpec, type Tier, DEFAULT_GOALS, type GoalNetStyle, type Goals, type GrassPattern, type ExitKind, type FloodlightKind, type FacadePattern, isFullRoof } from '../core/spec'
+import { createDefaultSpec, type EndStyle, type PlacementKey, type Roof, type SeatModel, type SeatPattern, type TierBoxes, type RoofCoverage, type RoofStyle, type Section, type StadiumEnd, type StadiumShape, type StadiumSpec, type Tier, DEFAULT_GOALS, type GoalNetStyle, type Goals, type GrassPattern, type ExitKind, type FloodlightKind, type FacadePattern, type FacadeStyle, isFullRoof } from '../core/spec'
 import { createLowerTier, createUpperTier, MAX_TIERS, nextTierId } from '../core/tierLimits'
 import { BOX_MIN_GAP } from '../core/tierLayout'
 import { BOOTH_COUNT } from '../core/broadcastGeometry'
@@ -53,6 +53,9 @@ interface StadiumState {
   setExits: (exits: ExitKind) => void
   setFloodlights: (floodlights: FloodlightKind) => void
   setFacadePattern: (pattern: FacadePattern) => void
+  setFacadeStyle: (style: FacadeStyle) => void
+  /** null = back to the default color of the style. */
+  setFacadeColor: (color: string | null) => void
   /** Vomitories (openings in the middle of the tiers) on every tier, or off. */
   setVomitories: (on: boolean) => void
   /** Removes the top tier (only the top one: the others rest on the tiers below them). */
@@ -262,6 +265,21 @@ export const useStadiumStore = create<StadiumState>()((set, get) => {
       if ((spec.lighting?.floodlights ?? 'none') === floodlights) return
       const { floodlights: _old, ...others } = spec.lighting ?? {}
       commit(withLighting(spec, floodlights === 'none' ? others : { ...others, floodlights }), null)
+    },
+
+    setFacadeStyle: (style) => {
+      const { spec } = get()
+      if ((spec.facade?.style ?? 'none') === style) return
+      const { facade: old, ...rest } = spec
+      // The chosen color stays when the style changes.
+      commit(style === 'none' ? rest : { ...rest, facade: { style, ...(old?.color ? { color: old.color } : {}) } }, null)
+    },
+
+    setFacadeColor: (color) => {
+      const { spec } = get()
+      if (!spec.facade || (spec.facade.color ?? null) === color) return
+      const { color: _old, ...facade } = spec.facade
+      commit({ ...spec, facade: color ? { ...facade, color } : facade }, 'facade:color')
     },
 
     setFacadePattern: (pattern) => {

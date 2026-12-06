@@ -205,6 +205,13 @@ export const stadiumSpecSchema = z.object({
    * under it (the last two need a roof; without one they are not drawn). They light
    * up at night (a viewer choice, not part of the stadium). Without it, none.
    */
+  /**
+   * Facade style (phase 17): what the outside wall is made of. `color` is optional (each style
+   * has its own default). Without it, the wall is painted in the club primary color.
+   */
+  facade: z
+    .object({ style: z.enum(['concrete', 'metal', 'cushions', 'truss', 'glass']), color: hexColor.optional() })
+    .optional(),
   lighting: z
     .object({
       floodlights: z.enum(['towers', 'roof-edge', 'ring']).optional(),
@@ -353,6 +360,8 @@ export function createDefaultSpec(): StadiumSpec {
 }
 
 /** Outside exits choice in the panel: none, or the kind stored in spec.exits. */
+/** Facade style, or none. */
+export type FacadeStyle = 'none' | NonNullable<StadiumSpec['facade']>['style']
 /** Floodlight style, or none. */
 export type FloodlightKind = 'none' | NonNullable<NonNullable<StadiumSpec['lighting']>['floodlights']>
 /** Pattern of the LED facade, or none. */

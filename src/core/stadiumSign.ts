@@ -109,3 +109,21 @@ export function buildStadiumSign(spec: SignSpec, aspect: number): SignMesh {
 export function hasMainWall(spec: Pick<StadiumSpec, 'tiers' | 'field' | 'layout' | 'roof'>): boolean {
   return facadeSkin(spec, 0).some((s) => s.placement.kind === 'side' && s.placement.side === 'west')
 }
+
+/** With the club crest (phase 19): the crest goes left of the name, a square as tall as the letters, then this gap (fraction of the height). */
+export const SIGN_CREST_GAP = 0.25
+
+/**
+ * Where things go on the sign picture (any unit): the crest square (null without one) and the
+ * center of the text, for a text `textWidth` wide and a picture `height` tall. `width` is the
+ * whole picture: its aspect (width / height) is what signSize fits to the wall.
+ */
+export function signPictureLayout(
+  textWidth: number,
+  height: number,
+  withCrest: boolean,
+): { width: number; crest: { x: number; y: number; size: number } | null; textX: number } {
+  if (!withCrest) return { width: textWidth, crest: null, textX: textWidth / 2 }
+  const crestWidth = height * (1 + SIGN_CREST_GAP)
+  return { width: crestWidth + textWidth, crest: { x: 0, y: 0, size: height }, textX: crestWidth + textWidth / 2 }
+}

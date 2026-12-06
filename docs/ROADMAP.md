@@ -180,7 +180,7 @@ Opções: assentos por banco, estilo da cadeira (concha esportiva ou poltrona), 
 Etapas aprovadas pelo dono em 2026-12-06:
 - [x] **Etapa 1 — Dados e desenho do escudo (sem 3D):** bloco opcional `crest` (formato, padrão, 3 cores, até 4 iniciais, símbolo); funções puras que transformam o escudo em formas 2D; cabe no link
 - [x] **Etapa 2 — Editor no painel:** seção "Escudo" com prévia ao vivo
-- [ ] **Etapa 3 — Onde aparece (parte 1):** círculo central do gramado, telões, letreiro da fachada
+- [x] **Etapa 3 — Onde aparece (parte 1):** círculo central do gramado, telões, letreiro da fachada
 - [ ] **Etapa 4 — Onde aparece (parte 2):** cobertura (vista de cima) e fachada de LED
 - [ ] **Etapa 5 — Mosaico de cadeiras:** as cadeiras de um setor formam o escudo
 - [ ] **Etapa 6 — Imagem própria (opcional):** só no navegador de quem enviou, fora do link, com aviso de usar só criação própria

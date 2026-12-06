@@ -108,7 +108,7 @@ export default function ScreenControls() {
           ? 'Telões que mostram o placar, o nome do estádio e o escudo do clube.'
           : missing > 0
             ? `${missing === 1 ? 'Um lugar fica' : `${missing} lugares ficam`} sem telão: ali a cobertura é baixa demais.`
-            : 'Sem cobertura, o telão fica sobre a arquibancada; com cobertura, pendurado embaixo dela. O escudo é provisório até o editor de escudo.'}
+            : 'Sem cobertura, o telão fica sobre a arquibancada; com cobertura, pendurado embaixo dela. O escudo é o da seção "Escudo" (sem ele, um provisório nas cores do clube).'}
       </p>
     </section>
   )

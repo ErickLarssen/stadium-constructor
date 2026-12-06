@@ -4,7 +4,7 @@ import { facadeSkin, skinLength } from './facadeSkin'
 import { ledOffset } from './ledFacade'
 import { allTrianglesFaceTheirNormals } from './meshTestUtils'
 import { stadiumSpecSchema, type StadiumShape, type StadiumSpec } from './spec'
-import { buildStadiumSign, hasMainWall, SIGN_HEIGHT, SIGN_MARGIN, SIGN_MAX_WIDTH, signSides, signSize } from './stadiumSign'
+import { buildStadiumSign, hasMainWall, SIGN_CREST_GAP, SIGN_HEIGHT, SIGN_MARGIN, SIGN_MAX_WIDTH, signPictureLayout, signSides, signSize } from './stadiumSign'
 import { createLargeStadiumSpec } from './testStadiums'
 
 const ASPECT = 8
@@ -107,5 +107,22 @@ describe('outside everything else', () => {
 
   it('the main wall exists in the test stadium', () => {
     expect(hasMainWall(createLargeStadiumSpec())).toBe(true)
+  })
+})
+
+describe('with the club crest', () => {
+  it('the crest goes left of the name, as tall as the picture; the whole sign still fits the wall', () => {
+    const plain = signPictureLayout(1000, 184, false)
+    expect(plain).toEqual({ width: 1000, crest: null, textX: 500 })
+    const withCrest = signPictureLayout(1000, 184, true)
+    expect(withCrest.crest).toEqual({ x: 0, y: 0, size: 184 })
+    expect(withCrest.width).toBeCloseTo(1000 + 184 * (1 + SIGN_CREST_GAP))
+    // The text starts after the crest and its gap.
+    expect(withCrest.textX - 500).toBeCloseTo(184 * (1 + SIGN_CREST_GAP))
+    // A wider picture still fits the side: signSize keeps it within SIGN_MAX_WIDTH.
+    for (const sideLength of [40, 105]) {
+      const size = signSize(withCrest.width / 184, sideLength, 30)
+      expect(size.width).toBeLessThanOrEqual(sideLength * SIGN_MAX_WIDTH + 1e-9)
+    }
   })
 })

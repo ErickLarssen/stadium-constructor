@@ -128,6 +128,12 @@ export default function CrestControls() {
           )}
         </ColorField>
       ))}
+      <div className="choice-rows">
+        <label className="choice-rows__check">
+          <input type="checkbox" checked={crest.centerCircle === true} onChange={(event) => updateCrest({ centerCircle: event.target.checked })} />
+          Pintar no círculo central do gramado
+        </label>
+      </div>
       <p className="slider-control__hint">Use só criações próprias: nada de escudos de clubes reais.</p>
       <button type="button" className="link-button" onClick={removeCrest}>
         Remover escudo

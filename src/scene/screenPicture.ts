@@ -1,9 +1,11 @@
 // The picture on the video screens (phase 15), drawn by the browser on a canvas: the score
 // with a running clock, the stadium name, or the club crest. No fonts or images are downloaded.
-// The crest is a simple shield in the club colors with its initials, until the crest editor
-// (phase 19) exists.
+// The crest is the club's own (phase 19, crestCanvas.ts) or, without one, a provisional shield in
+// the club colors with its initials.
 
+import type { Crest } from '../core/crest'
 import { clubAbbreviation, formatClock } from '../core/screens'
+import { drawCrestOnCanvas } from './crestCanvas'
 
 export const PICTURE_WIDTH = 1024
 export const PICTURE_HEIGHT = 576
@@ -13,6 +15,9 @@ export interface PictureInfo {
   clubName: string
   primary: string
   secondary: string
+  /** The club crest and its three colors (phase 19); without it, the provisional shield. */
+  crest?: Crest
+  crestColors?: [string, string, string]
 }
 
 const FONT = (size: number) => `bold ${size}px system-ui, "Segoe UI", Arial, sans-serif`
@@ -36,8 +41,12 @@ function shieldPath(ctx: CanvasRenderingContext2D, cx: number, top: number, w: n
   ctx.closePath()
 }
 
-/** The temporary crest: a shield in the club colors, a stripe, and the initials. */
+/** The crest, `h` tall, centered on cx: the club's own, or the provisional shield (club colors, a stripe, the initials). */
 export function drawCrest(ctx: CanvasRenderingContext2D, info: PictureInfo, cx: number, top: number, h: number) {
+  if (info.crest && info.crestColors) {
+    drawCrestOnCanvas(ctx, info.crest, info.crestColors, cx - h / 2, top, h)
+    return
+  }
   const w = h * 0.8
   shieldPath(ctx, cx, top, w, h)
   ctx.fillStyle = info.primary

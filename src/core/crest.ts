@@ -13,6 +13,7 @@
 // All pieces are CONVEX polygons (a star is a pentagon plus five points), so cutting the pattern
 // to the outline is a simple convex clip, and the tests can check that everything is inside.
 
+import { CENTER_CIRCLE_RADIUS, LINE_WIDTH } from './constants'
 import type { StadiumSpec } from './spec'
 
 export type Crest = NonNullable<StadiumSpec['crest']>
@@ -367,4 +368,17 @@ export function buildCrest(crest: Crest): CrestDrawing {
 export function textBox(text: CrestText): [number, number, number, number] {
   const width = text.value.length * CHAR_WIDTH * text.size
   return [text.x - width / 2, text.y - text.size / 2, text.x + width / 2, text.y + text.size / 2]
+}
+
+/** How far the outline reaches from the middle of the frame (0.5, 0.5), in frame units. */
+export function crestReach(shape: CrestShapeName): number {
+  return Math.max(...crestOutline(shape).map(([x, y]) => Math.hypot(x - 0.5, y - 0.5)))
+}
+
+/** The painted crest stays this far inside the center circle line (meters). */
+export const CENTER_CREST_MARGIN = 0.5
+
+/** Side of the frame (meters) of the crest painted in the center circle: as big as fits inside it. */
+export function centerCrestSize(shape: CrestShapeName): number {
+  return (CENTER_CIRCLE_RADIUS - LINE_WIDTH / 2 - CENTER_CREST_MARGIN) / crestReach(shape)
 }

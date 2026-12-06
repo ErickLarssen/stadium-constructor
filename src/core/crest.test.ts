@@ -2,6 +2,9 @@ import { describe, expect, it } from 'vitest'
 import { specFromLinkData, specToLinkData } from '../persistence/shareLink'
 import {
   buildCrest,
+  CENTER_CREST_MARGIN,
+  centerCrestSize,
+  crestReach,
   cleanInitials,
   clipConvex,
   type Crest,
@@ -18,6 +21,7 @@ import {
   symbolPieces,
   textBox,
 } from './crest'
+import { CENTER_CIRCLE_RADIUS, LINE_WIDTH } from './constants'
 import { createDefaultSpec, stadiumSpecSchema, type StadiumSpec } from './spec'
 import { createLargeStadiumSpec } from './testStadiums'
 
@@ -204,5 +208,23 @@ describe('typing the initials', () => {
     expect(cleanInitials('fc 1910')).toBe('FC19')
     expect(cleanInitials('ÇÃÕ')).toBe('CAO')
     expect(cleanInitials('!!')).toBe('')
+  })
+})
+
+describe('painted in the center circle', () => {
+  it('every shape fits inside the circle line, with the margin, and is not tiny', () => {
+    for (const shape of SHAPES) {
+      const size = centerCrestSize(shape)
+      const farthest = crestReach(shape) * size
+      expect(farthest).toBeCloseTo(CENTER_CIRCLE_RADIUS - LINE_WIDTH / 2 - CENTER_CREST_MARGIN)
+      for (const [x, y] of crestOutline(shape)) expect(Math.hypot((x - 0.5) * size, (y - 0.5) * size)).toBeLessThanOrEqual(CENTER_CIRCLE_RADIUS - LINE_WIDTH / 2)
+      expect(size).toBeGreaterThan(12)
+    }
+  })
+
+  it('a flag in the crest block; old crests without it are valid', () => {
+    const base = createLargeStadiumSpec()
+    expect(stadiumSpecSchema.safeParse({ ...base, crest: crest() }).success).toBe(true)
+    expect(stadiumSpecSchema.safeParse({ ...base, crest: crest({ centerCircle: true }) }).success).toBe(true)
   })
 })

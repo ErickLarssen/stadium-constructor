@@ -9,6 +9,7 @@ import { BoxGeometry, BufferAttribute, BufferGeometry, CanvasTexture, type Insta
 import { buildHalo } from '../core/halo'
 import { ringLayout, screenLayout, screenPage } from '../core/screens'
 import type { StripPanel } from '../core/tierStrips'
+import { crestColors } from '../core/crest'
 import { useStadiumStore } from '../store/useStadiumStore'
 import { UNNAMED_STADIUM } from '../ui/labels'
 import { drawPicture, drawRingPicture, PICTURE_HEIGHT, PICTURE_WIDTH, RING_PICTURE_HEIGHT, RING_PICTURE_WIDTH } from './screenPicture'
@@ -56,6 +57,7 @@ export default function Screens() {
   const layoutSpec = useStadiumStore((state) => state.spec.layout)
   const roof = useStadiumStore((state) => state.spec.roof)
   const meta = useStadiumStore((state) => state.spec.meta)
+  const crest = useStadiumStore((state) => state.spec.crest)
 
   const layout = useMemo(() => screenLayout({ screens, tiers, field, layout: layoutSpec, roof }), [screens, tiers, field, layoutSpec, roof])
   const faces = useMemo(() => {
@@ -143,6 +145,8 @@ export default function Screens() {
       clubName: meta.clubName,
       primary: meta.colors.primary,
       secondary: meta.colors.secondary,
+      crest,
+      crestColors: crest ? crestColors(crest, meta.colors) : undefined,
     }
     const key = `${page}|${page === 'score' ? seconds : ''}|${JSON.stringify(info)}`
     const ringMap = ringMaterial.current?.map

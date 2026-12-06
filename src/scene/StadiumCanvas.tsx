@@ -20,6 +20,7 @@ import ExitStairs from './ExitStairs'
 import Decorations from './Decorations'
 import Facade from './Facade'
 import Field from './Field'
+import StadiumSign from './StadiumSign'
 import StructureTowers from './StructureTowers'
 import Floodlights from './Floodlights'
 import LedFacade from './LedFacade'
@@ -110,6 +111,7 @@ export default function StadiumCanvas() {
       <Facade />
       <StructureTowers />
       <Decorations />
+      <StadiumSign />
       <LedFacade />
       <FpsWatch />
 

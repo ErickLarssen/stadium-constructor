@@ -7,7 +7,7 @@
 import { type BoardKind, DEFAULT_BOARDS, MAX_BOARD_TEXT_LENGTH, MAX_BOARD_TEXTS } from '../core/adBoards'
 import { create } from 'zustand'
 import { createHistory, recordChange, redo, undo, type History } from '../core/history'
-import { createDefaultSpec, type EndStyle, type PlacementKey, type Roof, type SeatModel, type SeatPattern, type TierBoxes, type RoofCoverage, type RoofStyle, type Section, type StadiumEnd, type StadiumShape, type StadiumSpec, type Tier, DEFAULT_GOALS, type GoalNetStyle, type Goals, type GrassPattern, type ExitKind, type FloodlightKind, type FacadePattern, type FacadeStyle, type TowerStyle, type DecorationChoice, isFullRoof } from '../core/spec'
+import { createDefaultSpec, type EndStyle, type PlacementKey, type Roof, type SeatModel, type SeatPattern, type TierBoxes, type RoofCoverage, type RoofStyle, type Section, type StadiumEnd, type StadiumShape, type StadiumSpec, type Tier, DEFAULT_GOALS, type GoalNetStyle, type Goals, type GrassPattern, type ExitKind, type FloodlightKind, type FacadePattern, type FacadeStyle, type TowerStyle, type DecorationChoice, type SignChoice, isFullRoof } from '../core/spec'
 import { createLowerTier, createUpperTier, MAX_TIERS, nextTierId } from '../core/tierLimits'
 import { BOX_MIN_GAP } from '../core/tierLayout'
 import { BOOTH_COUNT } from '../core/broadcastGeometry'
@@ -56,6 +56,7 @@ interface StadiumState {
   setFacadeStyle: (style: FacadeStyle) => void
   setTowerStyle: (style: TowerStyle) => void
   setDecoration: (theme: DecorationChoice) => void
+  setSign: (sides: SignChoice) => void
   /** null = back to the default color of the style. */
   setFacadeColor: (color: string | null) => void
   /** Vomitories (openings in the middle of the tiers) on every tier, or off. */
@@ -275,6 +276,13 @@ export const useStadiumStore = create<StadiumState>()((set, get) => {
       const { facade: old, ...rest } = spec
       // The chosen color stays when the style changes.
       commit(style === 'none' ? rest : { ...rest, facade: { style, ...(old?.color ? { color: old.color } : {}) } }, null)
+    },
+
+    setSign: (sides) => {
+      const { spec } = get()
+      if ((spec.sign?.sides ?? 'none') === sides) return
+      const { sign: _old, ...rest } = spec
+      commit(sides === 'none' ? rest : { ...rest, sign: { sides } }, null)
     },
 
     setDecoration: (theme) => {

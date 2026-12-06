@@ -2,7 +2,8 @@
 // reads and changes the StadiumSpec through the store.
 
 import { facadeColor } from '../core/facadeStyles'
-import type { DecorationChoice, FacadeStyle, TowerStyle } from '../core/spec'
+import type { DecorationChoice, FacadeStyle, SignChoice, TowerStyle } from '../core/spec'
+import { hasMainWall } from '../core/stadiumSign'
 import { towersBlocker } from '../core/structureTowers'
 import { useStadiumStore } from '../store/useStadiumStore'
 import ColorField from './ColorField'
@@ -29,6 +30,12 @@ const THEMES: { value: DecorationChoice; label: string; hint: string }[] = [
   { value: 'dune', label: 'Ondas de duna', hint: 'Faixa no alto com a borda ondulada, em camadas de tons de areia.' },
 ]
 
+const SIGNS: { value: SignChoice; label: string }[] = [
+  { value: 'none', label: 'Nenhum' },
+  { value: 'main', label: 'Só no lado principal' },
+  { value: 'all', label: 'Nos quatro lados' },
+]
+
 export default function FacadeControls() {
   const facade = useStadiumStore((state) => state.spec.facade)
   const colors = useStadiumStore((state) => state.spec.meta.colors)
@@ -38,6 +45,11 @@ export default function FacadeControls() {
   const style: FacadeStyle = facade?.style ?? 'none'
   const towers = useStadiumStore((state) => state.spec.towers)
   const decoration = useStadiumStore((state) => state.spec.decoration)
+  const sign = useStadiumStore((state) => state.spec.sign)
+  const setSign = useStadiumStore((state) => state.setSign)
+  const signChoice: SignChoice = sign?.sides ?? 'none'
+  const noName = useStadiumStore((state) => state.spec.meta.stadiumName.trim() === '')
+  const noMainWall = useStadiumStore((state) => !hasMainWall(state.spec))
   const setDecoration = useStadiumStore((state) => state.setDecoration)
   const theme: DecorationChoice = decoration?.theme ?? 'none'
   const floodlightTowers = useStadiumStore((state) => state.spec.lighting?.floodlights === 'towers')
@@ -95,6 +107,27 @@ export default function FacadeControls() {
         </label>
       </div>
       <p className="slider-control__hint">{THEMES.find((option) => option.value === theme)?.hint}</p>
+      <div className="choice-rows">
+        <label className="choice-rows__row">
+          <span>Letreiro com o nome</span>
+          <select value={signChoice} onChange={(event) => setSign(event.target.value as SignChoice)}>
+            {SIGNS.map((option) => (
+              <option key={option.value} value={option.value}>
+                {option.label}
+              </option>
+            ))}
+          </select>
+        </label>
+      </div>
+      <p className="slider-control__hint">
+        {!sign
+          ? 'O nome do estádio em letras grandes no alto da fachada, na cor secundária. Acende à noite.'
+          : noName
+            ? 'O letreiro não aparece: o estádio está sem nome (seção Clube).'
+            : noMainWall
+              ? 'Sem arquibancada na lateral oeste (o lado principal): lá o letreiro não aparece.'
+              : 'Usa o nome do estádio (seção Clube). Acende à noite.'}
+      </p>
       <div className="choice-rows">
         <label className="choice-rows__row">
           <span>Torres estruturais</span>

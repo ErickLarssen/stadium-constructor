@@ -756,3 +756,16 @@ describe('decorative theme', () => {
     expect(store().spec.decoration).toEqual({ theme: 'dune' })
   })
 })
+
+describe('stadium sign', () => {
+  beforeEach(() => store().setSpec(createDefaultSpec()))
+
+  it('sides; none drops the block; undo', () => {
+    store().setSign('all')
+    expect(store().spec.sign).toEqual({ sides: 'all' })
+    store().setSign('none')
+    expect(store().spec.sign).toBeUndefined()
+    store().undo()
+    expect(store().spec.sign).toEqual({ sides: 'all' })
+  })
+})

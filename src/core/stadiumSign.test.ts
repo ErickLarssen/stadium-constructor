@@ -1,0 +1,111 @@
+import { describe, expect, it } from 'vitest'
+import { DECORATION_OFFSET } from './decorations'
+import { facadeSkin, skinLength } from './facadeSkin'
+import { ledOffset } from './ledFacade'
+import { allTrianglesFaceTheirNormals } from './meshTestUtils'
+import { stadiumSpecSchema, type StadiumShape, type StadiumSpec } from './spec'
+import { buildStadiumSign, hasMainWall, SIGN_HEIGHT, SIGN_MARGIN, SIGN_MAX_WIDTH, signSides, signSize } from './stadiumSign'
+import { createLargeStadiumSpec } from './testStadiums'
+
+const ASPECT = 8
+
+function withSign(sides: 'main' | 'all', shape: StadiumShape = 'rounded'): StadiumSpec {
+  const spec = createLargeStadiumSpec()
+  spec.layout = { ...spec.layout, shape }
+  spec.sign = { sides }
+  return spec
+}
+
+/** Which side (by world direction) each vertex is on. */
+function sidesOf(positions: Float32Array): Set<string> {
+  const sides = new Set<string>()
+  for (let i = 0; i < positions.length; i += 3) {
+    const [x, z] = [positions[i], positions[i + 2]]
+    sides.add(Math.abs(x) > Math.abs(z) ? (x > 0 ? 'north' : 'south') : z > 0 ? 'east' : 'west')
+  }
+  return sides
+}
+
+describe('spec', () => {
+  it('accepts main and all, refuses others; old stadiums have no sign', () => {
+    expect(stadiumSpecSchema.safeParse(withSign('main')).success).toBe(true)
+    expect(stadiumSpecSchema.safeParse(withSign('all')).success).toBe(true)
+    expect(stadiumSpecSchema.safeParse({ ...withSign('all'), sign: { sides: 'north' } }).success).toBe(false)
+    expect(buildStadiumSign(createLargeStadiumSpec(), ASPECT).positions.length).toBe(0)
+  })
+
+  it('main is the west side; all is the four sides', () => {
+    expect(signSides('main')).toEqual(['west'])
+    expect(new Set(signSides('all'))).toEqual(new Set(['west', 'north', 'east', 'south']))
+  })
+})
+
+describe('size', () => {
+  it('letters up to SIGN_HEIGHT; a long name gets smaller letters to fit the side', () => {
+    expect(signSize(5, 200, 40)).toEqual({ width: 5 * SIGN_HEIGHT, height: SIGN_HEIGHT })
+    const long = signSize(40, 100, 40)
+    expect(long.width).toBeCloseTo(100 * SIGN_MAX_WIDTH)
+    expect(long.height).toBeLessThan(SIGN_HEIGHT)
+    expect(long.width / long.height).toBeCloseTo(40)
+    // A low wall: smaller letters.
+    expect(signSize(5, 200, 6).height).toBeLessThan(SIGN_HEIGHT)
+  })
+
+  it('no text (aspect 0): nothing', () => {
+    expect(buildStadiumSign(withSign('all'), 0).positions.length).toBe(0)
+  })
+})
+
+for (const shape of ['rounded', 'oval', 'square', 'rectangular'] as StadiumShape[]) {
+  describe(`${shape}`, () => {
+    it('main: only on the west side; all: on the four sides', () => {
+      expect(sidesOf(buildStadiumSign(withSign('main', shape), ASPECT).positions)).toEqual(new Set(['west']))
+      expect(sidesOf(buildStadiumSign(withSign('all', shape), ASPECT).positions)).toEqual(new Set(['west', 'north', 'east', 'south']))
+    })
+
+    it('centered, within the side, below the top, facing out, text left to right from outside', () => {
+      const spec = withSign('all', shape)
+      const sign = buildStadiumSign(spec, ASPECT)
+      expect(allTrianglesFaceTheirNormals(sign)).toBe(true)
+      const sections = facadeSkin(spec, 0).filter((s) => s.placement.kind === 'side')
+      const top = Math.max(...sections.map((s) => s.top))
+      for (let i = 0; i < sign.positions.length; i += 3) {
+        expect(sign.positions[i + 1]).toBeLessThanOrEqual(top - SIGN_MARGIN + 1e-6)
+        expect(sign.positions[i + 1]).toBeGreaterThan(0)
+        expect(sign.normals[i] * sign.positions[i] + sign.normals[i + 2] * sign.positions[i + 2]).toBeGreaterThan(0)
+      }
+      // West side: seen from outside (from -z looking at +z), right is -x; u must grow toward -x.
+      const west = buildStadiumSign(withSign('main', shape), ASPECT)
+      let left = { x: Infinity, u: 0 }
+      let right = { x: -Infinity, u: 0 }
+      for (let i = 0; i < west.positions.length / 3; i++) {
+        const x = west.positions[i * 3]
+        if (x < left.x) left = { x, u: west.uvs[i * 2] }
+        if (x > right.x) right = { x, u: west.uvs[i * 2] }
+      }
+      expect(left.u).toBeGreaterThan(right.u)
+      // Centered on the side, and at most SIGN_MAX_WIDTH of it.
+      const xs = Array.from({ length: west.positions.length / 3 }, (_, i) => west.positions[i * 3])
+      expect(Math.max(...xs) + Math.min(...xs)).toBeCloseTo(0, 1)
+      const westSkin = sections.find((s) => s.placement.kind === 'side' && s.placement.side === 'west')!
+      expect(Math.max(...xs) - Math.min(...xs)).toBeLessThanOrEqual(skinLength(westSkin) * SIGN_MAX_WIDTH + 1e-6)
+    })
+  })
+}
+
+describe('outside everything else', () => {
+  it('outside the LED and the decoration', () => {
+    const plain = withSign('main')
+    const decorated = { ...plain, decoration: { theme: 'geometric' as const } }
+    const distance = (spec: StadiumSpec) => {
+      const sign = buildStadiumSign(spec, ASPECT)
+      return Math.abs(sign.positions[2])
+    }
+    expect(ledOffset(decorated)).toBeGreaterThan(DECORATION_OFFSET)
+    expect(distance(decorated)).toBeGreaterThan(distance(plain) + DECORATION_OFFSET * 0.9)
+  })
+
+  it('the main wall exists in the test stadium', () => {
+    expect(hasMainWall(createLargeStadiumSpec())).toBe(true)
+  })
+})

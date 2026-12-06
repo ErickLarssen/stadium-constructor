@@ -219,6 +219,8 @@ export const stadiumSpecSchema = z.object({
   towers: z.object({ style: z.enum(['concrete', 'lattice']) }).optional(),
   /** Decorative theme (phase 17, step 3): original designs on the outside. Without it, none. */
   decoration: z.object({ theme: z.enum(['geometric', 'tent', 'dune']) }).optional(),
+  /** Stadium name sign (phase 17, step 4): on the main side (west) or on all four sides. */
+  sign: z.object({ sides: z.enum(['main', 'all']) }).optional(),
   lighting: z
     .object({
       floodlights: z.enum(['towers', 'roof-edge', 'ring']).optional(),
@@ -367,6 +369,8 @@ export function createDefaultSpec(): StadiumSpec {
 }
 
 /** Outside exits choice in the panel: none, or the kind stored in spec.exits. */
+/** Stadium name sign, or none. */
+export type SignChoice = 'none' | NonNullable<StadiumSpec['sign']>['sides']
 /** Decorative theme, or none. */
 export type DecorationChoice = 'none' | NonNullable<StadiumSpec['decoration']>['theme']
 /** Structural tower style, or none. */

@@ -20,8 +20,9 @@ import ExitStairs from './ExitStairs'
 import Benches from './Benches'
 import Decorations from './Decorations'
 import Facade from './Facade'
-import CenterCrest from './CenterCrest'
+import CornerFlags from './CornerFlags'
 import Field from './Field'
+import GoalEndCrests from './GoalEndCrests'
 import StadiumSign from './StadiumSign'
 import StructureTowers from './StructureTowers'
 import Floodlights from './Floodlights'
@@ -101,7 +102,8 @@ export default function StadiumCanvas() {
       <SceneLighting />
 
       <Field />
-      <CenterCrest />
+      <GoalEndCrests />
+      <CornerFlags />
       <Goals />
       <AdBoards />
       <Track />

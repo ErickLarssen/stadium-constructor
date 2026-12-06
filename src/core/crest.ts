@@ -13,7 +13,9 @@
 // All pieces are CONVEX polygons (a star is a pentagon plus five points), so cutting the pattern
 // to the outline is a simple convex clip, and the tests can check that everything is inside.
 
-import { CENTER_CIRCLE_RADIUS, LINE_WIDTH } from './constants'
+import { END_OFFSET, RUNOFF_MARGIN } from './adBoards'
+import { LINE_WIDTH } from './constants'
+import { GOAL_WIDTH } from './goalGeometry'
 import type { StadiumSpec } from './spec'
 
 export type Crest = NonNullable<StadiumSpec['crest']>
@@ -370,15 +372,40 @@ export function textBox(text: CrestText): [number, number, number, number] {
   return [text.x - width / 2, text.y - text.size / 2, text.x + width / 2, text.y + text.size / 2]
 }
 
-/** How far the outline reaches from the middle of the frame (0.5, 0.5), in frame units. */
-export function crestReach(shape: CrestShapeName): number {
-  return Math.max(...crestOutline(shape).map(([x, y]) => Math.hypot(x - 0.5, y - 0.5)))
+
+/** Crest painted on the grass behind the goal lines (step 3): the usual size, the smallest worth painting (meters). */
+export const GOAL_END_CREST_SIZE = 2.5
+export const GOAL_END_CREST_MIN = 1.2
+/** Free grass left between the crest and the goal line, and between it and the boards. */
+export const GOAL_END_CREST_GAP = 0.3
+/** From the goal post to the side of the crest. */
+export const GOAL_END_CREST_POST_GAP = 1
+
+export interface GoalEndCrest {
+  /** Center of the square (world, meters). */
+  x: number
+  z: number
+  size: number
+  /** +1: behind the east goal (x > 0), the top of the crest points to +x; -1: the west one, to -x. */
+  end: 1 | -1
 }
 
-/** The painted crest stays this far inside the center circle line (meters). */
-export const CENTER_CREST_MARGIN = 0.5
-
-/** Side of the frame (meters) of the crest painted in the center circle: as big as fits inside it. */
-export function centerCrestSize(shape: CrestShapeName): number {
-  return (CENTER_CIRCLE_RADIUS - LINE_WIDTH / 2 - CENTER_CREST_MARGIN) / crestReach(shape)
+/**
+ * The four crests painted behind the goal lines, one on each side of each goal, between the goal
+ * line and the ad boards (where the boards stand, even without boards: adBoards END_OFFSET, kept
+ * inside the runoff). None when the strip is too narrow. Read from the field, looking at the goal.
+ */
+export function goalEndCrests(field: Pick<StadiumSpec['field'], 'length' | 'runoff'>): GoalEndCrest[] {
+  const boards = Math.min(END_OFFSET, Math.max(0, field.runoff - RUNOFF_MARGIN))
+  const from = LINE_WIDTH / 2 + GOAL_END_CREST_GAP
+  const to = boards - GOAL_END_CREST_GAP
+  const size = Math.min(GOAL_END_CREST_SIZE, to - from)
+  if (size < GOAL_END_CREST_MIN) return []
+  const depth = (from + to) / 2
+  const side = GOAL_WIDTH / 2 + GOAL_END_CREST_POST_GAP + size / 2
+  const crests: GoalEndCrest[] = []
+  for (const end of [1, -1] as const) {
+    for (const s of [1, -1]) crests.push({ x: end * (field.length / 2 + depth), z: s * side, size, end })
+  }
+  return crests
 }

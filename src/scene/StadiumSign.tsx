@@ -21,7 +21,12 @@ const OUTLINE_COLOR = '#15171a'
 const NIGHT_GLOW = 0.9
 
 /** The sign picture as a texture, and its shape (width / height). */
-function drawText(text: string, color: string, crest: Crest | undefined, colors: [string, string, string] | undefined): { map: CanvasTexture; aspect: number } | null {
+function drawText(
+  text: string,
+  color: string,
+  crest: Crest | undefined,
+  colors: [string, string, string] | undefined,
+): { map: CanvasTexture; aspect: number; tall: number } | null {
   const clean = text.trim().toUpperCase()
   if (!clean) return null
   const canvas = document.createElement('canvas')
@@ -33,12 +38,12 @@ function drawText(text: string, color: string, crest: Crest | undefined, colors:
   // Too long for one canvas: everything shrinks together.
   const scale = Math.min(1, 4096 / layout.width)
   canvas.width = Math.ceil(layout.width * scale)
-  canvas.height = height
+  canvas.height = Math.ceil(layout.height)
   if (crest && colors && layout.crest) {
     // A little smaller than its square, so the dark outline (like the letters') fits in the picture.
     const box = layout.crest.size * scale
     const size = box - OUTLINE * scale
-    drawCrestOnCanvas(ctx, crest, colors, layout.crest.x * scale + (box - size) / 2, (height - size) / 2, size, {
+    drawCrestOnCanvas(ctx, crest, colors, layout.crest.x * scale + (box - size) / 2, (layout.height - size) / 2, size, {
       width: OUTLINE * scale,
       color: OUTLINE_COLOR,
     })
@@ -48,7 +53,7 @@ function drawText(text: string, color: string, crest: Crest | undefined, colors:
   ctx.textAlign = 'center'
   ctx.textBaseline = 'middle'
   const x = layout.textX * scale
-  const y = height / 2 + FONT_SIZE * 0.04
+  const y = layout.textY + FONT_SIZE * 0.04
   const maxWidth = (textWidth - FONT_SIZE * PADDING * 0.5) * scale
   // A dark outline around the letters: readable on any wall (a bright LED facade included). The
   // outline stays dark (at night it barely glows).
@@ -60,7 +65,7 @@ function drawText(text: string, color: string, crest: Crest | undefined, colors:
   const map = new CanvasTexture(canvas)
   map.colorSpace = SRGBColorSpace
   map.anisotropy = 8
-  return { map, aspect: canvas.width / canvas.height }
+  return { map, aspect: canvas.width / canvas.height, tall: layout.tall }
 }
 
 export default function StadiumSign() {
@@ -84,7 +89,7 @@ export default function StadiumSign() {
 
   const geometry = useMemo(() => {
     if (!text) return null
-    const mesh = buildStadiumSign({ tiers, field, layout, roof, sign, facade, decoration }, text.aspect)
+    const mesh = buildStadiumSign({ tiers, field, layout, roof, sign, facade, decoration }, text.aspect, text.tall)
     if (mesh.positions.length === 0) return null
     const result = new BufferGeometry()
     result.setAttribute('position', new BufferAttribute(mesh.positions, 3))

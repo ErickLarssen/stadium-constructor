@@ -4,7 +4,7 @@ import { facadeSkin, skinLength } from './facadeSkin'
 import { ledOffset } from './ledFacade'
 import { allTrianglesFaceTheirNormals } from './meshTestUtils'
 import { stadiumSpecSchema, type StadiumShape, type StadiumSpec } from './spec'
-import { buildStadiumSign, hasMainWall, SIGN_CREST_GAP, SIGN_HEIGHT, SIGN_MARGIN, SIGN_MAX_WIDTH, signPictureLayout, signSides, signSize } from './stadiumSign'
+import { buildStadiumSign, hasMainWall, SIGN_CREST_GAP, SIGN_CREST_SCALE, SIGN_HEIGHT, SIGN_MARGIN, SIGN_MAX_WIDTH, signPictureLayout, signSides, signSize } from './stadiumSign'
 import { createLargeStadiumSpec } from './testStadiums'
 
 const ASPECT = 8
@@ -111,18 +111,24 @@ describe('outside everything else', () => {
 })
 
 describe('with the club crest', () => {
-  it('the crest goes left of the name, as tall as the picture; the whole sign still fits the wall', () => {
-    const plain = signPictureLayout(1000, 184, false)
-    expect(plain).toEqual({ width: 1000, crest: null, textX: 500 })
+  it('the crest goes left of the name, taller than the letters; the whole sign still fits the wall', () => {
+    expect(signPictureLayout(1000, 184, false)).toEqual({ width: 1000, height: 184, tall: 1, crest: null, textX: 500, textY: 92 })
     const withCrest = signPictureLayout(1000, 184, true)
-    expect(withCrest.crest).toEqual({ x: 0, y: 0, size: 184 })
-    expect(withCrest.width).toBeCloseTo(1000 + 184 * (1 + SIGN_CREST_GAP))
-    // The text starts after the crest and its gap.
-    expect(withCrest.textX - 500).toBeCloseTo(184 * (1 + SIGN_CREST_GAP))
+    const size = 184 * SIGN_CREST_SCALE
+    expect(withCrest.crest).toEqual({ x: 0, y: 0, size })
+    expect(withCrest.height).toBeCloseTo(size)
+    expect(withCrest.tall).toBe(SIGN_CREST_SCALE)
+    // The text starts after the crest and its gap, centered on it.
+    expect(withCrest.textX - 500).toBeCloseTo(size + 184 * SIGN_CREST_GAP)
+    expect(withCrest.textY).toBeCloseTo(size / 2)
+    // Same letters as without the crest, while the side has room.
+    const plain = signSize(1000 / 184, 400, 30)
+    const tall = signSize(withCrest.width / withCrest.height, 400, 30, withCrest.tall)
+    expect(tall.height / SIGN_CREST_SCALE).toBeCloseTo(plain.height)
     // A wider picture still fits the side: signSize keeps it within SIGN_MAX_WIDTH.
     for (const sideLength of [40, 105]) {
-      const size = signSize(withCrest.width / 184, sideLength, 30)
-      expect(size.width).toBeLessThanOrEqual(sideLength * SIGN_MAX_WIDTH + 1e-9)
+      const fitted = signSize(withCrest.width / withCrest.height, sideLength, 30, withCrest.tall)
+      expect(fitted.width).toBeLessThanOrEqual(sideLength * SIGN_MAX_WIDTH + 1e-9)
     }
   })
 })

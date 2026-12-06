@@ -248,8 +248,8 @@ export const stadiumSpecSchema = z.object({
       colors: z.tuple([hexColor, hexColor, hexColor]).optional(),
       initials: z.string().regex(/^[A-Z0-9]{0,4}$/, 'As iniciais do escudo devem ter até 4 letras maiúsculas ou números, sem acentos.'),
       symbol: z.enum(['none', 'star', 'ball', 'crown', 'bolt', 'anchor', 'bird']),
-      /** Painted on the grass, inside the center circle (step 3). */
-      centerCircle: z.boolean().optional(),
+      /** Painted on the grass behind the goal lines, beside the goals (step 3). */
+      goalEnds: z.boolean().optional(),
     })
     .optional(),
   lighting: z

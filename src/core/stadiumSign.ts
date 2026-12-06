@@ -36,9 +36,12 @@ export function signSides(sides: NonNullable<StadiumSpec['sign']>['sides']): Sid
   return sides === 'main' ? ['west'] : ['west', 'north', 'east', 'south']
 }
 
-/** Size of the sign on a side: letters as tall as they can be, narrowed to fit the side. */
-export function signSize(aspect: number, sideLength: number, wallHeight: number): { width: number; height: number } {
-  let height = Math.min(SIGN_HEIGHT, wallHeight * SIGN_HEIGHT_SHARE)
+/**
+ * Size of the sign on a side: letters as tall as they can be, narrowed to fit the side. `tall`:
+ * the picture is this many times as tall as its letters (the club crest is taller than them).
+ */
+export function signSize(aspect: number, sideLength: number, wallHeight: number, tall = 1): { width: number; height: number } {
+  let height = Math.min(SIGN_HEIGHT, wallHeight * SIGN_HEIGHT_SHARE) * tall
   let width = height * aspect
   const widest = sideLength * SIGN_MAX_WIDTH
   if (width > widest) {
@@ -55,9 +58,9 @@ export interface SignMesh {
   uvs: Float32Array
 }
 
-function writeStrip(section: SkinSection, aspect: number, out: { positions: number[]; normals: number[]; uvs: number[] }) {
+function writeStrip(section: SkinSection, aspect: number, tall: number, out: { positions: number[]; normals: number[]; uvs: number[] }) {
   const length = skinLength(section)
-  const { width, height } = signSize(aspect, length, section.top - section.bottom)
+  const { width, height } = signSize(aspect, length, section.top - section.bottom, tall)
   const top = section.top - SIGN_MARGIN
   const bottom = top - height
   if (bottom < section.bottom) return
@@ -94,12 +97,12 @@ function writeStrip(section: SkinSection, aspect: number, out: { positions: numb
 }
 
 /** The sign: one curved strip per chosen side (empty without the sign block or with no text). */
-export function buildStadiumSign(spec: SignSpec, aspect: number): SignMesh {
+export function buildStadiumSign(spec: SignSpec, aspect: number, tall = 1): SignMesh {
   const out = { positions: [] as number[], normals: [] as number[], uvs: [] as number[] }
   if (spec.sign && aspect > 0) {
     const sides = signSides(spec.sign.sides)
     for (const section of facadeSkin(spec, ledOffset(spec) + SIGN_GAP)) {
-      if (section.placement.kind === 'side' && sides.includes(section.placement.side)) writeStrip(section, aspect, out)
+      if (section.placement.kind === 'side' && sides.includes(section.placement.side)) writeStrip(section, aspect, tall, out)
     }
   }
   return { positions: new Float32Array(out.positions), normals: new Float32Array(out.normals), uvs: new Float32Array(out.uvs) }
@@ -110,20 +113,32 @@ export function hasMainWall(spec: Pick<StadiumSpec, 'tiers' | 'field' | 'layout'
   return facadeSkin(spec, 0).some((s) => s.placement.kind === 'side' && s.placement.side === 'west')
 }
 
-/** With the club crest (phase 19): the crest goes left of the name, a square as tall as the letters, then this gap (fraction of the height). */
+/**
+ * With the club crest (phase 19): the crest goes left of the name, SIGN_CREST_SCALE times as tall
+ * as the letters, then a gap of SIGN_CREST_GAP of the letters' height. The name is centered on the crest.
+ */
+export const SIGN_CREST_SCALE = 1.5
 export const SIGN_CREST_GAP = 0.25
 
 /**
- * Where things go on the sign picture (any unit): the crest square (null without one) and the
- * center of the text, for a text `textWidth` wide and a picture `height` tall. `width` is the
- * whole picture: its aspect (width / height) is what signSize fits to the wall.
+ * Where things go on the sign picture (any unit), for a text `textWidth` wide and `textHeight`
+ * tall: the whole picture (`width` × `height`), the crest square (null without one) and the center
+ * of the text. `tall` = height / textHeight, for signSize.
  */
 export function signPictureLayout(
   textWidth: number,
-  height: number,
+  textHeight: number,
   withCrest: boolean,
-): { width: number; crest: { x: number; y: number; size: number } | null; textX: number } {
-  if (!withCrest) return { width: textWidth, crest: null, textX: textWidth / 2 }
-  const crestWidth = height * (1 + SIGN_CREST_GAP)
-  return { width: crestWidth + textWidth, crest: { x: 0, y: 0, size: height }, textX: crestWidth + textWidth / 2 }
+): { width: number; height: number; tall: number; crest: { x: number; y: number; size: number } | null; textX: number; textY: number } {
+  if (!withCrest) return { width: textWidth, height: textHeight, tall: 1, crest: null, textX: textWidth / 2, textY: textHeight / 2 }
+  const size = textHeight * SIGN_CREST_SCALE
+  const crestWidth = size + textHeight * SIGN_CREST_GAP
+  return {
+    width: crestWidth + textWidth,
+    height: size,
+    tall: SIGN_CREST_SCALE,
+    crest: { x: 0, y: 0, size },
+    textX: crestWidth + textWidth / 2,
+    textY: size / 2,
+  }
 }

@@ -1,7 +1,7 @@
 // The "Escudo" section of the editor panel (phase 19, step 2): a live preview and the choices of
 // the club crest. It only changes the spec through the store actions.
 
-import { cleanInitials, type Crest, crestColors, MAX_INITIALS } from '../core/crest'
+import { cleanInitials, type Crest, crestColors, goalEndCrests, MAX_INITIALS } from '../core/crest'
 import { useStadiumStore } from '../store/useStadiumStore'
 import ColorField from './ColorField'
 import CrestPreview from './CrestPreview'
@@ -43,6 +43,8 @@ export default function CrestControls() {
   const updateCrest = useStadiumStore((state) => state.updateCrest)
   const setCrestColor = useStadiumStore((state) => state.setCrestColor)
   const resetCrestColors = useStadiumStore((state) => state.resetCrestColors)
+  const field = useStadiumStore((state) => state.spec.field)
+  const goalEndsFit = goalEndCrests(field).length > 0
 
   if (!crest) {
     return (
@@ -130,10 +132,18 @@ export default function CrestControls() {
       ))}
       <div className="choice-rows">
         <label className="choice-rows__check">
-          <input type="checkbox" checked={crest.centerCircle === true} onChange={(event) => updateCrest({ centerCircle: event.target.checked })} />
-          Pintar no círculo central do gramado
+          <input
+            type="checkbox"
+            checked={crest.goalEnds === true}
+            disabled={!goalEndsFit && crest.goalEnds !== true}
+            onChange={(event) => updateCrest({ goalEnds: event.target.checked })}
+          />
+          Pintar na grama atrás dos gols
         </label>
       </div>
+      {!goalEndsFit && (
+        <p className="slider-control__hint">Não há grama livre atrás dos gols para pintar o escudo: aumente a área em volta do campo.</p>
+      )}
       <p className="slider-control__hint">Use só criações próprias: nada de escudos de clubes reais.</p>
       <button type="button" className="link-button" onClick={removeCrest}>
         Remover escudo

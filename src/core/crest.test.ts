@@ -2,9 +2,6 @@ import { describe, expect, it } from 'vitest'
 import { specFromLinkData, specToLinkData } from '../persistence/shareLink'
 import {
   buildCrest,
-  CENTER_CREST_MARGIN,
-  centerCrestSize,
-  crestReach,
   cleanInitials,
   clipConvex,
   type Crest,
@@ -15,13 +12,19 @@ import {
   type CrestShapeName,
   type CrestSymbol,
   defaultCrest,
+  GOAL_END_CREST_GAP,
+  GOAL_END_CREST_SIZE,
+  goalEndCrests,
   initialsOf,
   insideConvex,
   type Point,
   symbolPieces,
   textBox,
 } from './crest'
-import { CENTER_CIRCLE_RADIUS, LINE_WIDTH } from './constants'
+import { END_OFFSET } from './adBoards'
+import { LINE_WIDTH } from './constants'
+import { GOAL_WIDTH } from './goalGeometry'
+import { TRACK_INNER_RADIUS, TRACK_STRAIGHT } from './track'
 import { createDefaultSpec, stadiumSpecSchema, type StadiumSpec } from './spec'
 import { createLargeStadiumSpec } from './testStadiums'
 
@@ -211,20 +214,39 @@ describe('typing the initials', () => {
   })
 })
 
-describe('painted in the center circle', () => {
-  it('every shape fits inside the circle line, with the margin, and is not tiny', () => {
-    for (const shape of SHAPES) {
-      const size = centerCrestSize(shape)
-      const farthest = crestReach(shape) * size
-      expect(farthest).toBeCloseTo(CENTER_CIRCLE_RADIUS - LINE_WIDTH / 2 - CENTER_CREST_MARGIN)
-      for (const [x, y] of crestOutline(shape)) expect(Math.hypot((x - 0.5) * size, (y - 0.5) * size)).toBeLessThanOrEqual(CENTER_CIRCLE_RADIUS - LINE_WIDTH / 2)
-      expect(size).toBeGreaterThan(12)
+describe('painted behind the goals', () => {
+  it('four crests, two behind each goal line, beside the posts, between the line and the boards', () => {
+    const field = createLargeStadiumSpec().field
+    const crests = goalEndCrests(field)
+    expect(crests.length).toBe(4)
+    for (const c of crests) {
+      expect(c.size).toBeCloseTo(GOAL_END_CREST_SIZE)
+      expect(Math.sign(c.x)).toBe(c.end)
+      const behind = Math.abs(c.x) - field.length / 2
+      // Out of the field, clear of the line, and before the boards.
+      expect(behind - c.size / 2).toBeGreaterThanOrEqual(LINE_WIDTH / 2 + GOAL_END_CREST_GAP - 1e-9)
+      expect(behind + c.size / 2).toBeLessThanOrEqual(END_OFFSET - GOAL_END_CREST_GAP + 1e-9)
+      // Beside the goal, not behind its net.
+      expect(Math.abs(c.z) - c.size / 2).toBeGreaterThan(GOAL_WIDTH / 2)
+      // Inside the athletics track's bend, when there is one.
+      const bendCenter = TRACK_STRAIGHT / 2
+      const far = Math.hypot(Math.abs(c.x) + c.size / 2 - bendCenter, Math.abs(c.z) + c.size / 2)
+      expect(far).toBeLessThan(TRACK_INNER_RADIUS)
     }
+    // Mirror images.
+    expect(crests.map((c) => c.x).reduce((a, b) => a + b)).toBeCloseTo(0)
+  })
+
+  it('a narrow strip: smaller crests; too narrow: none', () => {
+    const base = createLargeStadiumSpec().field
+    expect(goalEndCrests({ ...base, runoff: 3 })[0].size).toBeLessThan(GOAL_END_CREST_SIZE)
+    expect(goalEndCrests({ ...base, runoff: 1 })).toEqual([])
+    expect(goalEndCrests({ ...base, runoff: 0 })).toEqual([])
   })
 
   it('a flag in the crest block; old crests without it are valid', () => {
     const base = createLargeStadiumSpec()
     expect(stadiumSpecSchema.safeParse({ ...base, crest: crest() }).success).toBe(true)
-    expect(stadiumSpecSchema.safeParse({ ...base, crest: crest({ centerCircle: true }) }).success).toBe(true)
+    expect(stadiumSpecSchema.safeParse({ ...base, crest: crest({ goalEnds: true }) }).success).toBe(true)
   })
 })

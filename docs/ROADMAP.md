@@ -160,7 +160,7 @@ Dois bancos (mandante e visitante) no lado principal (lateral oeste, o mesmo das
 - **Afundado** (inspiração: Maracanã): banco rebaixado no chão, assento abaixo do nível do gramado, cobertura baixa.
 - **Na arquibancada** (inspiração: Old Trafford e muitos estádios ingleses): banco embutido nas primeiras fileiras do anel inferior, com muretas laterais; tira as cadeiras que ocupa.
 
-Decisão do dono em 2026-12-06: com pista de atletismo, os estilos "nível do campo" e "afundado" ficam proibidos (a primeira raia começa 2,5 m depois da linha lateral, exatamente onde esses bancos iriam); sobra "na arquibancada".
+~~Decisão do dono em 2026-12-06: com pista de atletismo, os estilos "nível do campo" e "afundado" ficam proibidos.~~ **Mudado pelo dono em 2026-12-06** (depois do fechamento da fase): com pista, esses dois estilos ficam **à frente da pista**, numa versão compacta entre a linha lateral e a primeira raia (de 1,1 m a 2,4 m da linha lateral). Se o campo for tão largo que não sobre essa faixa, eles ficam desativados com o motivo.
 
 Opções: assentos por banco, estilo da cadeira (concha esportiva ou poltrona), cor (padrão nas cores do clube) e distância dos bancos à linha do meio. Área técnica pela Regra 3 da IFAB: linha branca tracejada 1 m para cada lado da área dos assentos e até 1 m da linha lateral.
 

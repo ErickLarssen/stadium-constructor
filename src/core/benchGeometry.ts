@@ -35,6 +35,7 @@ import {
   BENCH_SEAT_WIDTH,
   benchPlaces,
   type GroundRect,
+  benchStrip,
   rowSeats,
   STAND_BENCH_WALL,
   standBenchCut,
@@ -85,15 +86,26 @@ export const SUNKEN_CANOPY: CanopyShape = {
   radiusUp: SUNKEN_COVER_TOP,
   endAngle: (140 * Math.PI) / 180,
 }
-/** Steps at each end of the pit: how many, and how far each goes along the pit. */
 /** In the stand: height of the end walls above each step. */
 export const STAND_WALL_HEIGHT = 1.1
 /** In the stand: the cover is this high above the floor of the first bench row (front) and of the row behind the bench (back). */
 export const STAND_COVER_FRONT = 2.1
 export const STAND_COVER_BACK = 1
 const FRAME_SIZE = 0.06
+/** Steps at each end of the pit: how many, and how far each goes along the pit (narrower in the compact pit). */
 const PIT_STEPS = 3
 const PIT_STEP_GOING = 0.3
+const COMPACT_STEP_GOING = 0.25
+/** Compact benches (with the athletics track): the seat center is this far in front of the back. */
+export const COMPACT_SEAT_FROM_BACK = 0.6
+
+/** The cover profiles of the compact benches, in the strip [front, back]. */
+export function compactCanopies(front: number, back: number): { pitch: CanopyShape; sunken: CanopyShape } {
+  return {
+    pitch: { center: front + 0.35, base: FLOOR_HEIGHT, radiusOut: back - (front + 0.35), radiusUp: 2, endAngle: (115 * Math.PI) / 180 },
+    sunken: { center: front + 0.5, base: 0, radiusOut: back - (front + 0.5), radiusUp: SUNKEN_COVER_TOP, endAngle: (130 * Math.PI) / 180 },
+  }
+}
 const CANOPY_STEPS = 12
 /** Steel ribs under the cover: about one every RIB_SPACING meters, RIB_SIZE thick. */
 export const RIB_SPACING = 1.5
@@ -116,7 +128,8 @@ export function canopyPoint(t: number, shape: CanopyShape = PITCH_CANOPY): [numb
 export function pitHoles(spec: BenchSpec): GroundRect[] {
   if (spec.benches?.style !== 'sunken') return []
   const touchline = -spec.field.width / 2
-  return benchPlaces(spec).map((place) => ({ xMin: place.area.xMin, xMax: place.area.xMax, zNear: touchline - BENCH_FRONT, zFar: touchline - BENCH_BACK }))
+  const { front, back } = benchStrip(spec)
+  return benchPlaces(spec).map((place) => ({ xMin: place.area.xMin, xMax: place.area.xMax, zNear: touchline - front, zFar: touchline - back }))
 }
 
 export interface BenchParts {
@@ -180,7 +193,13 @@ export function buildBenchParts(spec: BenchSpec): BenchParts {
   const benches = spec.benches
   if (benches && benches.style !== 'stand') {
     const sunken = benches.style === 'sunken'
-    const shape = sunken ? SUNKEN_CANOPY : PITCH_CANOPY
+    // The strip of the bench: the usual one, or the compact one in front of the athletics track.
+    const { front, back, compact } = benchStrip(spec)
+    const depth = back - front
+    const compactShapes = compactCanopies(front, back)
+    const shape = sunken ? (compact ? compactShapes.sunken : SUNKEN_CANOPY) : compact ? compactShapes.pitch : PITCH_CANOPY
+    const seatO = compact ? back - COMPACT_SEAT_FROM_BACK : SEAT_O
+    const going = compact ? COMPACT_STEP_GOING : PIT_STEP_GOING
     const touchline = -spec.field.width / 2
     const z = (o: number) => touchline - o
     const stretch = BENCH_SEAT_WIDTH / MODEL_SLOT
@@ -189,24 +208,25 @@ export function buildBenchParts(spec: BenchSpec): BenchParts {
       // Seats, turned half a turn (the models face -z; the field is +z from here).
       for (let k = 0; k < benches.seats; k++) {
         const x = place.xMin + (k + 0.5) * BENCH_SEAT_WIDTH
-        seats.push(-stretch, 0, 0, 0, 0, 1, 0, 0, 0, 0, -1, 0, x, seatY, z(SEAT_O), 1)
+        seats.push(-stretch, 0, 0, 0, 0, 1, 0, 0, 0, 0, -1, 0, x, seatY, z(seatO), 1)
       }
       // Pitch level: a floor slab a little past the end seats. Sunken: the pit fills the technical area's length.
       const x0 = sunken ? place.area.xMin : place.xMin - END_MARGIN
       const x1 = sunken ? place.area.xMax : place.xMax + END_MARGIN
-      const middle = z((BENCH_FRONT + BENCH_BACK) / 2)
-      if (!sunken) axisBox(floors, [(x0 + x1) / 2, FLOOR_HEIGHT / 2, middle], x1 - x0, FLOOR_HEIGHT, BENCH_DEPTH)
+      const middle = z((front + back) / 2)
+      if (!sunken) axisBox(floors, [(x0 + x1) / 2, FLOOR_HEIGHT / 2, middle], x1 - x0, FLOOR_HEIGHT, depth)
       else {
         const length = x1 - x0
         // Floor, then the four walls (inside the opening, from the floor up to the grass).
-        axisBox(floors, [(x0 + x1) / 2, -PIT_DEPTH - 0.075, middle], length, 0.15, BENCH_DEPTH)
-        axisBox(floors, [(x0 + x1) / 2, -PIT_DEPTH / 2, z(BENCH_FRONT + PIT_WALL / 2)], length, PIT_DEPTH, PIT_WALL)
-        axisBox(floors, [(x0 + x1) / 2, -PIT_DEPTH / 2, z(BENCH_BACK - PIT_WALL / 2)], length, PIT_DEPTH, PIT_WALL)
-        axisBox(floors, [x0 + PIT_WALL / 2, -PIT_DEPTH / 2, middle], PIT_WALL, PIT_DEPTH, BENCH_DEPTH)
-        axisBox(floors, [x1 - PIT_WALL / 2, -PIT_DEPTH / 2, middle], PIT_WALL, PIT_DEPTH, BENCH_DEPTH)
-        // Steps at each end, against the end wall, in the front half of the pit (the seats are behind).
-        const stepDepth = 1
-        const stepO = BENCH_FRONT + PIT_WALL + stepDepth / 2
+        axisBox(floors, [(x0 + x1) / 2, -PIT_DEPTH - 0.075, middle], length, 0.15, depth)
+        axisBox(floors, [(x0 + x1) / 2, -PIT_DEPTH / 2, z(front + PIT_WALL / 2)], length, PIT_DEPTH, PIT_WALL)
+        axisBox(floors, [(x0 + x1) / 2, -PIT_DEPTH / 2, z(back - PIT_WALL / 2)], length, PIT_DEPTH, PIT_WALL)
+        axisBox(floors, [x0 + PIT_WALL / 2, -PIT_DEPTH / 2, middle], PIT_WALL, PIT_DEPTH, depth)
+        axisBox(floors, [x1 - PIT_WALL / 2, -PIT_DEPTH / 2, middle], PIT_WALL, PIT_DEPTH, depth)
+        // Steps at each end, against the end wall: in the front half of the pit (the seats are
+        // behind), or across the whole compact pit (narrower steps, clear of the end seats).
+        const stepDepth = compact ? depth - 2 * PIT_WALL : 1
+        const stepO = front + PIT_WALL + stepDepth / 2
         for (let k = 0; k < PIT_STEPS; k++) {
           const top = -PIT_DEPTH + (PIT_DEPTH * (PIT_STEPS - k)) / (PIT_STEPS + 1)
           const height = top + PIT_DEPTH
@@ -214,8 +234,8 @@ export function buildBenchParts(spec: BenchSpec): BenchParts {
             [x0 + PIT_WALL, 1],
             [x1 - PIT_WALL, -1],
           ] as const) {
-            const x = edge + inward * (k + 0.5) * PIT_STEP_GOING
-            axisBox(floors, [x, -PIT_DEPTH + height / 2, z(stepO)], PIT_STEP_GOING, height, stepDepth)
+            const x = edge + inward * (k + 0.5) * going
+            axisBox(floors, [x, -PIT_DEPTH + height / 2, z(stepO)], going, height, stepDepth)
           }
         }
       }

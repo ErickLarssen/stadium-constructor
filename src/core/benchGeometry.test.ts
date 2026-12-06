@@ -8,6 +8,8 @@ import {
   canopyPoint,
   DASH,
   DASH_WIDTH,
+  COMPACT_SEAT_FROM_BACK,
+  compactCanopies,
   FLOOR_HEIGHT,
   PIT_DEPTH,
   PIT_WALL,
@@ -19,7 +21,13 @@ import {
   SEAT_O,
 } from './benchGeometry'
 import {
+  AREA_TOUCHLINE_GAP,
   BENCH_BACK_CLEARANCE,
+  benchStrip,
+  COMPACT_BENCH_DEPTH,
+  COMPACT_BENCH_FRONT,
+  TRACK_BENCH_CLEARANCE,
+  trackRoom,
   benchIssues,
   benchOpenings,
   benchPlaces,
@@ -219,18 +227,55 @@ describe('sunken benches', () => {
 })
 
 describe('athletics track', () => {
-  it('pitch level and sunken are refused with the track (they would be on the lanes), fine without it', () => {
-    const base = createLargeStadiumSpec()
-    const track = { ...base, layout: { ...base.layout, shape: 'oval' as const, track: { ...base.layout.track, enabled: true } } }
-    const noTrack = { ...track, layout: { ...track.layout, track: { ...track.layout.track, enabled: false } } }
-    const message = 'Com a pista de atletismo, os bancos no nível do campo e os afundados ficariam sobre as raias.'
-    for (const style of ['pitch', 'sunken'] as const) {
-      expect(benchIssues({ ...track, benches: { ...DEFAULT_BENCHES, style } })).toEqual([message])
-      expect(benchIssues({ ...noTrack, benches: { ...DEFAULT_BENCHES, style } })).toEqual([])
+  const withTrack = (style: 'pitch' | 'sunken', width?: number) => {
+    const base = withBenches({ style }, 'oval')
+    const spec = { ...base, layout: { ...base.layout, track: { ...base.layout.track, enabled: true } } }
+    return width === undefined ? spec : { ...spec, field: { ...spec.field, width } }
+  }
+
+  for (const style of ['pitch', 'sunken'] as const) {
+    it(`${style}: allowed with the track, compact, between the touchline and the first lane`, () => {
+      const spec = withTrack(style)
+      expect(benchIssues(spec)).toEqual([])
+      expect(benchStrip(spec)).toEqual({ front: COMPACT_BENCH_FRONT, back: COMPACT_BENCH_FRONT + COMPACT_BENCH_DEPTH, compact: true })
+      const touchline = -spec.field.width / 2
+      const room = trackRoom(spec.field)
+      // Everything of the bench (seats, floor or pit, cover) is between the touchline and the track.
+      const parts = buildBenchParts(spec)
+      const zs = [...centers(parts.seats), ...centers(parts.floors)].map(([, , z]) => z)
+      for (let i = 2; i < parts.canopy.positions.length; i += 3) zs.push(parts.canopy.positions[i])
+      expect(zs.length).toBeGreaterThan(0)
+      for (const z of zs) {
+        expect(touchline - z).toBeGreaterThanOrEqual(AREA_TOUCHLINE_GAP - 1e-4)
+        expect(touchline - z).toBeLessThanOrEqual(room - TRACK_BENCH_CLEARANCE + 1e-4)
+      }
+      // The technical area too; and the pits (sunken) are the bench strip.
+      for (const place of benchPlaces(spec)) expect(touchline - place.area.zFar).toBeLessThanOrEqual(room - TRACK_BENCH_CLEARANCE + 1e-4)
+      for (const hole of pitHoles(spec)) expect(touchline - hole.zFar).toBeCloseTo(COMPACT_BENCH_FRONT + COMPACT_BENCH_DEPTH)
+      expect(allTrianglesFaceTheirNormals(parts.canopy)).toBe(true)
+    })
+  }
+
+  it('the cover of the compact benches is still over a seated head', () => {
+    const spec = withTrack('pitch')
+    const { front, back } = benchStrip(spec)
+    const shape = compactCanopies(front, back).pitch
+    const seatO = back - COMPACT_SEAT_FROM_BACK
+    let lowest = Infinity
+    for (let t = 0; t <= shape.endAngle; t += 0.01) {
+      const [o, y] = canopyPoint(t, shape)
+      if (o > seatO - 0.3 && o < seatO + 0.3) lowest = Math.min(lowest, y)
     }
+    expect(lowest).toBeGreaterThan(FLOOR_HEIGHT + 0.42 + 0.95)
+  })
+
+  it('refused when the field is so wide that no room is left before the track; without the track, nothing changes', () => {
+    expect(benchIssues(withTrack('pitch', 71))).toEqual(['Com a pista de atletismo, não sobra espaço para os bancos entre o gramado e a pista: diminua a largura do campo.'])
+    const noTrack = withBenches({ style: 'sunken' }, 'oval')
+    expect(benchStrip(noTrack)).toEqual({ front: BENCH_FRONT, back: BENCH_BACK, compact: false })
     // The track only exists in the oval: turned on in another shape it changes nothing.
-    const rounded = { ...track, layout: { ...track.layout, shape: 'rounded' as const } }
-    expect(benchIssues({ ...rounded, benches: DEFAULT_BENCHES })).toEqual([])
+    const rounded = { ...withTrack('pitch'), layout: { ...withTrack('pitch').layout, shape: 'rounded' as const } }
+    expect(benchStrip(rounded).compact).toBe(false)
   })
 })
 
@@ -370,7 +415,6 @@ describe('benches in the stand', () => {
     const spec = inStand({}, 'oval')
     spec.layout = { ...spec.layout, track: { ...spec.layout.track, enabled: true } }
     expect(benchIssues(spec)).toEqual([])
-    expect(benchIssues({ ...spec, benches: { ...spec.benches!, style: 'pitch' } }).length).toBe(1)
     // The technical area stops at the inner edge of the track (not marked across the lanes).
     for (const place of benchPlaces(spec)) expect(-spec.field.width / 2 - place.area.zFar).toBeCloseTo(TRACK_INNER_RADIUS - spec.field.width / 2)
   })

@@ -47,6 +47,28 @@ export const BENCH_BACK_CLEARANCE = 0.3
 /** Room a pitch-level or sunken bench needs between the touchline and the first row of the stand. */
 export const PITCH_BENCH_ROOM = AREA_TOUCHLINE_GAP + BENCH_FRONT_SPACE + BENCH_DEPTH + BENCH_BACK_CLEARANCE
 
+/**
+ * With the athletics track (decision of 2026-12-06, inspired by stadiums where the benches sit by
+ * the pitch in front of the track): pitch-level and sunken benches get a compact version in the
+ * strip between the touchline and the first lane, from COMPACT_BENCH_FRONT, COMPACT_BENCH_DEPTH
+ * deep, at least TRACK_BENCH_CLEARANCE from the track.
+ */
+export const COMPACT_BENCH_FRONT = AREA_TOUCHLINE_GAP + 0.1
+export const COMPACT_BENCH_DEPTH = 1.3
+export const TRACK_BENCH_CLEARANCE = 0.1
+
+/** Free room between the touchline and the inner edge of the athletics track (on the straights). */
+export function trackRoom(field: Pick<StadiumSpec['field'], 'width'>): number {
+  return TRACK_INNER_RADIUS - field.width / 2
+}
+
+/** The strip of a pitch-level or sunken bench (meters out from the touchline); compact with the track. */
+export function benchStrip(spec: Pick<StadiumSpec, 'layout'>): { front: number; back: number; compact: boolean } {
+  if (hasTrack(spec)) return { front: COMPACT_BENCH_FRONT, back: COMPACT_BENCH_FRONT + COMPACT_BENCH_DEPTH, compact: true }
+  const front = AREA_TOUCHLINE_GAP + BENCH_FRONT_SPACE
+  return { front, back: front + BENCH_DEPTH, compact: false }
+}
+
 /** In the stand (step 4): the bench takes this many front rows of the lower tier, with a low concrete wall at each end. */
 export const STAND_BENCH_ROWS = 3
 export const STAND_BENCH_WALL = 0.2
@@ -145,7 +167,7 @@ export function benchPlaces(spec: Pick<StadiumSpec, 'tiers' | 'field' | 'layout'
   // In the stand the area reaches the first row; with the athletics track, only the inner edge of the
   // track (it is not marked across the lanes).
   const stand = Math.min(standFront(spec, inner, outer), hasTrack(spec) ? TRACK_INNER_RADIUS - spec.field.width / 2 : Infinity)
-  const back = benches.style === 'stand' ? Math.max(AREA_TOUCHLINE_GAP + 0.5, stand) : AREA_TOUCHLINE_GAP + BENCH_FRONT_SPACE + BENCH_DEPTH
+  const back = benches.style === 'stand' ? Math.max(AREA_TOUCHLINE_GAP + 0.5, stand) : benchStrip(spec).back
   return ([1, -1] as const).map((half) => {
     const [xMin, xMax] = half === 1 ? [inner, outer] : [-outer, -inner]
     return {
@@ -207,9 +229,11 @@ export function benchIssues(spec: Pick<StadiumSpec, 'tiers' | 'field' | 'layout'
   const inner = benches.distance
   const outer = inner + areaLength(rowSeats(benches))
   if (benches.style !== 'stand') {
-    // With the athletics track, the lanes start 2.5 m from the touchline: right where these benches go.
+    // With the athletics track: the compact version, between the touchline and the first lane.
     if (hasTrack(spec)) {
-      issues.push('Com a pista de atletismo, os bancos no nível do campo e os afundados ficariam sobre as raias.')
+      if (trackRoom(spec.field) < benchStrip(spec).back + TRACK_BENCH_CLEARANCE - 1e-9) {
+        issues.push('Com a pista de atletismo, não sobra espaço para os bancos entre o gramado e a pista: diminua a largura do campo.')
+      }
     } else if (standFront(spec, inner, outer) < PITCH_BENCH_ROOM) {
       const name = benches.style === 'pitch' ? 'Os bancos no nível do campo' : 'Os bancos afundados'
       issues.push(`${name} precisam de ${meters(PITCH_BENCH_ROOM)} m entre a linha lateral e a primeira fileira: afaste o anel inferior do campo.`)

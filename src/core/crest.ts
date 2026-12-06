@@ -39,13 +39,26 @@ export function initialsOf(name: string): string {
   const small = new Set(['de', 'da', 'do', 'das', 'dos', 'e'])
   const words = name
     .normalize('NFD')
-    .replace(/[̀-ͯ]/g, '')
+    .replace(/\p{M}/gu, '')
     .split(/[^A-Za-z0-9]+/)
     .filter((word) => word.length > 0 && !small.has(word.toLowerCase()))
   return words
     .map((word) => word[0].toUpperCase())
     .join('')
     .slice(0, 3)
+}
+
+/** Maximum number of initials. */
+export const MAX_INITIALS = 4
+
+/** What someone typed, as valid initials: accents out, capitals, only letters and digits, at most 4. */
+export function cleanInitials(text: string): string {
+  return text
+    .normalize('NFD')
+    .replace(/\p{M}/gu, '')
+    .toUpperCase()
+    .replace(/[^A-Z0-9]/g, '')
+    .slice(0, MAX_INITIALS)
 }
 
 /** The three colors of a crest: background, pattern, details (border, symbol, initials). */

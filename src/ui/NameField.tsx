@@ -12,9 +12,11 @@ interface NameFieldProps {
   value: string
   maxLength: number
   onCommit: (value: string) => void
+  /** Optional: cleans what is typed, as it is typed (e.g. capitals only, for the crest initials). */
+  clean?: (value: string) => string
 }
 
-export default function NameField({ label, value, maxLength, onCommit }: NameFieldProps) {
+export default function NameField({ label, value, maxLength, onCommit, clean }: NameFieldProps) {
   const [draft, setDraft] = useState(value)
 
   return (
@@ -25,7 +27,7 @@ export default function NameField({ label, value, maxLength, onCommit }: NameFie
         className="name-field__input"
         value={draft}
         maxLength={maxLength}
-        onChange={(event) => setDraft(event.target.value)}
+        onChange={(event) => setDraft(clean ? clean(event.target.value) : event.target.value)}
         onBlur={() => onCommit(draft.trim())}
         onKeyDown={(event) => {
           if (event.key === 'Enter') event.currentTarget.blur()

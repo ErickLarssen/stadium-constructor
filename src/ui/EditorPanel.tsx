@@ -13,6 +13,7 @@ import { useWelcomeStore } from '../store/useWelcomeStore'
 import BenchControls from './BenchControls'
 import CapacityBadge from './CapacityBadge'
 import ClubIdentity from './ClubIdentity'
+import CrestControls from './CrestControls'
 import './editor.css'
 import { UNNAMED_STADIUM } from './labels'
 import BroadcastControls from './BroadcastControls'
@@ -119,6 +120,7 @@ export default function EditorPanel() {
 
       <div className="editor-panel__body">
         <ClubIdentity />
+        <CrestControls />
         <ShapeControls />
 
         <h2 className="editor-panel__title editor-panel__title--spaced">Anéis</h2>

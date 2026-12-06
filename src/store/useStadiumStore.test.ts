@@ -810,3 +810,47 @@ describe('substitutes benches', () => {
   })
 
 })
+
+describe('club crest', () => {
+  beforeEach(() => {
+    store().setSpec(createDefaultSpec())
+    store().setClubName('Associação Atlética Exemplo')
+  })
+
+  it('create from the club name; remove; undo brings it back', () => {
+    store().createCrest()
+    expect(store().spec.crest).toEqual({ shape: 'shield', pattern: 'plain', initials: 'AAE', symbol: 'none' })
+    expect(stadiumSpecSchema.safeParse(store().spec).success).toBe(true)
+    store().removeCrest()
+    expect(store().spec.crest).toBeUndefined()
+    store().undo()
+    expect(store().spec.crest?.initials).toBe('AAE')
+  })
+
+  it('shape, pattern, symbol and initials (cleaned); one undo step each; nothing without a crest', () => {
+    store().updateCrest({ shape: 'round' })
+    expect(store().spec.crest).toBeUndefined()
+    store().createCrest()
+    store().updateCrest({ shape: 'diamond' })
+    store().updateCrest({ pattern: 'stripes', symbol: 'star' })
+    store().updateCrest({ initials: 'são 1ª!xyz' })
+    expect(store().spec.crest).toEqual({ shape: 'diamond', pattern: 'stripes', initials: 'SAO1', symbol: 'star' })
+    expect(stadiumSpecSchema.safeParse(store().spec).success).toBe(true)
+    store().undo()
+    expect(store().spec.crest?.initials).toBe('AAE')
+    store().undo()
+    expect(store().spec.crest?.pattern).toBe('plain')
+  })
+
+  it('colors: start from the club colors; back to them; a color change does not repeat itself', () => {
+    store().createCrest()
+    const club = store().spec.meta.colors
+    store().setCrestColor(2, '#ff0000')
+    expect(store().spec.crest?.colors).toEqual([club.primary, club.secondary, '#ff0000'])
+    const before = store().spec
+    store().setCrestColor(2, '#ff0000')
+    expect(store().spec).toBe(before)
+    store().resetCrestColors()
+    expect(store().spec.crest?.colors).toBeUndefined()
+  })
+})

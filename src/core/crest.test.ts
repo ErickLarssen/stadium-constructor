@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { specFromLinkData, specToLinkData } from '../persistence/shareLink'
 import {
   buildCrest,
+  cleanInitials,
   clipConvex,
   type Crest,
   CREST_DARK,
@@ -193,5 +194,15 @@ describe('in the stadium file', () => {
     expect(throughLink(spec)).toEqual(spec)
     const growth = specToLinkData(spec).length - specToLinkData(createLargeStadiumSpec()).length
     expect(growth).toBeLessThan(150)
+  })
+})
+
+describe('typing the initials', () => {
+  it('accents out, capitals, letters and digits only, at most 4', () => {
+    expect(cleanInitials('são')).toBe('SAO')
+    expect(cleanInitials('a.b-c d')).toBe('ABCD')
+    expect(cleanInitials('fc 1910')).toBe('FC19')
+    expect(cleanInitials('ÇÃÕ')).toBe('CAO')
+    expect(cleanInitials('!!')).toBe('')
   })
 })

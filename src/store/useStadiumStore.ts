@@ -9,6 +9,7 @@ import { create } from 'zustand'
 import { createHistory, recordChange, redo, undo, type History } from '../core/history'
 import { createDefaultSpec, type EndStyle, type PlacementKey, type Roof, type SeatModel, type SeatPattern, type TierBoxes, type RoofCoverage, type RoofStyle, type Section, type StadiumEnd, type StadiumShape, type StadiumSpec, type Tier, DEFAULT_GOALS, type GoalNetStyle, type Goals, type GrassPattern, type ExitKind, type FloodlightKind, type FacadePattern, type FacadeStyle, type TowerStyle, type DecorationChoice, type SignChoice, isFullRoof } from '../core/spec'
 import { type Benches, type BenchStyle, benchesToTurnOn, withFittedBenches } from '../core/benches'
+import { cleanInitials, type Crest, crestColors, defaultCrest } from '../core/crest'
 import { createLowerTier, createUpperTier, MAX_TIERS, nextTierId } from '../core/tierLimits'
 import { BOX_MIN_GAP } from '../core/tierLayout'
 import { BOOTH_COUNT } from '../core/broadcastGeometry'
@@ -59,6 +60,14 @@ interface StadiumState {
   setDecoration: (theme: DecorationChoice) => void
   setSign: (sides: SignChoice) => void
   /** Substitutes' benches (phase 18): 'none' takes them out. */
+  /** Crest (phase 19): a new one from the club name, or none (back to the provisional crest). */
+  createCrest: () => void
+  removeCrest: () => void
+  /** Shape, pattern, initials (cleaned) or symbol. */
+  updateCrest: (changes: Partial<Pick<Crest, 'shape' | 'pattern' | 'initials' | 'symbol'>>) => void
+  /** One of the three colors (0 background, 1 pattern, 2 details); null = back to the club colors. */
+  setCrestColor: (index: 0 | 1 | 2, color: string) => void
+  resetCrestColors: () => void
   setBenchStyle: (style: 'none' | BenchStyle) => void
   setBenchSeats: (seats: number) => void
   setBenchSeatModel: (model: Benches['seatModel']) => void
@@ -287,6 +296,44 @@ export const useStadiumStore = create<StadiumState>()((set, get) => {
       const { facade: old, ...rest } = spec
       // The chosen color stays when the style changes.
       commit(style === 'none' ? rest : { ...rest, facade: { style, ...(old?.color ? { color: old.color } : {}) } }, null)
+    },
+
+    createCrest: () => {
+      const { spec } = get()
+      if (spec.crest) return
+      commit({ ...spec, crest: defaultCrest(spec.meta.clubName) }, null)
+    },
+
+    removeCrest: () => {
+      const { spec } = get()
+      if (!spec.crest) return
+      const { crest: _old, ...rest } = spec
+      commit(rest, null)
+    },
+
+    updateCrest: (changes) => {
+      const { spec } = get()
+      if (!spec.crest) return
+      const clean = changes.initials === undefined ? changes : { ...changes, initials: cleanInitials(changes.initials) }
+      const next = { ...spec.crest, ...clean }
+      if ((Object.keys(clean) as (keyof typeof clean)[]).every((key) => spec.crest![key] === next[key])) return
+      commit({ ...spec, crest: next }, null)
+    },
+
+    setCrestColor: (index, color) => {
+      const { spec } = get()
+      if (!spec.crest) return
+      const colors = [...crestColors(spec.crest, spec.meta.colors)] as [string, string, string]
+      if (colors[index] === color) return
+      colors[index] = color
+      commit({ ...spec, crest: { ...spec.crest, colors } }, `crest:color:${index}`)
+    },
+
+    resetCrestColors: () => {
+      const { spec } = get()
+      if (!spec.crest?.colors) return
+      const { colors: _old, ...crest } = spec.crest
+      commit({ ...spec, crest }, null)
     },
 
     setBenchStyle: (style) => {

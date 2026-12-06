@@ -618,3 +618,21 @@
   width: 100%;
   margin-top: 4px;
 }
+
+/* Crest section (phase 19): preview centered, shape buttons with small crests */
+.crest-controls__preview {
+  display: flex;
+  justify-content: center;
+  padding: 4px 0;
+}
+
+.crest-controls__shapes .segmented__button {
+  display: flex;
+  justify-content: center;
+  padding: 4px;
+}
+
+.crest-controls__create {
+  border: 1px solid #3a4250;
+  border-radius: 6px;
+}

@@ -8,6 +8,7 @@ import { type BoardKind, DEFAULT_BOARDS, MAX_BOARD_TEXT_LENGTH, MAX_BOARD_TEXTS 
 import { create } from 'zustand'
 import { createHistory, recordChange, redo, undo, type History } from '../core/history'
 import { createDefaultSpec, type EndStyle, type PlacementKey, type Roof, type SeatModel, type SeatPattern, type TierBoxes, type RoofCoverage, type RoofStyle, type Section, type StadiumEnd, type StadiumShape, type StadiumSpec, type Tier, DEFAULT_GOALS, type GoalNetStyle, type Goals, type GrassPattern, type ExitKind, type FloodlightKind, type FacadePattern, type FacadeStyle, type TowerStyle, type DecorationChoice, type SignChoice, isFullRoof } from '../core/spec'
+import { type Benches, type BenchStyle, benchesToTurnOn, withFittedBenches } from '../core/benches'
 import { createLowerTier, createUpperTier, MAX_TIERS, nextTierId } from '../core/tierLimits'
 import { BOX_MIN_GAP } from '../core/tierLayout'
 import { BOOTH_COUNT } from '../core/broadcastGeometry'
@@ -57,6 +58,15 @@ interface StadiumState {
   setTowerStyle: (style: TowerStyle) => void
   setDecoration: (theme: DecorationChoice) => void
   setSign: (sides: SignChoice) => void
+  /** Substitutes' benches (phase 18): 'none' takes them out. */
+  setBenchStyle: (style: 'none' | BenchStyle) => void
+  setBenchSeats: (seats: number) => void
+  setBenchSeatModel: (model: Benches['seatModel']) => void
+  /** null = back to the club colors. */
+  setBenchColor: (color: string | null) => void
+  setBenchDistance: (distance: number) => void
+  /** Why the last edit took the benches out (null = it did not). */
+  benchesNotice: string | null
   /** null = back to the default color of the style. */
   setFacadeColor: (color: string | null) => void
   /** Vomitories (openings in the middle of the tiers) on every tier, or off. */
@@ -184,16 +194,17 @@ export const useStadiumStore = create<StadiumState>()((set, get) => {
    */
   function commit(next: StadiumSpec, key: string | null) {
     const { spec, history } = get()
-    const fixed = withoutBrokenHalo(next)
-    set({ spec: fixed, history: recordChange(history, spec, key, Date.now()) })
+    const { spec: fixed, dropped } = withFittedBenches(withoutBrokenHalo(next))
+    set({ spec: fixed, history: recordChange(history, spec, key, Date.now()), benchesNotice: dropped })
   }
 
   return {
     spec: createDefaultSpec(),
     history: createHistory(),
     framingRequest: 0,
+    benchesNotice: null,
 
-    setSpec: (spec) => set((state) => ({ spec, history: createHistory(), framingRequest: state.framingRequest + 1 })),
+    setSpec: (spec) => set((state) => ({ spec, history: createHistory(), framingRequest: state.framingRequest + 1, benchesNotice: null })),
 
     resetSpec: () => {
       commit(createDefaultSpec(), null)
@@ -276,6 +287,42 @@ export const useStadiumStore = create<StadiumState>()((set, get) => {
       const { facade: old, ...rest } = spec
       // The chosen color stays when the style changes.
       commit(style === 'none' ? rest : { ...rest, facade: { style, ...(old?.color ? { color: old.color } : {}) } }, null)
+    },
+
+    setBenchStyle: (style) => {
+      const { spec } = get()
+      if ((spec.benches?.style ?? 'none') === style) return
+      const { benches: old, ...rest } = spec
+      if (style === 'none') return commit(rest, null)
+      const turnedOn = benchesToTurnOn(spec).benches
+      const base = old ?? turnedOn
+      if (!base) return
+      commit({ ...rest, benches: { ...base, style } }, null)
+    },
+
+    setBenchSeats: (seats) => {
+      const { spec } = get()
+      if (!spec.benches || spec.benches.seats === seats) return
+      commit({ ...spec, benches: { ...spec.benches, seats } }, 'benches:seats')
+    },
+
+    setBenchSeatModel: (seatModel) => {
+      const { spec } = get()
+      if (!spec.benches || spec.benches.seatModel === seatModel) return
+      commit({ ...spec, benches: { ...spec.benches, seatModel } }, null)
+    },
+
+    setBenchColor: (color) => {
+      const { spec } = get()
+      if (!spec.benches || (spec.benches.color ?? null) === color) return
+      const { color: _old, ...benches } = spec.benches
+      commit({ ...spec, benches: color ? { ...benches, color } : benches }, 'benches:color')
+    },
+
+    setBenchDistance: (distance) => {
+      const { spec } = get()
+      if (!spec.benches || spec.benches.distance === distance) return
+      commit({ ...spec, benches: { ...spec.benches, distance } }, 'benches:distance')
     },
 
     setSign: (sides) => {
@@ -667,13 +714,13 @@ export const useStadiumStore = create<StadiumState>()((set, get) => {
     undo: () => {
       const { spec, history } = get()
       const result = undo(history, spec)
-      if (result) set({ spec: result.value, history: result.history })
+      if (result) set({ spec: result.value, history: result.history, benchesNotice: null })
     },
 
     redo: () => {
       const { spec, history } = get()
       const result = redo(history, spec)
-      if (result) set({ spec: result.value, history: result.history })
+      if (result) set({ spec: result.value, history: result.history, benchesNotice: null })
     },
   }
 })

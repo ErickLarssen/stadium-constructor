@@ -7,6 +7,7 @@ import { useFrame } from '@react-three/fiber'
 import { type ReactNode, useEffect, useMemo, useRef } from 'react'
 import { BufferAttribute, BufferGeometry, BoxGeometry, CanvasTexture, type InstancedMesh, type MeshBasicMaterial, Object3D, PlaneGeometry, SRGBColorSpace } from 'three'
 import { BOARD_HEIGHT, boardSlots, LED_INTERVAL, type BoardSlot } from '../core/adBoards'
+import { benchOpenings } from '../core/benches'
 import { boxSectionIds } from '../core/boxGeometry'
 import { isSectionBuilt, resolvePlanLayout, sectionPlan } from '../core/sectionPlan'
 import { applyTransform, sectionTransform } from '../core/standGeometry'
@@ -152,6 +153,7 @@ export default function AdBoards() {
   const tunnel = useStadiumStore((state) => state.spec.tiers.find((tier) => tier.level === 0)?.tunnel?.position ?? null)
   const tiers = useStadiumStore((state) => state.spec.tiers)
   const layoutSpec = useStadiumStore((state) => state.spec.layout)
+  const benches = useStadiumStore((state) => state.spec.benches)
   const strips = boards?.tierStrips === true
   const textCount = boards?.texts.length ?? 0
 
@@ -164,12 +166,14 @@ export default function AdBoards() {
 
   const layout = useMemo(() => {
     if (!boards) return null
-    const slots = boardSlots(field, boards.kind, boards.texts.length, tunnel)
+    // The technical areas of the benches stay free (phase 18).
+    const openings = benchOpenings({ tiers, field, layout: layoutSpec, benches })
+    const slots = boardSlots(field, boards.kind, boards.texts.length, tunnel, openings)
     const all = boardMatrices(slots)
     // One group of faces per text (the boards that start with that text).
     const groups = boards.texts.map((_, t) => boardMatrices(slots.filter((slot) => slot.text === t)).faces)
     return { backs: all.backs, groups }
-  }, [boards, field, tunnel])
+  }, [boards, field, tunnel, tiers, layoutSpec, benches])
 
   const shown = useRef(0)
   const textures = useMemo(

@@ -204,3 +204,31 @@ export function benchIssues(spec: Pick<StadiumSpec, 'tiers' | 'field' | 'layout'
   }
   return issues
 }
+
+/** The stretches of the west touchline (x from, to) the ad boards leave free: the technical areas. */
+export function benchOpenings(spec: Pick<StadiumSpec, 'tiers' | 'field' | 'layout' | 'benches'>): [number, number][] {
+  return benchPlaces(spec).map((place) => [place.area.xMin, place.area.xMax])
+}
+
+/**
+ * The stadium with its benches kept valid after an edit: the distance is moved inside its limits;
+ * if the benches still break a rule (no room, no lower tier, the tribune...), they are taken out.
+ * `dropped` says why, for the panel (null = nothing was taken out).
+ */
+export function withFittedBenches<T extends Pick<StadiumSpec, 'tiers' | 'field' | 'layout' | 'benches'>>(spec: T): { spec: T; dropped: string | null } {
+  const benches = spec.benches
+  if (!benches) return { spec, dropped: null }
+  const { min, max } = distanceLimits(spec, benches.seats)
+  const distance = Math.min(max, Math.max(min, benches.distance))
+  const fitted = distance === benches.distance ? spec : { ...spec, benches: { ...benches, distance } }
+  const issues = max < min ? benchIssues(spec) : benchIssues(fitted)
+  if (issues.length === 0) return { spec: fitted, dropped: null }
+  const { benches: _gone, ...rest } = spec
+  return { spec: rest as T, dropped: issues[0] }
+}
+
+/** The benches the panel turns on (DEFAULT_BENCHES with the distance inside its limits), or why they can not be. */
+export function benchesToTurnOn(spec: Pick<StadiumSpec, 'tiers' | 'field' | 'layout'>): { benches: Benches | null; reason: string | null } {
+  const { spec: fitted, dropped } = withFittedBenches({ ...spec, benches: DEFAULT_BENCHES })
+  return { benches: fitted.benches ?? null, reason: dropped }
+}

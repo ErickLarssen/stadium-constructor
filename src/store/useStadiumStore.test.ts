@@ -769,3 +769,44 @@ describe('stadium sign', () => {
     expect(store().spec.sign).toEqual({ sides: 'all' })
   })
 })
+
+describe('substitutes benches', () => {
+  beforeEach(() => store().setSpec(createDefaultSpec()))
+
+  it('turn on with the defaults; change seats, model, color, distance; undo; turn off', () => {
+    store().setBenchStyle('pitch')
+    expect(store().spec.benches).toEqual({ style: 'pitch', seats: 14, seatModel: 'shell', distance: 6 })
+    store().setBenchSeats(20)
+    store().setBenchSeatModel('armchair')
+    store().setBenchColor('#123456')
+    store().setBenchDistance(10)
+    expect(store().spec.benches).toEqual({ style: 'pitch', seats: 20, seatModel: 'armchair', color: '#123456', distance: 10 })
+    store().setBenchColor(null)
+    expect(store().spec.benches!.color).toBeUndefined()
+    store().undo()
+    expect(store().spec.benches!.color).toBe('#123456')
+    store().setBenchStyle('none')
+    expect(store().spec.benches).toBeUndefined()
+  })
+
+  it('a distance past the limit is moved inside it', () => {
+    store().setBenchStyle('pitch')
+    store().setBenchDistance(90)
+    expect(store().spec.benches!.distance).toBeLessThan(40)
+    expect(store().benchesNotice).toBeNull()
+  })
+
+  it('an edit that leaves no room takes the benches out, says why, and undo brings them back', () => {
+    store().setBenchStyle('pitch')
+    const lower = store().spec.tiers.find((tier) => tier.level === 0)!
+    // Pull the lower tier close to the field: no room for a pitch-level bench.
+    store().updateTier(lower.id, { setback: 2 })
+    expect(store().spec.tiers.find((tier) => tier.id === lower.id)!.setback).toBe(2)
+    expect(store().spec.benches).toBeUndefined()
+    expect(store().benchesNotice).toContain('4,8 m')
+    store().undo()
+    expect(store().spec.benches).toBeDefined()
+    expect(store().benchesNotice).toBeNull()
+  })
+
+})

@@ -1,0 +1,127 @@
+import { describe, expect, it } from 'vitest'
+import { boardSlots, BOARD_LENGTH, TUNNEL_OPENING } from './adBoards'
+import {
+  BENCH_BACK,
+  BENCH_FRONT,
+  buildBenchParts,
+  CANOPY_END_ANGLE,
+  canopyPoint,
+  DASH,
+  DASH_WIDTH,
+  FLOOR_HEIGHT,
+  SEAT_O,
+} from './benchGeometry'
+import { BENCH_BACK_CLEARANCE, benchOpenings, benchPlaces, type Benches, DEFAULT_BENCHES, standFront, withFittedBenches } from './benches'
+import { allTrianglesFaceTheirNormals } from './meshTestUtils'
+import type { StadiumShape, StadiumSpec } from './spec'
+import { createLargeStadiumSpec } from './testStadiums'
+
+function withBenches(benches: Partial<Benches> = {}, shape: StadiumShape = 'rounded'): StadiumSpec {
+  const spec = createLargeStadiumSpec()
+  spec.layout = { ...spec.layout, shape }
+  return { ...spec, benches: { ...DEFAULT_BENCHES, ...benches } }
+}
+
+/** Centers (x, y, z) of a list of matrices. */
+const centers = (matrices: Float32Array): [number, number, number][] =>
+  Array.from({ length: matrices.length / 16 }, (_, i) => [matrices[i * 16 + 12], matrices[i * 16 + 13], matrices[i * 16 + 14]])
+
+describe('pitch-level benches', () => {
+  it('no benches, or another style: nothing drawn', () => {
+    const none = buildBenchParts(createLargeStadiumSpec())
+    expect(none.seats.length + none.floors.length + none.dashes.length + none.canopy.positions.length).toBe(0)
+  })
+
+  it('as many seats as chosen, in two mirrored benches, facing the field', () => {
+    const parts = buildBenchParts(withBenches({ seats: 11, distance: 7 }))
+    const seats = centers(parts.seats)
+    expect(seats.length).toBe(22)
+    const xs = seats.map(([x]) => x).sort((a, b) => a - b)
+    xs.forEach((x, i) => expect(x).toBeCloseTo(-xs[xs.length - 1 - i]))
+    // Turned half a turn: the model's -z (its front) now points to +z (the field).
+    for (let i = 0; i < parts.seats.length; i += 16) expect(parts.seats[i + 10]).toBe(-1)
+  })
+
+  for (const shape of ['rounded', 'oval', 'square', 'rectangular'] as StadiumShape[]) {
+    it(`${shape}: the benches fit between the touchline and the first row`, () => {
+      const spec = withBenches({}, shape)
+      const touchline = -spec.field.width / 2
+      const [north] = benchPlaces(spec)
+      const room = standFront(spec, north.area.xMin, north.area.xMax)
+      expect(room).toBeGreaterThanOrEqual(BENCH_BACK + BENCH_BACK_CLEARANCE - 1e-6)
+      const parts = buildBenchParts(spec)
+      for (const [, , z] of [...centers(parts.seats), ...centers(parts.floors)]) {
+        expect(touchline - z).toBeGreaterThanOrEqual(BENCH_FRONT - 1e-6)
+        expect(touchline - z).toBeLessThanOrEqual(BENCH_BACK + 1e-6)
+      }
+      for (let i = 2; i < parts.canopy.positions.length; i += 3) {
+        expect(touchline - parts.canopy.positions[i]).toBeLessThanOrEqual(BENCH_BACK + 1e-6)
+        expect(touchline - parts.canopy.positions[i]).toBeGreaterThan(1)
+      }
+    })
+  }
+
+  it('the cover is over the seats, high enough to sit under, and faces out', () => {
+    const parts = buildBenchParts(withBenches())
+    expect(allTrianglesFaceTheirNormals(parts.canopy)).toBe(true)
+    // At the back of the seat (SEAT_O + 0.25) the cover is well above a seated head.
+    let lowest = Infinity
+    for (let t = 0; t <= CANOPY_END_ANGLE; t += 0.01) {
+      const [o, y] = canopyPoint(t)
+      if (o > SEAT_O - 0.3 && o < SEAT_O + 0.3) lowest = Math.min(lowest, y)
+    }
+    expect(lowest).toBeGreaterThan(FLOOR_HEIGHT + 1.5)
+    // The front edge reaches past the front of the seats.
+    expect(canopyPoint(CANOPY_END_ANGLE)[0]).toBeLessThan(SEAT_O - 0.3)
+    // Every seat is under the cover along x too.
+    const seatXs = centers(parts.seats).map(([x]) => x)
+    const coverXs = Array.from({ length: parts.canopy.positions.length / 3 }, (_, i) => parts.canopy.positions[i * 3])
+    expect(Math.max(...coverXs)).toBeGreaterThan(Math.max(...seatXs))
+    expect(Math.min(...coverXs)).toBeLessThan(Math.min(...seatXs))
+  })
+
+  it('the dashed line follows the technical area: front 1 m from the touchline, sides at its ends', () => {
+    const spec = withBenches({ seats: 12, distance: 9 })
+    const parts = buildBenchParts(spec)
+    const areas = benchPlaces(spec).map((place) => place.area)
+    for (const [x, , z] of centers(parts.dashes)) {
+      const area = areas.find((a) => x >= a.xMin - DASH_WIDTH && x <= a.xMax + DASH_WIDTH)!
+      expect(area).toBeDefined()
+      const onFront = Math.abs(z - area.zNear) < 1e-6 && x >= area.xMin && x <= area.xMax
+      const onSide = (Math.abs(x - area.xMin) < 1e-6 || Math.abs(x - area.xMax) < 1e-6) && z <= area.zNear && z >= area.zFar
+      expect(onFront || onSide).toBe(true)
+    }
+    // Enough dashes to cover about half of the outline.
+    const outline = areas.reduce((sum, a) => sum + (a.xMax - a.xMin) + 2 * (a.zNear - a.zFar), 0)
+    expect((parts.dashes.length / 16) * DASH).toBeGreaterThan(outline * 0.4)
+  })
+})
+
+describe('ad boards', () => {
+  it('leave the technical areas free (and the tunnel)', () => {
+    const spec = withBenches({ distance: 6 })
+    const openings = benchOpenings(spec)
+    const slots = boardSlots(spec.field, 'static', 1, 'side', openings)
+    const west = slots.filter((slot) => slot.z < 0 && Math.abs(slot.z) < spec.field.width / 2 + 10 && Math.abs(slot.x) < spec.field.length / 2)
+    expect(west.length).toBeGreaterThan(0)
+    for (const slot of west) {
+      const [a, b] = [slot.x - BOARD_LENGTH / 2, slot.x + BOARD_LENGTH / 2]
+      for (const [from, to] of [...openings, [-TUNNEL_OPENING / 2, TUNNEL_OPENING / 2]]) expect(b <= from + 1e-6 || a >= to - 1e-6).toBe(true)
+    }
+    // Without benches the west side has more boards.
+    expect(boardSlots(spec.field, 'static', 1, 'side').length).toBeGreaterThan(slots.length)
+  })
+})
+
+describe('kept valid', () => {
+  it('the distance moves inside its limits; impossible benches are taken out with the reason', () => {
+    const far = withFittedBenches(withBenches({ distance: 80 }))
+    expect(far.dropped).toBeNull()
+    expect(far.spec.benches!.distance).toBeLessThan(80)
+    const tight = withBenches()
+    tight.tiers = tight.tiers.map((tier) => (tier.level === 0 ? { ...tier, setback: 2 } : tier))
+    const result = withFittedBenches(tight)
+    expect(result.spec.benches).toBeUndefined()
+    expect(result.dropped).toContain('4,8 m')
+  })
+})

@@ -9,6 +9,7 @@ import { MAX_TIERS } from '../core/tierLimits'
 import { resolveTiers } from '../core/tierLayout'
 import { useStadiumStore } from '../store/useStadiumStore'
 import { useWelcomeStore } from '../store/useWelcomeStore'
+import BenchControls from './BenchControls'
 import CapacityBadge from './CapacityBadge'
 import ClubIdentity from './ClubIdentity'
 import './editor.css'
@@ -146,6 +147,7 @@ export default function EditorPanel() {
         <RoofControls />
         <BroadcastControls />
         <PitchControls />
+        <BenchControls />
         <ScreenControls />
         <CirculationControls />
         <LightingControls />

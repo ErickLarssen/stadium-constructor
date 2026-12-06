@@ -54,12 +54,15 @@ export type TunnelPosition = 'side' | 'end' | null
 
 /**
  * Every board around the field. `texts` = how many texts the user has (at least 1).
+ * `westOpenings`: more stretches of the west touchline (x from, to) left free, e.g. the
+ * technical areas of the substitutes' benches (phase 18).
  */
 export function boardSlots(
   field: StadiumSpec['field'],
   kind: BoardKind,
   texts: number,
   tunnel: TunnelPosition = null,
+  westOpenings: readonly (readonly [number, number])[] = [],
 ): BoardSlot[] {
   const halfLength = field.length / 2
   const halfWidth = field.width / 2
@@ -82,18 +85,25 @@ export function boardSlots(
       s += BOARD_LENGTH + gap
     }
   }
-  /** A straight run, split around the tunnel opening when the tunnel comes out there. */
-  const line = (from: number, to: number, rotationY: number, place: (s: number) => [number, number], opening: boolean) => {
-    if (!opening) return run(from, to, rotationY, place)
-    run(from, -TUNNEL_OPENING / 2, rotationY, place)
-    run(TUNNEL_OPENING / 2, to, rotationY, place)
+  /** A straight run, split around its openings (the tunnel, the technical areas). */
+  const line = (from: number, to: number, rotationY: number, place: (s: number) => [number, number], openings: readonly (readonly [number, number])[]) => {
+    const sorted = [...openings].sort((a, b) => a[0] - b[0])
+    let start = from
+    for (const [a, b] of sorted) {
+      if (b <= start) continue
+      if (a > start) run(start, Math.min(a, to), rotationY, place)
+      start = Math.max(start, b)
+      if (start >= to) return
+    }
+    run(start, to, rotationY, place)
   }
+  const tunnelOpening = [-TUNNEL_OPENING / 2, TUNNEL_OPENING / 2] as const
 
   // Touchlines: east (+Z) faces -Z, west (-Z, main side, where the tunnel can be) faces +Z.
-  line(-halfLength, halfLength, Math.PI, (s) => [s, halfWidth + side], false)
-  line(-halfLength, halfLength, 0, (s) => [s, -(halfWidth + side)], tunnel === 'side')
+  line(-halfLength, halfLength, Math.PI, (s) => [s, halfWidth + side], [])
+  line(-halfLength, halfLength, 0, (s) => [s, -(halfWidth + side)], tunnel === 'side' ? [tunnelOpening, ...westOpenings] : westOpenings)
   // Goal lines: north (+X, where the tunnel can be) faces -X, south (-X) faces +X.
-  line(-halfWidth, halfWidth, -Math.PI / 2, (s) => [halfLength + end, s], tunnel === 'end')
-  line(-halfWidth, halfWidth, Math.PI / 2, (s) => [-(halfLength + end), s], false)
+  line(-halfWidth, halfWidth, -Math.PI / 2, (s) => [halfLength + end, s], tunnel === 'end' ? [tunnelOpening] : [])
+  line(-halfWidth, halfWidth, Math.PI / 2, (s) => [-(halfLength + end), s], [])
   return slots
 }

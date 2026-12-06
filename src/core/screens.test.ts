@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { clubAbbreviation, formatClock, HEADROOM, MIN_SCREEN_HEIGHT, screenDimensions, screenLayout, screenPage, SCREEN_ROTATE_SECONDS } from './screens'
+import { CENTER_CLEARANCE, centerScreenBlocker, clubAbbreviation, formatClock, HEADROOM, MIN_SCREEN_HEIGHT, screenDimensions, screenLayout, screenPage, SCREEN_ROTATE_SECONDS } from './screens'
 import { createDefaultSpec, stadiumSpecSchema, type StadiumSpec } from './spec'
 import { createLargeStadiumSpec } from './testStadiums'
 
@@ -78,6 +78,40 @@ describe('screens in the corners', () => {
     const spec: StadiumSpec = { ...createLargeStadiumSpec(), screens: { positions: ['ends', 'corners'], size: 'small', content: 'name' } }
     spec.roof = { ...spec.roof, coverage: 'none' }
     expect(screenLayout(spec).slots).toHaveLength(6)
+  })
+})
+
+describe('center screen', () => {
+  const centered = (coverage: 'none' | 'full'): StadiumSpec => {
+    const spec: StadiumSpec = { ...createLargeStadiumSpec(), screens: { positions: ['center'], size: 'large', content: 'score' } }
+    spec.roof = { ...spec.roof, coverage }
+    delete spec.roof.retractable
+    return spec
+  }
+
+  it('four faces over the middle, facing out, with room under them and cables', () => {
+    const spec = centered('full')
+    expect(centerScreenBlocker(spec)).toBeNull()
+    const { slots, steel, missing } = screenLayout(spec)
+    expect(missing).toBe(0)
+    expect(slots).toHaveLength(4)
+    for (const slot of slots) {
+      expect(slot.mount).toBe('center')
+      // Faces outward: away from the center.
+      expect(Math.sin(slot.rotationY) * slot.x + Math.cos(slot.rotationY) * slot.z).toBeGreaterThan(0)
+      expect(slot.y - slot.height / 2).toBeGreaterThanOrEqual(CENTER_CLEARANCE - 1e-9)
+    }
+    // Box + 8 cables.
+    expect(steel.length / 16).toBe(9)
+  })
+
+  it('not without a roof on every side, nor with a retractable roof', () => {
+    const open = centered('none')
+    expect(centerScreenBlocker(open)).toBe('roof')
+    expect(screenLayout(open)).toMatchObject({ slots: [], missing: 1 })
+    const retractable = centered('full')
+    retractable.roof = { ...retractable.roof, retractable: { closed: false } }
+    expect(centerScreenBlocker(retractable)).toBe('retractable')
   })
 })
 

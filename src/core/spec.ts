@@ -201,12 +201,12 @@ export const stadiumSpecSchema = z.object({
     })
     .optional(),
   /**
-   * Video screens (phase 15): where (behind the goals, in the corners), size and what they show
+   * Video screens (phase 15): where (behind the goals, in the corners, hung over the center), size and what they show
    * (score, stadium name, crest, or each in turn). Without it, none.
    */
   screens: z
     .object({
-      positions: z.array(z.enum(['ends', 'corners'])).min(1).max(4),
+      positions: z.array(z.enum(['ends', 'corners', 'center'])).min(1).max(4),
       size: z.enum(['small', 'medium', 'large']),
       content: z.enum(['score', 'name', 'crest', 'rotate']),
     })

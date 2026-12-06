@@ -40,7 +40,7 @@ const GROUND_LIFT = 3
 /** Depth of the box behind the picture, and thickness of the steel. */
 export const CASE_DEPTH = 0.6
 const STEEL = 0.3
-const CABLE = 0.06
+const CABLE = 0.12
 /** LED: the picture changes every this many seconds when the content is "alternando". */
 export const SCREEN_ROTATE_SECONDS = 8
 
@@ -58,7 +58,7 @@ export interface ScreenSlot {
   rotationY: number
   width: number
   height: number
-  mount: 'stand' | 'roof' | 'ground'
+  mount: 'stand' | 'roof' | 'ground' | 'center'
 }
 
 export interface ScreenLayout {
@@ -169,8 +169,69 @@ function sectionSlot(
   return slot(x, z, best.top - height / 2, height * SCREEN_ASPECT, height, 'roof')
 }
 
+/** Free height kept under the center screen (balls, cameras on wires). */
+export const CENTER_CLEARANCE = 20
+const SIDES = ['north', 'east', 'south', 'west'] as const
+
+/** Why the center screen can not hang: no roof on every side, or a retractable roof (its panels pass over it). */
+export function centerScreenBlocker(spec: Pick<StadiumSpec, 'tiers' | 'field' | 'layout' | 'roof'>): 'retractable' | 'roof' | null {
+  if (spec.roof.retractable) return 'retractable'
+  const layout = resolvePlanLayout(spec)
+  const spans = stadiumRoofSpans(resolveTiers(spec.tiers), spec.roof, layout)
+  const covered = SIDES.every((side) => spans.some((s) => s.placement.kind === 'side' && s.placement.side === side))
+  return covered ? null : 'roof'
+}
+
+/** Where the cables of the center screen reach the roof: the middle of the front edge of each side (world). */
+function roofAnchors(spec: ScreensSpec, context: { layout: PlanLayout; spans: ReturnType<typeof stadiumRoofSpans> }) {
+  return SIDES.map((side) => {
+    const placement = { kind: 'side' as const, side }
+    const span = context.spans.find((s) => samePlacement(s.placement, placement))!.span
+    const [px, pz] = pointAtFraction(sectionPlan(placement, context.layout, spec.field).path(span.dFront), 0.5).point
+    const [x, , z] = applyTransform(sectionTransform(placement, spec.field), [px, 0, pz])
+    return { x, z, y: roofUnderside(span, spec.roof.style)[0][1] }
+  })
+}
+
+/**
+ * The center screen: a box with a screen on each of its 4 faces, over the middle of the field,
+ * its top a little under the lowest front edge of the roof (the cables go from its top to those
+ * edges). Made smaller if needed to keep CENTER_CLEARANCE free under it.
+ */
+function centerSlots(
+  spec: ScreensSpec,
+  full: { width: number; height: number },
+  context: { layout: PlanLayout; spans: ReturnType<typeof stadiumRoofSpans> },
+): { slots: ScreenSlot[]; cables: [number, number, number, number, number, number][] } | 'missing' {
+  if (centerScreenBlocker(spec)) return 'missing'
+  const anchors = roofAnchors(spec, context)
+  const top = Math.min(...anchors.map((a) => a.y)) - 2
+  const height = Math.min(full.height, top - CENTER_CLEARANCE)
+  if (height < MIN_SCREEN_HEIGHT) return 'missing'
+  const width = height * SCREEN_ASPECT
+  const y = top - height / 2
+  const half = width / 2 + 0.25
+  const slots: ScreenSlot[] = [
+    [1, 0],
+    [0, 1],
+    [-1, 0],
+    [0, -1],
+  ].map(([nx, nz]) => ({ x: nx * half, y, z: nz * half, rotationY: Math.atan2(nx, nz), width, height, mount: 'center' }))
+  // Two cables from the top of each face to the front of the roof on that side.
+  const cables: [number, number, number, number, number, number][] = []
+  anchors.forEach((anchor) => {
+    const length = Math.hypot(anchor.x, anchor.z)
+    const [ox, oz] = [anchor.x / length, anchor.z / length]
+    const [tx, tz] = [-oz, ox]
+    for (const s of [-width / 3, width / 3]) {
+      cables.push([ox * (width / 2) + tx * s, top + 0.2, oz * (width / 2) + tz * s, anchor.x + tx * s, anchor.y, anchor.z + tz * s])
+    }
+  })
+  return { slots, cables }
+}
+
 /** The sections that get a screen for each position. */
-const POSITION_PLACEMENTS: Record<ScreenPosition, SectionPlacement[]> = {
+const POSITION_PLACEMENTS: Record<Exclude<ScreenPosition, 'center'>, SectionPlacement[]> = {
   ends: [
     { kind: 'side', side: 'north' },
     { kind: 'side', side: 'south' },
@@ -183,6 +244,15 @@ function writeBox(out: number[], theta: number, x: number, y: number, z: number,
   const cos = Math.cos(theta)
   const sin = Math.sin(theta)
   out.push(cos * width, 0, -sin * width, 0, 0, height, 0, 0, sin * depth, 0, cos * depth, 0, x, y, z, 1)
+}
+
+/** A thin bar (a cable) between two points: a unit box stretched from p to q. */
+function writeBar(out: number[], p: [number, number, number], q: [number, number, number]) {
+  const [dx, dy, dz] = [q[0] - p[0], q[1] - p[1], q[2] - p[2]]
+  const flat = Math.hypot(dx, dz) || 1
+  // Columns: along the bar, then two short sides square to it (one level, one roughly up).
+  const side = [(-dz / flat) * CABLE, 0, (dx / flat) * CABLE]
+  out.push(side[0], side[1], side[2], 0, dx, dy, dz, 0, 0, CABLE, 0, 0, (p[0] + q[0]) / 2, (p[1] + q[1]) / 2, (p[2] + q[2]) / 2, 1)
 }
 
 /** The case, frame and supports of one screen. */
@@ -221,15 +291,30 @@ export function screenLayout(spec: ScreensSpec): ScreenLayout {
   const tiers = resolveTiers(spec.tiers)
   const context = { layout, tiers, spans: stadiumRoofSpans(tiers, spec.roof, layout) }
   const full = screenDimensions(screens.size)
+  const steel: number[] = []
   for (const position of screens.positions) {
+    if (position === 'center') {
+      const center = centerSlots(spec, full, context)
+      if (center === 'missing') {
+        missing++
+        continue
+      }
+      slots.push(...center.slots)
+      // One closed box behind the four screens, and the cables.
+      const { width, height, y } = center.slots[0]
+      writeBox(steel, 0, 0, y, 0, width + 0.4, height + 0.4, width + 0.4)
+      for (const [x0, y0, z0, x1, y1, z1] of center.cables) writeBar(steel, [x0, y0, z0], [x1, y1, z1])
+      continue
+    }
     for (const placement of POSITION_PLACEMENTS[position]) {
       const slot = sectionSlot(spec, placement, full, context)
       if (slot === 'missing') missing++
-      else slots.push(slot)
+      else {
+        slots.push(slot)
+        writeSteel(slot, steel)
+      }
     }
   }
-  const steel: number[] = []
-  for (const slot of slots) writeSteel(slot, steel)
   return { slots, steel: new Float32Array(steel), missing }
 }
 

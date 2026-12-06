@@ -2,12 +2,13 @@
 // It only reads and changes the StadiumSpec through the store.
 
 import { useMemo } from 'react'
-import { screenLayout, type ScreenContent, type ScreenPosition, type ScreenSize } from '../core/screens'
+import { centerScreenBlocker, screenLayout, type ScreenContent, type ScreenPosition, type ScreenSize } from '../core/screens'
 import { useStadiumStore } from '../store/useStadiumStore'
 
 const POSITIONS: { value: ScreenPosition; label: string }[] = [
   { value: 'ends', label: 'Atrás dos gols' },
   { value: 'corners', label: 'Nos cantos' },
+  { value: 'center', label: 'Central, pendurado na cobertura' },
 ]
 
 const SIZES: { value: ScreenSize; label: string }[] = [
@@ -31,6 +32,9 @@ export default function ScreenControls() {
   const screens = spec.screens
   // Places under a roof too low for a screen.
   const missing = useMemo(() => screenLayout(spec).missing, [spec])
+  // The center screen needs a roof on every side, and not a retractable one.
+  const blocker = useMemo(() => centerScreenBlocker(spec), [spec])
+  const centerOn = screens?.positions.includes('center') ?? false
 
   return (
     <section className="panel-section">
@@ -41,6 +45,7 @@ export default function ScreenControls() {
             <input
               type="checkbox"
               checked={screens?.positions.includes(position.value) ?? false}
+              disabled={position.value === 'center' && blocker !== null && !centerOn}
               onChange={(event) => setScreenPosition(position.value, event.target.checked)}
             />
             {position.label}
@@ -71,6 +76,13 @@ export default function ScreenControls() {
           </>
         )}
       </div>
+      {blocker && (
+        <p className="slider-control__hint">
+          {blocker === 'retractable'
+            ? 'O telão central não combina com a cobertura retrátil: os painéis passariam por cima dele.'
+            : 'O telão central precisa de cobertura nos quatro lados para ficar pendurado.'}
+        </p>
+      )}
       <p className="slider-control__hint">
         {!screens
           ? 'Telões que mostram o placar, o nome do estádio e o escudo do clube.'

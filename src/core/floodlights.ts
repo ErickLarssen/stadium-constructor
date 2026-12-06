@@ -1,5 +1,6 @@
-// Floodlights (phase 16, step 2): four tall towers outside the corners of the stadium, each with
-// a head full of lamps aimed at the field. Pure functions: no React, no three.js.
+// Floodlights (phase 16, steps 2 and 3): four tall towers outside the corners of the stadium, each
+// with a head full of lamps aimed at the field; or fixtures along the front edge of the roof; or a
+// light ring (a glowing strip) under that edge. One style at a time. Pure functions: no React, no three.js.
 //
 //   seen from above (one corner)                 seen from the side
 //                                                      ┌──┐ <- head, lamps on the face
@@ -14,9 +15,11 @@
 
 import { exitAnchors, TOWER_GAP } from './exitStairs'
 import { RAMP_OUTER_RADIUS } from './exitRamps'
-import { cross, type Vec3 } from './meshBuilder'
-import { roofTopHeight, stadiumRoofSpans } from './roofGeometry'
-import { resolvePlanLayout } from './sectionPlan'
+import { cross, type MeshData, type PlanPoint, pointAtFraction, TriangleBuilder, type Vec3 } from './meshBuilder'
+import { roofTopAt, roofTopHeight, roofUnderside, stadiumRoofSpans } from './roofGeometry'
+import { profileAt } from './screens'
+import { resolvePlanLayout, sectionPlan } from './sectionPlan'
+import { applyTransform, sectionTransform } from './standGeometry'
 import type { StadiumSpec } from './spec'
 import { resolveTiers, tierTopHeight } from './tierLayout'
 
@@ -40,10 +43,8 @@ const LAMP_DEPTH = 0.15
 
 type LightingSpec = Pick<StadiumSpec, 'tiers' | 'field' | 'layout' | 'roof' | 'lighting'>
 
-export interface FloodlightTower {
-  /** Foot of the mast (world). */
-  x: number
-  z: number
+/** Where a cone of light comes from (a tower head, or the middle of a side of the roof). */
+export interface LightSource {
   /** Center of the head (world). */
   head: Vec3
   /** Unit vector the lamps look along (toward the field). */
@@ -56,13 +57,16 @@ export interface FloodlightTower {
 export const SPREAD_MARGIN = (5 * Math.PI) / 180
 
 export interface Floodlights {
-  towers: FloodlightTower[]
-  /** Masts and head frames: unit-box matrices (world). */
+  /** One cone of light each. */
+  sources: LightSource[]
+  /** Masts and head frames (and the roof fixtures): unit-box matrices (world). */
   steel: Float32Array
   /** Lamps: unit-box matrices (world). */
   lamps: Float32Array
   /** Center of the front of every lamp (world, x y z after each other): where the glow goes. */
   glows: Float32Array
+  /** The light ring under the edge of the roof (empty for the other styles). */
+  strip: MeshData
 }
 
 /** Highest point of the stadium: the top of the stands and of the roof. */
@@ -105,44 +109,123 @@ function writeBox(out: number[], center: Vec3, right: Vec3, up: Vec3, normal: Ve
   out.push(normal[0] * d, normal[1] * d, normal[2] * d, 0, center[0], center[1], center[2], 1)
 }
 
-/** The floodlight towers of a stadium (none unless `lighting.floodlights` is 'towers'). */
+/** Lamps on a head: rows × columns of lamps on its front face (and a glow in front of each). */
+function writeHead(steel: number[], lamps: number[], glows: number[], head: Vec3, aim: Vec3, size: { width: number; height: number; depth: number; rows: number; columns: number; lamp: number }) {
+  const right = normalize(cross([0, 1, 0], aim))
+  const up = cross(aim, right)
+  writeBox(steel, head, right, up, aim, size.width, size.height, size.depth)
+  const front = size.depth / 2 + LAMP_DEPTH / 2
+  const gap = Math.min(size.width / size.columns, size.height / size.rows) - size.lamp
+  for (let row = 0; row < size.rows; row++) {
+    for (let column = 0; column < size.columns; column++) {
+      const a = ((column + 0.5) / size.columns - 0.5) * (size.width - gap)
+      const b = ((row + 0.5) / size.rows - 0.5) * (size.height - gap)
+      const center: Vec3 = [0, 1, 2].map((i) => head[i] + right[i] * a + up[i] * b + aim[i] * front) as Vec3
+      writeBox(lamps, center, right, up, aim, size.lamp, size.lamp, LAMP_DEPTH)
+      glows.push(...center.map((v, i) => v + aim[i] * LAMP_DEPTH))
+    }
+  }
+}
+
+/** Half-angle of a cone from `from` along `aim` that reaches every target (plus SPREAD_MARGIN). */
+function coneSpread(from: Vec3, aim: Vec3, targets: readonly Vec3[], max = Math.PI / 2.2): number {
+  const angles = targets.map((p) => {
+    const v = normalize([p[0] - from[0], p[1] - from[1], p[2] - from[2]])
+    return Math.acos(Math.max(-1, Math.min(1, v[0] * aim[0] + v[1] * aim[1] + v[2] * aim[2])))
+  })
+  return Math.min(max, Math.max(...angles) + SPREAD_MARGIN)
+}
+
+/** Roof-edge fixtures: one every ROOF_LAMP_SPACING along the front edge of the roof, on top of it. */
+export const ROOF_LAMP_SPACING = 5
+/** The light ring: a glowing strip under the front edge of the roof, this wide. */
+export const LIGHT_RING_WIDTH = 0.85
+/** ...and a lip this tall on the front face of the edge (seen from above). */
+export const LIGHT_RING_LIP = 0.4
+/** Largest cone of a light on the roof (it is close to the stands under it). */
+export const ROOF_MAX_SPREAD = (75 * Math.PI) / 180
+
+/** Whether a roof style can be built: there must be a roof somewhere. */
+export function floodlightBlocker(spec: Pick<StadiumSpec, 'tiers' | 'field' | 'layout' | 'roof'>): 'roof' | null {
+  return stadiumRoofSpans(resolveTiers(spec.tiers), spec.roof, resolvePlanLayout(spec)).length > 0 ? null : 'roof'
+}
+
+/** The floodlights of a stadium: towers, fixtures on the roof edge, or a light ring under it. */
 export function buildFloodlights(spec: LightingSpec): Floodlights {
-  const towers: FloodlightTower[] = []
+  const sources: LightSource[] = []
   const steel: number[] = []
   const lamps: number[] = []
   const glows: number[] = []
-  if (spec.lighting?.floodlights !== 'towers') return { towers, steel: new Float32Array(), lamps: new Float32Array(), glows: new Float32Array() }
-  const height = Math.max(MIN_MAST_HEIGHT, stadiumTop(spec) + MAST_OVER_STADIUM)
+  const strip = new TriangleBuilder()
+  const kind = spec.lighting?.floodlights
+  const done = () => ({ sources, steel: new Float32Array(steel), lamps: new Float32Array(lamps), glows: new Float32Array(glows), strip: strip.build() })
+  if (!kind) return done()
   // What the light must reach: the corners of the field and the outer corners of the stands.
   const { length, width } = spec.field
   const targets: Vec3[] = [
     ...[1, -1].flatMap((sx) => [1, -1].map((sz): Vec3 => [(sx * length) / 2, 0, (sz * width) / 2])),
     ...exitAnchors(spec, 0).map((anchor): Vec3 => [anchor.x, 0, anchor.z]),
   ]
-  for (const [x, z] of towerFeet(spec)) {
-    const head: Vec3 = [x, height, z]
-    // The lamps look at the center of the field.
-    const aim = normalize([-x, -height, -z])
-    const right = normalize(cross([0, 1, 0], aim))
-    const up = cross(aim, right)
-    const spread =
-      Math.max(...targets.map((p) => Math.acos(Math.min(1, normalize([p[0] - x, p[1] - height, p[2] - z]).reduce((sum, v, i) => sum + v * aim[i], 0))))) +
-      SPREAD_MARGIN
-    towers.push({ x, z, head, aim, spread })
-    // Mast up to the bottom of the head, and the frame of the head.
-    writeBox(steel, [x, (height - HEAD_HEIGHT / 2) / 2, z], [1, 0, 0], [0, 1, 0], [0, 0, 1], MAST, height - HEAD_HEIGHT / 2, MAST)
-    writeBox(steel, head, right, up, aim, HEAD_WIDTH, HEAD_HEIGHT, HEAD_DEPTH)
-    // Lamps on the front face (the one looking at the field).
-    const front = HEAD_DEPTH / 2 + LAMP_DEPTH / 2
-    for (let row = 0; row < LAMP_ROWS; row++) {
-      for (let column = 0; column < LAMP_COLUMNS; column++) {
-        const a = ((column + 0.5) / LAMP_COLUMNS - 0.5) * (HEAD_WIDTH - 1)
-        const b = ((row + 0.5) / LAMP_ROWS - 0.5) * (HEAD_HEIGHT - 1)
-        const center: Vec3 = [0, 1, 2].map((i) => head[i] + right[i] * a + up[i] * b + aim[i] * front) as Vec3
-        writeBox(lamps, center, right, up, aim, LAMP_SIZE, LAMP_SIZE, LAMP_DEPTH)
-        glows.push(...center.map((v, i) => v + aim[i] * LAMP_DEPTH))
+
+  if (kind === 'towers') {
+    const height = Math.max(MIN_MAST_HEIGHT, stadiumTop(spec) + MAST_OVER_STADIUM)
+    for (const [x, z] of towerFeet(spec)) {
+      const head: Vec3 = [x, height, z]
+      // The lamps look at the center of the field.
+      const aim = normalize([-x, -height, -z])
+      sources.push({ head, aim, spread: coneSpread(head, aim, targets) })
+      // Mast up to the bottom of the head, then the head with its lamps.
+      writeBox(steel, [x, (height - HEAD_HEIGHT / 2) / 2, z], [1, 0, 0], [0, 1, 0], [0, 0, 1], MAST, height - HEAD_HEIGHT / 2, MAST)
+      writeHead(steel, lamps, glows, head, aim, { width: HEAD_WIDTH, height: HEAD_HEIGHT, depth: HEAD_DEPTH, rows: LAMP_ROWS, columns: LAMP_COLUMNS, lamp: LAMP_SIZE })
+    }
+    return done()
+  }
+
+  // On the roof: every section with a roof. The cones of light come from the middle of each side.
+  const layout = resolvePlanLayout(spec)
+  const style = spec.roof.style
+  for (const { placement, span } of stadiumRoofSpans(resolveTiers(spec.tiers), spec.roof, layout)) {
+    const transform = sectionTransform(placement, spec.field)
+    const plan = sectionPlan(placement, layout, spec.field)
+    const world = (p: PlanPoint, y: number): Vec3 => applyTransform(transform, [p[0], y, p[1]])
+    const underside = roofUnderside(span, style) as [number, number][]
+    const front = underside[0][1]
+    if (placement.kind === 'side') {
+      const middle = pointAtFraction(plan.path(span.dFront), 0.5).point
+      const y = kind === 'ring' ? front - 0.5 : roofTopAt(span, style, span.dFront) + 1
+      const head = world(middle, y)
+      const aim = normalize([-head[0], -head[1], -head[2]])
+      sources.push({ head, aim, spread: coneSpread(head, aim, targets, ROOF_MAX_SPREAD) })
+    }
+    if (kind === 'roof-edge') {
+      const d = span.dFront + 0.6
+      const path = plan.path(d)
+      const pathLength = path.slice(1).reduce((sum, p, i) => sum + Math.hypot(p[0] - path[i][0], p[1] - path[i][1]), 0)
+      const count = Math.max(1, Math.round(pathLength / ROOF_LAMP_SPACING))
+      const y = roofTopAt(span, style, d) + 0.6
+      for (let k = 0; k < count; k++) {
+        const head = world(pointAtFraction(path, (k + 0.5) / count).point, y)
+        const aim = normalize([-head[0], -head[1], -head[2]])
+        writeHead(steel, lamps, glows, head, aim, { width: 1.6, height: 1, depth: 0.5, rows: 1, columns: 2, lamp: 0.65 })
+      }
+    } else {
+      // The light ring: a strip under the front edge of the roof, facing down.
+      const d0 = span.dFront + 0.05
+      const d1 = d0 + LIGHT_RING_WIDTH
+      const inner = plan.path(d0)
+      const outer = plan.path(d1)
+      if (inner.length !== outer.length) continue
+      const yAt = (d: number) => profileAt(underside, d) - 0.03
+      for (let i = 0; i < inner.length - 1; i++) {
+        strip.quad(world(inner[i], yAt(d0)), world(inner[i + 1], yAt(d0)), world(outer[i + 1], yAt(d1)), world(outer[i], yAt(d1)), [0, -1, 0])
+      }
+      // And a thin lip on the front face of the edge, facing the field, so the ring shows from above too.
+      const lip = plan.path(span.dFront - 0.02)
+      const inward = applyTransform({ ...transform, position: [0, 0, 0] }, [0, 0, -1])
+      for (let i = 0; i < lip.length - 1; i++) {
+        strip.quad(world(lip[i], front), world(lip[i + 1], front), world(lip[i + 1], front + LIGHT_RING_LIP), world(lip[i], front + LIGHT_RING_LIP), inward)
       }
     }
   }
-  return { towers, steel: new Float32Array(steel), lamps: new Float32Array(lamps), glows: new Float32Array(glows) }
+  return done()
 }

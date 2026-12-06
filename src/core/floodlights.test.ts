@@ -3,6 +3,9 @@ import { exitAnchors, towerFootprint, TOWER_GAP } from './exitStairs'
 import { rampCenter, RAMP_OUTER_RADIUS } from './exitRamps'
 import {
   buildFloodlights,
+  floodlightBlocker,
+  ROOF_LAMP_SPACING,
+  ROOF_MAX_SPREAD,
   FIELD_CLEARANCE,
   FLOODLIGHT_CLEARANCE,
   LAMP_COLUMNS,
@@ -13,6 +16,10 @@ import {
   stadiumTop,
   towerFeet,
 } from './floodlights'
+import { allTrianglesFaceTheirNormals } from './meshTestUtils'
+import { roofTopHeight, roofUnderside, stadiumRoofSpans } from './roofGeometry'
+import { resolvePlanLayout } from './sectionPlan'
+import { resolveTiers } from './tierLayout'
 import { createDefaultSpec, stadiumSpecSchema, type StadiumShape, type StadiumSpec } from './spec'
 import { createLargeStadiumSpec } from './testStadiums'
 
@@ -30,7 +37,7 @@ describe('spec', () => {
   })
 
   it('none without the lighting block', () => {
-    expect(buildFloodlights(createLargeStadiumSpec()).towers).toEqual([])
+    expect(buildFloodlights(createLargeStadiumSpec()).sources).toEqual([])
   })
 })
 
@@ -40,23 +47,23 @@ for (const shape of ['rounded', 'oval', 'square', 'rectangular'] as StadiumShape
     const lights = buildFloodlights(spec)
 
     it('four towers, one per corner, outside the stand and past the exit stairs and ramps', () => {
-      expect(lights.towers).toHaveLength(4)
+      expect(lights.sources).toHaveLength(4)
       const anchors = exitAnchors(spec, 0)
-      for (const tower of lights.towers) {
-        const anchor = anchors.find((a) => Math.sign(a.x) === Math.sign(tower.x) && Math.sign(a.z) === Math.sign(tower.z))!
+      for (const tower of lights.sources) {
+        const anchor = anchors.find((a) => Math.sign(a.x) === Math.sign(tower.head[0]) && Math.sign(a.z) === Math.sign(tower.head[2]))!
         expect(anchor).toBeDefined()
         // On the diagonal, FLOODLIGHT_CLEARANCE out.
-        expect(Math.hypot(tower.x - anchor.x, tower.z - anchor.z)).toBeCloseTo(FLOODLIGHT_CLEARANCE)
+        expect(Math.hypot(tower.head[0] - anchor.x, tower.head[2] - anchor.z)).toBeCloseTo(FLOODLIGHT_CLEARANCE)
         // Beyond the ramp (its outer circle) and the stair tower, with room to spare.
         const [cx, cz] = rampCenter(anchor)
-        expect(Math.hypot(tower.x - cx, tower.z - cz)).toBeGreaterThan(RAMP_OUTER_RADIUS + 3)
+        expect(Math.hypot(tower.head[0] - cx, tower.head[2] - cz)).toBeGreaterThan(RAMP_OUTER_RADIUS + 3)
         expect(FLOODLIGHT_CLEARANCE).toBeGreaterThan(TOWER_GAP + towerFootprint().depth + 3)
       }
     })
 
     it('taller than the stadium, lamps facing the field', () => {
       const top = stadiumTop(spec)
-      for (const tower of lights.towers) {
+      for (const tower of lights.sources) {
         expect(tower.head[1]).toBeCloseTo(Math.max(MIN_MAST_HEIGHT, top + MAST_OVER_STADIUM))
         // The aim points from the head to the center of the field.
         const toCenter = [-tower.head[0], -tower.head[1], -tower.head[2]]
@@ -69,7 +76,7 @@ for (const shape of ['rounded', 'oval', 'square', 'rectangular'] as StadiumShape
       expect(lights.steel.length / 16).toBe(8)
       // Every lamp is in front of its head (toward the field).
       for (let i = 0; i < lights.glows.length / 3; i++) {
-        const tower = lights.towers[Math.floor(i / (LAMP_ROWS * LAMP_COLUMNS))]
+        const tower = lights.sources[Math.floor(i / (LAMP_ROWS * LAMP_COLUMNS))]
         const offset = [0, 1, 2].map((k) => lights.glows[i * 3 + k] - tower.head[k])
         expect(offset.reduce((sum, v, k) => sum + v * tower.aim[k], 0)).toBeGreaterThan(0)
       }
@@ -86,7 +93,7 @@ describe('without stands', () => {
       const corner = [(Math.sign(x) * spec.field.length) / 2, (Math.sign(z) * spec.field.width) / 2]
       expect(Math.hypot(x - corner[0], z - corner[1])).toBeCloseTo(FIELD_CLEARANCE)
     }
-    expect(buildFloodlights(spec).towers[0].head[1]).toBe(MIN_MAST_HEIGHT)
+    expect(buildFloodlights(spec).sources[0].head[1]).toBe(MIN_MAST_HEIGHT)
   })
 })
 
@@ -100,7 +107,7 @@ describe('cone of light', () => {
       [-spec.field.length / 2, 0, -spec.field.width / 2],
       ...anchors.map((a) => [a.x, 0, a.z]),
     ]
-    for (const tower of lights.towers) {
+    for (const tower of lights.sources) {
       for (const p of points) {
         const v = [p[0] - tower.head[0], p[1] - tower.head[1], p[2] - tower.head[2]]
         const angle = Math.acos(v.reduce((sum, x, i) => sum + x * tower.aim[i], 0) / Math.hypot(...v))
@@ -108,5 +115,77 @@ describe('cone of light', () => {
       }
       expect(tower.spread).toBeLessThan(Math.PI / 3)
     }
+  })
+})
+
+describe('on the roof', () => {
+  function withRoof(kind: 'roof-edge' | 'ring', shape: StadiumShape = 'rounded'): StadiumSpec {
+    const spec = createLargeStadiumSpec()
+    spec.layout = { ...spec.layout, shape }
+    spec.roof = { ...spec.roof, coverage: 'partial' }
+    delete spec.roof.sectionCoverage
+    spec.lighting = { floodlights: kind }
+    return spec
+  }
+
+  it('need a roof somewhere', () => {
+    const spec = withRoof('roof-edge')
+    expect(floodlightBlocker(spec)).toBeNull()
+    const open = { ...spec, roof: { ...spec.roof, coverage: 'none' as const } }
+    expect(floodlightBlocker(open)).toBe('roof')
+    expect(buildFloodlights(open).lamps.length).toBe(0)
+    expect(buildFloodlights({ ...open, lighting: { floodlights: 'ring' } }).strip.positions.length).toBe(0)
+  })
+
+  for (const shape of ['rounded', 'rectangular'] as StadiumShape[]) {
+    it(`${shape}: roof-edge fixtures on top of the front edge of the roof, about ROOF_LAMP_SPACING apart, facing the field`, () => {
+      const spec = withRoof('roof-edge', shape)
+      const lights = buildFloodlights(spec)
+      const spans = stadiumRoofSpans(resolveTiers(spec.tiers), spec.roof, resolvePlanLayout(spec))
+      const fixtures = lights.steel.length / 16
+      expect(fixtures).toBeGreaterThan(40)
+      expect(lights.lamps.length / 16).toBe(fixtures * 2)
+      const roofTop = Math.max(...spans.map(({ span }) => roofTopHeight(span, spec.roof.style)))
+      for (let i = 0; i < lights.steel.length; i += 16) {
+        // Above the roof surface, not floating far above it.
+        expect(lights.steel[i + 13]).toBeGreaterThan(0)
+        expect(lights.steel[i + 13]).toBeLessThan(roofTop + 2)
+      }
+      // Spaced about ROOF_LAMP_SPACING apart.
+      const at = (i: number) => [lights.steel[i * 16 + 12], lights.steel[i * 16 + 14]]
+      for (let i = 0; i < fixtures; i++) {
+        let nearest = Infinity
+        for (let j = 0; j < fixtures; j++) if (j !== i) nearest = Math.min(nearest, Math.hypot(at(i)[0] - at(j)[0], at(i)[1] - at(j)[1]))
+        expect(nearest).toBeGreaterThan(ROOF_LAMP_SPACING * 0.5)
+        expect(nearest).toBeLessThan(ROOF_LAMP_SPACING * 1.5)
+      }
+      // One cone of light per side, aimed at the center, wide enough for the field.
+      expect(lights.sources).toHaveLength(4)
+      for (const source of lights.sources) {
+        const toCenter = source.head.map((v) => -v)
+        const dot = source.aim.reduce((sum, v, i) => sum + v * toCenter[i], 0) / Math.hypot(...toCenter)
+        expect(dot).toBeCloseTo(1)
+        expect(source.spread).toBeLessThanOrEqual(ROOF_MAX_SPREAD + 1e-9)
+      }
+    })
+  }
+
+  it('the light ring: a strip just under the front edge of the roof, facing down, all around', () => {
+    const spec = withRoof('ring')
+    const lights = buildFloodlights(spec)
+    expect(lights.lamps.length).toBe(0)
+    expect(lights.strip.positions.length).toBeGreaterThan(0)
+    expect(allTrianglesFaceTheirNormals(lights.strip)).toBe(true)
+    // Facing down (under the roof) or flat toward the field (the lip on the front of the edge).
+    for (let i = 1; i < lights.strip.normals.length; i += 3) expect([-1, 0]).toContain(lights.strip.normals[i])
+    expect(lights.strip.normals.filter((_, i) => i % 3 === 1 && lights.strip.normals[i] === 0).length).toBeGreaterThan(0)
+    // Every corner of the strip is under the roof (below its top) and above the stands.
+    const spans = stadiumRoofSpans(resolveTiers(spec.tiers), spec.roof, resolvePlanLayout(spec))
+    const lowestFront = Math.min(...spans.map(({ span }) => roofUnderside(span, spec.roof.style)[0][1]))
+    for (let i = 1; i < lights.strip.positions.length; i += 3) expect(lights.strip.positions[i]).toBeGreaterThan(lowestFront - 2)
+    // It goes all around: points in every quarter.
+    const quarters = new Set<string>()
+    for (let i = 0; i < lights.strip.positions.length; i += 3) quarters.add(`${Math.sign(lights.strip.positions[i])}${Math.sign(lights.strip.positions[i + 2])}`)
+    expect(quarters.size).toBe(4)
   })
 })

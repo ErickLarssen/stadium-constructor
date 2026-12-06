@@ -201,10 +201,11 @@ export const stadiumSpecSchema = z.object({
     })
     .optional(),
   /**
-   * Floodlights (phase 16): towers outside the corners; more styles come in step 3. They light
+   * Floodlights (phase 16): towers outside the corners, fixtures on the roof edge, or a light ring
+   * under it (the last two need a roof; without one they are not drawn). They light
    * up at night (a viewer choice, not part of the stadium). Without it, none.
    */
-  lighting: z.object({ floodlights: z.enum(['towers']) }).optional(),
+  lighting: z.object({ floodlights: z.enum(['towers', 'roof-edge', 'ring']) }).optional(),
   /**
    * Video screens (phase 15): where (behind the goals, in the corners, hung over the center, a 360° LED ring, or the halo: a tall band of screens hung all around the roof edge), size and what they show
    * (score, stadium name, crest, or each in turn). Without it, none.

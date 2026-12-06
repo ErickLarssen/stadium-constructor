@@ -1,4 +1,4 @@
-// Floodlight towers (core/floodlights.ts says where). Masts and heads: one InstancedMesh of boxes;
+// Floodlights (core/floodlights.ts says where): towers, roof-edge fixtures or the light ring. Masts and heads: one InstancedMesh of boxes;
 // lamps: another, whose color goes from grey (off, by day) to bright white (on, at night); a glow
 // (points that always face the camera, adding light) around every lamp; and one cone of light
 // (spotlight) per tower covering the field and the stands (no shadows). The lamps follow the change between day and night
@@ -22,6 +22,7 @@ import { floodlightIntensity } from '../core/dayNight'
 import { buildFloodlights } from '../core/floodlights'
 import { useStadiumStore } from '../store/useStadiumStore'
 import { nightAmount } from './nightAmount'
+import { toBufferGeometry } from './toBufferGeometry'
 
 const UNIT_BOX = new BoxGeometry(1, 1, 1)
 const STEEL_COLOR = '#8d939b'
@@ -29,6 +30,7 @@ const LAMP_OFF = new Color('#5d636b')
 const LAMP_ON = new Color('#fffbea')
 /** Size of the glow around each lamp (meters). */
 const GLOW_SIZE = 9
+const ROOF_GLOW_SIZE = 4
 
 /** A soft round spot, white in the middle and fading out: the glow of a lamp. */
 function glowTexture(): CanvasTexture {
@@ -69,6 +71,10 @@ export default function Floodlights() {
     return geometry
   }, [data])
   useEffect(() => () => glowGeometry.dispose(), [glowGeometry])
+  // The light ring (only for that style): a glowing strip under the edge of the roof.
+  const strip = useMemo(() => (data.strip.positions.length > 0 ? toBufferGeometry(data.strip) : null), [data])
+  useEffect(() => () => strip?.dispose(), [strip])
+  const stripMaterial = useRef<MeshBasicMaterial>(null)
   const glowMap = useMemo(() => glowTexture(), [])
   useEffect(() => () => glowMap.dispose(), [glowMap])
 
@@ -84,25 +90,35 @@ export default function Floodlights() {
   useFrame(() => {
     const amount = nightAmount.current
     if (lampMaterial.current) lampMaterial.current.color.copy(LAMP_OFF).lerp(LAMP_ON, amount)
+    if (stripMaterial.current) stripMaterial.current.color.copy(LAMP_OFF).lerp(LAMP_ON, amount)
     if (glowMaterial.current) glowMaterial.current.opacity = amount
     for (const light of lights.current) if (light) light.intensity = floodlightIntensity(amount)
   })
 
-  if (data.towers.length === 0) return null
+  if (data.sources.length === 0 && !strip) return null
   return (
     <group>
-      <instancedMesh key={`s${data.steel.length}`} ref={steelRef} args={[UNIT_BOX, undefined, data.steel.length / 16]}>
-        <meshLambertMaterial color={STEEL_COLOR} />
-      </instancedMesh>
-      <instancedMesh key={`l${data.lamps.length}`} ref={lampRef} args={[UNIT_BOX, undefined, data.lamps.length / 16]}>
-        {/* Lit from inside: not darkened by the scene lights. */}
-        <meshBasicMaterial ref={lampMaterial} color={LAMP_OFF} toneMapped={false} />
-      </instancedMesh>
+      {strip && (
+        <mesh geometry={strip}>
+          <meshBasicMaterial ref={stripMaterial} color={LAMP_OFF} toneMapped={false} />
+        </mesh>
+      )}
+      {data.steel.length > 0 && (
+        <instancedMesh key={`s${data.steel.length}`} ref={steelRef} args={[UNIT_BOX, undefined, data.steel.length / 16]}>
+          <meshLambertMaterial color={STEEL_COLOR} />
+        </instancedMesh>
+      )}
+      {data.lamps.length > 0 && (
+        <instancedMesh key={`l${data.lamps.length}`} ref={lampRef} args={[UNIT_BOX, undefined, data.lamps.length / 16]}>
+          {/* Lit from inside: not darkened by the scene lights. */}
+          <meshBasicMaterial ref={lampMaterial} color={LAMP_OFF} toneMapped={false} />
+        </instancedMesh>
+      )}
       <points geometry={glowGeometry}>
         <pointsMaterial
           ref={glowMaterial}
           map={glowMap}
-          size={GLOW_SIZE}
+          size={lighting?.floodlights === 'towers' ? GLOW_SIZE : ROOF_GLOW_SIZE}
           sizeAttenuation
           transparent
           opacity={0}
@@ -111,8 +127,8 @@ export default function Floodlights() {
           toneMapped={false}
         />
       </points>
-      {/* One cone of light per tower, from its head toward the center of the field (the default target). */}
-      {data.towers.map((tower, i) => (
+      {/* One cone of light per source (tower head or middle of a roof side), from it toward the center of the field (the default target). */}
+      {data.sources.map((tower, i) => (
         <spotLight
           key={i}
           ref={(light) => {

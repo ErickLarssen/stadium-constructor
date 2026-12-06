@@ -5,6 +5,7 @@ import { useEffect, useMemo } from 'react'
 import { DoubleSide, Euler, Quaternion } from 'three'
 import { crestColors } from '../core/crest'
 import { roofCrest } from '../core/roofCrest'
+import { useCrestImageStore } from '../store/useCrestImageStore'
 import { useStadiumStore } from '../store/useStadiumStore'
 import { crestTexture } from './crestTexture'
 
@@ -15,12 +16,13 @@ export default function RoofCrest() {
   const field = useStadiumStore((state) => state.spec.field)
   const layout = useStadiumStore((state) => state.spec.layout)
   const roof = useStadiumStore((state) => state.spec.roof)
+  const image = useCrestImageStore((state) => state.image)
   const show = crest?.roof === true
 
   const place = useMemo(() => (show ? roofCrest({ tiers, field, layout, roof }) : null), [show, tiers, field, layout, roof])
   const map = useMemo(
-    () => (show && crest ? crestTexture(crest, crestColors(crest, clubColors), { width: 1024, height: 1024, background: null, fill: 1 }) : null),
-    [show, crest, clubColors],
+    () => (show && crest ? crestTexture(crest, crestColors(crest, clubColors), { width: 1024, height: 1024, background: null, fill: 1, image }) : null),
+    [show, crest, clubColors, image],
   )
   useEffect(() => () => map?.dispose(), [map])
 

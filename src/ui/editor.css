@@ -636,3 +636,9 @@
   border: 1px solid #3a4250;
   border-radius: 6px;
 }
+
+.crest-controls__image {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}

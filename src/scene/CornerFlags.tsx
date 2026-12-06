@@ -5,6 +5,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef } from 'react'
 import { DoubleSide, type InstancedMesh, Object3D } from 'three'
 import { CORNER_FLAG_DROP, CORNER_FLAG_HEIGHT, CORNER_FLAG_WIDTH, CORNER_POST_DIAMETER, cornerFlags } from '../core/cornerFlags'
 import { crestColors } from '../core/crest'
+import { useCrestImageStore } from '../store/useCrestImageStore'
 import { useStadiumStore } from '../store/useStadiumStore'
 import { crestTexture } from './crestTexture'
 
@@ -12,6 +13,7 @@ export default function CornerFlags() {
   const field = useStadiumStore((state) => state.spec.field)
   const crest = useStadiumStore((state) => state.spec.crest)
   const clubColors = useStadiumStore((state) => state.spec.meta.colors)
+  const image = useCrestImageStore((state) => state.image)
   const flags = useMemo(() => cornerFlags(field), [field])
 
   const map = useMemo(
@@ -21,8 +23,9 @@ export default function CornerFlags() {
         height: Math.round((256 * CORNER_FLAG_DROP) / CORNER_FLAG_WIDTH),
         background: clubColors.primary,
         fill: 0.85,
+        image: crest ? image : null,
       }),
-    [crest, clubColors],
+    [crest, clubColors, image],
   )
   useEffect(() => () => map.dispose(), [map])
 

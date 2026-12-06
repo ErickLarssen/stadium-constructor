@@ -183,7 +183,7 @@ Etapas aprovadas pelo dono em 2026-12-06:
 - [x] **Etapa 3 — Onde aparece (parte 1):** telões, letreiro da fachada, grama atrás dos gols e bandeirinhas de escanteio (o escudo no círculo central foi retirado: não existe no futebol profissional)
 - [x] **Etapa 4 — Onde aparece (parte 2):** cobertura (vista de cima) e fachada de LED
 - [x] **Etapa 5 — Mosaico de cadeiras:** as cadeiras de um setor formam o escudo (lateral leste ou atrás de um gol, no anel escolhido)
-- [ ] **Etapa 6 — Imagem própria (opcional):** só no navegador de quem enviou, fora do link, com aviso de usar só criação própria
+- [x] **Etapa 6 — Imagem própria (opcional):** só no navegador de quem enviou, fora do link, com aviso de usar só criação própria
 - [ ] **Etapa 7 — Fechamento:** fps, textos, documentação
 
 - [ ] **Editor de escudo** do clube fictício: formatos, cores, iniciais e símbolos simples (cabe no link compartilhável)

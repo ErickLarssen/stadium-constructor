@@ -7,6 +7,7 @@
 import { memo, useEffect, useLayoutEffect, useMemo, useRef } from 'react'
 import { BoxGeometry, type BufferGeometry, InstancedBufferAttribute, type InstancedMesh } from 'three'
 import { QUALITY } from '../core/quality'
+import { useCrestImageStore } from '../store/useCrestImageStore'
 import { useStadiumStore } from '../store/useStadiumStore'
 import { useViewStore } from '../store/useViewStore'
 import { MATRIX_SIZE, type SeatTags, sectionSeatGroups } from '../core/seatLayout'
@@ -64,6 +65,7 @@ const MOSAIC_OUTLINE = 0.06
 function useMosaic(tier: ResolvedTier, placement: SectionPlacement): Mosaic | undefined {
   const crest = useStadiumStore((state) => state.spec.crest)
   const clubColors = useStadiumStore((state) => state.spec.meta.colors)
+  const ownImage = useCrestImageStore((state) => state.image)
   const here = crest?.seats !== undefined && placement.kind === 'side' && placement.side === crest.seats.side && tier.level === crest.seats.tier
   const frame = useMemo(() => (here ? mosaicFrame(tier) : null), [here, tier])
   return useMemo(() => {
@@ -75,10 +77,10 @@ function useMosaic(tier: ResolvedTier, placement: SectionPlacement): Mosaic | un
     // Seats are big pixels: a thick dark outline keeps the crest apart from seats of its own color.
     const outline = MOSAIC_PICTURE * MOSAIC_OUTLINE
     const size = MOSAIC_PICTURE - outline
-    drawCrestOnCanvas(ctx, crest, crestColors(crest, clubColors), outline / 2, outline / 2, size, { width: outline, color: CREST_DARK })
-    const image = ctx.getImageData(0, 0, MOSAIC_PICTURE, MOSAIC_PICTURE)
-    return { frame, picture: { width: image.width, height: image.height, data: image.data } }
-  }, [crest, clubColors, frame])
+    drawCrestOnCanvas(ctx, crest, crestColors(crest, clubColors), outline / 2, outline / 2, size, { width: outline, color: CREST_DARK }, ownImage)
+    const pixels = ctx.getImageData(0, 0, MOSAIC_PICTURE, MOSAIC_PICTURE)
+    return { frame, picture: { width: pixels.width, height: pixels.height, data: pixels.data } }
+  }, [crest, clubColors, frame, ownImage])
 }
 
 /**

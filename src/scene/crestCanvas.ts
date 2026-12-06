@@ -1,5 +1,6 @@
 // Paints the club crest (core/crest.ts) on a 2D canvas: the same flat pieces as the panel preview.
-// Used by the screens, the stadium sign and the crest painted in the center circle.
+// Used by every place that shows the crest. With the user's own image (phase 19, step 6), the
+// image is drawn instead, as big as fits in the square, keeping its shape.
 
 import { buildCrest, type Crest } from '../core/crest'
 
@@ -8,6 +9,7 @@ const FONT = (size: number) => `bold ${size}px system-ui, "Segoe UI", Arial, san
 /**
  * Draws the crest in the square (x, y) to (x + size, y + size) of the canvas. `outline` (optional):
  * a dark line of that width (pixels) around it first, so it stands out on a wall of the same color.
+ * `image` (optional): the user's own picture, drawn instead of the crest.
  */
 export function drawCrestOnCanvas(
   ctx: CanvasRenderingContext2D,
@@ -17,7 +19,15 @@ export function drawCrestOnCanvas(
   y: number,
   size: number,
   outline?: { width: number; color: string },
+  image?: (CanvasImageSource & { width: number; height: number }) | null,
 ) {
+  if (image) {
+    const scale = Math.min(size / image.width, size / image.height)
+    const w = image.width * scale
+    const h = image.height * scale
+    ctx.drawImage(image, x + (size - w) / 2, y + (size - h) / 2, w, h)
+    return
+  }
   const drawing = buildCrest(crest)
   const path = (points: readonly [number, number][]) => {
     ctx.beginPath()

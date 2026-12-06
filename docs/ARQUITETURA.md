@@ -307,6 +307,7 @@ As Fases 10 a 21 do `ROADMAP.md` acrescentam muitas partes novas (formato dos an
 - **Link inválido** (aprovado em 2026-12-06, substitui "carrega o estádio padrão"): avisa e abre o seu último estádio salvo; o padrão só entra se não houver nenhum salvo. Assim um link quebrado nunca apaga o seu trabalho.
 - Depois de abrir um link, o `#s=...` sai do endereço: recarregar a página mostra as suas edições. Um link colado numa aba já aberta (só muda o `#`) também é aberto, e pode ser desfeito.
 - **Novo estádio:** volta ao padrão como um passo do desfazer (sem janela de confirmação).
+- **Imagem própria do escudo (Fase 19, Etapa 6; exceção aprovada em 2026-12-06):** fica FORA do `StadiumSpec`, só neste navegador, na chave `stadium-builder:crest-image` (`persistence/crestImage.ts`: PNG em data URL, reduzida para no máximo 512 px no lado maior, arquivos até 10 MB; qualquer outra coisa nessa chave é ignorada). Não entra no link, no desfazer nem no estádio salvo. `store/useCrestImageStore.ts` guarda a imagem pronta para desenhar (um canvas) e um `version` que cresce a cada troca. Quando existe (e o estádio tem escudo), `drawCrestOnCanvas` desenha a imagem no lugar do escudo em todos os lugares (telões, letreiro, grama, bandeirinhas, cobertura, LED, mosaico); o escudo desenhado continua no spec e é o que quem abre o link vê. O painel sempre avisa para usar só criação própria.
 - Sem servidor e sem login no MVP.
 
 ## Decisões registradas
@@ -325,6 +326,7 @@ As Fases 10 a 21 do `ROADMAP.md` acrescentam muitas partes novas (formato dos an
 | Fundos (norte/sul) podem ter estilo próprio, por cima do formato do estádio | Pedido do dono do projeto para estádios de "dupla característica" (2026-12-06); variar por fundo, e não por anel, evita anéis atravessando uns aos outros |
 | Cobertura por setor (nenhuma/parcial/total) | Trazida da Fase 12 para a Fase 10 a pedido do dono do projeto (2026-12-06) |
 | Pista de atletismo só no formato oval | A pista cabe naturalmente na elipse; nos outros formatos as arquibancadas atrás dos gols ficariam ~36 m longe; aprovado em 2026-12-06 |
+| Imagem própria do escudo fora do `StadiumSpec`, só no navegador | Única exceção ao "spec único": uma imagem deixaria o link enorme e espalharia uma figura que pode ter direitos de outra pessoa; aprovado em 2026-12-06 |
 | oxlint em vez de ESLint | Padrão do modelo atual do Vite; 1 dependência só, mais rápido, sem atrito com o TypeScript 7 |
 
 ### Iluminação (Fase 16)

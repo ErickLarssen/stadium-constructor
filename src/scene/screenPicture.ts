@@ -18,6 +18,8 @@ export interface PictureInfo {
   /** The club crest and its three colors (phase 19); without it, the provisional shield. */
   crest?: Crest
   crestColors?: [string, string, string]
+  /** The user's own image (phase 19, step 6), drawn instead of the crest. */
+  crestImage?: HTMLCanvasElement | null
 }
 
 const FONT = (size: number) => `bold ${size}px system-ui, "Segoe UI", Arial, sans-serif`
@@ -44,7 +46,7 @@ function shieldPath(ctx: CanvasRenderingContext2D, cx: number, top: number, w: n
 /** The crest, `h` tall, centered on cx: the club's own, or the provisional shield (club colors, a stripe, the initials). */
 export function drawCrest(ctx: CanvasRenderingContext2D, info: PictureInfo, cx: number, top: number, h: number) {
   if (info.crest && info.crestColors) {
-    drawCrestOnCanvas(ctx, info.crest, info.crestColors, cx - h / 2, top, h)
+    drawCrestOnCanvas(ctx, info.crest, info.crestColors, cx - h / 2, top, h, undefined, info.crestImage)
     return
   }
   const w = h * 0.8

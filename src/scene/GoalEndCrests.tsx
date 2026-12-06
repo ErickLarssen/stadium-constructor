@@ -5,6 +5,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef } from 'react'
 import { type InstancedMesh, Object3D } from 'three'
 import { crestColors, goalEndCrests } from '../core/crest'
+import { useCrestImageStore } from '../store/useCrestImageStore'
 import { useStadiumStore } from '../store/useStadiumStore'
 import { crestTexture } from './crestTexture'
 
@@ -16,12 +17,13 @@ export default function GoalEndCrests() {
   const crest = useStadiumStore((state) => state.spec.crest)
   const clubColors = useStadiumStore((state) => state.spec.meta.colors)
   const field = useStadiumStore((state) => state.spec.field)
+  const image = useCrestImageStore((state) => state.image)
   const show = crest?.goalEnds === true
 
   const places = useMemo(() => (show ? goalEndCrests(field) : []), [show, field])
   const map = useMemo(
-    () => (show && crest ? crestTexture(crest, crestColors(crest, clubColors), { width: 512, height: 512, background: null, fill: 1 }) : null),
-    [show, crest, clubColors],
+    () => (show && crest ? crestTexture(crest, crestColors(crest, clubColors), { width: 512, height: 512, background: null, fill: 1, image }) : null),
+    [show, crest, clubColors, image],
   )
   useEffect(() => () => map?.dispose(), [map])
 

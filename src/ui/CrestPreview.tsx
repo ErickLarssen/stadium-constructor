@@ -10,12 +10,21 @@ interface CrestPreviewProps {
   colors: readonly [string, string, string]
   size: number
   title?: string
+  /** The user's own image (data URL): shown instead of the drawn crest. */
+  image?: string | null
 }
 
 const points = (list: readonly Point[]) => list.map(([x, y]) => `${(x * 100).toFixed(2)},${(y * 100).toFixed(2)}`).join(' ')
 
-export default function CrestPreview({ crest, colors, size, title }: CrestPreviewProps) {
+export default function CrestPreview({ crest, colors, size, title, image }: CrestPreviewProps) {
   const drawing = useMemo(() => buildCrest(crest), [crest])
+  if (image) {
+    return (
+      <svg width={size} height={size} viewBox="0 0 100 100" role="img" aria-label={title ?? 'Imagem própria do escudo'}>
+        <image href={image} x={0} y={0} width={100} height={100} preserveAspectRatio="xMidYMid meet" />
+      </svg>
+    )
+  }
   return (
     <svg width={size} height={size} viewBox="0 0 100 100" role="img" aria-label={title ?? 'Escudo do clube'}>
       <polygon points={points(drawing.outline)} fill={colors[0]} />

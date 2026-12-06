@@ -1,7 +1,8 @@
 // The "Escudo" section of the editor panel (phase 19, step 2): a live preview and the choices of
 // the club crest. It only changes the spec through the store actions.
 
-import { useMemo } from 'react'
+import { useMemo, useRef, useState } from 'react'
+import { useCrestImageStore } from '../store/useCrestImageStore'
 import { type MosaicSide, mosaicTiers } from '../core/crestMosaic'
 import { roofCrest } from '../core/roofCrest'
 import { tierName } from './labels'
@@ -65,6 +66,11 @@ export default function CrestControls() {
     [tiers, layout, field],
   )
   const tierCount = tiers.length
+  const imageData = useCrestImageStore((state) => state.data)
+  const chooseImageFile = useCrestImageStore((state) => state.chooseFile)
+  const removeImage = useCrestImageStore((state) => state.remove)
+  const fileInput = useRef<HTMLInputElement>(null)
+  const [imageMessage, setImageMessage] = useState<string | null>(null)
 
   if (!crest) {
     return (
@@ -86,8 +92,46 @@ export default function CrestControls() {
     <section className="panel-section">
       <h2 className="editor-panel__title">Escudo</h2>
       <div className="crest-controls__preview">
-        <CrestPreview crest={crest} colors={colors} size={120} />
+        <CrestPreview crest={crest} colors={colors} size={120} image={imageData} />
       </div>
+      <div className="crest-controls__image">
+        <input
+          ref={fileInput}
+          type="file"
+          accept="image/*"
+          hidden
+          onChange={async (event) => {
+            const file = event.target.files?.[0]
+            event.target.value = ''
+            if (file) setImageMessage(await chooseImageFile(file))
+          }}
+        />
+        <button type="button" className="segmented__button crest-controls__create" onClick={() => fileInput.current?.click()}>
+          {imageData ? 'Trocar imagem própria' : 'Usar imagem própria'}
+        </button>
+        {imageData && (
+          <button
+            type="button"
+            className="link-button"
+            onClick={() => {
+              removeImage()
+              setImageMessage(null)
+            }}
+          >
+            Remover imagem
+          </button>
+        )}
+      </div>
+      <p className="slider-control__hint">
+        <strong>Use só uma criação sua.</strong> Escudos e marcas de clubes reais não são permitidos.
+      </p>
+      {imageData && (
+        <p className="slider-control__hint">
+          A imagem fica só neste navegador: ela não vai no link. Quem abrir o seu link vê o escudo desenhado abaixo, que continua
+          guardado e volta quando você remove a imagem.
+        </p>
+      )}
+      {imageMessage && <p className="slider-control__hint">{imageMessage}</p>}
       <div className="segmented crest-controls__shapes" role="group" aria-label="Formato do escudo">
         {SHAPES.map((option) => (
           <button
@@ -225,7 +269,6 @@ export default function CrestControls() {
       {!roofFits && <p className="slider-control__hint">Para pintar o escudo na cobertura, ponha cobertura no lado principal (oeste).</p>}
       {crest.roof && roofFits && <p className="slider-control__hint">O escudo da cobertura aparece nas vistas de cima.</p>}
       {!hasLed && <p className="slider-control__hint">Para mostrar o escudo na fachada, ligue o LED na fachada (seção Iluminação).</p>}
-      <p className="slider-control__hint">Use só criações próprias: nada de escudos de clubes reais.</p>
       <button type="button" className="link-button" onClick={removeCrest}>
         Remover escudo
       </button>

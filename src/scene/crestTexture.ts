@@ -12,7 +12,7 @@ import { drawCrestOnCanvas } from './crestCanvas'
 export function crestTexture(
   crest: Crest | undefined,
   colors: readonly [string, string, string] | undefined,
-  { width, height, background, fill }: { width: number; height: number; background: string | null; fill: number },
+  { width, height, background, fill, image }: { width: number; height: number; background: string | null; fill: number; image?: HTMLCanvasElement | null },
 ): CanvasTexture {
   const canvas = document.createElement('canvas')
   canvas.width = width
@@ -24,7 +24,7 @@ export function crestTexture(
   }
   if (crest && colors) {
     const size = Math.min(width, height) * fill
-    drawCrestOnCanvas(ctx, crest, colors, (width - size) / 2, (height - size) / 2, size)
+    drawCrestOnCanvas(ctx, crest, colors, (width - size) / 2, (height - size) / 2, size, undefined, image)
   }
   const texture = new CanvasTexture(canvas)
   texture.colorSpace = SRGBColorSpace

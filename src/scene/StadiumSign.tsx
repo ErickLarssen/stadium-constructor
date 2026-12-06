@@ -9,6 +9,7 @@ import { useEffect, useMemo, useRef } from 'react'
 import { BufferAttribute, BufferGeometry, CanvasTexture, Color, DoubleSide, type MeshLambertMaterial, SRGBColorSpace } from 'three'
 import { type Crest, crestColors } from '../core/crest'
 import { buildStadiumSign, signPictureLayout } from '../core/stadiumSign'
+import { useCrestImageStore } from '../store/useCrestImageStore'
 import { useStadiumStore } from '../store/useStadiumStore'
 import { drawCrestOnCanvas } from './crestCanvas'
 import { nightAmount } from './nightAmount'
@@ -26,6 +27,7 @@ function drawText(
   color: string,
   crest: Crest | undefined,
   colors: [string, string, string] | undefined,
+  image: HTMLCanvasElement | null,
 ): { map: CanvasTexture; aspect: number; tall: number } | null {
   const clean = text.trim().toUpperCase()
   if (!clean) return null
@@ -46,7 +48,7 @@ function drawText(
     drawCrestOnCanvas(ctx, crest, colors, layout.crest.x * scale + (box - size) / 2, (layout.height - size) / 2, size, {
       width: OUTLINE * scale,
       color: OUTLINE_COLOR,
-    })
+    }, image)
   }
   ctx.font = FONT
   ctx.fillStyle = color
@@ -79,11 +81,12 @@ export default function StadiumSign() {
   const name = useStadiumStore((state) => state.spec.meta.stadiumName)
   const clubColors = useStadiumStore((state) => state.spec.meta.colors)
   const crest = useStadiumStore((state) => state.spec.crest)
+  const image = useCrestImageStore((state) => state.image)
   const color = clubColors.secondary
 
   const text = useMemo(
-    () => (sign ? drawText(name, color, crest, crest ? crestColors(crest, clubColors) : undefined) : null),
-    [sign, name, color, crest, clubColors],
+    () => (sign ? drawText(name, color, crest, crest ? crestColors(crest, clubColors) : undefined, image) : null),
+    [sign, name, color, crest, clubColors, image],
   )
   useEffect(() => () => text?.map.dispose(), [text])
 

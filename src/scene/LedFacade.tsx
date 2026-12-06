@@ -6,6 +6,7 @@ import { useEffect, useMemo, useRef } from 'react'
 import { BufferAttribute, type ShaderMaterial } from 'three'
 import { buildLedFacade, DAY_GLOW, NIGHT_GLOW } from '../core/ledFacade'
 import { QUALITY } from '../core/quality'
+import { useCrestImageStore } from '../store/useCrestImageStore'
 import { useStadiumStore } from '../store/useStadiumStore'
 import { useViewStore } from '../store/useViewStore'
 import { crestColors } from '../core/crest'
@@ -25,9 +26,10 @@ export default function LedFacade() {
   const decoration = useStadiumStore((state) => state.spec.decoration)
   const colors = useStadiumStore((state) => state.spec.meta.colors)
   const crest = useStadiumStore((state) => state.spec.crest)
+  const crestImage = useCrestImageStore((state) => state.image)
   const crestMap = useMemo(
-    () => (crest?.led ? crestTexture(crest, crestColors(crest, colors), { width: 512, height: 512, background: null, fill: 1 }) : null),
-    [crest, colors],
+    () => (crest?.led ? crestTexture(crest, crestColors(crest, colors), { width: 512, height: 512, background: null, fill: 1, image: crestImage }) : null),
+    [crest, colors, crestImage],
   )
   useEffect(() => () => crestMap?.dispose(), [crestMap])
 

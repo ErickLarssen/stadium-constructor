@@ -20,7 +20,9 @@ import {
 } from 'three'
 import { floodlightIntensity } from '../core/dayNight'
 import { buildFloodlights } from '../core/floodlights'
+import { QUALITY } from '../core/quality'
 import { useStadiumStore } from '../store/useStadiumStore'
+import { useViewStore } from '../store/useViewStore'
 import { nightAmount } from './nightAmount'
 import { toBufferGeometry } from './toBufferGeometry'
 
@@ -31,6 +33,8 @@ const LAMP_ON = new Color('#fffbea')
 /** Size of the glow around each lamp (meters). */
 const GLOW_SIZE = 9
 const ROOF_GLOW_SIZE = 4
+/** Strength of the single cone from above (lower qualities) compared with one per source. */
+const OVERHEAD_BOOST = 1.3
 
 /** A soft round spot, white in the middle and fading out: the glow of a lamp. */
 function glowTexture(): CanvasTexture {
@@ -64,6 +68,9 @@ export default function Floodlights() {
   const roof = useStadiumStore((state) => state.spec.roof)
   const lighting = useStadiumStore((state) => state.spec.lighting)
 
+  // Graphics quality: glow on or off; one cone per source (high) or a single one from above.
+  const settings = useViewStore((state) => QUALITY[state.quality])
+  const cones = settings.lightPerSource ? null : 'overhead'
   const data = useMemo(() => buildFloodlights({ tiers, field, layout, roof, lighting }), [tiers, field, layout, roof, lighting])
   const glowGeometry = useMemo(() => {
     const geometry = new BufferGeometry()
@@ -92,7 +99,9 @@ export default function Floodlights() {
     if (lampMaterial.current) lampMaterial.current.color.copy(LAMP_OFF).lerp(LAMP_ON, amount)
     if (stripMaterial.current) stripMaterial.current.color.copy(LAMP_OFF).lerp(LAMP_ON, amount)
     if (glowMaterial.current) glowMaterial.current.opacity = amount
-    for (const light of lights.current) if (light) light.intensity = floodlightIntensity(amount)
+    // The single cone from above stands for all of them: brighter.
+    const strength = floodlightIntensity(amount) * (cones === 'overhead' ? OVERHEAD_BOOST : 1)
+    for (const light of lights.current) if (light) light.intensity = strength
   })
 
   if (data.sources.length === 0 && !strip) return null
@@ -114,7 +123,7 @@ export default function Floodlights() {
           <meshBasicMaterial ref={lampMaterial} color={LAMP_OFF} toneMapped={false} />
         </instancedMesh>
       )}
-      <points geometry={glowGeometry}>
+      <points geometry={glowGeometry} visible={settings.glow}>
         <pointsMaterial
           ref={glowMaterial}
           map={glowMap}
@@ -128,9 +137,9 @@ export default function Floodlights() {
         />
       </points>
       {/* One cone of light per source (tower head or middle of a roof side), from it toward the center of the field (the default target). */}
-      {data.sources.map((tower, i) => (
+      {(cones === 'overhead' ? (data.overhead ? [data.overhead] : []) : data.sources).map((tower, i) => (
         <spotLight
-          key={i}
+          key={`${cones}${i}`}
           ref={(light) => {
             lights.current[i] = light
           }}

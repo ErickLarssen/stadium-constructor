@@ -134,11 +134,11 @@ Plano aprovado em 2026-12-05, em 5 etapas:
 - [x] Tamanho e conteúdo (placar, escudo, nome do estádio) (**Etapa 1**; escudo provisório até a Fase 18)
 - [x] **Halo 360°**: faixa alta de telões pendurada em volta de toda a borda interna da cobertura, com treliça visível, face interna inclinada para o gramado e face traseira para os anéis superiores; só com cobertura total, exclui o anel de LED (**Etapa 5**)
 
-## Fase 16 — Iluminação
+## Fase 16 — Iluminação ✅ concluída
 - [x] **Refletores:** torres nos cantos, linha na borda da cobertura, anel de luz (**Etapas 2 e 3**)
 - [x] Modo noite com os refletores acesos (**Etapas 1 e 2**: botão dia/noite, céu estrelado, lua, refletores acendem)
 - [x] **LED externo:** fachada e cobertura iluminadas nas cores do clube, com padrões e animações (inspiração: arenas com fachada de LED) (**Etapa 4**)
-- [ ] Ajuste de qualidade gráfica (baixa / média / alta) para manter os 60 fps com muitos elementos
+- [x] Ajuste de qualidade gráfica (baixa / média / alta) para manter os 60 fps com muitos elementos (**Etapa 5**; com tudo ligado no estádio grande: Alta 95 fps, Média 101, Baixa 120)
 
 ## Fase 17 — Fachada e estrutura externa
 - [ ] Estilos de fachada: concreto aparente, painéis metálicos, almofadas de membrana, treliças, vidro

@@ -26,6 +26,7 @@ const fragmentShader = /* glsl */ `
   uniform float seconds;
   uniform float glow;
   uniform int pattern;
+  uniform float dotted;
   varying vec3 vWorld;
   varying float vHeight;
   const float TAU = 6.28318530718;
@@ -38,7 +39,7 @@ const fragmentShader = /* glsl */ `
     else if (pattern == 3) brightness = ${PULSE_LOW.toFixed(3)} + ${(1 - PULSE_LOW).toFixed(3)} * (0.5 + 0.5 * cos(TAU * ${PULSE_RATE.toFixed(3)} * seconds));
     else if (pattern == 4) mixing = 0.5 + 0.5 * sin(TAU * (around * ${WAVES.toFixed(1)} + vHeight * 0.5 - seconds * ${WAVE_SPEED.toFixed(3)}));
     // A fine grid of LED dots (about 0.4 m apart), so it reads as a screen and not as paint.
-    float dots = 0.82 + 0.18 * step(0.3, fract(vWorld.y * 2.5)) * step(0.3, fract(around * 1200.0));
+    float dots = mix(1.0, 0.82 + 0.18 * step(0.3, fract(vWorld.y * 2.5)) * step(0.3, fract(around * 1200.0)), dotted);
     vec3 color = mix(primary, secondary, mixing) * brightness * dots * glow;
     gl_FragColor = vec4(color, 1.0);
     #include <colorspace_fragment>
@@ -53,6 +54,7 @@ export function createLedFacadeMaterial(): ShaderMaterial {
       seconds: { value: 0 },
       glow: { value: 1 },
       pattern: { value: 0 },
+      dotted: { value: 1 },
     },
     vertexShader,
     fragmentShader,

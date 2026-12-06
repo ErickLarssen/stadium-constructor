@@ -5,7 +5,9 @@ import { useFrame } from '@react-three/fiber'
 import { useEffect, useMemo, useRef } from 'react'
 import { BufferAttribute, type ShaderMaterial } from 'three'
 import { buildLedFacade, DAY_GLOW, NIGHT_GLOW } from '../core/ledFacade'
+import { QUALITY } from '../core/quality'
 import { useStadiumStore } from '../store/useStadiumStore'
+import { useViewStore } from '../store/useViewStore'
 import { createLedFacadeMaterial, setLedFacade } from './ledFacadeMaterial'
 import { nightAmount } from './nightAmount'
 import { toBufferGeometry } from './toBufferGeometry'
@@ -31,6 +33,8 @@ export default function LedFacade() {
   useEffect(() => () => material.dispose(), [material])
   const materialRef = useRef<ShaderMaterial>(null)
   const pattern = lighting?.facade?.pattern
+  // The fine grid of LED dots is left out in low quality.
+  const dotted = useViewStore((state) => QUALITY[state.quality].ledDots)
 
   useEffect(() => {
     if (materialRef.current && pattern) setLedFacade(materialRef.current, pattern, colors.primary, colors.secondary)
@@ -41,6 +45,7 @@ export default function LedFacade() {
     if (!current) return
     current.uniforms.seconds.value = clock.elapsedTime
     current.uniforms.glow.value = DAY_GLOW + (NIGHT_GLOW - DAY_GLOW) * nightAmount.current
+    current.uniforms.dotted.value = dotted ? 1 : 0
   })
 
   if (!geometry) return null

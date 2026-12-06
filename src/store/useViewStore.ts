@@ -1,14 +1,37 @@
-// How the stadium is being looked at (phase 16): day or night. Screen state only, like the
-// camera buttons: not part of the stadium, the link or the undo history. It always starts by day.
+// How the stadium is being looked at (phase 16): day or night, and the graphics quality.
+// Screen state only, like the camera buttons: not part of the stadium, the link or the undo
+// history. Night always starts off; the quality is remembered by this browser.
 
 import { create } from 'zustand'
+import { parseQuality, type Quality } from '../core/quality'
+
+const QUALITY_KEY = 'construtor-estadios:qualidade'
+
+function storedQuality(): Quality {
+  try {
+    return parseQuality(localStorage.getItem(QUALITY_KEY))
+  } catch {
+    return parseQuality(null)
+  }
+}
 
 interface ViewState {
   night: boolean
   toggleNight: () => void
+  quality: Quality
+  setQuality: (quality: Quality) => void
 }
 
 export const useViewStore = create<ViewState>()((set) => ({
   night: false,
   toggleNight: () => set((state) => ({ night: !state.night })),
+  quality: storedQuality(),
+  setQuality: (quality) => {
+    try {
+      localStorage.setItem(QUALITY_KEY, quality)
+    } catch {
+      // Private mode or storage full: it still works for this visit.
+    }
+    set({ quality })
+  },
 }))

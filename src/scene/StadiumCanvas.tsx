@@ -1,5 +1,6 @@
 // The 3D scene: canvas, camera, orbit controls, lights and sky.
-// Rules from CLAUDE.md: dpr limited to 1.5 and no shadows (performance).
+// Rules from CLAUDE.md: dpr limited to 1.5 and no shadows (performance). The graphics quality
+// (useViewStore, core/quality.ts) can lower the dpr further.
 
 import { OrbitControls, Stats } from '@react-three/drei'
 import { Canvas } from '@react-three/fiber'
@@ -8,7 +9,10 @@ import { boxSectionIds } from '../core/boxGeometry'
 import { BASE_MAX_DISTANCE, MIN_ZOOM_DISTANCE } from '../core/cameraFraming'
 import { isSectionBuilt, resolvePlanLayout, shapeLayout } from '../core/sectionPlan'
 import { resolveTiers } from '../core/tierLayout'
+import { QUALITY } from '../core/quality'
 import { useStadiumStore } from '../store/useStadiumStore'
+import { useViewStore } from '../store/useViewStore'
+import FpsWatch from './FpsWatch'
 import CameraFraming from './CameraFraming'
 import CameraZoom from './CameraZoom'
 import AdBoards from './AdBoards'
@@ -80,9 +84,10 @@ function Stands() {
 }
 
 export default function StadiumCanvas() {
+  const quality = useViewStore((state) => state.quality)
   return (
     <Canvas
-      dpr={[1, 1.5]}
+      dpr={QUALITY[quality].dpr}
       shadows={false}
       camera={{ position: [90, 70, 110], fov: 50, near: 0.5, far: 20000 }}
     >
@@ -100,6 +105,7 @@ export default function StadiumCanvas() {
       <Screens />
       <Floodlights />
       <LedFacade />
+      <FpsWatch />
 
       <OrbitControls
         target={[0, 0, 0]}

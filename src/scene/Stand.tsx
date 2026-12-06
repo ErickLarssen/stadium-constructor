@@ -5,7 +5,9 @@
 // and old geometry is freed with dispose().
 
 import { memo, useEffect, useLayoutEffect, useMemo, useRef } from 'react'
-import { type BufferGeometry, InstancedBufferAttribute, type InstancedMesh } from 'three'
+import { BoxGeometry, type BufferGeometry, InstancedBufferAttribute, type InstancedMesh } from 'three'
+import { QUALITY } from '../core/quality'
+import { useViewStore } from '../store/useViewStore'
 import { MATRIX_SIZE, type SeatTags, sectionSeatGroups } from '../core/seatLayout'
 import { type SeatPaint, seatColors } from '../core/seatPattern'
 import { buildSeatModel, SEAT_MODELS } from '../core/seatModels'
@@ -32,6 +34,9 @@ const SEAT_GEOMETRIES = Object.fromEntries(
   SEAT_MODELS.map((model) => [model, toBufferGeometry(buildSeatModel(model))]),
 ) as Record<SeatModel, BufferGeometry>
 
+/** A seat as a plain box (low graphics quality): 12 triangles. */
+const SIMPLE_SEAT = new BoxGeometry(0.42, 0.45, 0.4).translate(0, 0.225, 0)
+
 interface SeatInstancesProps {
   model: SeatModel
   matrices: Float32Array
@@ -45,6 +50,8 @@ interface SeatInstancesProps {
  * Changing a color only recomputes the colors, never the positions.
  */
 function SeatInstances({ model, matrices, tags, paint }: SeatInstancesProps) {
+  // Low graphics quality: every seat is a plain box (far fewer triangles).
+  const simple = useViewStore((state) => QUALITY[state.quality].simpleSeats)
   const seatCount = matrices.length / MATRIX_SIZE
   const ref = useRef<InstancedMesh>(null)
   const colors = useMemo(() => seatColors(tags, paint), [tags, paint])
@@ -55,7 +62,7 @@ function SeatInstances({ model, matrices, tags, paint }: SeatInstancesProps) {
     mesh.instanceMatrix.needsUpdate = true
     // Lets three.js skip these seats when they are off-screen.
     mesh.computeBoundingSphere()
-  }, [matrices])
+  }, [matrices, simple])
   useLayoutEffect(() => {
     const mesh = ref.current
     if (!mesh) return
@@ -64,11 +71,11 @@ function SeatInstances({ model, matrices, tags, paint }: SeatInstancesProps) {
     }
     mesh.instanceColor.array.set(colors)
     mesh.instanceColor.needsUpdate = true
-  }, [colors, seatCount])
+  }, [colors, seatCount, simple])
   return (
     // key: an InstancedMesh has a fixed size, so a new count needs a new mesh.
     // The material is white: each seat's own color (instanceColor) is the color drawn.
-    <instancedMesh key={seatCount} ref={ref} args={[SEAT_GEOMETRIES[model], undefined, seatCount]}>
+    <instancedMesh key={`${seatCount}${simple}`} ref={ref} args={[simple ? SIMPLE_SEAT : SEAT_GEOMETRIES[model], undefined, seatCount]}>
       <meshLambertMaterial color="#ffffff" />
     </instancedMesh>
   )

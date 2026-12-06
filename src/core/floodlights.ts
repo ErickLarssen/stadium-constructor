@@ -59,6 +59,8 @@ export const SPREAD_MARGIN = (5 * Math.PI) / 180
 export interface Floodlights {
   /** One cone of light each. */
   sources: LightSource[]
+  /** One cone from high above the center covering the same (lower graphics quality), or null. */
+  overhead: LightSource | null
   /** Masts and head frames (and the roof fixtures): unit-box matrices (world). */
   steel: Float32Array
   /** Lamps: unit-box matrices (world). */
@@ -144,6 +146,8 @@ export const LIGHT_RING_WIDTH = 0.85
 export const LIGHT_RING_LIP = 0.4
 /** Largest cone of a light on the roof (it is close to the stands under it). */
 export const ROOF_MAX_SPREAD = (75 * Math.PI) / 180
+/** The single cone of the lower graphics qualities comes from this high above the stadium. */
+export const OVERHEAD_HEIGHT = 120
 
 /** Whether a roof style can be built: there must be a roof somewhere. */
 export function floodlightBlocker(spec: Pick<StadiumSpec, 'tiers' | 'field' | 'layout' | 'roof'>): 'roof' | null {
@@ -158,14 +162,20 @@ export function buildFloodlights(spec: LightingSpec): Floodlights {
   const glows: number[] = []
   const strip = new TriangleBuilder()
   const kind = spec.lighting?.floodlights
-  const done = () => ({ sources, steel: new Float32Array(steel), lamps: new Float32Array(lamps), glows: new Float32Array(glows), strip: strip.build() })
-  if (!kind) return done()
   // What the light must reach: the corners of the field and the outer corners of the stands.
   const { length, width } = spec.field
-  const targets: Vec3[] = [
-    ...[1, -1].flatMap((sx) => [1, -1].map((sz): Vec3 => [(sx * length) / 2, 0, (sz * width) / 2])),
-    ...exitAnchors(spec, 0).map((anchor): Vec3 => [anchor.x, 0, anchor.z]),
-  ]
+  const targets: Vec3[] = kind
+    ? [
+        ...[1, -1].flatMap((sx) => [1, -1].map((sz): Vec3 => [(sx * length) / 2, 0, (sz * width) / 2])),
+        ...exitAnchors(spec, 0).map((anchor): Vec3 => [anchor.x, 0, anchor.z]),
+      ]
+    : []
+  const overheadY = kind ? stadiumTop(spec) + OVERHEAD_HEIGHT : 0
+  const overheadHead: Vec3 = [0, overheadY, 0]
+  const done = () => ({
+    sources,
+    overhead: sources.length > 0 ? { head: overheadHead, aim: [0, -1, 0] as Vec3, spread: coneSpread(overheadHead, [0, -1, 0], targets) } : null, steel: new Float32Array(steel), lamps: new Float32Array(lamps), glows: new Float32Array(glows), strip: strip.build() })
+  if (!kind) return done()
 
   if (kind === 'towers') {
     const height = Math.max(MIN_MAST_HEIGHT, stadiumTop(spec) + MAST_OVER_STADIUM)

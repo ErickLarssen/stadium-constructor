@@ -189,3 +189,24 @@ describe('on the roof', () => {
     expect(quarters.size).toBe(4)
   })
 })
+
+describe('single cone from above (lower graphics quality)', () => {
+  it('above the stadium, looking down, reaching the field and the stands', () => {
+    for (const kind of ['towers', 'roof-edge'] as const) {
+      const spec = withTowers()
+      spec.roof = { ...spec.roof, coverage: 'partial' }
+      spec.lighting = { floodlights: kind }
+      const { overhead } = buildFloodlights(spec)
+      expect(overhead).not.toBeNull()
+      expect(overhead!.head[1]).toBeGreaterThan(stadiumTop(spec))
+      expect(overhead!.aim).toEqual([0, -1, 0])
+      expect(overhead!.spread).toBeLessThan(Math.PI / 2)
+      const anchors = exitAnchors(spec, 0)
+      for (const a of anchors) {
+        const angle = Math.atan2(Math.hypot(a.x, a.z), overhead!.head[1])
+        expect(angle).toBeLessThan(overhead!.spread)
+      }
+    }
+    expect(buildFloodlights(createLargeStadiumSpec()).overhead).toBeNull()
+  })
+})

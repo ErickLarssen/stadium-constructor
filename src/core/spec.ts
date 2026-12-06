@@ -236,6 +236,20 @@ export const stadiumSpecSchema = z.object({
       distance: z.number().min(0).max(100),
     })
     .optional(),
+  /**
+   * The club crest (phase 19): outline shape, pattern of the background, colors (background,
+   * pattern, details; without them, the club colors and a dark one), up to 4 initials and a simple
+   * symbol. Drawn by core/crest.ts. Without it, the provisional crest (club colors and initials).
+   */
+  crest: z
+    .object({
+      shape: z.enum(['shield', 'round', 'triangle', 'diamond', 'square']),
+      pattern: z.enum(['plain', 'stripes', 'halves', 'diagonal', 'cross']),
+      colors: z.tuple([hexColor, hexColor, hexColor]).optional(),
+      initials: z.string().regex(/^[A-Z0-9]{0,4}$/, 'As iniciais do escudo devem ter até 4 letras maiúsculas ou números, sem acentos.'),
+      symbol: z.enum(['none', 'star', 'ball', 'crown', 'bolt', 'anchor', 'bird']),
+    })
+    .optional(),
   lighting: z
     .object({
       floodlights: z.enum(['towers', 'roof-edge', 'ring']).optional(),

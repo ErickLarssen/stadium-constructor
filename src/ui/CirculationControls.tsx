@@ -1,5 +1,5 @@
 // Circulation (phase 14): how people get in and out. Vomitories and the outside exits
-// (stair towers; helical ramps come next). It only reads and changes the StadiumSpec through the store.
+// (stair towers or helical ramps). It only reads and changes the StadiumSpec through the store.
 
 import { useMemo } from 'react'
 import { computeCapacity } from '../core/capacity'
@@ -14,6 +14,7 @@ import { formatInteger } from './format'
 const EXIT_OPTIONS: { value: ExitKind; label: string }[] = [
   { value: 'none', label: 'Nenhuma' },
   { value: 'stairs', label: 'Escadas' },
+  { value: 'ramps', label: 'Rampas helicoidais' },
 ]
 
 export default function CirculationControls() {
@@ -67,11 +68,13 @@ export default function CirculationControls() {
         </label>
       </div>
       <p className="slider-control__hint">
-        {exits === 'stairs'
-          ? towers === 4
-            ? 'Uma torre de escada em cada quina, por fora, até o alto da arquibancada.'
-            : `Torres em ${towers} de 4 quinas (as outras não têm arquibancada alta o bastante).`
-          : 'Torres de escada por fora do estádio, nas quatro quinas.'}
+        {exits === 'none'
+          ? 'Torres de escada ou rampas em espiral por fora do estádio, nas quatro quinas.'
+          : towers < 4
+            ? `Em ${towers} de 4 quinas (as outras não têm arquibancada alta o bastante).`
+            : exits === 'stairs'
+              ? 'Uma torre de escada em cada quina, por fora, até o alto da arquibancada.'
+              : 'Uma rampa em espiral em cada quina (inclinação acessível, 8,3%), até o alto da arquibancada.'}
       </p>
     </section>
   )

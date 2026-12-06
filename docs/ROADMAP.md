@@ -125,8 +125,8 @@ Plano aprovado em 2026-12-05, em 5 etapas:
 - [x] **Placas de publicidade:** estáticas ou de LED, em volta do campo e entre anéis, com textos e cores do usuário (patrocinadores fictícios) (em volta do campo: **Etapa 4**; entre anéis: **Etapa 5**)
 - [x] Padrão do gramado (listras, xadrez, círculos) (**Etapa 2**)
 
-## Fase 14 — Circulação e saídas de emergência
-- [ ] Estilos de **saídas de emergência**: vomitórios (aberturas na arquibancada), escadas externas, rampas helicoidais (vomitórios: **Etapa 2**, rebaixados dentro da arquibancada; escadas externas: **Etapa 3**; rampas: Etapa 4)
+## Fase 14 — Circulação e saídas de emergência ✅ concluída
+- [x] Estilos de **saídas de emergência**: vomitórios (aberturas na arquibancada), escadas externas, rampas helicoidais (vomitórios: **Etapa 2**, rebaixados dentro da arquibancada; escadas externas: **Etapa 3**; rampas helicoidais: **Etapa 4**; escadas e rampas são uma escolha única, "Saídas externas")
 - [x] Escadarias e corredores visíveis entre os blocos de cadeiras (**Etapa 1**; corredores retos nos cantos, aprovado pelo dono em 2026-12-06)
 
 ## Fase 15 — Telões e placar

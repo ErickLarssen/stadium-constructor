@@ -1,9 +1,12 @@
-// The outside stair towers at the four corners (core/exitStairs.ts). World coordinates.
-// Two InstancedMeshes of one unit box: concrete and railings. It only draws.
+// The outside exits at the four corners, in world coordinates: stair towers (core/exitStairs.ts,
+// two InstancedMeshes of one unit box: concrete and railings) or helical ramps
+// (core/exitRamps.ts, one mesh). It only draws.
 
-import { useLayoutEffect, useMemo, useRef } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef } from 'react'
 import { BoxGeometry, type InstancedMesh } from 'three'
+import { buildExitRamps } from '../core/exitRamps'
 import { buildStairTowers } from '../core/exitStairs'
+import { toBufferGeometry } from './toBufferGeometry'
 import { useStadiumStore } from '../store/useStadiumStore'
 
 const UNIT_BOX = new BoxGeometry(1, 1, 1)
@@ -35,7 +38,16 @@ export default function ExitStairs() {
   const layout = useStadiumStore((state) => state.spec.layout)
   // Rebuilt only when the stands or the choice change.
   const towers = useMemo(() => buildStairTowers({ exits, tiers, field, layout }), [exits, tiers, field, layout])
+  const ramps = useMemo(() => toBufferGeometry(buildExitRamps({ exits, tiers, field, layout })), [exits, tiers, field, layout])
+  useEffect(() => () => ramps.dispose(), [ramps])
   if (!exits) return null
+  if (exits === 'ramps') {
+    return (
+      <mesh geometry={ramps}>
+        <meshLambertMaterial color={CONCRETE_COLOR} />
+      </mesh>
+    )
+  }
   return (
     <>
       <BoxInstances matrices={towers.concrete} color={CONCRETE_COLOR} />

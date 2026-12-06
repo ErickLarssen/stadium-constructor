@@ -5,7 +5,10 @@ import { useMemo } from 'react'
 import { screenLayout, type ScreenContent, type ScreenPosition, type ScreenSize } from '../core/screens'
 import { useStadiumStore } from '../store/useStadiumStore'
 
-const POSITIONS: { value: ScreenPosition; label: string }[] = [{ value: 'ends', label: 'Atrás dos gols' }]
+const POSITIONS: { value: ScreenPosition; label: string }[] = [
+  { value: 'ends', label: 'Atrás dos gols' },
+  { value: 'corners', label: 'Nos cantos' },
+]
 
 const SIZES: { value: ScreenSize; label: string }[] = [
   { value: 'small', label: 'Pequeno (12 × 7 m)' },
@@ -26,7 +29,7 @@ export default function ScreenControls() {
   const setScreenSize = useStadiumStore((state) => state.setScreenSize)
   const setScreenContent = useStadiumStore((state) => state.setScreenContent)
   const screens = spec.screens
-  // Ends under a roof too low for a screen.
+  // Places under a roof too low for a screen.
   const missing = useMemo(() => screenLayout(spec).missing, [spec])
 
   return (
@@ -72,7 +75,7 @@ export default function ScreenControls() {
         {!screens
           ? 'Telões que mostram o placar, o nome do estádio e o escudo do clube.'
           : missing > 0
-            ? `Em ${missing === 1 ? 'uma ponta' : 'duas pontas'} a cobertura fica baixa demais para um telão.`
+            ? `${missing === 1 ? 'Um lugar fica' : `${missing} lugares ficam`} sem telão: ali a cobertura é baixa demais.`
             : 'Sem cobertura, o telão fica sobre a arquibancada; com cobertura, pendurado embaixo dela. O escudo é provisório até o editor de escudo.'}
       </p>
     </section>

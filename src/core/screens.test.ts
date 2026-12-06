@@ -54,6 +54,33 @@ describe('screens behind the goals', () => {
   })
 })
 
+describe('screens in the corners', () => {
+  for (const shape of ['rounded', 'oval', 'square', 'rectangular'] as const) {
+    it(`${shape}: one per corner, in its quarter, facing the center`, () => {
+      const spec: StadiumSpec = { ...createLargeStadiumSpec(), screens: { positions: ['corners'], size: 'medium', content: 'score' } }
+      spec.layout = { ...spec.layout, shape }
+      spec.roof = { ...spec.roof, coverage: 'none' }
+      const { slots } = screenLayout(spec)
+      expect(slots).toHaveLength(4)
+      expect(new Set(slots.map((s) => `${Math.sign(s.x)}${Math.sign(s.z)}`)).size).toBe(4)
+      for (const slot of slots) {
+        expect(Math.abs(slot.x)).toBeGreaterThan(spec.field.length / 2)
+        expect(Math.abs(slot.z)).toBeGreaterThan(spec.field.width / 2)
+        const facing = Math.sin(slot.rotationY) * -slot.x + Math.cos(slot.rotationY) * -slot.z
+        expect(facing).toBeCloseTo(Math.hypot(slot.x, slot.z))
+        // Rectangular: no corner stands, so a ground frame in the empty corner.
+        expect(slot.mount).toBe(shape === 'rectangular' ? 'ground' : 'stand')
+      }
+    })
+  }
+
+  it('ends and corners together: six screens', () => {
+    const spec: StadiumSpec = { ...createLargeStadiumSpec(), screens: { positions: ['ends', 'corners'], size: 'small', content: 'name' } }
+    spec.roof = { ...spec.roof, coverage: 'none' }
+    expect(screenLayout(spec).slots).toHaveLength(6)
+  })
+})
+
 describe('picture', () => {
   it('club abbreviation', () => {
     expect(clubAbbreviation('Esporte Clube Exemplo')).toBe('ECE')

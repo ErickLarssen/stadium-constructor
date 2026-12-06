@@ -16,10 +16,10 @@
 
 import { pointAtFraction } from './meshBuilder'
 import { roofUnderside, stadiumRoofSpans } from './roofGeometry'
-import { isSectionBuilt, resolvePlanLayout, sectionPlan } from './sectionPlan'
-import type { StadiumSpec } from './spec'
+import { isSectionBuilt, type PlanLayout, resolvePlanLayout, sectionPlan } from './sectionPlan'
+import type { Corner, SectionPlacement, StadiumSpec } from './spec'
 import { applyTransform, buildStepProfile, sectionTransform } from './standGeometry'
-import { resolveTiers, tierBackEdge, tierTopHeight } from './tierLayout'
+import { type ResolvedTier, resolveTiers, tierBackEdge, tierTopHeight } from './tierLayout'
 
 export type ScreenSize = NonNullable<StadiumSpec['screens']>['size']
 export type ScreenContent = NonNullable<StadiumSpec['screens']>['content']
@@ -65,14 +65,14 @@ export interface ScreenLayout {
   slots: ScreenSlot[]
   /** Case behind every picture, frames, posts and cables: unit-box matrices (world). */
   steel: Float32Array
-  /** Ends that have no room for a screen (under a roof too low). */
+  /** Sections that have no room for a screen (under a roof too low). */
   missing: number
 }
 
 type ScreensSpec = Pick<StadiumSpec, 'tiers' | 'field' | 'layout' | 'roof' | 'screens'>
 
 /** Height of the stand surface at distance d of a side (the highest tier there), or 0. */
-function standHeightAt(tiers: ReturnType<typeof resolveTiers>, d: number): number {
+function standHeightAt(tiers: readonly ResolvedTier[], d: number): number {
   let height = 0
   for (const tier of tiers) {
     for (const step of buildStepProfile(tier)) if (d >= step.dStart && d < step.dEnd) height = Math.max(height, step.y)
@@ -90,55 +90,92 @@ function profileAt(points: readonly [number, number][], d: number): number {
   return points[0]?.[1] ?? 0
 }
 
-/** The screens behind the two goals, in world coordinates. */
-function endSlots(spec: ScreensSpec, size: ScreenSize): { slots: ScreenSlot[]; missing: number } {
-  const layout = resolvePlanLayout(spec)
-  const tiers = resolveTiers(spec.tiers)
-  const spans = stadiumRoofSpans(tiers, spec.roof, layout)
-  const full = screenDimensions(size)
-  const slots: ScreenSlot[] = []
-  let missing = 0
-  for (const side of ['north', 'south'] as const) {
-    const placement = { kind: 'side' as const, side }
-    const transform = sectionTransform(placement, spec.field)
-    const plan = sectionPlan(placement, layout, spec.field)
-    const built = tiers.filter((tier) => tier.sections.some((s) => isSectionBuilt(s, layout) && s.placement.kind === 'side' && s.placement.side === side))
-    // The middle of the end at distance d (the plan of an oval end is a curve).
-    const middle = (d: number) => pointAtFraction(plan.path(d), 0.5).point
-    const facing = transform.rotationY + Math.PI
-    const place = (d: number, y: number, width: number, height: number, mount: ScreenSlot['mount']) => {
-      const [px, pz] = middle(d)
-      const [x, , z] = applyTransform(transform, [px, 0, pz])
-      slots.push({ x, y, z, rotationY: facing, width, height, mount })
+/** Same section (side or corner)? */
+function samePlacement(a: SectionPlacement, b: SectionPlacement): boolean {
+  return a.kind === 'side' ? b.kind === 'side' && a.side === b.side : b.kind === 'corner' && a.corner === b.corner
+}
+
+/** Turn of a plane (facing +Z) so it faces the center of the field from (x, z). */
+function facingCenter(x: number, z: number): number {
+  return Math.atan2(-x, -z)
+}
+
+/** Sign of x and z of each corner (north = +x, east = +z; see sideTransform). */
+const CORNER_SIGNS: Record<Corner, [number, number]> = { ne: [1, 1], nw: [1, -1], sw: [-1, -1], se: [-1, 1] }
+
+/**
+ * The screen of one section (an end or a corner), in world coordinates, or "missing" when a
+ * roof leaves no room. Over the middle of the section: on a frame atop the stand, hung under
+ * the roof, or, without stands, on a frame on the ground.
+ */
+function sectionSlot(
+  spec: ScreensSpec,
+  placement: SectionPlacement,
+  full: { width: number; height: number },
+  context: { layout: PlanLayout; tiers: ResolvedTier[]; spans: ReturnType<typeof stadiumRoofSpans> },
+): ScreenSlot | 'missing' {
+  const { layout, tiers, spans } = context
+  const transform = sectionTransform(placement, spec.field)
+  const built = tiers.filter((tier) => tier.sections.some((s) => isSectionBuilt(s, layout) && samePlacement(s.placement, placement)))
+  const slot = (x: number, z: number, y: number, width: number, height: number, mount: ScreenSlot['mount']): ScreenSlot => ({
+    x,
+    y,
+    z,
+    rotationY: facingCenter(x, z),
+    width,
+    height,
+    mount,
+  })
+  if (built.length === 0) {
+    if (placement.kind === 'corner') {
+      // Empty corner: on the diagonal past the field corner, far enough out that the screen
+      // stays clear of the stands along both lines.
+      const [sx, sz] = CORNER_SIGNS[placement.corner]
+      const out = (full.width / 2 + 3) / Math.SQRT2
+      const x = sx * (spec.field.length / 2 + out)
+      const z = sz * (spec.field.width / 2 + out)
+      return slot(x, z, GROUND_LIFT + full.height / 2, full.width, full.height, 'ground')
     }
-    if (built.length === 0) {
-      // No stand: on a frame on the ground, a little behind the end of the runoff.
-      place(spec.field.runoff + 2, GROUND_LIFT + full.height / 2, full.width, full.height, 'ground')
-      continue
-    }
-    const span = spans.find((s) => s.placement.kind === 'side' && s.placement.side === side)?.span
-    if (!span) {
-      const back = Math.max(...built.map(tierBackEdge))
-      const top = Math.max(...built.map(tierTopHeight))
-      place(back - CASE_DEPTH, top + FRAME_LIFT + full.height / 2, full.width, full.height, 'stand')
-      continue
-    }
-    // Under the roof: the spot with the most room between the seats and the roof.
-    const underside = roofUnderside(span, spec.roof.style) as [number, number][]
-    let best = { d: 0, room: -Infinity, top: 0 }
-    for (let d = span.dFront + 1; d <= span.dBack - 1; d += 0.5) {
-      const top = profileAt(underside, d) - CABLE_GAP
-      const room = top - standHeightAt(built, d) - HEADROOM
-      if (room > best.room) best = { d, room, top }
-    }
-    const height = Math.min(full.height, best.room)
-    if (height < MIN_SCREEN_HEIGHT) {
-      missing++
-      continue
-    }
-    place(best.d, best.top - height / 2, height * SCREEN_ASPECT, height, 'roof')
+    // No stand behind the goal: a little behind the end of the runoff.
+    const [px, pz] = pointAtFraction(sectionPlan(placement, layout, spec.field).path(spec.field.runoff + 2), 0.5).point
+    const [x, , z] = applyTransform(transform, [px, 0, pz])
+    return slot(x, z, GROUND_LIFT + full.height / 2, full.width, full.height, 'ground')
   }
-  return { slots, missing }
+  // The middle of the section at distance d (the plan may be a curve or an L).
+  const plan = sectionPlan(placement, layout, spec.field)
+  const at = (d: number) => {
+    const [px, pz] = pointAtFraction(plan.path(d), 0.5).point
+    const [x, , z] = applyTransform(transform, [px, 0, pz])
+    return [x, z] as const
+  }
+  const span = spans.find((s) => samePlacement(s.placement, placement))?.span
+  if (!span) {
+    const back = Math.max(...built.map(tierBackEdge))
+    const top = Math.max(...built.map(tierTopHeight))
+    const [x, z] = at(back - CASE_DEPTH)
+    return slot(x, z, top + FRAME_LIFT + full.height / 2, full.width, full.height, 'stand')
+  }
+  // Under the roof: the spot with the most room between the seats and the roof.
+  const underside = roofUnderside(span, spec.roof.style) as [number, number][]
+  let best = { d: 0, room: -Infinity, top: 0 }
+  for (let d = span.dFront + 1; d <= span.dBack - 1; d += 0.5) {
+    const top = profileAt(underside, d) - CABLE_GAP
+    const room = top - standHeightAt(built, d) - HEADROOM
+    if (room > best.room) best = { d, room, top }
+  }
+  const height = Math.min(full.height, best.room)
+  if (height < MIN_SCREEN_HEIGHT) return 'missing'
+  const [x, z] = at(best.d)
+  return slot(x, z, best.top - height / 2, height * SCREEN_ASPECT, height, 'roof')
+}
+
+/** The sections that get a screen for each position. */
+const POSITION_PLACEMENTS: Record<ScreenPosition, SectionPlacement[]> = {
+  ends: [
+    { kind: 'side', side: 'north' },
+    { kind: 'side', side: 'south' },
+  ],
+  corners: (['ne', 'nw', 'sw', 'se'] as const).map((corner) => ({ kind: 'corner' as const, corner })),
 }
 
 /** Writes a unit-box matrix: `width` along the screen, `height` up, `depth` toward the back; turned by θ. */
@@ -180,10 +217,16 @@ export function screenLayout(spec: ScreensSpec): ScreenLayout {
   if (!screens) return { slots: [], steel: new Float32Array(0), missing: 0 }
   const slots: ScreenSlot[] = []
   let missing = 0
-  if (screens.positions.includes('ends')) {
-    const ends = endSlots(spec, screens.size)
-    slots.push(...ends.slots)
-    missing += ends.missing
+  const layout = resolvePlanLayout(spec)
+  const tiers = resolveTiers(spec.tiers)
+  const context = { layout, tiers, spans: stadiumRoofSpans(tiers, spec.roof, layout) }
+  const full = screenDimensions(screens.size)
+  for (const position of screens.positions) {
+    for (const placement of POSITION_PLACEMENTS[position]) {
+      const slot = sectionSlot(spec, placement, full, context)
+      if (slot === 'missing') missing++
+      else slots.push(slot)
+    }
   }
   const steel: number[] = []
   for (const slot of slots) writeSteel(slot, steel)

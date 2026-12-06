@@ -1,4 +1,4 @@
-// Substitutes' benches, pitch-level style (phase 18, step 2): what is drawn. Pure functions: no
+// Substitutes' benches, pitch-level and sunken styles (phase 18, steps 2 and 3): what is drawn. Pure functions: no
 // React, no three.js. Where the benches go comes from core/benches.ts.
 //
 //   cross-section of one bench (o = meters out from the touchline, west side)
@@ -9,6 +9,10 @@
 //         │   └┘│    │  <- seat (faces the field)
 //   ┈┈┈┈┈┈┈┈┈┈▬▬▬▬▬▬▬▬▬  <- concrete floor (o from BENCH_FRONT to BENCH_BACK)
 //   1 m  ↑front of the technical area (dashed line)
+//
+// Sunken (step 3): the same bench in a pit PIT_DEPTH deep (the seat is below the grass), with
+// concrete walls, a few steps at each end and a low cover (at most SUNKEN_COVER_TOP above the
+// grass). The ground around has holes where the pits are (pitHoles).
 //
 // All in world coordinates. The west touchline is z = -width/2; o grows outward (toward -z).
 
@@ -26,11 +30,37 @@ export const SEAT_O = BENCH_FRONT + 1.1
 const MODEL_SLOT = 0.5
 /** The floor and the cover go this far past the end seats. */
 const END_MARGIN = 0.4
-/** Cover: an elliptic arc from the back of the floor, over the seats, to its front edge. */
-export const CANOPY_CENTER = BENCH_FRONT + 0.7
-export const CANOPY_RADIUS_OUT = BENCH_BACK - CANOPY_CENTER
-export const CANOPY_RADIUS_UP = 2
-export const CANOPY_END_ANGLE = (115 * Math.PI) / 180
+/** A cover profile: an elliptic arc from the back of the bench, over the seats, to its front edge. */
+export interface CanopyShape {
+  /** o and height of the center of the ellipse; its radii out and up; the angle where it ends (0 = back). */
+  center: number
+  base: number
+  radiusOut: number
+  radiusUp: number
+  endAngle: number
+}
+/** Pitch level: from the back of the floor up to about 2.15 m, down to about 1.96 m at the front. */
+export const PITCH_CANOPY: CanopyShape = {
+  center: BENCH_FRONT + 0.7,
+  base: 0.15,
+  radiusOut: BENCH_BACK - (BENCH_FRONT + 0.7),
+  radiusUp: 2,
+  endAngle: (115 * Math.PI) / 180,
+}
+/** Sunken: the pit is PIT_DEPTH deep, with PIT_WALL concrete walls; the cover is at most SUNKEN_COVER_TOP high. */
+export const PIT_DEPTH = 1.2
+export const PIT_WALL = 0.2
+export const SUNKEN_COVER_TOP = 1.2
+export const SUNKEN_CANOPY: CanopyShape = {
+  center: BENCH_FRONT + 0.9,
+  base: 0,
+  radiusOut: BENCH_BACK - (BENCH_FRONT + 0.9),
+  radiusUp: SUNKEN_COVER_TOP,
+  endAngle: (140 * Math.PI) / 180,
+}
+/** Steps at each end of the pit: how many, and how far each goes along the pit. */
+const PIT_STEPS = 3
+const PIT_STEP_GOING = 0.3
 const CANOPY_STEPS = 12
 /** Steel ribs under the cover: about one every RIB_SPACING meters, RIB_SIZE thick. */
 export const RIB_SPACING = 1.5
@@ -44,9 +74,16 @@ const DASH_THICKNESS = 0.01
 
 type BenchSpec = Pick<StadiumSpec, 'tiers' | 'field' | 'layout' | 'benches'>
 
-/** A point of the cover profile: o out from the touchline and height, at angle t (0 = back, at the floor). */
-export function canopyPoint(t: number): [number, number] {
-  return [CANOPY_CENTER + CANOPY_RADIUS_OUT * Math.cos(t), FLOOR_HEIGHT + CANOPY_RADIUS_UP * Math.sin(t)]
+/** A point of a cover profile: o out from the touchline and height, at angle t (0 = back). */
+export function canopyPoint(t: number, shape: CanopyShape = PITCH_CANOPY): [number, number] {
+  return [shape.center + shape.radiusOut * Math.cos(t), shape.base + shape.radiusUp * Math.sin(t)]
+}
+
+/** The openings in the ground for the pits of sunken benches (world rectangles; none for other styles). */
+export function pitHoles(spec: BenchSpec): GroundRect[] {
+  if (spec.benches?.style !== 'sunken') return []
+  const touchline = -spec.field.width / 2
+  return benchPlaces(spec).map((place) => ({ xMin: place.area.xMin, xMax: place.area.xMax, zNear: touchline - BENCH_FRONT, zFar: touchline - BENCH_BACK }))
 }
 
 export interface BenchParts {
@@ -108,30 +145,58 @@ export function buildBenchParts(spec: BenchSpec): BenchParts {
   const dashes: number[] = []
   const canopy = new TriangleBuilder()
   const benches = spec.benches
-  if (benches?.style === 'pitch') {
+  if (benches && benches.style !== 'stand') {
+    const sunken = benches.style === 'sunken'
+    const shape = sunken ? SUNKEN_CANOPY : PITCH_CANOPY
     const touchline = -spec.field.width / 2
     const z = (o: number) => touchline - o
     const stretch = BENCH_SEAT_WIDTH / MODEL_SLOT
+    const seatY = sunken ? -PIT_DEPTH : FLOOR_HEIGHT
     for (const place of benchPlaces(spec)) {
       // Seats, turned half a turn (the models face -z; the field is +z from here).
       for (let k = 0; k < benches.seats; k++) {
         const x = place.xMin + (k + 0.5) * BENCH_SEAT_WIDTH
-        seats.push(-stretch, 0, 0, 0, 0, 1, 0, 0, 0, 0, -1, 0, x, FLOOR_HEIGHT, z(SEAT_O), 1)
+        seats.push(-stretch, 0, 0, 0, 0, 1, 0, 0, 0, 0, -1, 0, x, seatY, z(SEAT_O), 1)
       }
-      const x0 = place.xMin - END_MARGIN
-      const x1 = place.xMax + END_MARGIN
-      axisBox(floors, [(x0 + x1) / 2, FLOOR_HEIGHT / 2, z((BENCH_FRONT + BENCH_BACK) / 2)], x1 - x0, FLOOR_HEIGHT, BENCH_DEPTH)
+      // Pitch level: a floor slab a little past the end seats. Sunken: the pit fills the technical area's length.
+      const x0 = sunken ? place.area.xMin : place.xMin - END_MARGIN
+      const x1 = sunken ? place.area.xMax : place.xMax + END_MARGIN
+      const middle = z((BENCH_FRONT + BENCH_BACK) / 2)
+      if (!sunken) axisBox(floors, [(x0 + x1) / 2, FLOOR_HEIGHT / 2, middle], x1 - x0, FLOOR_HEIGHT, BENCH_DEPTH)
+      else {
+        const length = x1 - x0
+        // Floor, then the four walls (inside the opening, from the floor up to the grass).
+        axisBox(floors, [(x0 + x1) / 2, -PIT_DEPTH - 0.075, middle], length, 0.15, BENCH_DEPTH)
+        axisBox(floors, [(x0 + x1) / 2, -PIT_DEPTH / 2, z(BENCH_FRONT + PIT_WALL / 2)], length, PIT_DEPTH, PIT_WALL)
+        axisBox(floors, [(x0 + x1) / 2, -PIT_DEPTH / 2, z(BENCH_BACK - PIT_WALL / 2)], length, PIT_DEPTH, PIT_WALL)
+        axisBox(floors, [x0 + PIT_WALL / 2, -PIT_DEPTH / 2, middle], PIT_WALL, PIT_DEPTH, BENCH_DEPTH)
+        axisBox(floors, [x1 - PIT_WALL / 2, -PIT_DEPTH / 2, middle], PIT_WALL, PIT_DEPTH, BENCH_DEPTH)
+        // Steps at each end, against the end wall, in the front half of the pit (the seats are behind).
+        const stepDepth = 1
+        const stepO = BENCH_FRONT + PIT_WALL + stepDepth / 2
+        for (let k = 0; k < PIT_STEPS; k++) {
+          const top = -PIT_DEPTH + (PIT_DEPTH * (PIT_STEPS - k)) / (PIT_STEPS + 1)
+          const height = top + PIT_DEPTH
+          for (const [edge, inward] of [
+            [x0 + PIT_WALL, 1],
+            [x1 - PIT_WALL, -1],
+          ] as const) {
+            const x = edge + inward * (k + 0.5) * PIT_STEP_GOING
+            axisBox(floors, [x, -PIT_DEPTH + height / 2, z(stepO)], PIT_STEP_GOING, height, stepDepth)
+          }
+        }
+      }
       // The cover: a curved shell swept along x, closed by two flat end panels.
-      const profile = Array.from({ length: CANOPY_STEPS + 1 }, (_, i) => canopyPoint((CANOPY_END_ANGLE * i) / CANOPY_STEPS))
+      const profile = Array.from({ length: CANOPY_STEPS + 1 }, (_, i) => canopyPoint((shape.endAngle * i) / CANOPY_STEPS, shape))
       for (let i = 0; i < CANOPY_STEPS; i++) {
         const [o0, y0] = profile[i]
         const [o1, y1] = profile[i + 1]
         // Facing out of the ellipse (up and back, away from the seats under it).
-        const mid = canopyPoint((CANOPY_END_ANGLE * (i + 0.5)) / CANOPY_STEPS)
-        const normal: Vec3 = [0, (mid[1] - FLOOR_HEIGHT) / CANOPY_RADIUS_UP ** 2, -(mid[0] - CANOPY_CENTER) / CANOPY_RADIUS_OUT ** 2]
+        const mid = canopyPoint((shape.endAngle * (i + 0.5)) / CANOPY_STEPS, shape)
+        const normal: Vec3 = [0, (mid[1] - shape.base) / shape.radiusUp ** 2, -(mid[0] - shape.center) / shape.radiusOut ** 2]
         canopy.quad([x0, y0, z(o0)], [x1, y0, z(o0)], [x1, y1, z(o1)], [x0, y1, z(o1)], normal)
       }
-      const center: [number, number] = [CANOPY_CENTER, FLOOR_HEIGHT]
+      const center: [number, number] = [shape.center, shape.base]
       for (const [x, side] of [
         [x0, -1],
         [x1, 1],

@@ -3,7 +3,9 @@
 // The field size comes from the StadiumSpec (spec.field), read from the store.
 
 import { useEffect, useMemo } from 'react'
-import { Color, DataTexture, LinearMipmapLinearFilter, SRGBColorSpace } from 'three'
+import { Color, DataTexture, LinearMipmapLinearFilter, Path, Shape, ShapeGeometry, SRGBColorSpace } from 'three'
+import { pitHoles } from '../core/benchGeometry'
+import type { GroundRect } from '../core/benches'
 import { grassPatternImage } from '../core/grassPattern'
 import { computeFieldLines, type FieldLine } from '../core/fieldLines'
 import { useStadiumStore } from '../store/useStadiumStore'
@@ -50,6 +52,36 @@ function Line({ line }: { line: FieldLine }) {
         </mesh>
       )
   }
+}
+
+/**
+ * A flat rectangle (width along x, depth along z, centered) with rectangular holes, for the ground
+ * around the pits of sunken benches (phase 18). Built in the plane's own frame: with the FLAT turn,
+ * world z is minus the plane's y. Holes are clipped to the rectangle.
+ */
+function holedPlane(width: number, depth: number, holes: readonly GroundRect[]): ShapeGeometry {
+  const shape = new Shape()
+  shape.moveTo(-width / 2, -depth / 2)
+  shape.lineTo(width / 2, -depth / 2)
+  shape.lineTo(width / 2, depth / 2)
+  shape.lineTo(-width / 2, depth / 2)
+  shape.closePath()
+  const margin = 0.01
+  for (const hole of holes) {
+    const x0 = Math.max(hole.xMin, -width / 2 + margin)
+    const x1 = Math.min(hole.xMax, width / 2 - margin)
+    const y0 = Math.max(-hole.zNear, -depth / 2 + margin)
+    const y1 = Math.min(-hole.zFar, depth / 2 - margin)
+    if (x1 <= x0 || y1 <= y0) continue
+    const path = new Path()
+    path.moveTo(x0, y0)
+    path.lineTo(x0, y1)
+    path.lineTo(x1, y1)
+    path.lineTo(x1, y0)
+    path.closePath()
+    shape.holes.push(path)
+  }
+  return new ShapeGeometry(shape)
 }
 
 export default function Field() {
@@ -100,17 +132,34 @@ export default function Field() {
   const runoffLength = field.length + 2 * field.runoff
   const runoffWidth = field.width + 2 * field.runoff
 
+  // Sunken benches (phase 18): the ground and the runoff strip open where the pits are.
+  const tiers = useStadiumStore((state) => state.spec.tiers)
+  const layout = useStadiumStore((state) => state.spec.layout)
+  const benches = useStadiumStore((state) => state.spec.benches)
+  const holes = useMemo(() => pitHoles({ tiers, field, layout, benches }), [tiers, field, layout, benches])
+  const holed = useMemo(
+    () => (holes.length === 0 ? null : { ground: holedPlane(GROUND_SIZE, GROUND_SIZE, holes), runoff: holedPlane(runoffLength, runoffWidth, holes) }),
+    [holes, runoffLength, runoffWidth],
+  )
+  useEffect(
+    () => () => {
+      holed?.ground.dispose()
+      holed?.runoff.dispose()
+    },
+    [holed],
+  )
+
   return (
     <group>
       {/* Large neutral ground, so the field does not look like it is floating. */}
-      <mesh position={[0, GROUND_Y, 0]} rotation={FLAT}>
-        <planeGeometry args={[GROUND_SIZE, GROUND_SIZE]} />
+      <mesh position={[0, GROUND_Y, 0]} rotation={FLAT} geometry={holed?.ground}>
+        {!holed && <planeGeometry args={[GROUND_SIZE, GROUND_SIZE]} />}
         <meshLambertMaterial color="#7d7768" />
       </mesh>
 
       {/* Runoff strip around the pitch (darker green). */}
-      <mesh position={[0, RUNOFF_Y, 0]} rotation={FLAT}>
-        <planeGeometry args={[runoffLength, runoffWidth]} />
+      <mesh position={[0, RUNOFF_Y, 0]} rotation={FLAT} geometry={holed?.runoff}>
+        {!holed && <planeGeometry args={[runoffLength, runoffWidth]} />}
         <meshLambertMaterial color="#2f6b2a" />
       </mesh>
 

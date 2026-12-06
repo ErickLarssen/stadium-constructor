@@ -4,14 +4,19 @@ import {
   BENCH_BACK,
   BENCH_FRONT,
   buildBenchParts,
-  CANOPY_END_ANGLE,
+  PITCH_CANOPY,
   canopyPoint,
   DASH,
   DASH_WIDTH,
   FLOOR_HEIGHT,
+  PIT_DEPTH,
+  PIT_WALL,
+  pitHoles,
+  SUNKEN_CANOPY,
+  SUNKEN_COVER_TOP,
   SEAT_O,
 } from './benchGeometry'
-import { BENCH_BACK_CLEARANCE, benchOpenings, benchPlaces, type Benches, DEFAULT_BENCHES, standFront, withFittedBenches } from './benches'
+import { BENCH_BACK_CLEARANCE, benchIssues, benchOpenings, benchPlaces, type Benches, DEFAULT_BENCHES, standFront, withFittedBenches } from './benches'
 import { allTrianglesFaceTheirNormals } from './meshTestUtils'
 import type { StadiumShape, StadiumSpec } from './spec'
 import { createLargeStadiumSpec } from './testStadiums'
@@ -66,13 +71,13 @@ describe('pitch-level benches', () => {
     expect(allTrianglesFaceTheirNormals(parts.canopy)).toBe(true)
     // At the back of the seat (SEAT_O + 0.25) the cover is well above a seated head.
     let lowest = Infinity
-    for (let t = 0; t <= CANOPY_END_ANGLE; t += 0.01) {
+    for (let t = 0; t <= PITCH_CANOPY.endAngle; t += 0.01) {
       const [o, y] = canopyPoint(t)
       if (o > SEAT_O - 0.3 && o < SEAT_O + 0.3) lowest = Math.min(lowest, y)
     }
     expect(lowest).toBeGreaterThan(FLOOR_HEIGHT + 1.5)
     // The front edge reaches past the front of the seats.
-    expect(canopyPoint(CANOPY_END_ANGLE)[0]).toBeLessThan(SEAT_O - 0.3)
+    expect(canopyPoint(PITCH_CANOPY.endAngle)[0]).toBeLessThan(SEAT_O - 0.3)
     // Every seat is under the cover along x too.
     const seatXs = centers(parts.seats).map(([x]) => x)
     const coverXs = Array.from({ length: parts.canopy.positions.length / 3 }, (_, i) => parts.canopy.positions[i * 3])
@@ -123,5 +128,92 @@ describe('kept valid', () => {
     const result = withFittedBenches(tight)
     expect(result.spec.benches).toBeUndefined()
     expect(result.dropped).toContain('4,8 m')
+  })
+})
+
+describe('sunken benches', () => {
+  const sunken = (benches: Partial<Benches> = {}, shape: StadiumShape = 'rounded') => withBenches({ style: 'sunken', ...benches }, shape)
+
+  it('the seats are below the grass, as many as chosen', () => {
+    const parts = buildBenchParts(sunken({ seats: 9 }))
+    const seats = centers(parts.seats)
+    expect(seats.length).toBe(18)
+    // The seat model is 0.42 m to the top of the seat: it ends below the ground.
+    for (const [, y] of seats) {
+      expect(y).toBeCloseTo(-PIT_DEPTH)
+      expect(y + 0.42).toBeLessThan(0)
+    }
+  })
+
+  it('a low cover: at most SUNKEN_COVER_TOP above the grass, over the seats, facing out', () => {
+    const parts = buildBenchParts(sunken())
+    expect(SUNKEN_COVER_TOP).toBeLessThanOrEqual(1.3)
+    for (let i = 1; i < parts.canopy.positions.length; i += 3) expect(parts.canopy.positions[i]).toBeLessThanOrEqual(SUNKEN_COVER_TOP + 1e-6)
+    expect(allTrianglesFaceTheirNormals(parts.canopy)).toBe(true)
+    // Over the seat: the cover is above a seated head (head about 0.95 m above the seat bottom).
+    let lowest = Infinity
+    for (let t = 0; t <= SUNKEN_CANOPY.endAngle; t += 0.01) {
+      const [o, y] = canopyPoint(t, SUNKEN_CANOPY)
+      if (o > SEAT_O - 0.3 && o < SEAT_O + 0.3) lowest = Math.min(lowest, y)
+    }
+    expect(lowest).toBeGreaterThan(-PIT_DEPTH + 0.42 + 0.95)
+    expect(canopyPoint(SUNKEN_CANOPY.endAngle, SUNKEN_CANOPY)[0]).toBeLessThan(BENCH_FRONT + PIT_WALL + 0.1)
+  })
+
+  for (const shape of ['rounded', 'oval', 'square', 'rectangular'] as StadiumShape[]) {
+    it(`${shape}: the pit stays off the pitch and before the stand; the ground holes match it`, () => {
+      const spec = sunken({}, shape)
+      const touchline = -spec.field.width / 2
+      const holes = pitHoles(spec)
+      expect(holes.length).toBe(2)
+      for (const hole of holes) {
+        // Off the pitch (beyond the touchline) and before the first row of the stand.
+        expect(hole.zNear).toBeLessThan(touchline)
+        expect(touchline - hole.zFar).toBeLessThanOrEqual(standFront(spec, Math.abs(hole.xMin), Math.abs(hole.xMax)) - BENCH_BACK_CLEARANCE + 1e-6)
+      }
+      // Every piece of the pit (floor, walls, steps) is inside a hole and below the grass.
+      const parts = buildBenchParts(spec)
+      for (const [x, y, z] of centers(parts.floors)) {
+        expect(y).toBeLessThan(0)
+        expect(holes.some((h) => x >= h.xMin - 1e-6 && x <= h.xMax + 1e-6 && z <= h.zNear + 1e-6 && z >= h.zFar - 1e-6)).toBe(true)
+      }
+      // The holes are the technical areas' length, between the bench's front and back.
+      const places = benchPlaces(spec)
+      holes.forEach((hole, i) => {
+        expect(hole.xMin).toBeCloseTo(places[i].area.xMin)
+        expect(hole.xMax).toBeCloseTo(places[i].area.xMax)
+        expect(touchline - hole.zNear).toBeCloseTo(BENCH_FRONT)
+        expect(touchline - hole.zFar).toBeCloseTo(BENCH_BACK)
+      })
+    })
+  }
+
+  it('no holes for the other styles', () => {
+    expect(pitHoles(withBenches())).toEqual([])
+    expect(pitHoles(createLargeStadiumSpec())).toEqual([])
+  })
+})
+
+describe('athletics track', () => {
+  it('pitch level and sunken are refused with the track (they would be on the lanes), fine without it', () => {
+    const base = createLargeStadiumSpec()
+    const track = { ...base, layout: { ...base.layout, shape: 'oval' as const, track: { ...base.layout.track, enabled: true } } }
+    const noTrack = { ...track, layout: { ...track.layout, track: { ...track.layout.track, enabled: false } } }
+    const message = 'Com a pista de atletismo, os bancos no nível do campo e os afundados ficariam sobre as raias.'
+    for (const style of ['pitch', 'sunken'] as const) {
+      expect(benchIssues({ ...track, benches: { ...DEFAULT_BENCHES, style } })).toEqual([message])
+      expect(benchIssues({ ...noTrack, benches: { ...DEFAULT_BENCHES, style } })).toEqual([])
+    }
+    // The track only exists in the oval: turned on in another shape it changes nothing.
+    const rounded = { ...track, layout: { ...track.layout, shape: 'rounded' as const } }
+    expect(benchIssues({ ...rounded, benches: DEFAULT_BENCHES })).toEqual([])
+  })
+})
+
+describe('sunken needs room too', () => {
+  it('refused with the stand too close, with its own message', () => {
+    const spec = withBenches({ style: 'sunken' })
+    spec.tiers = spec.tiers.map((tier) => (tier.level === 0 ? { ...tier, setback: 2 } : tier))
+    expect(benchIssues(spec)).toEqual(['Os bancos afundados precisam de 4,8 m entre a linha lateral e a primeira fileira: afaste o anel inferior do campo.'])
   })
 })

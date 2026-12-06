@@ -294,10 +294,10 @@ export const useStadiumStore = create<StadiumState>()((set, get) => {
       if ((spec.benches?.style ?? 'none') === style) return
       const { benches: old, ...rest } = spec
       if (style === 'none') return commit(rest, null)
-      const turnedOn = benchesToTurnOn(spec).benches
-      const base = old ?? turnedOn
-      if (!base) return
-      commit({ ...rest, benches: { ...base, style } }, null)
+      // Keep the other choices when changing style; the new style must be possible here.
+      const next = old ? { ...old, style } : benchesToTurnOn(spec, style).benches
+      if (!next || withFittedBenches({ ...rest, benches: next }).dropped) return
+      commit({ ...rest, benches: next }, null)
     },
 
     setBenchSeats: (seats) => {

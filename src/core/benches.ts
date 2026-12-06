@@ -17,6 +17,7 @@
 
 import { TUNNEL_OPENING } from './adBoards'
 import { type PlanPoint } from './meshBuilder'
+import { hasTrack } from './ovalLayout'
 import { isSectionBuilt, resolvePlanLayout, sectionPlan } from './sectionPlan'
 import type { StadiumSpec } from './spec'
 import { applyTransform, sectionTransform } from './standGeometry'
@@ -42,7 +43,7 @@ export const CORNER_CLEARANCE = 10
 export const BENCH_FRONT_SPACE = 1.5
 export const BENCH_DEPTH = 2
 export const BENCH_BACK_CLEARANCE = 0.3
-/** Room a pitch-level bench needs between the touchline and the first row of the stand. */
+/** Room a pitch-level or sunken bench needs between the touchline and the first row of the stand. */
 export const PITCH_BENCH_ROOM = AREA_TOUCHLINE_GAP + BENCH_FRONT_SPACE + BENCH_DEPTH + BENCH_BACK_CLEARANCE
 
 /** What the panel turns on (step 2): pitch level, 14 shell seats, 6 m from the halfway line. */
@@ -192,8 +193,14 @@ export function benchIssues(spec: Pick<StadiumSpec, 'tiers' | 'field' | 'layout'
   }
   const inner = benches.distance
   const outer = inner + areaLength(benches.seats)
-  if (benches.style === 'pitch' && standFront(spec, inner, outer) < PITCH_BENCH_ROOM) {
-    issues.push(`Os bancos no nível do campo precisam de ${meters(PITCH_BENCH_ROOM)} m entre a linha lateral e a primeira fileira: afaste o anel inferior do campo.`)
+  if (benches.style !== 'stand') {
+    // With the athletics track, the lanes start 2.5 m from the touchline: right where these benches go.
+    if (hasTrack(spec)) {
+      issues.push('Com a pista de atletismo, os bancos no nível do campo e os afundados ficariam sobre as raias.')
+    } else if (standFront(spec, inner, outer) < PITCH_BENCH_ROOM) {
+      const name = benches.style === 'pitch' ? 'Os bancos no nível do campo' : 'Os bancos afundados'
+      issues.push(`${name} precisam de ${meters(PITCH_BENCH_ROOM)} m entre a linha lateral e a primeira fileira: afaste o anel inferior do campo.`)
+    }
   }
   if (benches.style === 'stand') {
     if (!westLowerTier(spec)) {
@@ -227,8 +234,11 @@ export function withFittedBenches<T extends Pick<StadiumSpec, 'tiers' | 'field' 
   return { spec: rest as T, dropped: issues[0] }
 }
 
-/** The benches the panel turns on (DEFAULT_BENCHES with the distance inside its limits), or why they can not be. */
-export function benchesToTurnOn(spec: Pick<StadiumSpec, 'tiers' | 'field' | 'layout'>): { benches: Benches | null; reason: string | null } {
-  const { spec: fitted, dropped } = withFittedBenches({ ...spec, benches: DEFAULT_BENCHES })
+/** The benches the panel turns on in a style (DEFAULT_BENCHES with the distance inside its limits), or why they can not be. */
+export function benchesToTurnOn(
+  spec: Pick<StadiumSpec, 'tiers' | 'field' | 'layout'>,
+  style: BenchStyle = DEFAULT_BENCHES.style,
+): { benches: Benches | null; reason: string | null } {
+  const { spec: fitted, dropped } = withFittedBenches({ ...spec, benches: { ...DEFAULT_BENCHES, style } })
   return { benches: fitted.benches ?? null, reason: dropped }
 }

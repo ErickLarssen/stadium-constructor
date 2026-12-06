@@ -163,8 +163,8 @@ describe('rules', () => {
           'Os bancos no nível do campo precisam de 4,8 m entre a linha lateral e a primeira fileira: afaste o anel inferior do campo.',
         )
       }
-      // Without the room rule, the other styles are fine there.
-      expect(messages(withBenches({ style: 'sunken' }, tight))).toEqual([])
+      // In the stand there is no room rule (the bench is in the rows).
+      expect(messages(withBenches({ style: 'stand' }, tight))).toEqual([])
     })
   }
 

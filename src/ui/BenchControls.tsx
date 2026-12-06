@@ -3,7 +3,7 @@
 // StadiumSpec through the store.
 
 import { useMemo } from 'react'
-import { type Benches, type BenchStyle, benchesToTurnOn, distanceLimits, MAX_BENCH_SEATS, MIN_BENCH_SEATS } from '../core/benches'
+import { type Benches, type BenchStyle, benchesToTurnOn, distanceLimits, MAX_BENCH_SEATS, MIN_BENCH_SEATS, withFittedBenches } from '../core/benches'
 import { useStadiumStore } from '../store/useStadiumStore'
 import ColorField from './ColorField'
 import { formatInteger, formatMeters } from './format'
@@ -12,6 +12,7 @@ import SliderControl from './SliderControl'
 const STYLES: { value: 'none' | BenchStyle; label: string; hint: string }[] = [
   { value: 'none', label: 'Nenhum', hint: 'Dois bancos na lateral oeste (o lado principal), um de cada lado da linha do meio.' },
   { value: 'pitch', label: 'Nível do campo', hint: 'Bancos sobre a faixa ao lado do gramado, com cobertura curva de acrílico transparente.' },
+  { value: 'sunken', label: 'Afundado', hint: 'Bancos num fosso rebaixado: o assento fica abaixo do gramado, com uma cobertura baixa.' },
 ]
 
 const SEAT_MODELS: { value: Benches['seatModel']; label: string }[] = [
@@ -32,10 +33,19 @@ export default function BenchControls() {
   const setColor = useStadiumStore((state) => state.setBenchColor)
   const setDistance = useStadiumStore((state) => state.setBenchDistance)
 
-  // Why they can not be turned on here (null = they can), and the distance limits.
-  const blocked = useMemo(() => (benches ? null : benchesToTurnOn({ tiers, field, layout }).reason), [benches, tiers, field, layout])
+  // Why each style can not be used here (null = it can), and the distance limits.
+  const blockers = useMemo(() => {
+    const spec = { tiers, field, layout }
+    const reason = (style: BenchStyle) => {
+      // With benches already on, try the user's own choices in that style.
+      if (benches) return withFittedBenches({ ...spec, benches: { ...benches, style } }).dropped
+      return benchesToTurnOn(spec, style).reason
+    }
+    return { pitch: reason('pitch'), sunken: reason('sunken') } as Record<string, string | null>
+  }, [benches, tiers, field, layout])
   const limits = useMemo(() => (benches ? distanceLimits({ tiers, field }, benches.seats) : null), [benches, tiers, field])
   const style = benches?.style ?? 'none'
+  const disabled = STYLES.filter((option) => option.value !== 'none' && option.value !== style && blockers[option.value])
 
   return (
     <section className="panel-section">
@@ -45,14 +55,22 @@ export default function BenchControls() {
           <span>Estilo</span>
           <select value={style} onChange={(event) => setStyle(event.target.value as 'none' | BenchStyle)}>
             {STYLES.map((option) => (
-              <option key={option.value} value={option.value} disabled={option.value !== 'none' && blocked !== null}>
+              <option key={option.value} value={option.value} disabled={disabled.includes(option)}>
                 {option.label}
               </option>
             ))}
           </select>
         </label>
       </div>
-      <p className="slider-control__hint">{blocked ?? STYLES.find((option) => option.value === style)?.hint}</p>
+      <p className="slider-control__hint">{STYLES.find((option) => option.value === style)?.hint}</p>
+      {disabled.length > 0 && (
+        <p className="slider-control__hint">
+          {/* The same reason for every style is said once; otherwise one per style. */}
+          {new Set(disabled.map((option) => blockers[option.value])).size === 1
+            ? blockers[disabled[0].value]
+            : disabled.map((option) => `${option.label}: ${blockers[option.value]}`).join(' ')}
+        </p>
+      )}
       {notice && !benches && <p className="slider-control__hint">Os bancos foram retirados: {notice} Use "Desfazer" para trazê-los de volta.</p>}
       {benches && limits && (
         <>

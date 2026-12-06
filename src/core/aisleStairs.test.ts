@@ -1,11 +1,12 @@
 import { describe, expect, it } from 'vitest'
-import { aisleCenters, MAX_STEP_RISE, NOSING_THICKNESS, sectionAisleStairs, stepsPerRow, instanceCount } from './aisleStairs'
+import { MAX_STEP_RISE, NOSING_THICKNESS, sectionAisleStairs, stepsPerRow, instanceCount } from './aisleStairs'
 import { MATRIX_SIZE, seatPosition, sectionSeatMatrices } from './seatLayout'
 import { isSectionBuilt, resolvePlanLayout } from './sectionPlan'
 import type { StadiumShape } from './spec'
 import { createLargeStadiumSpec } from './testStadiums'
 import { resolveTiers, rowRise } from './tierLayout'
 import { SEAT_WIDTH } from './constants'
+import { legRow } from './rowLayout'
 
 /** Center (x, y, z) and the sizes of instance k (columns are scaled axes). */
 function box(matrices: Float32Array, k: number) {
@@ -33,7 +34,9 @@ describe('aisle stairs basics', () => {
   it('aisles only between two blocks of seats', () => {
     // 21 m line, 0.5 m seats = 42 slots; 10 seats + 2 aisle: aisles at slots 10-11, 22-23, 34-35.
     const leg = { kind: 'line' as const, start: [0, 0] as [number, number], end: [21, 0] as [number, number] }
-    expect(aisleCenters(leg, 10, SEAT_WIDTH)).toEqual([10.5, 22.5, 34.5])
+    void leg
+    // Aisle middles in meters: slots 10.5, 22.5 and 34.5, each 0.5 m wide, starting at 0.25.
+    expect(legRow(21, SEAT_WIDTH, 10).aisles).toEqual([5.5, 11.5, 17.5])
   })
 })
 

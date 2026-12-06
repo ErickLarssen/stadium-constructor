@@ -1,0 +1,170 @@
+// Where the seats and the aisles of one row go (phase 14). Pure functions: no React, no three.js.
+// Capacity, seat drawing and the aisle stairs all use this file, so they always agree.
+//
+// Two rules, per leg of a section (a leg = a straight line, an arc or a polyline of a row):
+//
+//   classic: legs that are the SAME length in every row (straight sides). The row is cut into
+//            seat-wide slots, centered; `aisleEvery` seats, an aisle, `aisleEvery` seats…
+//            (seatsInRow in capacity.ts). The aisles are in the same place in every row.
+//
+//   radial:  legs that grow from row to row (corners, the curves of an oval). With the classic
+//            rule their aisles would move a little in every row. Instead, the leg is split into
+//            `blocks` equal parts, with an aisle at every split, at the same FRACTION of the row
+//            in every row: the aisles form straight lines from the field outward, like spokes.
+//            `blocks` is chosen on the longest row, so no block has more than `aisleEvery` seats;
+//            the aisles keep their width (at least 1 m). Approved by the owner on 2026-12-06.
+//
+//   corner seen from above (radial):      ╲  ╲ │ ╱  ╱   <- aisles: straight lines
+//                                          ╲ ╲│╱ ╱
+//                                           field corner
+
+import { aisleSlots, isSeatSlot, seatsInRow, slotsInRow } from './capacity'
+import { type SeatingWithGaps, type ZoneLeg, zoneLegs } from './seating'
+import { legLength, type SeatLeg, type SectionPlan } from './sectionPlan'
+import type { Tier } from './spec'
+
+export type AisleRule = { kind: 'classic' } | { kind: 'radial'; blocks: number }
+
+export const CLASSIC: AisleRule = { kind: 'classic' }
+
+/** One row of one leg: where each seat is (meters along the leg), its block, and the aisle middles. */
+export interface LegRow {
+  /** Distance of each seat's center from the start of the leg. */
+  seats: number[]
+  /** Block of each seat (0, 1, 2… along the leg). */
+  blocks: number[]
+  /** Distance of the middle of every aisle between two blocks. */
+  aisles: number[]
+  /** Number of blocks of the leg (for the block numbers of the next leg). */
+  blockCount: number
+}
+
+/** Width of an aisle for seats of this width (whole seat slots, at least 1 m). */
+export function aisleWidth(seatWidth: number): number {
+  return aisleSlots(seatWidth) * seatWidth
+}
+
+/** Radial rule: how many equal blocks a leg needs so that its longest row has at most `aisleEvery` seats per block. */
+export function radialBlocks(longest: number, aisleEvery: number, seatWidth: number): number {
+  const aisle = aisleWidth(seatWidth)
+  return Math.max(1, Math.ceil((longest + aisle) / (aisleEvery * seatWidth + aisle) - 1e-9))
+}
+
+/** Seats and aisles of one row of a leg of this length. */
+export function legRow(length: number, seatWidth: number, aisleEvery: number, rule: AisleRule = CLASSIC): LegRow {
+  const seats: number[] = []
+  const blocks: number[] = []
+  const aisles: number[] = []
+  if (length <= 0 || aisleEvery < 1) return { seats, blocks, aisles, blockCount: 0 }
+  if (rule.kind === 'classic') {
+    const slots = slotsInRow(length, seatWidth)
+    const aisle = aisleSlots(seatWidth)
+    const period = aisleEvery + aisle
+    const first = (length - slots * seatWidth) / 2 + seatWidth / 2
+    for (let slot = 0; slot < slots; slot++) {
+      if (isSeatSlot(slot, aisleEvery, aisle)) {
+        seats.push(first + slot * seatWidth)
+        blocks.push(Math.floor(slot / period))
+      } else if (isSeatSlot(slot - 1, aisleEvery, aisle) && slot > 0 && slot + aisle < slots) {
+        // The first slot of an aisle with seats after it (not the empty end of a row).
+        aisles.push(first + (slot + (aisle - 1) / 2) * seatWidth)
+      }
+    }
+    return { seats, blocks, aisles, blockCount: Math.ceil(slots / period) }
+  }
+  const count = rule.blocks
+  const part = length / count
+  const half = aisleWidth(seatWidth) / 2
+  for (let k = 0; k < count; k++) {
+    const from = k * part + (k > 0 ? half : 0)
+    const to = (k + 1) * part - (k < count - 1 ? half : 0)
+    const n = Math.max(0, Math.floor((to - from) / seatWidth + 1e-9))
+    const start = from + (to - from - n * seatWidth) / 2 + seatWidth / 2
+    for (let i = 0; i < n; i++) {
+      seats.push(start + i * seatWidth)
+      blocks.push(k)
+    }
+    if (k > 0) aisles.push(k * part)
+  }
+  return { seats, blocks, aisles, blockCount: count }
+}
+
+/** Number of seats in one row of a leg (fast path for the classic rule). */
+export function legRowSeats(length: number, seatWidth: number, aisleEvery: number, rule: AisleRule = CLASSIC): number {
+  if (rule.kind === 'classic') return seatsInRow(length, aisleEvery, seatWidth)
+  return legRow(length, seatWidth, aisleEvery, rule).seats.length
+}
+
+/** A point of a leg at distance `s` from its start, with the turn θ of a seat there (θ = 0 faces local -Z). */
+export function legPointAt(leg: SeatLeg, s: number): { x: number; z: number; theta: number } {
+  if (leg.kind === 'arc') {
+    const theta = leg.from + s / leg.radius
+    return { x: leg.radius * Math.sin(theta), z: leg.radius * Math.cos(theta), theta }
+  }
+  if (leg.kind === 'line') {
+    const length = legLength(leg)
+    const dx = (leg.end[0] - leg.start[0]) / length
+    const dz = (leg.end[1] - leg.start[1]) / length
+    // The seat faces the field: its back points outward, (-dz, dx) (see meshBuilder PlanPath).
+    return { x: leg.start[0] + dx * s, z: leg.start[1] + dz * s, theta: Math.atan2(-dz, dx) }
+  }
+  let walked = 0
+  for (let i = 1; i < leg.points.length; i++) {
+    const a = leg.points[i - 1]
+    const b = leg.points[i]
+    const segment = Math.hypot(b[0] - a[0], b[1] - a[1])
+    if (segment === 0) continue
+    if (s <= walked + segment || i === leg.points.length - 1) {
+      const dx = (b[0] - a[0]) / segment
+      const dz = (b[1] - a[1]) / segment
+      const along = s - walked
+      return { x: a[0] + dx * along, z: a[1] + dz * along, theta: Math.atan2(-dz, dx) }
+    }
+    walked += segment
+  }
+  const [x, z] = leg.points[0]
+  return { x, z, theta: 0 }
+}
+
+/** The tier fields the rules depend on. */
+type RowsTier = Pick<Tier, 'rows' | 'rowDepth' | 'setback' | 'aisleEvery'>
+
+/** Middle of row r (distance from the field line), where its seats stand. */
+function rowMiddle(tier: RowsTier, r: number): number {
+  return tier.setback + (r + 0.5) * tier.rowDepth
+}
+
+/**
+ * The rule of each leg of a section: radial for the legs that grow from the first row to the
+ * last (by more than 1 cm), classic for the others. Rules are per leg index; a section whose
+ * rows do not all have the same number of legs keeps the classic rule everywhere.
+ * `seatWidth` is the width of the section's seats (outside the tribune).
+ */
+export function sectionAisleRules(tier: RowsTier, plan: Pick<SectionPlan, 'seatLegs'>, seatWidth: number): AisleRule[] {
+  if (tier.rows < 1) return []
+  const first = plan.seatLegs(rowMiddle(tier, 0))
+  const last = plan.seatLegs(rowMiddle(tier, tier.rows - 1))
+  if (first.length !== last.length) return first.map(() => CLASSIC)
+  return first.map((leg, i) => {
+    const front = legLength(leg)
+    const back = legLength(last[i])
+    if (Math.abs(back - front) <= 0.01) return CLASSIC
+    return { kind: 'radial', blocks: radialBlocks(Math.max(front, back), tier.aisleEvery, seatWidth) }
+  })
+}
+
+/** One piece of a row with the rule its seats follow. */
+export interface RowPiece extends ZoneLeg {
+  rule: AisleRule
+}
+
+/**
+ * The pieces of a row (zoneLegs) with their rules. A row cut by a tribune or a gap (straight
+ * sides only: TV booths, tunnel) keeps the classic rule for its pieces.
+ */
+export function rowPieces(plan: Pick<SectionPlan, 'seatLegs'>, seating: SeatingWithGaps, d: number, rules: readonly AisleRule[]): RowPiece[] {
+  const legs = plan.seatLegs(d)
+  const pieces = zoneLegs(legs, seating, d)
+  const whole = pieces.length === legs.length && pieces.every((piece, i) => piece.leg === legs[i])
+  return pieces.map((piece, i) => ({ ...piece, rule: whole && legs.length === rules.length ? rules[i] : CLASSIC }))
+}

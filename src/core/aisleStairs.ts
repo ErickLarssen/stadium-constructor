@@ -14,11 +14,11 @@
 // back they are, so the aisles move a little from row to row: the stairs follow them.
 // Every step and every yellow safety edge is an instance matrix (InstancedMesh, unit box).
 
-import { aisleSlots, isSeatSlot, slotsInRow } from './capacity'
 import { MATRIX_SIZE } from './seatLayout'
 import { sectionRowGaps } from './rowGaps'
-import { type SeatingWithGaps, type SectionSeating, zoneLegs } from './seating'
-import { legLength, type PlanLayout, ROUNDED_LAYOUT, type SeatLeg, sectionPlan, type SectionPlan } from './sectionPlan'
+import { aisleWidth, legPointAt, legRow, rowPieces, sectionAisleRules } from './rowLayout'
+import { type SeatingWithGaps, type SectionSeating, sectionZone, ZONE_SEAT_WIDTH } from './seating'
+import { legLength, type PlanLayout, ROUNDED_LAYOUT, sectionPlan, type SectionPlan } from './sectionPlan'
 import type { SectionPlacement, StadiumSpec } from './spec'
 import { buildStepProfile } from './standGeometry'
 import type { SeatTier } from './seatLayout'
@@ -34,51 +34,6 @@ export const STAIR_SIDE_GAP = 0.05
 /** How many steps climb one row (the row's own floor counts as the first): 1 = no extra step. */
 export function stepsPerRow(rise: number): number {
   return Math.max(1, Math.ceil(rise / MAX_STEP_RISE - 1e-9))
-}
-
-/** A point of a leg at a (fractional) slot, with the turn θ of a seat there (same math as seatLayout). */
-export function legSlotPoint(leg: SeatLeg, seatWidth: number, slot: number): { x: number; z: number; theta: number } {
-  const length = legLength(leg)
-  const slots = slotsInRow(length, seatWidth)
-  if (leg.kind === 'arc') {
-    const slotAngle = seatWidth / leg.radius
-    const theta = leg.from + (leg.to - leg.from - slots * slotAngle) / 2 + slotAngle / 2 + slot * slotAngle
-    return { x: leg.radius * Math.sin(theta), z: leg.radius * Math.cos(theta), theta }
-  }
-  const s = (length - slots * seatWidth) / 2 + seatWidth / 2 + slot * seatWidth
-  if (leg.kind === 'line') {
-    const dx = (leg.end[0] - leg.start[0]) / length
-    const dz = (leg.end[1] - leg.start[1]) / length
-    return { x: leg.start[0] + dx * s, z: leg.start[1] + dz * s, theta: Math.atan2(-dz, dx) }
-  }
-  let walked = 0
-  for (let i = 1; i < leg.points.length; i++) {
-    const a = leg.points[i - 1]
-    const b = leg.points[i]
-    const segment = Math.hypot(b[0] - a[0], b[1] - a[1])
-    if (s <= walked + segment || i === leg.points.length - 1) {
-      const dx = (b[0] - a[0]) / segment
-      const dz = (b[1] - a[1]) / segment
-      const along = s - walked
-      return { x: a[0] + dx * along, z: a[1] + dz * along, theta: Math.atan2(-dz, dx) }
-    }
-    walked += segment
-  }
-  const [x, z] = leg.points[0]
-  return { x, z, theta: 0 }
-}
-
-/** The middle slot (fractional) of every aisle of a leg that has seats on both sides. */
-export function aisleCenters(leg: SeatLeg, aisleEvery: number, seatWidth: number): number[] {
-  const slots = slotsInRow(legLength(leg), seatWidth)
-  const aisle = aisleSlots(seatWidth)
-  const centers: number[] = []
-  for (let slot = 0; slot < slots; slot++) {
-    // The first slot of an aisle, with a seat right after it (not the empty end of a row).
-    const starts = !isSeatSlot(slot, aisleEvery, aisle) && (slot === 0 || isSeatSlot(slot - 1, aisleEvery, aisle))
-    if (starts && slot > 0 && slot + aisle < slots) centers.push(slot + (aisle - 1) / 2)
-  }
-  return centers
 }
 
 export interface AisleStairs {
@@ -101,16 +56,17 @@ export function planAisleStairs(tier: SeatTier, plan: Pick<SectionPlan, 'seatLeg
   const steps: number[] = []
   const nosings: number[] = []
   const profile = buildStepProfile(tier)
+  const rules = sectionAisleRules(tier, plan, ZONE_SEAT_WIDTH[sectionZone(seating)])
   profile.forEach((row, r) => {
     const next = profile[r + 1]
     const middle = (row.dStart + row.dEnd) / 2
     const rise = next ? next.y - row.y : 0
     const count = next ? stepsPerRow(rise) : 1
     const depth = (row.dEnd - row.dStart) / count
-    for (const piece of zoneLegs(plan.seatLegs(middle), seating, middle)) {
-      const width = aisleSlots(piece.seatWidth) * piece.seatWidth - 2 * STAIR_SIDE_GAP
-      for (const center of aisleCenters(piece.leg, tier.aisleEvery, piece.seatWidth)) {
-        const { x, z, theta } = legSlotPoint(piece.leg, piece.seatWidth, center)
+    for (const piece of rowPieces(plan, seating, middle, rules)) {
+      const width = aisleWidth(piece.seatWidth) - 2 * STAIR_SIDE_GAP
+      for (const center of legRow(legLength(piece.leg), piece.seatWidth, tier.aisleEvery, piece.rule).aisles) {
+        const { x, z, theta } = legPointAt(piece.leg, center)
         // Outward from the middle of the row (the leg is at the middle of the step).
         const at = (d: number): [number, number] => [x + Math.sin(theta) * (d - middle), z + Math.cos(theta) * (d - middle)]
         for (let k = 0; k < count; k++) {

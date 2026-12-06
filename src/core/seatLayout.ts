@@ -5,11 +5,11 @@
 // (capacity.ts), so the number of seats drawn is always the number in the capacity badge.
 
 import { SEAT_WIDTH } from './constants'
-import { aisleSlots, isSeatSlot, seatsInRow, slotsInRow } from './capacity'
 import { SEAT_MODELS } from './seatModels'
 import { sectionRowGaps } from './rowGaps'
-import { type SeatingWithGaps, type SectionSeating, zoneLegs, zoneSeatModel } from './seating'
-import { legLength, type PlanLayout, ROUNDED_LAYOUT, type SeatLeg, sectionPlan, type SectionPlan } from './sectionPlan'
+import { legPointAt, legRow, legRowSeats, rowPieces, sectionAisleRules } from './rowLayout'
+import { type SeatingWithGaps, type SectionSeating, sectionZone, ZONE_SEAT_WIDTH, zoneSeatModel } from './seating'
+import { legLength, type PlanLayout, ROUNDED_LAYOUT, sectionPlan, type SectionPlan } from './sectionPlan'
 import type { SeatModel, SectionPlacement, StadiumSpec, Tier } from './spec'
 import { buildStepProfile, type StepTier } from './standGeometry'
 
@@ -35,67 +35,6 @@ function writeSeat(matrices: Float32Array, offset: number, theta: number, x: num
   matrices[offset + 13] = y
   matrices[offset + 14] = z
   matrices[offset + 15] = 1
-}
-
-/** Called for every seat of a leg: its slot number (aisle slots count too), turn and position. */
-type PutSeat = (slot: number, theta: number, x: number, z: number) => void
-
-/** Places the seats of one leg, calling `put` for each one. Used slots are centered on the leg. */
-function placeLeg(leg: SeatLeg, aisleEvery: number, seatWidth: number, put: PutSeat) {
-  const length = legLength(leg)
-  const slots = slotsInRow(length, seatWidth)
-  const aisle = aisleSlots(seatWidth)
-  if (leg.kind === 'polyline') {
-    // Walk along the polyline: each seat goes at its distance s from the start.
-    const first = (length - slots * seatWidth) / 2 + seatWidth / 2
-    let segment = 0
-    let segmentStart = 0
-    for (let slot = 0; slot < slots; slot++) {
-      if (!isSeatSlot(slot, aisleEvery, aisle)) continue
-      const s = first + slot * seatWidth
-      let a = leg.points[segment]
-      let b = leg.points[segment + 1]
-      let segmentLength = Math.hypot(b[0] - a[0], b[1] - a[1])
-      while (s > segmentStart + segmentLength && segment < leg.points.length - 2) {
-        segmentStart += segmentLength
-        segment++
-        a = leg.points[segment]
-        b = leg.points[segment + 1]
-        segmentLength = Math.hypot(b[0] - a[0], b[1] - a[1])
-      }
-      const dx = (b[0] - a[0]) / segmentLength
-      const dz = (b[1] - a[1]) / segmentLength
-      const along = s - segmentStart
-      put(slot, Math.atan2(-dz, dx), a[0] + dx * along, a[1] + dz * along)
-    }
-    return
-  }
-  if (leg.kind === 'line') {
-    const dx = (leg.end[0] - leg.start[0]) / length
-    const dz = (leg.end[1] - leg.start[1]) / length
-    // The seat faces the field: its back points outward, (-dz, dx) (see meshBuilder PlanPath).
-    const theta = Math.atan2(-dz, dx)
-    const first = (length - slots * seatWidth) / 2 + seatWidth / 2
-    for (let slot = 0; slot < slots; slot++) {
-      if (!isSeatSlot(slot, aisleEvery, aisle)) continue
-      const s = first + slot * seatWidth
-      put(slot, theta, leg.start[0] + dx * s, leg.start[1] + dz * s)
-    }
-    return
-  }
-  const slotAngle = seatWidth / leg.radius
-  const firstAngle = leg.from + (leg.to - leg.from - slots * slotAngle) / 2 + slotAngle / 2
-  for (let slot = 0; slot < slots; slot++) {
-    if (!isSeatSlot(slot, aisleEvery, aisle)) continue
-    const theta = firstAngle + slot * slotAngle
-    put(slot, theta, leg.radius * Math.sin(theta), leg.radius * Math.cos(theta))
-  }
-}
-
-/** Number of seat blocks (groups between aisles) in a leg. */
-function blocksInLeg(leg: SeatLeg, aisleEvery: number, seatWidth: number): number {
-  const slots = slotsInRow(legLength(leg), seatWidth)
-  return Math.ceil(slots / (aisleEvery + aisleSlots(seatWidth)))
 }
 
 /**
@@ -130,9 +69,11 @@ export function planSeatGroups(
   plan: Pick<SectionPlan, 'seatLegs'>,
   seating: SeatingWithGaps = {},
 ): SeatGroup[] {
+  // Straight aisles in the legs that grow from row to row (rowLayout.ts).
+  const rules = sectionAisleRules(tier, plan, ZONE_SEAT_WIDTH[sectionZone(seating)])
   const rows = buildStepProfile(tier).map((step) => ({
     y: step.y,
-    pieces: zoneLegs(plan.seatLegs((step.dStart + step.dEnd) / 2), seating, (step.dStart + step.dEnd) / 2).map((piece) => ({
+    pieces: rowPieces(plan, seating, (step.dStart + step.dEnd) / 2, rules).map((piece) => ({
       ...piece,
       model: zoneSeatModel(piece.zone, seating),
     })),
@@ -141,7 +82,7 @@ export function planSeatGroups(
   const counts = new Map<SeatModel, number>()
   for (const row of rows) {
     for (const piece of row.pieces) {
-      const seats = seatsInRow(legLength(piece.leg), tier.aisleEvery, piece.seatWidth)
+      const seats = legRowSeats(legLength(piece.leg), piece.seatWidth, tier.aisleEvery, piece.rule)
       counts.set(piece.model, (counts.get(piece.model) ?? 0) + seats)
     }
   }
@@ -165,17 +106,18 @@ export function planSeatGroups(
     for (const piece of row.pieces) {
       const group = groups.find((g) => g.model === piece.model)
       if (!group) continue
-      const period = tier.aisleEvery + aisleSlots(piece.seatWidth)
       const widen = piece.seatWidth / SEAT_WIDTH
-      placeLeg(piece.leg, tier.aisleEvery, piece.seatWidth, (slot, theta, x, z) => {
+      const layout = legRow(legLength(piece.leg), piece.seatWidth, tier.aisleEvery, piece.rule)
+      layout.seats.forEach((at, i) => {
+        const { x, z, theta } = legPointAt(piece.leg, at)
         const seat = group.next++
         writeSeat(group.matrices, seat * MATRIX_SIZE, theta, x, row.y, z, widen)
         group.tags.row[seat] = rowIndex
-        group.tags.block[seat] = blocksBefore + Math.floor(slot / period)
+        group.tags.block[seat] = blocksBefore + layout.blocks[i]
         group.tags.column[seat] = column++
         group.tags.tribune[seat] = piece.zone === 'tribune' ? 1 : 0
       })
-      blocksBefore += blocksInLeg(piece.leg, tier.aisleEvery, piece.seatWidth)
+      blocksBefore += layout.blockCount
     }
   })
   return groups.map(({ model, matrices, tags }) => ({ model, matrices, tags }))

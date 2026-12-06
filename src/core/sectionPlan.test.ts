@@ -68,8 +68,8 @@ describe('every shape: seats drawn = capacity', () => {
     })
   }
 
-  it('the rounded shape keeps the capacity it always had', () => {
-    expect(computeCapacity(createLargeStadiumSpec())).toBe(67024)
+  it('the rounded shape: 65,324 seats (67,024 before the straight corner aisles of phase 14)', () => {
+    expect(computeCapacity(createLargeStadiumSpec())).toBe(65324)
   })
 
   it('square corners hold more seats than rounded ones; rectangular has none in the corners', () => {

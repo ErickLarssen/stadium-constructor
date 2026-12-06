@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { computeCapacity, rowLength, sectionCapacity, seatsInRow, tierCapacity } from './capacity'
+import { legRow, radialBlocks } from './rowLayout'
+import { SEAT_WIDTH } from './constants'
 import { createDefaultSpec, type Section, type Tier } from './spec'
 
 const field = createDefaultSpec().field
@@ -65,13 +67,16 @@ describe('sectionCapacity', () => {
     expect(sectionCapacity(findSection(tier, 'tier-0-east'), tier, field)).toBe(25 * 192)
   })
 
-  it('counts a corner by adding up its growing arcs', () => {
+  it('counts a corner by adding up its growing arcs, with straight (radial) aisles', () => {
     const tier = baseTier()
     const corner = { ...findSection(tier, 'tier-0-ne'), enabled: true }
+    // The same number of equal blocks in every row, chosen on the longest (last) row.
+    const longest = ((tier.setback + (tier.rows - 0.5) * tier.rowDepth) * Math.PI) / 2
+    const rule = { kind: 'radial' as const, blocks: radialBlocks(longest, tier.aisleEvery, SEAT_WIDTH) }
     let expected = 0
     for (let row = 0; row < tier.rows; row++) {
       const radius = tier.setback + (row + 0.5) * tier.rowDepth
-      expected += seatsInRow((radius * Math.PI) / 2, tier.aisleEvery)
+      expected += legRow((radius * Math.PI) / 2, SEAT_WIDTH, tier.aisleEvery, rule).seats.length
     }
     expect(sectionCapacity(corner, tier, field)).toBe(expected)
     expect(expected).toBeGreaterThan(0)

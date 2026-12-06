@@ -127,6 +127,7 @@ interface Roof {
                                            // setores com cobertura própria (Fase 10); os outros seguem `coverage`
   style: 'flat' | 'metal' | 'membrane' | 'arch'; // Fase 12: laje, chapa metálica, membrana, arco
   material?: 'opaque' | 'translucent';  // Fase 12; sem o campo = opaca
+  structure?: 'truss' | 'masts';      // Fase 12; sem o campo = nenhuma (a parede de trás segura)
   color: string;
 }
 
@@ -210,6 +211,7 @@ Aprovado em 2026-12-06 (Fase 7):
 - A cobertura sobe 5° em direção ao campo. Setores com anéis diferentes têm coberturas em alturas diferentes.
 - Medidas em `core/roofGeometry.ts` (`ROOF_CLEARANCE`, `ROOF_SLOPE_DEGREES`…). Mudar só a cor não recalcula a geometria.
 - **Estilos e material da cobertura (Fase 12):** `roofUnderside()` dá a linha de baixo da cobertura (reta, ou curva no arco: sobe até 12% da profundidade, no máximo 6 m) e `sweepBand` estende uma faixa com a espessura de cada estilo (`ROOF_STYLE_THICKNESS`: laje 0,6 m, metálica 0,15 m + calha na frente, arco 0,35 m). A membrana é uma malha de lona com as duas faces, que afunda entre nervuras de aço (uma a cada 8 m, até 1,2 m mais baixa na frente); as nervuras vão em `RoofParts.frame`, cinza-aço. Translúcida = material transparente (opacidade 0,5, sem gravar profundidade). Escolher a membrana com a cor cinza padrão deixa a cobertura branca.
+- **Estrutura aparente (Fase 12):** `core/roofStructure.ts`. Treliças: uma a cada 8 m (alinhadas com as nervuras da membrana), embaixo da cobertura, da frente até a parede de trás, mais funda atrás (2 m) que na ponta (0,4 m). Mastros: um a cada ~24 m, 2 m atrás da parede de trás, 12 m acima do topo da cobertura, com cabos até a frente e o meio da cobertura e uma escora até o chão. Em cada pedaço de cobertura todas as cópias são iguais: a forma é feita uma vez ("unidade", vista de lado) e repetida com uma matriz por cópia (`InstancedMesh`, uma chamada de desenho por pedaço). Onde a borda de trás não fica bem em frente da borda da frente (diagonal do canto quadrado, elipses do oval), a cópia é esticada para chegar ao ponto certo, como a própria cobertura.
 - **Cobertura por setor (Fase 10):** cada lado ou canto pode ter a sua própria cobertura em `roof.sectionCoverage` (ex.: `{ south: 'none' }`); `sectionRoofCoverage()` decide a de cada setor. A regra de estrutura é a mesma para todos: a cobertura sai de uma parede atrás da última fileira daquele setor. Sem nenhum setor próprio, o campo é removido (o link fica menor).
 
 ## Como as cadeiras são posicionadas

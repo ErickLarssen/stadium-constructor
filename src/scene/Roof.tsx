@@ -2,18 +2,40 @@
 // The roof surface uses the roof color and material (opaque or translucent); the back wall
 // under it uses the club primary color; the steel frame (membrane ribs) is steel grey.
 // It only draws: where each piece goes and its triangles come from core/roofGeometry.ts.
-// Geometry is rebuilt only when the tiers, the field, the coverage (general or per section), the style or the shape change
+// The exposed structure (trusses or masts, core/roofStructure.ts) is one shape per piece, repeated with an InstancedMesh.
+// Geometry is rebuilt only when the tiers, the field, the coverage (general or per section), the style, the structure or the shape change
 // (changing only the color does not rebuild it), and old geometry is disposed.
 
-import { useEffect, useMemo } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef } from 'react'
+import type { BufferGeometry, InstancedMesh } from 'three'
+import { buildRoofStructure } from '../core/roofStructure'
 import { buildSectionRoofParts, stadiumRoofSpans } from '../core/roofGeometry'
-import { resolvePlanLayout } from '../core/sectionPlan'
+import { resolvePlanLayout, sectionPlan } from '../core/sectionPlan'
 import { sectionTransform } from '../core/standGeometry'
 import { resolveTiers } from '../core/tierLayout'
 import { useStadiumStore } from '../store/useStadiumStore'
 import { toBufferGeometry } from './toBufferGeometry'
 
 const STEEL_COLOR = '#8a8f96'
+
+/** The trusses (or masts) of one roof piece: one shape repeated, one InstancedMesh (one draw call). */
+function StructureInstances({ geometry, matrices }: { geometry: BufferGeometry; matrices: Float32Array }) {
+  const count = matrices.length / 16
+  const ref = useRef<InstancedMesh>(null)
+  useLayoutEffect(() => {
+    const mesh = ref.current
+    if (!mesh) return
+    mesh.instanceMatrix.array.set(matrices)
+    mesh.instanceMatrix.needsUpdate = true
+    mesh.computeBoundingSphere()
+  }, [matrices])
+  return (
+    // key: an InstancedMesh has a fixed size, so a new count needs a new mesh.
+    <instancedMesh key={count} ref={ref} args={[geometry, undefined, count]}>
+      <meshLambertMaterial color={STEEL_COLOR} />
+    </instancedMesh>
+  )
+}
 
 export default function Roof() {
   const tiers = useStadiumStore((state) => state.spec.tiers)
@@ -24,6 +46,7 @@ export default function Roof() {
   const color = useStadiumStore((state) => state.spec.roof.color)
   const style = useStadiumStore((state) => state.spec.roof.style)
   const translucent = useStadiumStore((state) => state.spec.roof.material === 'translucent')
+  const structureKind = useStadiumStore((state) => state.spec.roof.structure)
   const wallColor = useStadiumStore((state) => state.spec.meta.colors.primary)
 
   const pieces = useMemo(() => {
@@ -36,10 +59,16 @@ export default function Roof() {
         slab: toBufferGeometry(data.slab),
         backWall: toBufferGeometry(data.backWall),
         frame: data.frame.positions.length > 0 ? toBufferGeometry(data.frame) : null,
+        structure: structureKind
+          ? (() => {
+              const parts = buildRoofStructure(structureKind, span, sectionPlan(placement, layout, field).path, style)
+              return { geometry: toBufferGeometry(parts.unit), matrices: parts.matrices }
+            })()
+          : null,
         transform: sectionTransform(placement, field),
       }
     })
-  }, [tiers, field, coverage, sectionCoverage, layoutSpec, style])
+  }, [tiers, field, coverage, sectionCoverage, layoutSpec, style, structureKind])
 
   // Free the old geometries from GPU memory when they are replaced or removed.
   useEffect(
@@ -48,13 +77,14 @@ export default function Roof() {
         piece.slab.dispose()
         piece.backWall.dispose()
         piece.frame?.dispose()
+        piece.structure?.geometry.dispose()
       }),
     [pieces],
   )
 
   return (
     <group>
-      {pieces.map(({ placement, slab, backWall, frame, transform }) => (
+      {pieces.map(({ placement, slab, backWall, frame, structure, transform }) => (
         <group
           key={placement.kind === 'side' ? placement.side : placement.corner}
           position={transform.position}
@@ -75,6 +105,7 @@ export default function Roof() {
               <meshLambertMaterial color={STEEL_COLOR} />
             </mesh>
           )}
+          {structure && <StructureInstances geometry={structure.geometry} matrices={structure.matrices} />}
           <mesh geometry={backWall}>
             <meshLambertMaterial color={wallColor} />
           </mesh>

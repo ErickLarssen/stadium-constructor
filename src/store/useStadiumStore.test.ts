@@ -496,3 +496,14 @@ describe('roof style and material', () => {
     expect('material' in store().spec.roof).toBe(false)
   })
 })
+
+describe('roof structure', () => {
+  beforeEach(() => store().setSpec(createDefaultSpec()))
+
+  it('sets the structure and drops the field for none', () => {
+    store().setRoofStructure('masts')
+    expect(store().spec.roof.structure).toBe('masts')
+    store().setRoofStructure('none')
+    expect('structure' in store().spec.roof).toBe(false)
+  })
+})

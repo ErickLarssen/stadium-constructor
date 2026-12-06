@@ -30,6 +30,12 @@ const STYLE_OPTIONS: { value: RoofStyle; label: string; hint: string }[] = [
   { value: 'arch', label: 'Em arco', hint: 'Cobertura curva, mais alta no meio.' },
 ]
 
+const STRUCTURE_OPTIONS: { value: 'none' | 'truss' | 'masts'; label: string; hint: string }[] = [
+  { value: 'none', label: 'Nenhuma', hint: 'A parede atrás da última fileira segura a cobertura.' },
+  { value: 'truss', label: 'Treliças', hint: 'Vigas de aço em treliça embaixo da cobertura, uma a cada 8 m.' },
+  { value: 'masts', label: 'Mastros e cabos', hint: 'Mastros atrás das arquibancadas, com cabos de aço que seguram a cobertura.' },
+]
+
 export default function RoofControls() {
   const roof = useStadiumStore((state) => state.spec.roof)
   const tiers = useStadiumStore((state) => state.spec.tiers)
@@ -39,6 +45,7 @@ export default function RoofControls() {
   const setRoofColor = useStadiumStore((state) => state.setRoofColor)
   const setRoofStyle = useStadiumStore((state) => state.setRoofStyle)
   const setRoofMaterial = useStadiumStore((state) => state.setRoofMaterial)
+  const setRoofStructure = useStadiumStore((state) => state.setRoofStructure)
 
   // Only the sides and corners that have stands in some tier can get a roof.
   const layout = sectionsLayout(layoutSpec)
@@ -133,6 +140,22 @@ export default function RoofControls() {
               </button>
             ))}
           </div>
+          <div className="choice-rows">
+            <label className="choice-rows__row">
+              <span>Estrutura aparente</span>
+              <select
+                value={roof.structure ?? 'none'}
+                onChange={(event) => setRoofStructure(event.target.value as 'none' | 'truss' | 'masts')}
+              >
+                {STRUCTURE_OPTIONS.map((option) => (
+                  <option key={option.value} value={option.value}>
+                    {option.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+          </div>
+          <p className="slider-control__hint">{STRUCTURE_OPTIONS.find((option) => option.value === (roof.structure ?? 'none'))?.hint}</p>
           <ColorField label="Cor da cobertura" value={roof.color} onChange={setRoofColor} />
         </>
       )}

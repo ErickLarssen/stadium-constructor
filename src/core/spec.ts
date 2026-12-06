@@ -108,6 +108,11 @@ export const roofSchema = z.object({
   style: z.enum(['flat', 'metal', 'membrane', 'arch']),
   /** Material (phase 12): opaque, or translucent (polycarbonate, lets light through). Without it, opaque. */
   material: z.enum(['opaque', 'translucent']).optional(),
+  /**
+   * Exposed structure (phase 12): truss = steel trusses under the roof; masts = masts behind
+   * the stands with cables holding the roof. Without it, none (the back wall holds the roof).
+   */
+  structure: z.enum(['truss', 'masts']).optional(),
   color: hexColor,
 })
 

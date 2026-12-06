@@ -6,6 +6,7 @@
 //    looks at the center of the field from the same direction (front-right, from above).
 
 import { BACK_WALL_THICKNESS, roofTopHeight, stadiumRoofSpans } from './roofGeometry'
+import { BACKSTAY_LENGTH, MAST_OFFSET, mastTopHeight } from './roofStructure'
 import type { StadiumSpec } from './spec'
 import { isSectionBuilt, resolvePlanLayout } from './sectionPlan'
 import { resolveTiers, tierBackEdge, tierTopHeight } from './tierLayout'
@@ -48,6 +49,11 @@ export function stadiumBounds(spec: StadiumSpec): StadiumBounds {
   for (const { span } of stadiumRoofSpans(tiers, spec.roof, layout)) {
     depth = Math.max(depth, span.dBack + BACK_WALL_THICKNESS)
     height = Math.max(height, roofTopHeight(span, spec.roof.style))
+    if (spec.roof.structure === 'masts') {
+      // Masts stand behind the stands and rise above the roof; their back-stays reach farther out.
+      depth = Math.max(depth, span.dBack + BACK_WALL_THICKNESS + MAST_OFFSET + BACKSTAY_LENGTH)
+      height = Math.max(height, mastTopHeight(span, spec.roof.style))
+    }
   }
   // An oval reaches farther: its ellipses are pushed out by the oval offsets.
   const { oval } = layout

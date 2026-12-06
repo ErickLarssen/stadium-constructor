@@ -62,6 +62,8 @@ interface StadiumState {
   setRoofStyle: (style: RoofStyle) => void
   /** Roof material: opaque or translucent. */
   setRoofMaterial: (material: 'opaque' | 'translucent') => void
+  /** Exposed roof structure: none, trusses or masts with cables. */
+  setRoofStructure: (structure: 'none' | 'truss' | 'masts') => void
   /** Roof color, e.g. "#d9d9d9". */
   setRoofColor: (color: string) => void
   /** Stadium name, e.g. "Arena Nova" (cut to MAX_NAME_LENGTH letters). */
@@ -238,6 +240,14 @@ export const useStadiumStore = create<StadiumState>()((set, get) => {
       if (spec.roof.style === style) return
       const color = style === 'membrane' && spec.roof.color === DEFAULT_ROOF_COLOR ? MEMBRANE_COLOR : spec.roof.color
       commit({ ...spec, roof: { ...spec.roof, style, color } }, null)
+    },
+
+    setRoofStructure: (structure) => {
+      const { spec } = get()
+      if ((spec.roof.structure ?? 'none') === structure) return
+      // None is the default: drop the field (keeps the stadium and its link small).
+      const { structure: _old, ...roof } = spec.roof
+      commit({ ...spec, roof: structure === 'none' ? roof : { ...roof, structure } }, null)
     },
 
     setRoofMaterial: (material) => {

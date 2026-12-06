@@ -1,4 +1,5 @@
-// The vomitories of a section (core/vomitoryGeometry.ts): one unit shape per tier, placed with
+// The vomitories of a section (core/vomitoryGeometry.ts): the dark tunnel mouth and the railings
+// (the trench itself is cut into the stand concrete by Stand). One unit shape per tier, placed with
 // instance matrices (InstancedMesh). Drawn inside the Stand's group (same local frame). It only draws.
 
 import { useEffect, useLayoutEffect, useMemo, useRef } from 'react'
@@ -10,7 +11,6 @@ import type { SectionPlacement, StadiumSpec } from '../core/spec'
 import { buildVomitoryUnit, sectionVomitoryMatrices } from '../core/vomitoryGeometry'
 import { toBufferGeometry } from './toBufferGeometry'
 
-const CONCRETE_COLOR = '#a19d94'
 const DARK_COLOR = '#161616'
 const RAIL_COLOR = '#8a8f96'
 
@@ -42,11 +42,10 @@ interface VomitoriesProps {
 export default function Vomitories({ placement, tier, field, layout, seating }: VomitoriesProps) {
   const unit = useMemo(() => {
     const data = buildVomitoryUnit(tier)
-    return { concrete: toBufferGeometry(data.concrete), dark: toBufferGeometry(data.dark), rails: toBufferGeometry(data.rails) }
+    return { dark: toBufferGeometry(data.dark), rails: toBufferGeometry(data.rails) }
   }, [tier])
   useEffect(
     () => () => {
-      unit.concrete.dispose()
       unit.dark.dispose()
       unit.rails.dispose()
     },
@@ -65,7 +64,6 @@ export default function Vomitories({ placement, tier, field, layout, seating }: 
   if (matrices.length === 0) return null
   return (
     <>
-      <UnitInstances geometry={unit.concrete} matrices={matrices} color={CONCRETE_COLOR} />
       <UnitInstances geometry={unit.dark} matrices={matrices} color={DARK_COLOR} />
       <UnitInstances geometry={unit.rails} matrices={matrices} color={RAIL_COLOR} />
     </>

@@ -270,3 +270,47 @@ export function pointAtFraction(points: readonly PlanPoint[], fraction: number):
   }
   return { point: points[0], direction: [1, 0] }
 }
+
+/** Fraction (0..1) of a polyline's length at the point of it closest to (x, z). */
+export function fractionAlong(points: readonly PlanPoint[], x: number, z: number): number {
+  let walked = 0
+  let best = Infinity
+  let at = 0
+  for (let i = 1; i < points.length; i++) {
+    const [ax, az] = points[i - 1]
+    const dx = points[i][0] - ax
+    const dz = points[i][1] - az
+    const size = Math.hypot(dx, dz)
+    const t = size > 0 ? Math.min(1, Math.max(0, ((x - ax) * dx + (z - az) * dz) / (size * size))) : 0
+    const distance = (ax + t * dx - x) ** 2 + (az + t * dz - z) ** 2
+    if (distance < best) {
+      best = distance
+      at = walked + t * size
+    }
+    walked += size
+  }
+  return walked > 0 ? at / walked : 0
+}
+
+/**
+ * The piece of a path between two fractions of its length (they may change with d). The
+ * corners of the path kept inside the piece are chosen ONCE, on the path at `referenceD`, so
+ * every d gives the same number of points (pathSurface pairs them one to one).
+ */
+export function subPath(path: PlanPath, from: (d: number) => number, to: (d: number) => number, referenceD: number): PlanPath {
+  const reference = path(referenceD)
+  const total = polylineLength(reference)
+  const fractions: number[] = []
+  let walked = 0
+  for (let i = 0; i < reference.length; i++) {
+    if (i > 0) walked += Math.hypot(reference[i][0] - reference[i - 1][0], reference[i][1] - reference[i - 1][1])
+    fractions.push(total > 0 ? walked / total : 0)
+  }
+  const f0 = from(referenceD)
+  const f1 = to(referenceD)
+  const inside = fractions.map((f, i) => (f > f0 + 1e-9 && f < f1 - 1e-9 ? i : -1)).filter((i) => i >= 0)
+  return (d) => {
+    const points = path(d)
+    return [pointAtFraction(points, from(d)).point, ...inside.map((i) => points[i]), pointAtFraction(points, to(d)).point]
+  }
+}

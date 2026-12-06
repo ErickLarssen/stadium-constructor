@@ -6,14 +6,15 @@ import { vomitoryAisles, VOMITORY_EVERY, VOMITORY_HOLE } from './rowLayout'
 import { MATRIX_SIZE, seatPosition, sectionSeatMatrices } from './seatLayout'
 import { isSectionBuilt, resolvePlanLayout } from './sectionPlan'
 import { createDefaultSpec, stadiumSpecSchema, type StadiumShape, type StadiumSpec } from './spec'
+import { buildSectionStandParts, buildStepProfile } from './standGeometry'
 import { createLargeStadiumSpec } from './testStadiums'
 import { resolveTiers } from './tierLayout'
 import {
   buildVomitoryUnit,
+  sectionVomitoryCut,
   sectionVomitoryMatrices,
   VOMITORY_HEIGHT,
   VOMITORY_MIN_ROWS,
-  VOMITORY_SLAB,
   vomitoryBand,
   vomitoryRows,
 } from './vomitoryGeometry'
@@ -88,13 +89,48 @@ for (const shape of ['rounded', 'oval', 'square'] as StadiumShape[]) {
 }
 
 describe('vomitory shape', () => {
-  it('walls, slab and dark inside face outward; roof at VOMITORY_HEIGHT above the floor', () => {
+  it('sunk into the stand: the mouth stops at the floor of the first row above it', () => {
     const tier = resolveTiers(withVomitories().tiers)[0]
     const unit = buildVomitoryUnit(tier)
-    for (const mesh of [unit.concrete, unit.dark, unit.rails]) expect(allTrianglesFaceTheirNormals(mesh)).toBe(true)
-    const concrete = meshBounds(unit.concrete)
-    expect(concrete.max[1] - concrete.min[1]).toBeCloseTo(VOMITORY_HEIGHT + VOMITORY_SLAB)
-    expect(concrete.min[2]).toBeCloseTo(0)
+    for (const mesh of [unit.dark, unit.rails]) expect(allTrianglesFaceTheirNormals(mesh)).toBe(true)
+    const rows = vomitoryRows(tier)!
+    const steps = buildStepProfile(tier)
+    const dark = meshBounds(unit.dark)
+    expect(dark.min[1]).toBeCloseTo(steps[rows.first].y)
+    expect(dark.max[1]).toBeCloseTo(steps[rows.first + rows.count].y)
+    expect(dark.max[1] - dark.min[1]).toBeGreaterThanOrEqual(VOMITORY_HEIGHT)
+  })
+
+  it('the trench is cut into the concrete: in the opening, the rows go down to the floor', () => {
+    const spec = withVomitories()
+    const layout = resolvePlanLayout(spec)
+    const tier = resolveTiers(spec.tiers)[0]
+    const section = tier.sections.find((s) => isSectionBuilt(s, layout) && s.placement.kind === 'side')!
+    const cut = sectionVomitoryCut(section.placement, tier, spec.field, layout, section)!
+    expect(cut).toBeDefined()
+    const plain = buildSectionStandParts(section.placement, tier, spec.field, layout)
+    const cutParts = buildSectionStandParts(section.placement, tier, spec.field, layout, cut)
+    expect(allTrianglesFaceTheirNormals(cutParts.steps)).toBe(true)
+    // Same outline from above, nothing higher than before.
+    expect(meshBounds(cutParts.steps).max[1]).toBeCloseTo(meshBounds(plain.steps).max[1])
+    // Points at the middle of an opening, in the trench rows, are at the floor.
+    const vomitories = sectionVomitoryMatrices(section.placement, tier, spec.field, layout, section)
+    const [ox, oz] = [vomitories[12], vomitories[14]]
+    const out = [vomitories[8], vomitories[10]]
+    // Triangles whose middle is inside an opening (seen from above), in the trench rows, are not above the floor.
+    const p = cutParts.steps.positions
+    let inside = 0
+    for (let i = 0; i < p.length; i += 9) {
+      const cx = (p[i] + p[i + 3] + p[i + 6]) / 3
+      const cz = (p[i + 2] + p[i + 5] + p[i + 8]) / 3
+      const depth = (cx - ox) * out[0] + (cz - oz) * out[1]
+      const side = Math.abs((cx - ox) * out[1] - (cz - oz) * out[0])
+      if (side < 1 && depth > 0.1 && depth < cut.to - cut.from - 0.1) {
+        inside++
+        expect(Math.max(p[i + 1], p[i + 4], p[i + 7])).toBeLessThanOrEqual(cut.floor + 1e-6)
+      }
+    }
+    expect(inside).toBeGreaterThan(0)
   })
 
   it('schema accepts the tier flag', () => {

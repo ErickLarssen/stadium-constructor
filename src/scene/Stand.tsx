@@ -20,6 +20,7 @@ import Tunnel from './Tunnel'
 import { isTunnelSection } from '../core/tunnelGeometry'
 import AisleStairs from './AisleStairs'
 import Vomitories from './Vomitories'
+import { sectionVomitoryCut } from '../core/vomitoryGeometry'
 import Boxes from './Boxes'
 import { toBufferGeometry } from './toBufferGeometry'
 
@@ -117,14 +118,23 @@ function Stand({
 
   // Steps and walls: number arrays from core -> three.js geometries.
   // Colors are not dependencies: changing a color only repaints, it does not rebuild.
+  // Vomitories cut trenches into the steps (core/vomitoryGeometry.ts).
+  const cutSeating = seating.seating
+  const cutTribune = seating.tribune?.width
   const parts = useMemo(() => {
-    const data = buildSectionStandParts(placement, tier, field, layout)
+    const cut = tier.vomitories
+      ? sectionVomitoryCut(placement, tier, field, layout, {
+          seating: cutSeating,
+          tribune: cutTribune === undefined ? undefined : { width: cutTribune },
+        })
+      : undefined
+    const data = buildSectionStandParts(placement, tier, field, layout, cut)
     return {
       steps: toBufferGeometry(data.steps),
       frontWall: toBufferGeometry(data.frontWall),
       backWall: toBufferGeometry(data.backWall),
     }
-  }, [placement, tier, field, layout])
+  }, [placement, tier, field, layout, cutSeating, cutTribune])
   // Free the old geometries from GPU memory when they are replaced or removed.
   useEffect(
     () => () => {

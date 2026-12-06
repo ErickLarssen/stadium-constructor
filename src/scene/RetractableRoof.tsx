@@ -4,7 +4,7 @@
 
 import { useFrame } from '@react-three/fiber'
 import { useEffect, useMemo, useRef } from 'react'
-import type { Group } from 'three'
+import type { Group, Mesh } from 'three'
 import { buildRetractableRoof, RETRACT_SECONDS } from '../core/retractableRoof'
 import { stadiumRoofSpans } from '../core/roofGeometry'
 import { resolvePlanLayout } from '../core/sectionPlan'
@@ -37,6 +37,7 @@ export default function RetractableRoof() {
       rails: toBufferGeometry(data.rails),
       panels: data.panels.map(toBufferGeometry),
       ribs: data.ribs.map(toBufferGeometry),
+      skirts: toBufferGeometry(data.skirts),
       slide: data.slide,
     }
   }, [on, tiers, field, layoutSpec, coverage, sectionCoverage, reach, style])
@@ -45,6 +46,7 @@ export default function RetractableRoof() {
       parts?.rails.dispose()
       parts?.panels.forEach((g) => g.dispose())
       parts?.ribs.forEach((g) => g.dispose())
+      parts?.skirts.dispose()
     },
     [parts],
   )
@@ -52,6 +54,7 @@ export default function RetractableRoof() {
   // 0 = open, 1 = closed. Starts where the spec says (no animation when a stadium is loaded).
   const amount = useRef(closed ? 1 : 0)
   const groups = useRef<(Group | null)[]>([])
+  const skirts = useRef<Mesh | null>(null)
   useFrame((_, delta) => {
     if (!parts) return
     const target = closed ? 1 : 0
@@ -63,6 +66,8 @@ export default function RetractableRoof() {
     groups.current.forEach((group, i) => {
       if (group) group.position.z = parts.slide[i] * (1 - eased)
     })
+    // The skirts only when fully closed.
+    if (skirts.current) skirts.current.visible = amount.current >= 1
   })
 
   if (!parts) return null
@@ -70,6 +75,15 @@ export default function RetractableRoof() {
     <group>
       <mesh geometry={parts.rails}>
         <meshLambertMaterial color={STEEL_COLOR} />
+      </mesh>
+      <mesh ref={skirts} geometry={parts.skirts} visible={closed} renderOrder={translucent ? 1 : 0}>
+        <meshLambertMaterial
+          key={translucent ? 'translucent' : 'opaque'}
+          color={color}
+          transparent={translucent}
+          opacity={translucent ? 0.5 : 1}
+          depthWrite={!translucent}
+        />
       </mesh>
       {parts.panels.map((panel, i) => (
         <group key={i} ref={(group) => void (groups.current[i] = group)}>

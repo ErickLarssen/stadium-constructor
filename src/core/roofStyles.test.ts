@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import { allTrianglesFaceTheirNormals, meshBounds } from './meshTestUtils'
 import {
+  alongEdgeUVs,
+  METAL_RIB_PERIOD,
+  stadiumRoofSpans,
   ARCH_MAX_RISE,
   buildSectionRoofParts,
   MEMBRANE_MAX_SAG,
@@ -69,5 +72,30 @@ describe('schema', () => {
       s.roof = { ...s.roof, style, material: 'translucent' }
       expect(stadiumSpecSchema.safeParse(s).success).toBe(true)
     }
+  })
+})
+
+describe('metal roof ribs (painted)', () => {
+  it('u grows along the roof edge, one unit per rib', () => {
+    const positions = new Float32Array([-10, 0, 0, 0, 5, 3, 10, 0, 7])
+    const uvs = alongEdgeUVs(positions, [[-10, 0], [10, 0]])
+    expect(uvs[0]).toBeCloseTo(0)
+    expect(uvs[2]).toBeCloseTo(10 / METAL_RIB_PERIOD)
+    expect(uvs[4]).toBeCloseTo(20 / METAL_RIB_PERIOD)
+  })
+
+  it('follows a bent edge (measured along it)', () => {
+    const uvs = alongEdgeUVs(new Float32Array([10, 0, 5, 12, 0, 10]), [[0, 0], [10, 0], [10, 10]])
+    expect(uvs[0]).toBeCloseTo(15 / METAL_RIB_PERIOD)
+    expect(uvs[2]).toBeCloseTo(20 / METAL_RIB_PERIOD)
+  })
+
+  it('only the metal roof gets them, one pair per vertex', () => {
+    const spec = createLargeStadiumSpec()
+    const layout = resolvePlanLayout(spec)
+    const [piece] = stadiumRoofSpans(resolveTiers(spec.tiers), { coverage: 'full' }, layout)
+    const metal = buildSectionRoofParts(piece.placement, piece.span, spec.field, layout, 'metal')
+    expect(metal.slabUVs?.length).toBe((metal.slab.positions.length / 3) * 2)
+    expect(buildSectionRoofParts(piece.placement, piece.span, spec.field, layout, 'flat').slabUVs).toBeUndefined()
   })
 })

@@ -18,7 +18,7 @@
 // Rule (approved with the owner): it needs a roof on BOTH touchline sides, where the rails rest.
 
 import { block, type MeshData, pointAtFraction, TriangleBuilder } from './meshBuilder'
-import { BACK_WALL_THICKNESS, type RoofSpan, roofTopHeight } from './roofGeometry'
+import { BACK_WALL_THICKNESS, type RoofSpan, roofTopAt, roofTopHeight } from './roofGeometry'
 import { type PlanLayout, ROUNDED_LAYOUT, sectionPlan } from './sectionPlan'
 import type { RoofStyle, SectionPlacement, StadiumSpec } from './spec'
 
@@ -34,6 +34,14 @@ export const PANEL_THICKNESS = 0.8
 export const PANEL_OVERLAP = 4
 /** Distance between two ribs on top of a panel. */
 export const PANEL_RIB_SPACING = 8
+/**
+ * Skirts: thin flaps hanging from the edges of the CLOSED panels down onto the roofs below, so
+ * the gap between the panels (which run above the roofs) and the roofs is closed. Shown only
+ * when the roof is fully closed (opening, they would hit the roofs).
+ */
+export const SKIRT_THICKNESS = 0.1
+/** The skirt goes this far into the roof below (no thin line of light at the bottom). */
+export const SKIRT_TUCK = 0.3
 /** Seconds the panels take to open or close. */
 export const RETRACT_SECONDS = 4
 
@@ -47,6 +55,8 @@ export interface RetractableRoofParts {
   panels: [MeshData, MeshData]
   /** Steel ribs on top of each panel (move with it). */
   ribs: [MeshData, MeshData]
+  /** Skirts around the closed panels (roof color and material); shown only when closed. */
+  skirts: MeshData
   /** How far each panel moves along Z to open (west: negative, east: positive). */
   slide: [number, number]
   /** Highest point (top of the panels), for the camera framing. */
@@ -137,6 +147,22 @@ export function buildRetractableRoof(
     }
   })
 
+  // Skirts: from the bottom of the closed panels down onto the roof under each edge.
+  const skirts = new TriangleBuilder()
+  const t = SKIRT_THICKNESS
+  const under = (piece: PieceSpan, d: number) => roofTopAt(piece.span, style, d) - SKIRT_TUCK
+  // Long edges (west and east): over the side roofs, PANEL_OVERLAP behind their front edge.
+  cuboid(skirts, -halfX, halfX, under(west, west.span.dFront + PANEL_OVERLAP), panelY, z0, z0 + t)
+  cuboid(skirts, -halfX, halfX, under(east, east.span.dFront + PANEL_OVERLAP), panelY, z1 - t, z1)
+  // Short edges (north and south): only where there is a roof behind that goal.
+  for (const [side, sign] of [['north', 1], ['south', -1]] as const) {
+    const end = ends.find((piece) => isSide(piece, side))
+    if (!end) continue
+    const x = sign * halfX
+    const bottom = under(end, halfX - field.length / 2)
+    cuboid(skirts, Math.min(x, x - sign * t), Math.max(x, x - sign * t), bottom, panelY, z0, z1)
+  }
+
   // Rails: two long trusses along Z, with legs down onto the side roofs (front and back of each).
   const rails = new TriangleBuilder()
   const railX = field.length / 2 - RAIL_INSET
@@ -155,6 +181,7 @@ export function buildRetractableRoof(
     rails: rails.build(),
     panels: [panels[0].build(), panels[1].build()],
     ribs: [ribs[0].build(), ribs[1].build()],
+    skirts: skirts.build(),
     slide,
     top: panelY + PANEL_THICKNESS + RIB,
     reachZ: Math.max(-railStart, railEnd),

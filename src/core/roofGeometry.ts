@@ -10,6 +10,7 @@
 //   - slope: the roof rises slightly toward the field (ROOF_SLOPE_DEGREES)
 
 import {
+  type PlanPoint,
   block,
   type MeshData,
   mergeMeshData,
@@ -153,6 +154,56 @@ export function roofUnderside(span: RoofSpan, style: RoofStyle): ProfilePoint[] 
 }
 
 /** The highest point of a roof piece (for the camera framing). */
+/** Height of the TOP of the roof at a distance d from the field line (clamped to the roof). */
+export function roofTopAt(span: RoofSpan, style: RoofStyle, d: number): number {
+  const line = roofUnderside(span, style)
+  const thickness = ROOF_STYLE_THICKNESS[style]
+  if (d <= line[0][0]) return line[0][1] + thickness
+  for (let i = 1; i < line.length; i++) {
+    const [d0, y0] = line[i - 1]
+    const [d1, y1] = line[i]
+    if (d <= d1) return y0 + ((y1 - y0) * (d - d0)) / (d1 - d0) + thickness
+  }
+  return line[line.length - 1][1] + thickness
+}
+
+/** Metal: distance between two ribs of the corrugated sheet (painted, not modeled). */
+export const METAL_RIB_PERIOD = 0.6
+
+/**
+ * Texture coordinates for the corrugated look of the metal roof: u = distance ALONG the roof
+ * edge (in METAL_RIB_PERIOD units), so the ribs run from the front of the roof to the back,
+ * also around curved corners. Every vertex is measured at its closest point of `edge`.
+ */
+export function alongEdgeUVs(positions: Float32Array, edge: readonly PlanPoint[], period = METAL_RIB_PERIOD): Float32Array {
+  const starts: number[] = [0]
+  for (let i = 1; i < edge.length; i++) {
+    starts.push(starts[i - 1] + Math.hypot(edge[i][0] - edge[i - 1][0], edge[i][1] - edge[i - 1][1]))
+  }
+  const uvs = new Float32Array((positions.length / 3) * 2)
+  for (let v = 0; v < positions.length / 3; v++) {
+    const x = positions[v * 3]
+    const z = positions[v * 3 + 2]
+    let best = Infinity
+    let along = 0
+    for (let i = 1; i < edge.length; i++) {
+      const [ax, az] = edge[i - 1]
+      const dx = edge[i][0] - ax
+      const dz = edge[i][1] - az
+      const size = dx * dx + dz * dz
+      const t = size > 0 ? Math.min(1, Math.max(0, ((x - ax) * dx + (z - az) * dz) / size)) : 0
+      const distance = (ax + t * dx - x) ** 2 + (az + t * dz - z) ** 2
+      if (distance < best) {
+        best = distance
+        along = starts[i - 1] + t * Math.sqrt(size)
+      }
+    }
+    uvs[v * 2] = along / period
+    uvs[v * 2 + 1] = 0.5
+  }
+  return uvs
+}
+
 export function roofTopHeight(span: RoofSpan, style: RoofStyle = 'flat'): number {
   const thickness = style === 'membrane' ? RIB_HEIGHT : ROOF_STYLE_THICKNESS[style]
   return Math.max(...roofUnderside(span, style).map((p) => p[1])) + thickness
@@ -266,6 +317,8 @@ export interface RoofParts {
   slab: MeshData
   backWall: MeshData
   frame: MeshData
+  /** Metal only: texture coordinates of the slab for the painted ribs (alongEdgeUVs). */
+  slabUVs?: Float32Array
 }
 
 /** Triangles of one roof piece, by part, in the section's local frame (see standGeometry.ts). */
@@ -296,7 +349,9 @@ export function buildSectionRoofParts(
       ], path)
     }
   }
-  return { slab: slab.build(), backWall: backWall.build(), frame: frame.build() }
+  const built = slab.build()
+  const slabUVs = style === 'metal' ? alongEdgeUVs(built.positions, path(span.dFront)) : undefined
+  return { slab: built, backWall: backWall.build(), frame: frame.build(), ...(slabUVs ? { slabUVs } : {}) }
 }
 
 /** Triangles of one roof piece as one mesh. */

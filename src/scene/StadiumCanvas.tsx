@@ -5,7 +5,7 @@ import { OrbitControls, Sky, Stats } from '@react-three/drei'
 import { Canvas } from '@react-three/fiber'
 import { useMemo } from 'react'
 import { boxSectionIds } from '../core/boxGeometry'
-import { BASE_MAX_DISTANCE, MIN_CAMERA_DISTANCE } from '../core/cameraFraming'
+import { BASE_MAX_DISTANCE, MIN_ZOOM_DISTANCE } from '../core/cameraFraming'
 import { isSectionBuilt, resolvePlanLayout, shapeLayout } from '../core/sectionPlan'
 import { resolveTiers } from '../core/tierLayout'
 import { useStadiumStore } from '../store/useStadiumStore'
@@ -79,7 +79,7 @@ export default function StadiumCanvas() {
     <Canvas
       dpr={[1, 1.5]}
       shadows={false}
-      camera={{ position: [90, 70, 110], fov: 50, near: 2, far: 20000 }}
+      camera={{ position: [90, 70, 110], fov: 50, near: 0.5, far: 20000 }}
     >
       <Sky sunPosition={SUN_POSITION} distance={10000} />
 
@@ -99,7 +99,11 @@ export default function StadiumCanvas() {
         enableDamping
         // Never let the camera go below the horizon (under the ground).
         maxPolarAngle={Math.PI / 2 - 0.05}
-        minDistance={MIN_CAMERA_DISTANCE}
+        minDistance={MIN_ZOOM_DISTANCE}
+        // The mouse wheel (or a pinch) zooms toward the point under the cursor, not only toward
+        // the center: any goal, sector or roof can be seen up close. "Centralizar" brings the
+        // camera back to the center of the field.
+        zoomToCursor
         // The farthest zoom grows for very big stadiums (set by CameraFraming).
         maxDistance={BASE_MAX_DISTANCE}
         // Panning (right button / two fingers) slides along the ground,

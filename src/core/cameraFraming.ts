@@ -22,8 +22,13 @@ const VIEW_DIRECTION: Vec3 = [90, 70, 110]
  * Chosen by eye: the default stadium opens at ~175 m and the biggest ones keep a margin.
  */
 const FIT_FACTOR = 0.82
-/** The camera is never closer than this (same as the orbit controls' minimum). */
+/** The automatic framing never puts the camera closer than this. */
 export const MIN_CAMERA_DISTANCE = 20
+/**
+ * How close the user can zoom (orbit controls). Small, so a goal, a box or any part of the
+ * stands can be seen up close (the wheel zooms toward the point under the cursor).
+ */
+export const MIN_ZOOM_DISTANCE = 5
 /** Default farthest zoom; it grows for stadiums too big to fit. */
 export const BASE_MAX_DISTANCE = 400
 

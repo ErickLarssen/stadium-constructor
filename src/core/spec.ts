@@ -202,8 +202,9 @@ export const stadiumSpecSchema = z.object({
     })
     .optional(),
   /**
-   * Floodlights (phase 16): towers outside the corners, fixtures on the roof edge, or a light ring
-   * under it (the last two need a roof; without one they are not drawn). They light
+   * Floodlights (phase 16): towers outside the corners, fixtures on the roof edge, a light ring
+   * under it (these two need a roof; without one they are not drawn), or long light bars on top of
+   * the west and east stands (2026-12-06; only on an oval with no roof). They light
    * up at night (a viewer choice, not part of the stadium). Without it, none.
    */
   /**
@@ -259,7 +260,7 @@ export const stadiumSpecSchema = z.object({
     .optional(),
   lighting: z
     .object({
-      floodlights: z.enum(['towers', 'roof-edge', 'ring']).optional(),
+      floodlights: z.enum(['towers', 'roof-edge', 'ring', 'bars']).optional(),
       /** LED on the outside wall and the back of the roof, in the club colors (step 4). */
       facade: z.object({ pattern: z.enum(['solid', 'gradient', 'stripes', 'pulse', 'waves']) }).optional(),
     })

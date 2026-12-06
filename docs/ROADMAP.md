@@ -142,7 +142,7 @@ Plano aprovado em 2026-12-05, em 5 etapas:
 
 **Correções pedidas pelo dono em 2026-12-06 (antes da Fase 20):**
 - [x] **Etapa A — Torres de refletores só onde fazem sentido:** com os quatro cantos abertos (formato Retangular, ou os dois fundos "abertos"; com ou sem cobertura) ou no oval sem nenhuma cobertura. Fora disso a opção fica desativada, com o motivo; se uma mudança quebrar a regra, as torres saem na mesma mudança (o desfazer traz de volta). Estádios e links antigos abrem, só sem as torres.
-- [ ] **Etapa B — Barras de luz sobre as laterais:** no oval sem cobertura, duas barras longas de refletores sobre o alto dos anéis oeste e leste
+- [x] **Etapa B — Barras de luz sobre as laterais:** no oval sem cobertura, duas barras longas de refletores sobre pilares no alto dos anéis oeste e leste, cobrindo 90% de cada lateral (inspiração: estádio do Morumbis; nome genérico na tela). Estádio grande oval à noite: 90 fps
 
 ## Fase 17 — Fachada e estrutura externa ✅ concluída
 - [x] Estilos de fachada: concreto aparente, painéis metálicos, almofadas de membrana, treliças, vidro (**Etapa 1**)

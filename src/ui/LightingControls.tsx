@@ -1,7 +1,7 @@
 // Lighting (phase 16): the floodlights of the stadium. They light up at night (the ☾ button in the
 // corner of the scene). It only reads and changes the StadiumSpec through the store.
 
-import { floodlightBlocker, floodlightTowersBlocker } from '../core/floodlights'
+import { floodlightBlocker, floodlightTowersBlocker, lightBarsBlocker } from '../core/floodlights'
 import type { FacadePattern, FloodlightKind } from '../core/spec'
 import { useStadiumStore } from '../store/useStadiumStore'
 import { useViewStore } from '../store/useViewStore'
@@ -11,6 +11,7 @@ const FLOODLIGHT_OPTIONS: { value: FloodlightKind; label: string }[] = [
   { value: 'towers', label: 'Torres nos cantos' },
   { value: 'roof-edge', label: 'Linha na borda da cobertura' },
   { value: 'ring', label: 'Anel de luz sob a cobertura' },
+  { value: 'bars', label: 'Barras de luz sobre as laterais' },
 ]
 
 const FACADE_OPTIONS: { value: FacadePattern; label: string }[] = [
@@ -27,6 +28,7 @@ const HINTS: Record<FloodlightKind, string> = {
   towers: 'Quatro torres altas por fora das quinas, depois das saídas, com as lâmpadas viradas para o campo.',
   'roof-edge': 'Uma fileira de refletores em cima da borda da cobertura, virados para o campo.',
   ring: 'Uma faixa contínua de luz embaixo da borda da cobertura, em volta do campo.',
+  bars: 'Duas barras longas de refletores sobre pilares no alto das arquibancadas oeste e leste, quase de ponta a ponta.',
 }
 
 export default function LightingControls() {
@@ -39,6 +41,8 @@ export default function LightingControls() {
   const blocked = useStadiumStore((state) => floodlightBlocker(state.spec) !== null)
   // Towers only with the four corners open, or on an oval with no roof (core/floodlights.ts).
   const towersBlocked = useStadiumStore((state) => floodlightTowersBlocker(state.spec))
+  // Light bars only on an oval with no roof.
+  const barsBlocked = useStadiumStore((state) => lightBarsBlocker(state.spec))
 
   return (
     <section className="panel-section">
@@ -53,7 +57,8 @@ export default function LightingControls() {
                 value={option.value}
                 disabled={
                   option.value !== floodlights &&
-                  ((blocked && (option.value === 'roof-edge' || option.value === 'ring')) || (towersBlocked !== null && option.value === 'towers'))
+                  ((blocked && (option.value === 'roof-edge' || option.value === 'ring')) || (towersBlocked !== null && option.value === 'towers') ||
+                    (barsBlocked !== null && option.value === 'bars'))
                 }
               >
                 {option.label}
@@ -71,7 +76,9 @@ export default function LightingControls() {
         {floodlights === 'towers' && towersBlocked !== null && ' Neste estádio as torres não são mostradas.'}
         {towersBlocked === 'shape' &&
           ' As torres nos cantos só existem com os quatro cantos abertos (formato Retangular, ou os dois fundos "abertos") ou no estádio oval sem cobertura: com os cantos fechados, a luz vem da cobertura.'}
-        {towersBlocked === 'roof' && ' No oval, as torres nos cantos só existem sem cobertura: com cobertura, a luz vem dela.'}
+        {towersBlocked === 'roof' &&
+          ' No oval, as torres nos cantos e as barras de luz sobre as laterais só existem sem cobertura: com cobertura, a luz vem dela.'}
+        {floodlights === 'bars' && barsBlocked !== null && ' As barras de luz só existem no estádio oval sem cobertura: neste estádio elas não são mostradas.'}
         {floodlights !== 'none' && !night && ' Use o botão ☾ no canto da cena para ver acesos.'}
       </p>
       <div className="choice-rows">

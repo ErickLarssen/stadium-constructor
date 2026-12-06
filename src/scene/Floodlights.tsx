@@ -33,6 +33,7 @@ const LAMP_ON = new Color('#fffbea')
 /** Size of the glow around each lamp (meters). */
 const GLOW_SIZE = 9
 const ROOF_GLOW_SIZE = 4
+const BAR_GLOW_SIZE = 5
 /** Strength of the single cone from above (lower qualities) compared with one per source. */
 const OVERHEAD_BOOST = 1.3
 
@@ -128,7 +129,7 @@ export default function Floodlights() {
         <pointsMaterial
           ref={glowMaterial}
           map={glowMap}
-          size={lighting?.floodlights === 'towers' ? GLOW_SIZE : ROOF_GLOW_SIZE}
+          size={lighting?.floodlights === 'towers' ? GLOW_SIZE : lighting?.floodlights === 'bars' ? BAR_GLOW_SIZE : ROOF_GLOW_SIZE}
           sizeAttenuation
           transparent
           opacity={0}

@@ -5,7 +5,7 @@
 // (immutable updates), so React knows exactly what changed.
 
 import { type BoardKind, DEFAULT_BOARDS, MAX_BOARD_TEXT_LENGTH, MAX_BOARD_TEXTS } from '../core/adBoards'
-import { floodlightTowersBlocker } from '../core/floodlights'
+import { floodlightTowersBlocker, lightBarsBlocker } from '../core/floodlights'
 import { create } from 'zustand'
 import { createHistory, recordChange, redo, undo, type History } from '../core/history'
 import { createDefaultSpec, type EndStyle, type PlacementKey, type Roof, type SeatModel, type SeatPattern, type TierBoxes, type RoofCoverage, type RoofStyle, type Section, type StadiumEnd, type StadiumShape, type StadiumSpec, type Tier, DEFAULT_GOALS, type GoalNetStyle, type Goals, type GrassPattern, type ExitKind, type FloodlightKind, type FacadePattern, type FacadeStyle, type TowerStyle, type DecorationChoice, type SignChoice, isFullRoof } from '../core/spec'
@@ -288,6 +288,7 @@ export const useStadiumStore = create<StadiumState>()((set, get) => {
       const { spec } = get()
       if ((spec.lighting?.floodlights ?? 'none') === floodlights) return
       if (floodlights === 'towers' && floodlightTowersBlocker(spec) !== null) return
+      if (floodlights === 'bars' && lightBarsBlocker(spec) !== null) return
       const { floodlights: _old, ...others } = spec.lighting ?? {}
       commit(withLighting(spec, floodlights === 'none' ? others : { ...others, floodlights }), null)
     },
@@ -786,12 +787,15 @@ function withoutBrokenHalo(spec: StadiumSpec): StadiumSpec {
 }
 
 /**
- * Floodlight towers only stand where they are allowed (floodlightTowersBlocker). When a change
- * breaks that rule (closing the corners, a roof on the oval), they go away in that same change
+ * Floodlight towers and light bars only stand where they are allowed (floodlightTowersBlocker,
+ * lightBarsBlocker). When a change breaks that rule (closing the corners, a roof on the oval,
+ * another shape), they go away in that same change
  * (undo brings them back).
  */
 function withoutBrokenFloodlights(spec: StadiumSpec): StadiumSpec {
-  if (spec.lighting?.floodlights !== 'towers' || floodlightTowersBlocker(spec) === null) return spec
+  const kind = spec.lighting?.floodlights
+  const broken = (kind === 'towers' && floodlightTowersBlocker(spec) !== null) || (kind === 'bars' && lightBarsBlocker(spec) !== null)
+  if (!spec.lighting || !broken) return spec
   const { floodlights: _old, ...others } = spec.lighting
   return withLighting(spec, others)
 }

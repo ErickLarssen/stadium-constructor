@@ -17,12 +17,12 @@ import { exitAnchors, TOWER_GAP } from './exitStairs'
 import { RAMP_OUTER_RADIUS } from './exitRamps'
 import { cross, type MeshData, type PlanPoint, pointAtFraction, TriangleBuilder, type Vec3 } from './meshBuilder'
 import { roofTopAt, roofUnderside, stadiumRoofSpans } from './roofGeometry'
-import { profileAt } from './screens'
+import { profileAt, samePlacement } from './screens'
 import { stadiumTop, structureTowers } from './structureTowers'
-import { isCornerAvailable, resolvePlanLayout, sectionPlan, sectionsLayout } from './sectionPlan'
+import { isCornerAvailable, isSectionBuilt, resolvePlanLayout, sectionPlan, sectionsLayout } from './sectionPlan'
 import { applyTransform, sectionTransform } from './standGeometry'
 import type { StadiumSpec } from './spec'
-import { resolveTiers } from './tierLayout'
+import { resolveTiers, tierBackEdge, tierTopHeight } from './tierLayout'
 
 /** Distance from the outer edge of the stand to the tower: beyond the widest exit (the ramp). */
 export const FLOODLIGHT_CLEARANCE = TOWER_GAP + 2 * RAMP_OUTER_RADIUS + 4.5
@@ -169,6 +169,58 @@ export function cornersOpen(layout: StadiumSpec['layout']): boolean {
   return (['ne', 'se', 'sw', 'nw'] as const).every((corner) => !isCornerAvailable({ kind: 'corner', corner }, plan))
 }
 
+/**
+ * Light bars (2026-12-06): on an oval with no roof, one long bar of lamps over the west stand and
+ * one over the east stand, standing on pillars on top of the outermost tier of that side.
+ *
+ *   seen from the side (across the stand)          seen from the field
+ *        ┌─┐ <- bar, lamps tilted to the field      ┌────────────────────────────┐ <- BAR_SHARE of the side
+ *        └┬┘                                         └──┬──────┬──────┬──────┬──┘
+ *         │ <- pillar, BAR_LIFT                         │      │      │      │   <- pillars
+ *   ╱╱╱╱╱╱╱ <- top of the stand                   ══════════════════════════════════ top of the stand
+ *
+ * The bar follows the curve of the stand in straight pieces (about BAR_PIECE long each), set
+ * BAR_INSET in from the back edge of the tier.
+ */
+export const BAR_SHARE = 0.9
+export const BAR_LIFT = 12
+export const BAR_HEIGHT = 3
+export const BAR_INSET = 1.5
+export const BAR_PIECE = 10
+/** Lamps on each piece: rows, and one column every BAR_LAMP_STEP meters. */
+export const BAR_LAMP_ROWS = 2
+export const BAR_LAMP_STEP = 1.4
+const BAR_DEPTH = 0.8
+const BAR_LAMP = 1
+const PILLAR = 1
+/** Cones of light per bar (at a quarter and three quarters of it). */
+export const BAR_SOURCES = [0.25, 0.75]
+
+/** Whether light bars can be built: an oval ('shape' otherwise) with no roof at all ('roof'). */
+export function lightBarsBlocker(spec: Pick<StadiumSpec, 'tiers' | 'field' | 'layout' | 'roof'>): 'shape' | 'roof' | null {
+  if (spec.layout.shape !== 'oval') return 'shape'
+  return floodlightBlocker(spec) === null ? 'roof' : null
+}
+
+/** One bar: where its pieces start and end (world, at the bottom of the bar), on the west or east side. */
+export function lightBarPath(spec: Pick<StadiumSpec, 'tiers' | 'field' | 'layout'>, side: 'west' | 'east'): Vec3[] | null {
+  const layout = resolvePlanLayout(spec)
+  const placement = { kind: 'side' as const, side }
+  const built = resolveTiers(spec.tiers).filter((tier) => tier.sections.some((s) => isSectionBuilt(s, layout) && samePlacement(s.placement, placement)))
+  if (built.length === 0) return null
+  const outer = built.reduce((a, b) => (tierBackEdge(b) > tierBackEdge(a) ? b : a))
+  const top = Math.max(...built.map(tierTopHeight))
+  const path = sectionPlan(placement, layout, spec.field).path(tierBackEdge(outer) - BAR_INSET)
+  const pathLength = path.slice(1).reduce((sum, p, i) => sum + Math.hypot(p[0] - path[i][0], p[1] - path[i][1]), 0)
+  const pieces = Math.max(1, Math.round((pathLength * BAR_SHARE) / BAR_PIECE))
+  const transform = sectionTransform(placement, spec.field)
+  const start = (1 - BAR_SHARE) / 2
+  return Array.from({ length: pieces + 1 }, (_, k) => {
+    const [x, z] = pointAtFraction(path, start + (BAR_SHARE * k) / pieces).point
+    return applyTransform(transform, [x, top + BAR_LIFT, z])
+  })
+}
+
 /** The floodlights of a stadium: towers, fixtures on the roof edge, or a light ring under it. */
 export function buildFloodlights(spec: LightingSpec): Floodlights {
   const sources: LightSource[] = []
@@ -177,7 +229,9 @@ export function buildFloodlights(spec: LightingSpec): Floodlights {
   const glows: number[] = []
   const strip = new TriangleBuilder()
   // Towers where they are not allowed (an old stadium or link) are not drawn.
-  const kind = spec.lighting?.floodlights === 'towers' && floodlightTowersBlocker(spec) !== null ? undefined : spec.lighting?.floodlights
+  const chosen = spec.lighting?.floodlights
+  const kind =
+    (chosen === 'towers' && floodlightTowersBlocker(spec) !== null) || (chosen === 'bars' && lightBarsBlocker(spec) !== null) ? undefined : chosen
   // What the light must reach: the corners of the field and the outer corners of the stands.
   const { length, width } = spec.field
   const targets: Vec3[] = kind
@@ -215,6 +269,53 @@ export function buildFloodlights(spec: LightingSpec): Floodlights {
       // Mast up to the bottom of the head, then the head with its lamps.
       writeBox(steel, [x, (height - HEAD_HEIGHT / 2) / 2, z], [1, 0, 0], [0, 1, 0], [0, 0, 1], MAST, height - HEAD_HEIGHT / 2, MAST)
       writeHead(steel, lamps, glows, head, aim, { width: HEAD_WIDTH, height: HEAD_HEIGHT, depth: HEAD_DEPTH, rows: LAMP_ROWS, columns: LAMP_COLUMNS, lamp: LAMP_SIZE })
+    }
+    return done()
+  }
+
+  if (kind === 'bars') {
+    const { length } = spec.field
+    for (const side of ['west', 'east'] as const) {
+      const points = lightBarPath(spec, side)
+      if (!points) continue
+      const top = points[0][1] - BAR_LIFT
+      // Each lamp looks at a point on the middle line of the field, across from it.
+      const aimAt = (head: Vec3) => normalize([Math.max(-length / 2, Math.min(length / 2, head[0])) * 0.6 - head[0], -head[1], -head[2]])
+      for (let k = 0; k < points.length - 1; k++) {
+        const a = points[k]
+        const b = points[k + 1]
+        const head: Vec3 = [(a[0] + b[0]) / 2, a[1] + BAR_HEIGHT / 2, (a[2] + b[2]) / 2]
+        const width = Math.hypot(b[0] - a[0], b[2] - a[2])
+        // The piece faces the field square on (its normal across the bar), tilted down toward the field.
+        const along = normalize([b[0] - a[0], 0, b[2] - a[2]])
+        let across: Vec3 = [along[2], 0, -along[0]]
+        if (across[0] * head[0] + across[2] * head[2] > 0) across = [-across[0], 0, -across[2]]
+        const toField = aimAt(head)
+        const down = toField[1]
+        const flat = Math.sqrt(Math.max(0, 1 - down * down))
+        const aim = normalize([across[0] * flat, down, across[2] * flat])
+        writeHead(steel, lamps, glows, head, aim, {
+          width,
+          height: BAR_HEIGHT,
+          depth: BAR_DEPTH,
+          rows: BAR_LAMP_ROWS,
+          columns: Math.max(1, Math.round(width / BAR_LAMP_STEP)),
+          lamp: BAR_LAMP,
+        })
+      }
+      // Pillars from the top of the stand up to the bar.
+      for (const p of points) writeBox(steel, [p[0], top + BAR_LIFT / 2, p[2]], [1, 0, 0], [0, 1, 0], [0, 0, 1], PILLAR, BAR_LIFT, PILLAR)
+      // The cones of light.
+      const total = points.length - 1
+      for (const share of BAR_SOURCES) {
+        const at = share * total
+        const k = Math.min(total - 1, Math.floor(at))
+        const t = at - k
+        const p = points[k].map((v, i) => v + (points[k + 1][i] - v) * t) as Vec3
+        const head: Vec3 = [p[0], p[1] + BAR_HEIGHT / 2, p[2]]
+        const aim = aimAt(head)
+        sources.push({ head, aim, spread: coneSpread(head, aim, targets) })
+      }
     }
     return done()
   }

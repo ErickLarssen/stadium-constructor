@@ -712,6 +712,19 @@ describe('floodlights', () => {
     expect(store().spec.layout.shape).toBe('rectangular')
     expect(store().spec.lighting?.floodlights).toBe('towers')
   })
+
+  it('light bars only on an oval with no roof; a roof takes them away', () => {
+    store().setFloodlights('bars')
+    expect(store().spec.lighting).toBeUndefined()
+    store().setStadiumShape('oval')
+    store().setRoofCoverage('none')
+    store().setFloodlights('bars')
+    expect(store().spec.lighting?.floodlights).toBe('bars')
+    store().setRoofCoverage('full')
+    expect(store().spec.lighting).toBeUndefined()
+    store().undo()
+    expect(store().spec.lighting?.floodlights).toBe('bars')
+  })
 })
 
 describe('LED facade', () => {

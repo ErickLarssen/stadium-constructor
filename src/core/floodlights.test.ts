@@ -16,6 +16,11 @@ import {
   stadiumTop,
   towerFeet,
   floodlightTowersBlocker,
+  BAR_LIFT,
+  BAR_SHARE,
+  BAR_SOURCES,
+  lightBarPath,
+  lightBarsBlocker,
 } from './floodlights'
 import { allTrianglesFaceTheirNormals } from './meshTestUtils'
 import { roofTopHeight, roofUnderside, stadiumRoofSpans } from './roofGeometry'
@@ -256,5 +261,76 @@ describe('single cone from above (lower graphics quality)', () => {
       }
     }
     expect(buildFloodlights(createLargeStadiumSpec()).overhead).toBeNull()
+  })
+})
+
+describe('light bars over the west and east stands', () => {
+  function withBars(shape: StadiumShape = 'oval', coverage: 'none' | 'partial' = 'none'): StadiumSpec {
+    const spec = createLargeStadiumSpec()
+    spec.layout = { ...spec.layout, shape }
+    spec.roof = { ...spec.roof, coverage }
+    delete spec.roof.sectionCoverage
+    spec.lighting = { floodlights: 'bars' }
+    return spec
+  }
+
+  it('only on an oval with no roof; old links elsewhere draw nothing', () => {
+    expect(stadiumSpecSchema.safeParse(withBars()).success).toBe(true)
+    expect(lightBarsBlocker(withBars())).toBeNull()
+    expect(lightBarsBlocker(withBars('oval', 'partial'))).toBe('roof')
+    for (const shape of ['rounded', 'square', 'rectangular'] as StadiumShape[]) {
+      expect(lightBarsBlocker(withBars(shape))).toBe('shape')
+      const lights = buildFloodlights(withBars(shape))
+      expect(lights.sources).toEqual([])
+      expect(lights.lamps.length).toBe(0)
+    }
+  })
+
+  it('two bars, BAR_LIFT above the top of the stand, along most of the side, two cones each', () => {
+    const spec = withBars()
+    const top = stadiumTop(spec)
+    for (const side of ['west', 'east'] as const) {
+      const points = lightBarPath(spec, side)!
+      expect(points.length).toBeGreaterThan(3)
+      for (const p of points) {
+        expect(p[1]).toBeCloseTo(top + BAR_LIFT)
+        // West is -z, east is +z.
+        expect(Math.sign(p[2])).toBe(side === 'west' ? -1 : 1)
+      }
+      // Along x it reaches past most of the field.
+      const xs = points.map((p) => p[0])
+      expect(Math.max(...xs) - Math.min(...xs)).toBeGreaterThan(spec.field.length * 0.8)
+      expect(Math.max(...xs) + Math.min(...xs)).toBeCloseTo(0)
+    }
+    expect(BAR_SHARE).toBeLessThan(1)
+    const lights = buildFloodlights(spec)
+    expect(lights.sources).toHaveLength(2 * BAR_SOURCES.length)
+    for (const source of lights.sources) {
+      // Looking down and toward the field.
+      expect(source.aim[1]).toBeLessThan(0)
+      expect(source.aim[2] * source.head[2]).toBeLessThan(0)
+    }
+    expect(lights.lamps.length).toBeGreaterThan(0)
+    expect(lights.overhead).not.toBeNull()
+  })
+
+  it('every lamp sits on the field side of its bar', () => {
+    const lights = buildFloodlights(withBars())
+    for (let i = 0; i < lights.glows.length / 3; i++) {
+      const z = lights.glows[i * 3 + 2]
+      const bar = lightBarPath(withBars(), z < 0 ? 'west' : 'east')!
+      const barZ = Math.max(...bar.map((p) => Math.abs(p[2])))
+      expect(Math.abs(z)).toBeLessThan(barZ + 0.01)
+    }
+  })
+
+  it('no stands on a side: no bar there', () => {
+    const spec = withBars()
+    spec.tiers = spec.tiers.map((tier) => ({
+      ...tier,
+      sections: tier.sections.map((s) => (s.placement.kind === 'side' && s.placement.side === 'east' ? { ...s, enabled: false } : s)),
+    }))
+    expect(lightBarPath(spec, 'east')).toBeNull()
+    expect(buildFloodlights(spec).sources).toHaveLength(BAR_SOURCES.length)
   })
 })

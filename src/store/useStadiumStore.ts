@@ -11,6 +11,7 @@ import { createDefaultSpec, type EndStyle, type PlacementKey, type Roof, type Se
 import { createLowerTier, createUpperTier, MAX_TIERS, nextTierId } from '../core/tierLimits'
 import { BOX_MIN_GAP } from '../core/tierLayout'
 import { BOOTH_COUNT } from '../core/broadcastGeometry'
+import { DEFAULT_SCREENS, type ScreenContent, type ScreenPosition, type ScreenSize } from '../core/screens'
 
 /** The three club colors. */
 export type ClubColor = keyof StadiumSpec['meta']['colors']
@@ -43,6 +44,11 @@ interface StadiumState {
   setSectionEnabled: (tierId: string, sectionId: string, enabled: boolean) => void
   /** Adds a tier on top (up to 3). With no tiers, adds a lower tier. */
   addTier: () => void
+  /** Video screens: turn one position on or off (the last one off removes the screens). */
+  setScreenPosition: (position: ScreenPosition, on: boolean) => void
+  /** Video screens: size and what they show. */
+  setScreenSize: (size: ScreenSize) => void
+  setScreenContent: (content: ScreenContent) => void
   /** Outside exits at the four corners: none or stair towers. */
   setExits: (exits: ExitKind) => void
   /** Vomitories (openings in the middle of the tiers) on every tier, or off. */
@@ -213,6 +219,28 @@ export const useStadiumStore = create<StadiumState>()((set, get) => {
       // A new tier follows the vomitories of the tier below.
       const tier = below?.vomitories ? { ...created, vomitories: true as const } : created
       commit({ ...spec, tiers: [...spec.tiers, tier] }, null)
+    },
+
+    setScreenPosition: (position, on) => {
+      const { spec } = get()
+      const current = spec.screens ?? DEFAULT_SCREENS
+      const has = spec.screens?.positions.includes(position) ?? false
+      if (has === on) return
+      const positions = on ? [...(spec.screens?.positions ?? []), position] : current.positions.filter((p) => p !== position)
+      const { screens: _old, ...rest } = spec
+      commit(positions.length === 0 ? rest : { ...rest, screens: { ...current, positions } }, null)
+    },
+
+    setScreenSize: (size) => {
+      const { spec } = get()
+      if (!spec.screens || spec.screens.size === size) return
+      commit({ ...spec, screens: { ...spec.screens, size } }, null)
+    },
+
+    setScreenContent: (content) => {
+      const { spec } = get()
+      if (!spec.screens || spec.screens.content === content) return
+      commit({ ...spec, screens: { ...spec.screens, content } }, null)
     },
 
     setExits: (exits) => {

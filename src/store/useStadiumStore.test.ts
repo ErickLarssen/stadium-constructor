@@ -645,3 +645,19 @@ describe('outside exits', () => {
     expect('exits' in store().spec).toBe(false)
   })
 })
+
+describe('screens', () => {
+  beforeEach(() => store().setSpec(createDefaultSpec()))
+
+  it('first position creates the block; size and content; last position off removes it', () => {
+    store().setScreenSize('large')
+    expect(store().spec.screens).toBeUndefined()
+    store().setScreenPosition('ends', true)
+    expect(store().spec.screens).toEqual({ positions: ['ends'], size: 'medium', content: 'rotate' })
+    store().setScreenSize('large')
+    store().setScreenContent('score')
+    expect(store().spec.screens).toMatchObject({ size: 'large', content: 'score' })
+    store().setScreenPosition('ends', false)
+    expect('screens' in store().spec).toBe(false)
+  })
+})

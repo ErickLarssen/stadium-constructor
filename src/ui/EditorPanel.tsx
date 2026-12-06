@@ -15,6 +15,7 @@ import './editor.css'
 import { UNNAMED_STADIUM } from './labels'
 import BroadcastControls from './BroadcastControls'
 import CirculationControls from './CirculationControls'
+import ScreenControls from './ScreenControls'
 import PitchControls from './PitchControls'
 import RoofControls from './RoofControls'
 import ShapeControls from './ShapeControls'
@@ -142,6 +143,7 @@ export default function EditorPanel() {
         <RoofControls />
         <BroadcastControls />
         <PitchControls />
+        <ScreenControls />
         <CirculationControls />
       </div>
     </aside>

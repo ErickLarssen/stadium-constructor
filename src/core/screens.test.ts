@@ -1,0 +1,74 @@
+import { describe, expect, it } from 'vitest'
+import { clubAbbreviation, formatClock, HEADROOM, MIN_SCREEN_HEIGHT, screenDimensions, screenLayout, screenPage, SCREEN_ROTATE_SECONDS } from './screens'
+import { createDefaultSpec, stadiumSpecSchema, type StadiumSpec } from './spec'
+import { createLargeStadiumSpec } from './testStadiums'
+
+const withScreens = (spec: StadiumSpec): StadiumSpec => ({ ...spec, screens: { positions: ['ends'], size: 'medium', content: 'rotate' } })
+
+describe('screens behind the goals', () => {
+  it('none without the block', () => {
+    expect(screenLayout(createDefaultSpec()).slots).toHaveLength(0)
+  })
+
+  it('one per end, past the goal lines, facing the field, 16:9', () => {
+    const spec = withScreens(createLargeStadiumSpec())
+    spec.roof = { ...spec.roof, coverage: 'none' }
+    const { slots, steel } = screenLayout(spec)
+    expect(slots).toHaveLength(2)
+    expect(steel.length).toBeGreaterThan(0)
+    for (const slot of slots) {
+      expect(Math.abs(slot.x)).toBeGreaterThan(spec.field.length / 2)
+      // A plane facing +Z turned by rotationY faces (sin, cos): toward the center.
+      const facing = Math.sin(slot.rotationY) * -slot.x + Math.cos(slot.rotationY) * -slot.z
+      expect(facing).toBeGreaterThan(0)
+      expect(slot.width / slot.height).toBeCloseTo(16 / 9)
+      expect(slot.mount).toBe('stand')
+      expect(slot.y - slot.height / 2).toBeGreaterThan(0)
+    }
+  })
+
+  it('under a roof: hung below it with headroom over the seats, maybe smaller', () => {
+    const spec = withScreens(createLargeStadiumSpec())
+    spec.roof = { ...spec.roof, coverage: 'full' }
+    const { slots, missing } = screenLayout(spec)
+    expect(slots.length + missing).toBe(2)
+    for (const slot of slots) {
+      expect(slot.mount).toBe('roof')
+      expect(slot.height).toBeGreaterThanOrEqual(MIN_SCREEN_HEIGHT)
+      expect(slot.height).toBeLessThanOrEqual(screenDimensions('medium').height + 1e-9)
+      expect(slot.y - slot.height / 2).toBeGreaterThan(HEADROOM)
+    }
+  })
+
+  it('no stand behind a goal: on the ground', () => {
+    const spec = withScreens(createDefaultSpec())
+    spec.tiers = spec.tiers.map((tier) => ({ ...tier, sections: tier.sections.map((s) => ({ ...s, enabled: false })) }))
+    const { slots } = screenLayout(spec)
+    expect(slots).toHaveLength(2)
+    for (const slot of slots) expect(slot.mount).toBe('ground')
+  })
+
+  it('schema', () => {
+    expect(stadiumSpecSchema.safeParse(withScreens(createDefaultSpec())).success).toBe(true)
+    expect(stadiumSpecSchema.safeParse({ ...createDefaultSpec(), screens: { positions: [], size: 'medium', content: 'score' } }).success).toBe(false)
+  })
+})
+
+describe('picture', () => {
+  it('club abbreviation', () => {
+    expect(clubAbbreviation('Esporte Clube Exemplo')).toBe('ECE')
+    expect(clubAbbreviation('Clube de Regatas do Litoral')).toBe('CRL')
+    expect(clubAbbreviation('Aurora')).toBe('AUR')
+    expect(clubAbbreviation('  ')).toBe('CASA')
+  })
+
+  it('clock and pages', () => {
+    expect(formatClock(0)).toBe('00:00')
+    expect(formatClock(61.7)).toBe('01:01')
+    expect(formatClock(90 * 60 + 5)).toBe('00:05')
+    expect(screenPage('name', 100)).toBe('name')
+    expect(screenPage('rotate', 0)).toBe('score')
+    expect(screenPage('rotate', SCREEN_ROTATE_SECONDS)).toBe('name')
+    expect(screenPage('rotate', 2 * SCREEN_ROTATE_SECONDS)).toBe('crest')
+  })
+})

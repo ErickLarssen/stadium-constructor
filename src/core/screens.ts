@@ -1,0 +1,229 @@
+// Video screens (telões, phase 15). Pure functions: no React, no three.js.
+// This file says WHERE the screens go, how big they are and what holds them up; the scene
+// draws their picture (score, stadium name, crest) on a texture made by the browser.
+//
+// Behind the goals (step 1), one screen per end, facing the field:
+//
+//   no roof: on a steel frame        roof over the end: hung under      no stand behind the goal:
+//   on top of the stand              the roof, where it has room         on a frame on the ground
+//        ┌──────┐                      ════════════╗ roof                    ┌──────┐
+//        │screen│                        │ │ cables                           │screen│
+//        └┬────┬┘                      ┌──────┐                               └┬────┬┘
+//      ___│____│ <- back of stand      │screen│  ___                           │    │
+//   __/                                └──────┘_/                            ──┴────┴── ground
+//
+// The screens are 16:9. Under a roof a screen may be made smaller to fit (same shape).
+
+import { pointAtFraction } from './meshBuilder'
+import { roofUnderside, stadiumRoofSpans } from './roofGeometry'
+import { isSectionBuilt, resolvePlanLayout, sectionPlan } from './sectionPlan'
+import type { StadiumSpec } from './spec'
+import { applyTransform, buildStepProfile, sectionTransform } from './standGeometry'
+import { resolveTiers, tierBackEdge, tierTopHeight } from './tierLayout'
+
+export type ScreenSize = NonNullable<StadiumSpec['screens']>['size']
+export type ScreenContent = NonNullable<StadiumSpec['screens']>['content']
+export type ScreenPosition = NonNullable<StadiumSpec['screens']>['positions'][number]
+
+/** Width of each size (the height is 9/16 of it). */
+export const SCREEN_WIDTHS: Record<ScreenSize, number> = { small: 12, medium: 20, large: 30 }
+export const SCREEN_ASPECT = 16 / 9
+/** A screen squeezed under a roof is never shorter than this (otherwise that end has none). */
+export const MIN_SCREEN_HEIGHT = 3
+/** Free height kept between the seats and the bottom of a hanging screen. */
+export const HEADROOM = 2.5
+/** Gap between the roof underside and the top of a hanging screen (the cables). */
+const CABLE_GAP = 0.8
+/** The screen stands this high above the top of the stand, or of the ground (its frame). */
+const FRAME_LIFT = 1.5
+const GROUND_LIFT = 3
+/** Depth of the box behind the picture, and thickness of the steel. */
+export const CASE_DEPTH = 0.6
+const STEEL = 0.3
+const CABLE = 0.06
+/** LED: the picture changes every this many seconds when the content is "alternando". */
+export const SCREEN_ROTATE_SECONDS = 8
+
+export function screenDimensions(size: ScreenSize): { width: number; height: number } {
+  const width = SCREEN_WIDTHS[size]
+  return { width, height: width / SCREEN_ASPECT }
+}
+
+/** One screen: center of the picture (world), the direction it faces (unit, toward the field), its size, and how it is held. */
+export interface ScreenSlot {
+  x: number
+  y: number
+  z: number
+  /** Turn around Y so a plane facing +Z faces the field. */
+  rotationY: number
+  width: number
+  height: number
+  mount: 'stand' | 'roof' | 'ground'
+}
+
+export interface ScreenLayout {
+  slots: ScreenSlot[]
+  /** Case behind every picture, frames, posts and cables: unit-box matrices (world). */
+  steel: Float32Array
+  /** Ends that have no room for a screen (under a roof too low). */
+  missing: number
+}
+
+type ScreensSpec = Pick<StadiumSpec, 'tiers' | 'field' | 'layout' | 'roof' | 'screens'>
+
+/** Height of the stand surface at distance d of a side (the highest tier there), or 0. */
+function standHeightAt(tiers: ReturnType<typeof resolveTiers>, d: number): number {
+  let height = 0
+  for (const tier of tiers) {
+    for (const step of buildStepProfile(tier)) if (d >= step.dStart && d < step.dEnd) height = Math.max(height, step.y)
+  }
+  return height
+}
+
+/** Height of a profile (points [d, y], d growing) at d. */
+function profileAt(points: readonly [number, number][], d: number): number {
+  for (let i = 1; i < points.length; i++) {
+    const [d0, y0] = points[i - 1]
+    const [d1, y1] = points[i]
+    if (d <= d1 || i === points.length - 1) return y0 + ((y1 - y0) * Math.min(1, Math.max(0, d - d0))) / Math.max(1e-9, d1 - d0)
+  }
+  return points[0]?.[1] ?? 0
+}
+
+/** The screens behind the two goals, in world coordinates. */
+function endSlots(spec: ScreensSpec, size: ScreenSize): { slots: ScreenSlot[]; missing: number } {
+  const layout = resolvePlanLayout(spec)
+  const tiers = resolveTiers(spec.tiers)
+  const spans = stadiumRoofSpans(tiers, spec.roof, layout)
+  const full = screenDimensions(size)
+  const slots: ScreenSlot[] = []
+  let missing = 0
+  for (const side of ['north', 'south'] as const) {
+    const placement = { kind: 'side' as const, side }
+    const transform = sectionTransform(placement, spec.field)
+    const plan = sectionPlan(placement, layout, spec.field)
+    const built = tiers.filter((tier) => tier.sections.some((s) => isSectionBuilt(s, layout) && s.placement.kind === 'side' && s.placement.side === side))
+    // The middle of the end at distance d (the plan of an oval end is a curve).
+    const middle = (d: number) => pointAtFraction(plan.path(d), 0.5).point
+    const facing = transform.rotationY + Math.PI
+    const place = (d: number, y: number, width: number, height: number, mount: ScreenSlot['mount']) => {
+      const [px, pz] = middle(d)
+      const [x, , z] = applyTransform(transform, [px, 0, pz])
+      slots.push({ x, y, z, rotationY: facing, width, height, mount })
+    }
+    if (built.length === 0) {
+      // No stand: on a frame on the ground, a little behind the end of the runoff.
+      place(spec.field.runoff + 2, GROUND_LIFT + full.height / 2, full.width, full.height, 'ground')
+      continue
+    }
+    const span = spans.find((s) => s.placement.kind === 'side' && s.placement.side === side)?.span
+    if (!span) {
+      const back = Math.max(...built.map(tierBackEdge))
+      const top = Math.max(...built.map(tierTopHeight))
+      place(back - CASE_DEPTH, top + FRAME_LIFT + full.height / 2, full.width, full.height, 'stand')
+      continue
+    }
+    // Under the roof: the spot with the most room between the seats and the roof.
+    const underside = roofUnderside(span, spec.roof.style) as [number, number][]
+    let best = { d: 0, room: -Infinity, top: 0 }
+    for (let d = span.dFront + 1; d <= span.dBack - 1; d += 0.5) {
+      const top = profileAt(underside, d) - CABLE_GAP
+      const room = top - standHeightAt(built, d) - HEADROOM
+      if (room > best.room) best = { d, room, top }
+    }
+    const height = Math.min(full.height, best.room)
+    if (height < MIN_SCREEN_HEIGHT) {
+      missing++
+      continue
+    }
+    place(best.d, best.top - height / 2, height * SCREEN_ASPECT, height, 'roof')
+  }
+  return { slots, missing }
+}
+
+/** Writes a unit-box matrix: `width` along the screen, `height` up, `depth` toward the back; turned by θ. */
+function writeBox(out: number[], theta: number, x: number, y: number, z: number, width: number, height: number, depth: number) {
+  const cos = Math.cos(theta)
+  const sin = Math.sin(theta)
+  out.push(cos * width, 0, -sin * width, 0, 0, height, 0, 0, sin * depth, 0, cos * depth, 0, x, y, z, 1)
+}
+
+/** The case, frame and supports of one screen. */
+function writeSteel(slot: ScreenSlot, out: number[]) {
+  const theta = slot.rotationY
+  // Local axes of the screen: along (cos, -sin), back = away from the field = -(sin, cos).
+  const along = [Math.cos(theta), -Math.sin(theta)]
+  const back = [-Math.sin(theta), -Math.cos(theta)]
+  const at = (a: number, b: number): [number, number] => [slot.x + along[0] * a + back[0] * b, slot.z + along[1] * a + back[1] * b]
+  const [cx, cz] = at(0, CASE_DEPTH / 2 + 0.02)
+  writeBox(out, theta, cx, slot.y, cz, slot.width + 0.4, slot.height + 0.4, CASE_DEPTH)
+  const bottom = slot.y - slot.height / 2 - 0.2
+  const top = slot.y + slot.height / 2 + 0.2
+  for (const a of [-slot.width / 3, slot.width / 3]) {
+    if (slot.mount === 'roof') {
+      // Cables up to the roof.
+      const [x, z] = at(a, CASE_DEPTH / 2)
+      const roofY = top + CABLE_GAP
+      writeBox(out, theta, x, (top + roofY) / 2, z, CABLE, roofY - top, CABLE)
+    } else {
+      // Posts under the screen, down to the stand top (or the ground), behind the case.
+      const floor = slot.mount === 'ground' ? 0 : bottom - FRAME_LIFT
+      const [x, z] = at(a, CASE_DEPTH + STEEL / 2)
+      writeBox(out, theta, x, (floor + top) / 2, z, STEEL, top - floor, STEEL)
+    }
+  }
+}
+
+/** Every screen of the stadium (none without spec.screens). */
+export function screenLayout(spec: ScreensSpec): ScreenLayout {
+  const screens = spec.screens
+  if (!screens) return { slots: [], steel: new Float32Array(0), missing: 0 }
+  const slots: ScreenSlot[] = []
+  let missing = 0
+  if (screens.positions.includes('ends')) {
+    const ends = endSlots(spec, screens.size)
+    slots.push(...ends.slots)
+    missing += ends.missing
+  }
+  const steel: number[] = []
+  for (const slot of slots) writeSteel(slot, steel)
+  return { slots, steel: new Float32Array(steel), missing }
+}
+
+/** The club's short name on the scoreboard: the initials of its words (up to 3), or "CASA". */
+export function clubAbbreviation(name: string): string {
+  const skip = new Set(['de', 'da', 'do', 'das', 'dos', 'e'])
+  const words = name
+    .split(/\s+/)
+    .map((w) => w.normalize('NFD').replace(/[^A-Za-z0-9]/g, ''))
+    .filter((w) => w.length > 0 && !skip.has(w.toLowerCase()))
+  if (words.length === 0) return 'CASA'
+  if (words.length === 1) return words[0].slice(0, 3).toUpperCase()
+  return words
+    .slice(0, 3)
+    .map((w) => w[0])
+    .join('')
+    .toUpperCase()
+}
+
+/** The game clock: mm:ss, from the seconds since the page opened (it starts again after 90 minutes). */
+export function formatClock(seconds: number): string {
+  const total = Math.floor(seconds) % (90 * 60)
+  const m = Math.floor(total / 60)
+  const s = total % 60
+  return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`
+}
+
+/** What a screen shows at a moment: the chosen content, or for "rotate" each one in turn. */
+export function screenPage(content: ScreenContent, seconds: number): Exclude<ScreenContent, 'rotate'> {
+  if (content !== 'rotate') return content
+  const pages = ['score', 'name', 'crest'] as const
+  return pages[Math.floor(seconds / SCREEN_ROTATE_SECONDS) % pages.length]
+}
+
+/** The screens a stadium gets when the first position is turned on (the position is added then). */
+export const DEFAULT_SCREENS: Omit<NonNullable<StadiumSpec['screens']>, 'positions'> & { positions: ScreenPosition[] } = {
+  positions: [],
+  size: 'medium',
+  content: 'rotate',
+}

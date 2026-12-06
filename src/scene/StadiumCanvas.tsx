@@ -16,6 +16,7 @@ import ExitStairs from './ExitStairs'
 import Field from './Field'
 import Goals from './Goals'
 import RetractableRoof from './RetractableRoof'
+import Screens from './Screens'
 import Roof from './Roof'
 import Stand from './Stand'
 import Track from './Track'
@@ -96,6 +97,7 @@ export default function StadiumCanvas() {
       <ExitStairs />
       <Roof />
       <RetractableRoof />
+      <Screens />
 
       <OrbitControls
         target={[0, 0, 0]}

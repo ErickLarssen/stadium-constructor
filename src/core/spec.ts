@@ -200,6 +200,17 @@ export const stadiumSpecSchema = z.object({
       tierStrips: z.literal(true).optional(),
     })
     .optional(),
+  /**
+   * Video screens (phase 15): where (behind the goals for now), size and what they show
+   * (score, stadium name, crest, or each in turn). Without it, none.
+   */
+  screens: z
+    .object({
+      positions: z.array(z.enum(['ends'])).min(1).max(4),
+      size: z.enum(['small', 'medium', 'large']),
+      content: z.enum(['score', 'name', 'crest', 'rotate']),
+    })
+    .optional(),
   /** Outside exits (phase 14): stair towers or helical ramps at the four outer corners. Without it, none. */
   exits: z.enum(['stairs', 'ramps']).optional(),
 }).superRefine((spec, ctx) => {

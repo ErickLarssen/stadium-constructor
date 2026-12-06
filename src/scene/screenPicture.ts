@@ -99,3 +99,41 @@ export function drawPicture(ctx: CanvasRenderingContext2D, page: 'score' | 'name
   for (let x = 0; x < W; x += 4) ctx.fillRect(x, 0, 1, H)
   for (let y = 0; y < H; y += 4) ctx.fillRect(0, y, W, 1)
 }
+
+/** The LED ring is long and low: its own picture, RING_PICTURE_WIDTH × RING_PICTURE_HEIGHT (8:1). */
+export const RING_PICTURE_WIDTH = 2048
+export const RING_PICTURE_HEIGHT = 256
+
+/** One page of the LED ring: the score in one line, the stadium name, or the crest with the club name. */
+export function drawRingPicture(ctx: CanvasRenderingContext2D, page: 'score' | 'name' | 'crest', info: PictureInfo, seconds: number) {
+  const W = RING_PICTURE_WIDTH
+  const H = RING_PICTURE_HEIGHT
+  ctx.fillStyle = '#0b0d12'
+  ctx.fillRect(0, 0, W, H)
+  // Thin bands in the club colors, top and bottom.
+  ctx.fillStyle = info.primary
+  ctx.fillRect(0, 0, W, H * 0.08)
+  ctx.fillRect(0, H * 0.92, W, H * 0.08)
+  ctx.textAlign = 'center'
+  ctx.textBaseline = 'middle'
+  if (page === 'score') {
+    ctx.fillStyle = '#ffffff'
+    fitText(ctx, clubAbbreviation(info.clubName), W * 0.2, H / 2, H * 0.55, W * 0.2)
+    fitText(ctx, 'VIS', W * 0.6, H / 2, H * 0.55, W * 0.2)
+    ctx.fillStyle = '#ffd23f'
+    fitText(ctx, '0 × 0', W * 0.4, H / 2, H * 0.6, W * 0.18)
+    ctx.fillStyle = '#ffffff'
+    fitText(ctx, formatClock(seconds), W * 0.84, H / 2, H * 0.5, W * 0.2)
+  } else if (page === 'name') {
+    ctx.fillStyle = '#ffffff'
+    fitText(ctx, info.stadiumName, W / 2, H / 2, H * 0.6, W * 0.9)
+  } else {
+    drawCrest(ctx, info, W * 0.12, H * 0.12, H * 0.76)
+    drawCrest(ctx, info, W * 0.88, H * 0.12, H * 0.76)
+    ctx.fillStyle = info.secondary
+    fitText(ctx, info.clubName, W / 2, H / 2, H * 0.5, W * 0.65)
+  }
+  ctx.fillStyle = 'rgba(0, 0, 0, 0.16)'
+  for (let x = 0; x < W; x += 4) ctx.fillRect(x, 0, 1, H)
+  for (let y = 0; y < H; y += 4) ctx.fillRect(0, y, W, 1)
+}

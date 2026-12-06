@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { CENTER_CLEARANCE, centerScreenBlocker, clubAbbreviation, formatClock, HEADROOM, MIN_SCREEN_HEIGHT, screenDimensions, screenLayout, screenPage, SCREEN_ROTATE_SECONDS } from './screens'
+import { allTrianglesFaceTheirNormals } from './meshTestUtils'
+import { CENTER_CLEARANCE, RING_HEIGHT, ringLayout, centerScreenBlocker, clubAbbreviation, formatClock, HEADROOM, MIN_SCREEN_HEIGHT, screenDimensions, screenLayout, screenPage, SCREEN_ROTATE_SECONDS } from './screens'
 import { createDefaultSpec, stadiumSpecSchema, type StadiumSpec } from './spec'
 import { createLargeStadiumSpec } from './testStadiums'
 
@@ -113,6 +114,43 @@ describe('center screen', () => {
     retractable.roof = { ...retractable.roof, retractable: { closed: false } }
     expect(centerScreenBlocker(retractable)).toBe('retractable')
   })
+})
+
+describe('LED ring', () => {
+  const ringed = (coverage: 'none' | 'full'): StadiumSpec => {
+    const spec: StadiumSpec = { ...createLargeStadiumSpec(), screens: { positions: ['ring'], size: 'medium', content: 'name' } }
+    spec.roof = { ...spec.roof, coverage }
+    return spec
+  }
+
+  it('none unless chosen; not a screen', () => {
+    expect(ringLayout(createLargeStadiumSpec()).panels).toHaveLength(0)
+    expect(screenLayout(ringed('full')).slots).toHaveLength(0)
+  })
+
+  for (const coverage of ['none', 'full'] as const) {
+    it(`roof ${coverage}: all around the stadium, facing the field, RING_HEIGHT tall, with a back`, () => {
+      const { panels, backs } = ringLayout(ringed(coverage))
+      expect(panels.length).toBeGreaterThan(20)
+      const quarters = new Set<string>()
+      for (const panel of panels) {
+        const p = panel.positions
+        let ymin = Infinity
+        let ymax = -Infinity
+        for (let i = 0; i < p.length; i += 3) {
+          ymin = Math.min(ymin, p[i + 1])
+          ymax = Math.max(ymax, p[i + 1])
+          quarters.add(`${Math.sign(Math.round(p[i]))}${Math.sign(Math.round(p[i + 2]))}`)
+          // Faces the field: its normal points back toward the middle.
+          expect(panel.normals[i] * -p[i] + panel.normals[i + 2] * -p[i + 2]).toBeGreaterThan(0)
+        }
+        expect(ymax - ymin).toBeCloseTo(RING_HEIGHT)
+      }
+      expect(quarters.size).toBeGreaterThanOrEqual(4)
+      expect(allTrianglesFaceTheirNormals(backs)).toBe(true)
+      expect(backs.positions.length).toBe(panels.reduce((sum, panel) => sum + panel.positions.length, 0))
+    })
+  }
 })
 
 describe('picture', () => {

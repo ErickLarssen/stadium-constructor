@@ -129,8 +129,8 @@ Plano aprovado em 2026-12-05, em 5 etapas:
 - [x] Estilos de **saídas de emergência**: vomitórios (aberturas na arquibancada), escadas externas, rampas helicoidais (vomitórios: **Etapa 2**, rebaixados dentro da arquibancada; escadas externas: **Etapa 3**; rampas helicoidais: **Etapa 4**; escadas e rampas são uma escolha única, "Saídas externas")
 - [x] Escadarias e corredores visíveis entre os blocos de cadeiras (**Etapa 1**; corredores retos nos cantos, aprovado pelo dono em 2026-12-06)
 
-## Fase 15 — Telões e placar
-- [ ] Telões: atrás dos gols, nos cantos, pendurado no centro da cobertura, anel de LED 360° (atrás dos gols: **Etapa 1**; cantos: **Etapa 2**; central: **Etapa 3**; anel de LED: Etapa 4)
+## Fase 15 — Telões e placar ✅ concluída
+- [x] Telões: atrás dos gols, nos cantos, pendurado no centro da cobertura, anel de LED 360° (atrás dos gols: **Etapa 1**; cantos: **Etapa 2**; central: **Etapa 3**; anel de LED: **Etapa 4**)
 - [x] Tamanho e conteúdo (placar, escudo, nome do estádio) (**Etapa 1**; escudo provisório até a Fase 18)
 
 ## Fase 16 — Iluminação

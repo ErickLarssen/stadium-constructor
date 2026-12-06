@@ -14,8 +14,9 @@
 //
 // The screens are 16:9. Under a roof a screen may be made smaller to fit (same shape).
 
-import { pointAtFraction } from './meshBuilder'
-import { roofUnderside, stadiumRoofSpans } from './roofGeometry'
+import { type MeshData, pointAtFraction, TriangleBuilder, type Vec3 } from './meshBuilder'
+import { buildBandPanels, type StripPanel } from './tierStrips'
+import { ALL_PLACEMENTS, roofUnderside, stadiumRoofSpans } from './roofGeometry'
 import { isSectionBuilt, type PlanLayout, resolvePlanLayout, sectionPlan } from './sectionPlan'
 import type { Corner, SectionPlacement, StadiumSpec } from './spec'
 import { applyTransform, buildStepProfile, sectionTransform } from './standGeometry'
@@ -231,7 +232,7 @@ function centerSlots(
 }
 
 /** The sections that get a screen for each position. */
-const POSITION_PLACEMENTS: Record<Exclude<ScreenPosition, 'center'>, SectionPlacement[]> = {
+const POSITION_PLACEMENTS: Record<Exclude<ScreenPosition, 'center' | 'ring'>, SectionPlacement[]> = {
   ends: [
     { kind: 'side', side: 'north' },
     { kind: 'side', side: 'south' },
@@ -293,6 +294,8 @@ export function screenLayout(spec: ScreensSpec): ScreenLayout {
   const full = screenDimensions(screens.size)
   const steel: number[] = []
   for (const position of screens.positions) {
+    // The LED ring is a band, not a screen (ringLayout).
+    if (position === 'ring') continue
     if (position === 'center') {
       const center = centerSlots(spec, full, context)
       if (center === 'missing') {
@@ -354,4 +357,64 @@ export const DEFAULT_SCREENS: Omit<NonNullable<StadiumSpec['screens']>, 'positio
   positions: [],
   size: 'medium',
   content: 'rotate',
+}
+
+/** The 360° LED ring: height of the band and the shape of its panels (length / height). */
+export const RING_HEIGHT = 1.5
+export const RING_PANEL_ASPECT = 8
+/** The band stands this far in front of the roof edge (so it is not hidden in it). */
+const RING_OUT = 0.05
+
+/** The LED ring in world coordinates: the picture side (facing the field) and the plain back. */
+export interface RingMesh {
+  panels: StripPanel[]
+  /** The back of every panel (same corners, facing out), drawn dark. */
+  backs: MeshData
+}
+
+/**
+ * The 360° LED ring: a band all around the stadium, facing the field. In every section with a
+ * roof, it hangs from the front edge of the roof; without a roof, it stands on top of the back
+ * of the outermost tier, like a low wall.
+ */
+export function ringLayout(spec: ScreensSpec): RingMesh {
+  const backs = new TriangleBuilder()
+  const panels: StripPanel[] = []
+  if (!spec.screens?.positions.includes('ring')) return { panels, backs: backs.build() }
+  const layout = resolvePlanLayout(spec)
+  const tiers = resolveTiers(spec.tiers)
+  const spans = stadiumRoofSpans(tiers, spec.roof, layout)
+  for (const placement of ALL_PLACEMENTS) {
+    const built = tiers.filter((tier) => tier.sections.some((s) => isSectionBuilt(s, layout) && samePlacement(s.placement, placement)))
+    if (built.length === 0) continue
+    const span = spans.find((s) => samePlacement(s.placement, placement))?.span
+    let band: { d: number; bottom: number; top: number }
+    if (span) {
+      const top = roofUnderside(span, spec.roof.style)[0][1] - 0.05
+      band = { d: span.dFront - RING_OUT, bottom: top - RING_HEIGHT, top }
+    } else {
+      const outer = built.reduce((a, b) => (tierBackEdge(b) > tierBackEdge(a) ? b : a))
+      const bottom = tierTopHeight(outer) + 0.1
+      band = { d: tierBackEdge(outer) - 0.1, bottom, top: bottom + RING_HEIGHT }
+    }
+    const transform = sectionTransform(placement, spec.field)
+    const plan = sectionPlan(placement, layout, spec.field)
+    for (const panel of buildBandPanels(plan.path, band, RING_PANEL_ASPECT)) {
+      const positions = new Float32Array(panel.positions.length)
+      const normals = new Float32Array(panel.normals.length)
+      for (let i = 0; i < panel.positions.length; i += 3) {
+        const p = applyTransform(transform, [panel.positions[i], panel.positions[i + 1], panel.positions[i + 2]])
+        positions.set(p, i)
+        const n = applyTransform({ ...transform, position: [0, 0, 0] }, [panel.normals[i], panel.normals[i + 1], panel.normals[i + 2]])
+        normals.set(n, i)
+      }
+      panels.push({ positions, normals, uvs: panel.uvs })
+      // The back: the same triangles turned the other way.
+      for (let i = 0; i < positions.length; i += 9) {
+        const corner = (k: number): Vec3 => [positions[i + k * 3], positions[i + k * 3 + 1], positions[i + k * 3 + 2]]
+        backs.triangle(corner(0), corner(2), corner(1), [-normals[i], -normals[i + 1], -normals[i + 2]])
+      }
+    }
+  }
+  return { panels, backs: backs.build() }
 }

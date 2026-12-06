@@ -53,11 +53,20 @@ export function stripBand(tier: StepTier): { d: number; bottom: number; top: num
 export function buildStripPanels(tier: StepTier, path: PlanPath): StripPanel[] {
   const band = stripBand(tier)
   if (!band) return []
+  return buildBandPanels(path, band, BOARD_LENGTH / BOARD_HEIGHT)
+}
+
+/**
+ * LED panels facing the field along a plan path at distance band.d, from band.bottom to
+ * band.top, all the same length, as close as possible to `aspect` (length / height).
+ * Also used by the 360° LED ring of the video screens (screens.ts).
+ */
+export function buildBandPanels(path: PlanPath, band: { d: number; bottom: number; top: number }, aspect: number): StripPanel[] {
   const line = path(band.d)
   const length = polylineLength(line)
   const height = band.top - band.bottom
   // Panels as close as possible to the board shape (same text proportions), all the same length.
-  const target = (height * BOARD_LENGTH) / BOARD_HEIGHT
+  const target = height * aspect
   const count = Math.max(1, Math.round(length / target))
   if (length < target / 2) return []
 

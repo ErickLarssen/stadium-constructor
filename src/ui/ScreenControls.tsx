@@ -9,6 +9,7 @@ const POSITIONS: { value: ScreenPosition; label: string }[] = [
   { value: 'ends', label: 'Atrás dos gols' },
   { value: 'corners', label: 'Nos cantos' },
   { value: 'center', label: 'Central, pendurado na cobertura' },
+  { value: 'ring', label: 'Anel de LED 360°' },
 ]
 
 const SIZES: { value: ScreenSize; label: string }[] = [

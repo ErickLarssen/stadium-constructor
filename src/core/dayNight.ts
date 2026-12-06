@@ -61,12 +61,26 @@ export function mixColor(a: string, b: string, t: number): string {
   return `#${out.map((v) => v.toString(16).padStart(2, '0')).join('')}`
 }
 
-/** The light at `amount` (0 = day, 1 = night) of the change. */
-export function sceneLight(amount: number): SceneLight {
+/**
+ * Floodlights (step 2): each tower adds a white cone of light aimed at the stadium, as strong as
+ * FLOODLIGHT_INTENSITY at night (off by day); with them the ambient light goes up a little and
+ * turns white, like the glow of a lit stadium. Outside the cones the night stays dark.
+ */
+export const FLOODLIGHT_INTENSITY = 1.1
+export const FLOODLIGHT_AMBIENT = 0.08
+
+/** Strength of the light of each floodlight tower at `amount` of the change (0 by day). */
+export function floodlightIntensity(amount: number): number {
+  return FLOODLIGHT_INTENSITY * Math.min(1, Math.max(0, amount))
+}
+
+/** The light at `amount` (0 = day, 1 = night) of the change; `floodlit` when there are floodlights. */
+export function sceneLight(amount: number, floodlit = false): SceneLight {
   const t = Math.min(1, Math.max(0, amount))
   return {
-    ambientIntensity: lerp(DAY.ambientIntensity, NIGHT.ambientIntensity, t),
-    ambientColor: mixColor(DAY.ambientColor, NIGHT.ambientColor, t),
+    ambientIntensity: lerp(DAY.ambientIntensity, NIGHT.ambientIntensity, t) + (floodlit ? FLOODLIGHT_AMBIENT * t : 0),
+    // Floodlights make the ambient light white again.
+    ambientColor: mixColor(DAY.ambientColor, floodlit ? '#e8ecf4' : NIGHT.ambientColor, t),
     sunIntensity: lerp(DAY.sunIntensity, NIGHT.sunIntensity, t),
     sunColor: mixColor(DAY.sunColor, NIGHT.sunColor, t),
     sunPosition: [0, 1, 2].map((i) => lerp(DAY.sunPosition[i], NIGHT.sunPosition[i], t)) as Vec3,

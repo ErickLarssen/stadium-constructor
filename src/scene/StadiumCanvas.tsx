@@ -14,6 +14,7 @@ import CameraZoom from './CameraZoom'
 import AdBoards from './AdBoards'
 import ExitStairs from './ExitStairs'
 import Field from './Field'
+import Floodlights from './Floodlights'
 import Goals from './Goals'
 import RetractableRoof from './RetractableRoof'
 import SceneLighting from './SceneLighting'
@@ -96,6 +97,7 @@ export default function StadiumCanvas() {
       <Roof />
       <RetractableRoof />
       <Screens />
+      <Floodlights />
 
       <OrbitControls
         target={[0, 0, 0]}

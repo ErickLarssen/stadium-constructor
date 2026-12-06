@@ -64,7 +64,7 @@ export function towerFootprint(): { length: number; depth: number } {
  * outside its farthest point along the diagonal; without one (rectangular stadium, open
  * corner), it goes in the empty corner between the two sides.
  */
-export function exitAnchors(spec: Pick<StadiumSpec, 'tiers' | 'field' | 'layout'>): ExitAnchor[] {
+export function exitAnchors(spec: Pick<StadiumSpec, 'tiers' | 'field' | 'layout'>, minHeight = MIN_TOWER_HEIGHT): ExitAnchor[] {
   const layout = resolvePlanLayout(spec)
   const { field } = spec
   const anchors: ExitAnchor[] = []
@@ -104,8 +104,8 @@ export function exitAnchors(spec: Pick<StadiumSpec, 'tiers' | 'field' | 'layout'
       }
     }
     if (corner && best) {
-      if (best.height >= MIN_TOWER_HEIGHT) anchors.push({ x: best.x, z: best.z, ux: diag[0], uz: diag[1], height: best.height })
-    } else if (maxX > 0 && maxZ > 0 && boxHeight >= MIN_TOWER_HEIGHT) {
+      if (best.height >= minHeight) anchors.push({ x: best.x, z: best.z, ux: diag[0], uz: diag[1], height: best.height })
+    } else if (maxX > 0 && maxZ > 0 && boxHeight >= minHeight) {
       // No corner stand: the empty corner between the two sides.
       anchors.push({ x: sx * maxX, z: sz * maxZ, ux: diag[0], uz: diag[1], height: boxHeight })
     }

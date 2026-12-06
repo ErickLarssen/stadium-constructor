@@ -1,0 +1,130 @@
+// Floodlight towers (core/floodlights.ts says where). Masts and heads: one InstancedMesh of boxes;
+// lamps: another, whose color goes from grey (off, by day) to bright white (on, at night); a glow
+// (points that always face the camera, adding light) around every lamp; and one cone of light
+// (spotlight) per tower covering the field and the stands (no shadows). The lamps follow the change between day and night
+// frame by frame (nightAmount).
+
+import { useFrame } from '@react-three/fiber'
+import { useEffect, useLayoutEffect, useMemo, useRef } from 'react'
+import {
+  AdditiveBlending,
+  BoxGeometry,
+  BufferAttribute,
+  BufferGeometry,
+  CanvasTexture,
+  Color,
+  type InstancedMesh,
+  type MeshBasicMaterial,
+  type PointsMaterial,
+  type SpotLight,
+} from 'three'
+import { floodlightIntensity } from '../core/dayNight'
+import { buildFloodlights } from '../core/floodlights'
+import { useStadiumStore } from '../store/useStadiumStore'
+import { nightAmount } from './nightAmount'
+
+const UNIT_BOX = new BoxGeometry(1, 1, 1)
+const STEEL_COLOR = '#8d939b'
+const LAMP_OFF = new Color('#5d636b')
+const LAMP_ON = new Color('#fffbea')
+/** Size of the glow around each lamp (meters). */
+const GLOW_SIZE = 9
+
+/** A soft round spot, white in the middle and fading out: the glow of a lamp. */
+function glowTexture(): CanvasTexture {
+  const canvas = document.createElement('canvas')
+  canvas.width = 64
+  canvas.height = 64
+  const ctx = canvas.getContext('2d')!
+  const gradient = ctx.createRadialGradient(32, 32, 0, 32, 32, 32)
+  gradient.addColorStop(0, 'rgba(255,250,230,1)')
+  gradient.addColorStop(0.25, 'rgba(255,245,215,0.45)')
+  gradient.addColorStop(1, 'rgba(255,240,200,0)')
+  ctx.fillStyle = gradient
+  ctx.fillRect(0, 0, 64, 64)
+  return new CanvasTexture(canvas)
+}
+
+function useInstanceMatrices(ref: React.RefObject<InstancedMesh | null>, matrices: Float32Array) {
+  useLayoutEffect(() => {
+    const mesh = ref.current
+    if (!mesh) return
+    mesh.instanceMatrix.array.set(matrices)
+    mesh.instanceMatrix.needsUpdate = true
+    mesh.computeBoundingSphere()
+  }, [ref, matrices])
+}
+
+export default function Floodlights() {
+  const tiers = useStadiumStore((state) => state.spec.tiers)
+  const field = useStadiumStore((state) => state.spec.field)
+  const layout = useStadiumStore((state) => state.spec.layout)
+  const roof = useStadiumStore((state) => state.spec.roof)
+  const lighting = useStadiumStore((state) => state.spec.lighting)
+
+  const data = useMemo(() => buildFloodlights({ tiers, field, layout, roof, lighting }), [tiers, field, layout, roof, lighting])
+  const glowGeometry = useMemo(() => {
+    const geometry = new BufferGeometry()
+    geometry.setAttribute('position', new BufferAttribute(data.glows, 3))
+    return geometry
+  }, [data])
+  useEffect(() => () => glowGeometry.dispose(), [glowGeometry])
+  const glowMap = useMemo(() => glowTexture(), [])
+  useEffect(() => () => glowMap.dispose(), [glowMap])
+
+  const steelRef = useRef<InstancedMesh>(null)
+  const lampRef = useRef<InstancedMesh>(null)
+  useInstanceMatrices(steelRef, data.steel)
+  useInstanceMatrices(lampRef, data.lamps)
+
+  const lampMaterial = useRef<MeshBasicMaterial>(null)
+  const glowMaterial = useRef<PointsMaterial>(null)
+  const lights = useRef<(SpotLight | null)[]>([])
+  // A handful of numbers per frame (cheap), so new towers or lamps always start right.
+  useFrame(() => {
+    const amount = nightAmount.current
+    if (lampMaterial.current) lampMaterial.current.color.copy(LAMP_OFF).lerp(LAMP_ON, amount)
+    if (glowMaterial.current) glowMaterial.current.opacity = amount
+    for (const light of lights.current) if (light) light.intensity = floodlightIntensity(amount)
+  })
+
+  if (data.towers.length === 0) return null
+  return (
+    <group>
+      <instancedMesh key={`s${data.steel.length}`} ref={steelRef} args={[UNIT_BOX, undefined, data.steel.length / 16]}>
+        <meshLambertMaterial color={STEEL_COLOR} />
+      </instancedMesh>
+      <instancedMesh key={`l${data.lamps.length}`} ref={lampRef} args={[UNIT_BOX, undefined, data.lamps.length / 16]}>
+        {/* Lit from inside: not darkened by the scene lights. */}
+        <meshBasicMaterial ref={lampMaterial} color={LAMP_OFF} toneMapped={false} />
+      </instancedMesh>
+      <points geometry={glowGeometry}>
+        <pointsMaterial
+          ref={glowMaterial}
+          map={glowMap}
+          size={GLOW_SIZE}
+          sizeAttenuation
+          transparent
+          opacity={0}
+          depthWrite={false}
+          blending={AdditiveBlending}
+          toneMapped={false}
+        />
+      </points>
+      {/* One cone of light per tower, from its head toward the center of the field (the default target). */}
+      {data.towers.map((tower, i) => (
+        <spotLight
+          key={i}
+          ref={(light) => {
+            lights.current[i] = light
+          }}
+          position={tower.head}
+          angle={tower.spread}
+          penumbra={0.3}
+          decay={0}
+          intensity={0}
+        />
+      ))}
+    </group>
+  )
+}

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { DAY, DAY_NIGHT_SECONDS, mixColor, NIGHT, sceneLight, stepAmount } from './dayNight'
+import { DAY, DAY_NIGHT_SECONDS, FLOODLIGHT_INTENSITY, floodlightIntensity, mixColor, NIGHT, sceneLight, stepAmount } from './dayNight'
 
 describe('day and night', () => {
   it('the ends are the day and the night', () => {
@@ -29,5 +29,14 @@ describe('day and night', () => {
     expect(stepAmount(0, true, DAY_NIGHT_SECONDS / 2)).toBeCloseTo(0.5)
     expect(stepAmount(0.9, true, 1)).toBe(1)
     expect(stepAmount(0.1, false, 1)).toBe(0)
+  })
+})
+
+describe('floodlights', () => {
+  it('off by day, full at night; they light the night up', () => {
+    expect(floodlightIntensity(0)).toBe(0)
+    expect(floodlightIntensity(1)).toBe(FLOODLIGHT_INTENSITY)
+    expect(sceneLight(1, true).ambientIntensity).toBeGreaterThan(sceneLight(1).ambientIntensity)
+    expect(sceneLight(0, true)).toEqual(DAY)
   })
 })

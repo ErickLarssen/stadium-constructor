@@ -7,23 +7,29 @@ import { useFrame } from '@react-three/fiber'
 import { useRef } from 'react'
 import { type AmbientLight, Color, type DirectionalLight, type Group } from 'three'
 import { sceneLight, stepAmount, SUN_POSITION } from '../core/dayNight'
+import { useStadiumStore } from '../store/useStadiumStore'
 import { useViewStore } from '../store/useViewStore'
+import { nightAmount } from './nightAmount'
 
 export default function SceneLighting() {
   const night = useViewStore((state) => state.night)
+  const floodlit = useStadiumStore((state) => state.spec.lighting !== undefined)
   const ambient = useRef<AmbientLight>(null)
   const sun = useRef<DirectionalLight>(null)
   const sky = useRef<Group>(null)
   const stars = useRef<Group>(null)
-  // 0 = day, 1 = night; -1 forces the first frame to set everything.
+  // 0 = day, 1 = night; -1 forces the first frame to set everything (and a change of floodlights).
   const amount = useRef(-1)
+  const lit = useRef(floodlit)
 
   useFrame(({ scene }, delta) => {
-    const from = amount.current
+    const from = lit.current === floodlit ? amount.current : -1
+    lit.current = floodlit
     const next = from < 0 ? (night ? 1 : 0) : stepAmount(from, night, delta)
     if (next === from) return
     amount.current = next
-    const light = sceneLight(next)
+    nightAmount.current = next
+    const light = sceneLight(next, floodlit)
     if (ambient.current) {
       ambient.current.intensity = light.ambientIntensity
       ambient.current.color.set(light.ambientColor)

@@ -135,8 +135,8 @@ Plano aprovado em 2026-12-05, em 5 etapas:
 - [x] **Halo 360°**: faixa alta de telões pendurada em volta de toda a borda interna da cobertura, com treliça visível, face interna inclinada para o gramado e face traseira para os anéis superiores; só com cobertura total, exclui o anel de LED (**Etapa 5**)
 
 ## Fase 16 — Iluminação
-- [ ] **Refletores:** torres nos cantos, linha na borda da cobertura, anel de luz
-- [ ] Modo noite com os refletores acesos (**Etapa 1** feita: botão dia/noite, céu estrelado e luz da lua; os refletores acendem a partir da Etapa 2)
+- [ ] **Refletores:** torres nos cantos, linha na borda da cobertura, anel de luz (**Etapa 2** feita: torres nos cantos; linha e anel na Etapa 3)
+- [x] Modo noite com os refletores acesos (**Etapas 1 e 2**: botão dia/noite, céu estrelado, lua, refletores acendem)
 - [ ] **LED externo:** fachada e cobertura iluminadas nas cores do clube, com padrões e animações (inspiração: arenas com fachada de LED)
 - [ ] Ajuste de qualidade gráfica (baixa / média / alta) para manter os 60 fps com muitos elementos
 

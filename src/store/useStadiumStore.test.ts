@@ -686,3 +686,14 @@ describe('halo', () => {
     expect(store().spec.screens?.positions).toEqual(['halo', 'ends'])
   })
 })
+
+describe('floodlights', () => {
+  beforeEach(() => store().setSpec(createDefaultSpec()))
+
+  it('towers on and off; none drops the block', () => {
+    store().setFloodlights('towers')
+    expect(store().spec.lighting).toEqual({ floodlights: 'towers' })
+    store().setFloodlights('none')
+    expect(store().spec.lighting).toBeUndefined()
+  })
+})

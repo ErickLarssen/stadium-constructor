@@ -16,12 +16,13 @@
 import { exitAnchors, TOWER_GAP } from './exitStairs'
 import { RAMP_OUTER_RADIUS } from './exitRamps'
 import { cross, type MeshData, type PlanPoint, pointAtFraction, TriangleBuilder, type Vec3 } from './meshBuilder'
-import { roofTopAt, roofTopHeight, roofUnderside, stadiumRoofSpans } from './roofGeometry'
+import { roofTopAt, roofUnderside, stadiumRoofSpans } from './roofGeometry'
 import { profileAt } from './screens'
+import { stadiumTop, structureTowers } from './structureTowers'
 import { resolvePlanLayout, sectionPlan } from './sectionPlan'
 import { applyTransform, sectionTransform } from './standGeometry'
 import type { StadiumSpec } from './spec'
-import { resolveTiers, tierTopHeight } from './tierLayout'
+import { resolveTiers } from './tierLayout'
 
 /** Distance from the outer edge of the stand to the tower: beyond the widest exit (the ramp). */
 export const FLOODLIGHT_CLEARANCE = TOWER_GAP + 2 * RAMP_OUTER_RADIUS + 4.5
@@ -35,13 +36,17 @@ export const HEAD_WIDTH = 14
 export const HEAD_HEIGHT = 7
 const HEAD_DEPTH = 0.8
 const MAST = 1.4
+/** On a structural tower, the head stands this far above its top (on a short post). */
+export const HEAD_ON_TOWER = 1.5
 /** Lamps on the face of each head: rows × columns. */
 export const LAMP_ROWS = 4
 export const LAMP_COLUMNS = 8
 const LAMP_SIZE = 1.25
 const LAMP_DEPTH = 0.15
 
-type LightingSpec = Pick<StadiumSpec, 'tiers' | 'field' | 'layout' | 'roof' | 'lighting'>
+export { stadiumTop }
+
+type LightingSpec = Pick<StadiumSpec, 'tiers' | 'field' | 'layout' | 'roof' | 'lighting'> & Partial<Pick<StadiumSpec, 'towers'>>
 
 /** Where a cone of light comes from (a tower head, or the middle of a side of the roof). */
 export interface LightSource {
@@ -69,14 +74,6 @@ export interface Floodlights {
   glows: Float32Array
   /** The light ring under the edge of the roof (empty for the other styles). */
   strip: MeshData
-}
-
-/** Highest point of the stadium: the top of the stands and of the roof. */
-export function stadiumTop(spec: Pick<StadiumSpec, 'tiers' | 'field' | 'layout' | 'roof'>): number {
-  const tiers = resolveTiers(spec.tiers)
-  const stands = Math.max(0, ...tiers.map((tier) => tierTopHeight(tier)))
-  const spans = stadiumRoofSpans(tiers, spec.roof, resolvePlanLayout(spec))
-  return Math.max(stands, ...spans.map(({ span }) => roofTopHeight(span, spec.roof.style)))
 }
 
 /** Where the four towers stand (world x, z), in the order ne, se, sw, nw. */
@@ -177,6 +174,18 @@ export function buildFloodlights(spec: LightingSpec): Floodlights {
     overhead: sources.length > 0 ? { head: overheadHead, aim: [0, -1, 0] as Vec3, spread: coneSpread(overheadHead, [0, -1, 0], targets) } : null, steel: new Float32Array(steel), lamps: new Float32Array(lamps), glows: new Float32Array(glows), strip: strip.build() })
   if (!kind) return done()
 
+  // With structural towers (phase 17), the heads sit on top of them: no masts of their own.
+  const structural = kind === 'towers' ? structureTowers({ ...spec, towers: spec.towers }) : []
+  if (structural.length > 0) {
+    for (const tower of structural) {
+      const head: Vec3 = [tower.x, tower.height + HEAD_ON_TOWER + HEAD_HEIGHT / 2, tower.z]
+      const aim = normalize([-head[0], -head[1], -head[2]])
+      sources.push({ head, aim, spread: coneSpread(head, aim, targets) })
+      writeBox(steel, [tower.x, tower.height + HEAD_ON_TOWER / 2, tower.z], [1, 0, 0], [0, 1, 0], [0, 0, 1], MAST, HEAD_ON_TOWER, MAST)
+      writeHead(steel, lamps, glows, head, aim, { width: HEAD_WIDTH, height: HEAD_HEIGHT, depth: HEAD_DEPTH, rows: LAMP_ROWS, columns: LAMP_COLUMNS, lamp: LAMP_SIZE })
+    }
+    return done()
+  }
   if (kind === 'towers') {
     const height = Math.max(MIN_MAST_HEIGHT, stadiumTop(spec) + MAST_OVER_STADIUM)
     for (const [x, z] of towerFeet(spec)) {

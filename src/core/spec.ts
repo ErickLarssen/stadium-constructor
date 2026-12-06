@@ -212,6 +212,11 @@ export const stadiumSpecSchema = z.object({
   facade: z
     .object({ style: z.enum(['concrete', 'metal', 'cushions', 'truss', 'glass']), color: hexColor.optional() })
     .optional(),
+  /**
+   * Structural towers (phase 17, step 2): one tall tower outside each corner holding up the
+   * roof (it needs a roof). With floodlight towers, their heads sit on top of them.
+   */
+  towers: z.object({ style: z.enum(['concrete', 'lattice']) }).optional(),
   lighting: z
     .object({
       floodlights: z.enum(['towers', 'roof-edge', 'ring']).optional(),
@@ -360,6 +365,8 @@ export function createDefaultSpec(): StadiumSpec {
 }
 
 /** Outside exits choice in the panel: none, or the kind stored in spec.exits. */
+/** Structural tower style, or none. */
+export type TowerStyle = 'none' | NonNullable<StadiumSpec['towers']>['style']
 /** Facade style, or none. */
 export type FacadeStyle = 'none' | NonNullable<StadiumSpec['facade']>['style']
 /** Floodlight style, or none. */

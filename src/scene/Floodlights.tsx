@@ -67,11 +67,12 @@ export default function Floodlights() {
   const layout = useStadiumStore((state) => state.spec.layout)
   const roof = useStadiumStore((state) => state.spec.roof)
   const lighting = useStadiumStore((state) => state.spec.lighting)
+  const towers = useStadiumStore((state) => state.spec.towers)
 
   // Graphics quality: glow on or off; one cone per source (high) or a single one from above.
   const settings = useViewStore((state) => QUALITY[state.quality])
   const cones = settings.lightPerSource ? null : 'overhead'
-  const data = useMemo(() => buildFloodlights({ tiers, field, layout, roof, lighting }), [tiers, field, layout, roof, lighting])
+  const data = useMemo(() => buildFloodlights({ tiers, field, layout, roof, lighting, towers }), [tiers, field, layout, roof, lighting, towers])
   const glowGeometry = useMemo(() => {
     const geometry = new BufferGeometry()
     geometry.setAttribute('position', new BufferAttribute(data.glows, 3))

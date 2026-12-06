@@ -142,7 +142,7 @@ Plano aprovado em 2026-12-05, em 5 etapas:
 
 ## Fase 17 — Fachada e estrutura externa
 - [x] Estilos de fachada: concreto aparente, painéis metálicos, almofadas de membrana, treliças, vidro (**Etapa 1**)
-- [ ] **Colunas e torres estruturais:** torres nos cantos que sustentam a cobertura, com rampas em espiral (inspiração: estádios italianos clássicos)
+- [x] **Colunas e torres estruturais:** torres nos cantos que sustentam a cobertura, com rampas em espiral (inspiração: estádios italianos clássicos) (**Etapa 2**)
 - [ ] **Temas decorativos:** padrões e elementos de inspiração cultural e de paisagem (ex.: padrões geométricos, elementos que lembram tendas ou dunas, inspirados em estádios do Oriente Médio), sempre como desenhos originais
 - [ ] Letreiro com o nome do estádio: o usuário escolhe entre só o lado principal (oeste) ou os quatro lados (decisão do dono em 2026-12-06)
 

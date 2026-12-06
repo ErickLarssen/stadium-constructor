@@ -2,7 +2,8 @@
 // reads and changes the StadiumSpec through the store.
 
 import { facadeColor } from '../core/facadeStyles'
-import type { FacadeStyle } from '../core/spec'
+import type { FacadeStyle, TowerStyle } from '../core/spec'
+import { towersBlocker } from '../core/structureTowers'
 import { useStadiumStore } from '../store/useStadiumStore'
 import ColorField from './ColorField'
 
@@ -15,6 +16,12 @@ const STYLES: { value: FacadeStyle; label: string; hint: string }[] = [
   { value: 'glass', label: 'Vidro', hint: 'Pele de vidro com montantes e travessas metálicas.' },
 ]
 
+const TOWERS: { value: TowerStyle; label: string }[] = [
+  { value: 'none', label: 'Nenhuma' },
+  { value: 'concrete', label: 'Concreto' },
+  { value: 'lattice', label: 'Treliça metálica' },
+]
+
 export default function FacadeControls() {
   const facade = useStadiumStore((state) => state.spec.facade)
   const colors = useStadiumStore((state) => state.spec.meta.colors)
@@ -22,6 +29,11 @@ export default function FacadeControls() {
   const setFacadeStyle = useStadiumStore((state) => state.setFacadeStyle)
   const setFacadeColor = useStadiumStore((state) => state.setFacadeColor)
   const style: FacadeStyle = facade?.style ?? 'none'
+  const towers = useStadiumStore((state) => state.spec.towers)
+  const floodlightTowers = useStadiumStore((state) => state.spec.lighting?.floodlights === 'towers')
+  const noRoof = useStadiumStore((state) => towersBlocker(state.spec) === 'roof')
+  const setTowerStyle = useStadiumStore((state) => state.setTowerStyle)
+  const towerStyle: TowerStyle = towers?.style ?? 'none'
 
   return (
     <section className="panel-section">
@@ -60,6 +72,26 @@ export default function FacadeControls() {
           )}
         </ColorField>
       )}
+      <div className="choice-rows">
+        <label className="choice-rows__row">
+          <span>Torres estruturais</span>
+          <select value={towerStyle} disabled={noRoof && !towers} onChange={(event) => setTowerStyle(event.target.value as TowerStyle)}>
+            {TOWERS.map((option) => (
+              <option key={option.value} value={option.value}>
+                {option.label}
+              </option>
+            ))}
+          </select>
+        </label>
+      </div>
+      <p className="slider-control__hint">
+        {noRoof
+          ? towers
+            ? 'As torres não aparecem: elas sustentam a cobertura, e o estádio está sem cobertura.'
+            : 'As torres sustentam a cobertura: coloque uma cobertura para usá-las.'
+          : 'Uma torre em cada quina, com vigas até a cobertura. Com rampas, a rampa sobe em volta dela.'}
+        {towers && !noRoof && floodlightTowers && ' Os refletores de torre ficam no topo delas.'}
+      </p>
     </section>
   )
 }

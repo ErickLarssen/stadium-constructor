@@ -730,3 +730,16 @@ describe('facade style', () => {
     expect(store().spec.facade).toEqual({ style: 'glass' })
   })
 })
+
+describe('structural towers', () => {
+  beforeEach(() => store().setSpec(createDefaultSpec()))
+
+  it('style; none drops the block; undo', () => {
+    store().setTowerStyle('lattice')
+    expect(store().spec.towers).toEqual({ style: 'lattice' })
+    store().setTowerStyle('none')
+    expect(store().spec.towers).toBeUndefined()
+    store().undo()
+    expect(store().spec.towers).toEqual({ style: 'lattice' })
+  })
+})

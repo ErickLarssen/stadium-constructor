@@ -1,7 +1,11 @@
 // "Dentro do campo" (phase 13): goals, and later the grass, the tunnel and the ad boards.
 // It only changes the spec through the store actions.
 
+import { useMemo } from 'react'
+import { computeCapacity } from '../core/capacity'
+import { isSectionBuilt, sectionsLayout } from '../core/sectionPlan'
 import { DEFAULT_GOALS, type GoalNetStyle, type GrassPattern } from '../core/spec'
+import { formatInteger } from './format'
 import { useStadiumStore } from '../store/useStadiumStore'
 import ColorField from './ColorField'
 
@@ -17,12 +21,37 @@ const PATTERNS: { value: GrassPattern; label: string }[] = [
   { value: 'circles', label: 'Círculos' },
 ]
 
+type TunnelKind = 'fixed' | 'retractable'
+
+const TUNNEL_KINDS: { value: TunnelKind | 'none'; label: string }[] = [
+  { value: 'none', label: 'Nenhum' },
+  { value: 'fixed', label: 'Fixo' },
+  { value: 'retractable', label: 'Retrátil (sanfona)' },
+]
+
 export default function PitchControls() {
   const goals = useStadiumStore((state) => state.spec.goals ?? DEFAULT_GOALS)
   const setGoalNetStyle = useStadiumStore((state) => state.setGoalNetStyle)
   const setGoalNetColor = useStadiumStore((state) => state.setGoalNetColor)
   const pattern = useStadiumStore((state) => state.spec.pitch?.pattern ?? 'plain')
   const setGrassPattern = useStadiumStore((state) => state.setGrassPattern)
+  const spec = useStadiumStore((state) => state.spec)
+  const setTunnelKind = useStadiumStore((state) => state.setTunnelKind)
+  const setTunnelPosition = useStadiumStore((state) => state.setTunnelPosition)
+  const lower = spec.tiers.find((tier) => tier.level === 0)
+  const tunnel = lower?.tunnel
+  // Where the tunnel comes out must be built (west side, or north end).
+  const tunnelSide = tunnel?.position === 'end' ? 'north' : 'west'
+  const sideBuilt =
+    lower?.sections.some(
+      (s) => s.placement.kind === 'side' && s.placement.side === tunnelSide && isSectionBuilt(s, sectionsLayout(spec.layout)),
+    ) ?? false
+  // Seats the tunnel takes (capacity with and without it).
+  const removed = useMemo(() => {
+    if (!tunnel || !lower) return 0
+    const without = { ...spec, tiers: spec.tiers.map((t) => (t.id === lower.id ? { ...t, tunnel: undefined } : t)) }
+    return computeCapacity(without) - computeCapacity(spec)
+  }, [spec, tunnel, lower])
 
   return (
     <section className="panel-section">
@@ -40,6 +69,49 @@ export default function PitchControls() {
         </label>
       </div>
       <p className="slider-control__hint">O desenho que o cortador de grama deixa no gramado.</p>
+      {lower && (
+        <>
+          <div className="choice-rows">
+            <label className="choice-rows__row">
+              <span>Túnel de vestiário</span>
+              <select
+                value={tunnel?.kind ?? 'none'}
+                onChange={(event) => setTunnelKind(event.target.value === 'none' ? null : (event.target.value as TunnelKind))}
+              >
+                {TUNNEL_KINDS.map((option) => (
+                  <option key={option.value} value={option.value}>
+                    {option.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+          </div>
+          {tunnel && (
+            <>
+              <div className="segmented" role="group" aria-label="Posição do túnel">
+                {(['side', 'end'] as const).map((position) => (
+                  <button
+                    key={position}
+                    type="button"
+                    className="segmented__button"
+                    aria-pressed={tunnel.position === position}
+                    onClick={() => setTunnelPosition(position)}
+                  >
+                    {position === 'side' ? 'Na lateral' : 'Atrás do gol'}
+                  </button>
+                ))}
+              </div>
+              <p className="slider-control__hint">
+                {!sideBuilt
+                  ? `Ligue ${tunnel.position === 'side' ? 'a lateral oeste' : 'o setor atrás do gol (norte)'} do anel inferior: é de lá que o túnel sai.`
+                  : removed > 0
+                    ? `Sai de baixo do anel inferior e tira ${formatInteger(removed)} lugares das primeiras fileiras.`
+                    : 'Sai de baixo do anel inferior; a mureta é alta, então nenhuma cadeira sai.'}
+              </p>
+            </>
+          )}
+        </>
+      )}
       <div className="segmented" role="group" aria-label="Rede do gol">
         {NET_STYLES.map((option) => (
           <button

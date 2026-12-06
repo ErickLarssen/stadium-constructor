@@ -560,3 +560,18 @@ describe('grass pattern', () => {
     expect('pitch' in store().spec).toBe(false)
   })
 })
+
+describe('tunnel', () => {
+  beforeEach(() => store().setSpec(createDefaultSpec()))
+
+  it('on the lower tier: kind, position (kept when the kind changes), off', () => {
+    store().setTunnelKind('fixed')
+    const lower = () => store().spec.tiers.find((t) => t.level === 0)!
+    expect(lower().tunnel).toEqual({ kind: 'fixed', position: 'side' })
+    store().setTunnelPosition('end')
+    store().setTunnelKind('retractable')
+    expect(lower().tunnel).toEqual({ kind: 'retractable', position: 'end' })
+    store().setTunnelKind(null)
+    expect('tunnel' in lower()).toBe(false)
+  })
+})

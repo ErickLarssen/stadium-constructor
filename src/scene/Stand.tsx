@@ -16,6 +16,8 @@ import { buildSectionStandParts, sectionTransform } from '../core/standGeometry'
 import type { ResolvedTier } from '../core/tierLayout'
 import { isBroadcastSide } from '../core/broadcastGeometry'
 import BroadcastBooths from './BroadcastBooths'
+import Tunnel from './Tunnel'
+import { isTunnelSection } from '../core/tunnelGeometry'
 import Boxes from './Boxes'
 import { toBufferGeometry } from './toBufferGeometry'
 
@@ -165,6 +167,9 @@ function Stand({
       </mesh>
       {tier.boxBand && (
         <Boxes placement={placement} band={tier.boxBand} field={field} layout={layout} parapetColor={secondaryColor} />
+      )}
+      {isTunnelSection(tier, placement) && (
+        <Tunnel placement={placement} tier={tier} field={field} layout={layout} tubeColor={primaryColor} />
       )}
       {tier.broadcast && isBroadcastSide(placement) && (
         <BroadcastBooths placement={placement} tier={tier} field={field} layout={layout} />

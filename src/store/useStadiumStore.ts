@@ -72,6 +72,10 @@ interface StadiumState {
   setRoofStructure: (structure: 'none' | 'truss' | 'masts') => void
   /** Roof color, e.g. "#d9d9d9". */
   setRoofColor: (color: string) => void
+  /** Dressing-room tunnel under the lower tier: fixed, retractable, or null for none. */
+  setTunnelKind: (kind: 'fixed' | 'retractable' | null) => void
+  /** Where the tunnel comes out: middle of the main side, or behind a goal. */
+  setTunnelPosition: (position: 'side' | 'end') => void
   /** Mowing pattern of the grass. */
   setGrassPattern: (pattern: GrassPattern) => void
   /** Goal net style: box (rectangular) or veil (véu de noiva). */
@@ -296,6 +300,27 @@ export const useStadiumStore = create<StadiumState>()((set, get) => {
       // Opaque is the default: drop the field (keeps the stadium and its link small).
       const { material: _old, ...roof } = spec.roof
       commit({ ...spec, roof: material === 'opaque' ? roof : { ...roof, material } }, null)
+    },
+
+    setTunnelKind: (kind) => {
+      const { spec } = get()
+      const lower = spec.tiers.find((t) => t.level === 0)
+      if (!lower || (lower.tunnel?.kind ?? null) === kind) return
+      const position = lower.tunnel?.position ?? 'side'
+      const tiers = spec.tiers.map((t) => {
+        if (t.id !== lower.id) return t
+        const { tunnel: _old, ...rest } = t
+        return kind === null ? rest : { ...rest, tunnel: { kind, position } }
+      })
+      commit({ ...spec, tiers }, null)
+    },
+
+    setTunnelPosition: (position) => {
+      const { spec } = get()
+      const lower = spec.tiers.find((t) => t.level === 0)
+      if (!lower?.tunnel || lower.tunnel.position === position) return
+      const tunnel = { ...lower.tunnel, position }
+      commit({ ...spec, tiers: spec.tiers.map((t) => (t.id === lower.id ? { ...t, tunnel } : t)) }, null)
     },
 
     setGrassPattern: (pattern) => {

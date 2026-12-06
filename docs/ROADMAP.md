@@ -121,7 +121,7 @@ Plano aprovado em 2026-12-05, em 5 etapas:
 
 ## Fase 13 — Dentro do campo
 - [x] Gols: estilos de rede (**retangular** ou **véu de noiva**), cor da rede (**Etapa 1**)
-- [ ] **Túneis de vestiário:** túnel fixo sob a arquibancada, túnel retrátil (sanfona), posição (lateral ou atrás do gol)
+- [x] **Túneis de vestiário:** túnel fixo sob a arquibancada, túnel retrátil (sanfona), posição (lateral ou atrás do gol) (**Etapa 3**)
 - [ ] **Placas de publicidade:** estáticas ou de LED, em volta do campo e entre anéis, com textos e cores do usuário (patrocinadores fictícios)
 - [x] Padrão do gramado (listras, xadrez, círculos) (**Etapa 2**)
 

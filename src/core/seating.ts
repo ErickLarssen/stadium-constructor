@@ -98,14 +98,19 @@ export function subLeg(leg: SeatLeg, from: number, to: number): SeatLeg {
 }
 
 /**
- * A gap in the back rows of a section, in the middle of the row (phase 11: the TV booths
- * sit there). Rows whose middle is at least `from` meters from the field line lose
- * `width` meters of seats in the middle. See broadcastGap in broadcastGeometry.ts.
+ * A gap in the middle of some rows of a section: rows whose middle is between `from` and
+ * `to` meters from the field line lose `width` meters of seats in the middle.
+ * Phase 11: the TV booths take the back rows (broadcastGap, to = Infinity).
+ * Phase 13: the dressing-room tunnel takes the front rows (tunnelGap, from = -Infinity).
  */
 export interface RowGap {
   from: number
+  to: number
   width: number
 }
+
+/** The seating choices of a section plus the gaps of its rows. */
+export type SeatingWithGaps = SectionSeating & { gaps?: readonly RowGap[] }
 
 /**
  * The pieces of one row of a section, at distance `d` from the field line.
@@ -114,10 +119,12 @@ export interface RowGap {
  * the section zone, an aisle, the tribune in the middle, an aisle, the section zone again.
  * With a gap (TV booths) and a row far enough back, the middle of the row is left empty.
  */
-export function zoneLegs(legs: readonly SeatLeg[], seating: SectionSeating & { gap?: RowGap }, d = 0): ZoneLeg[] {
+export function zoneLegs(legs: readonly SeatLeg[], seating: SeatingWithGaps, d = 0): ZoneLeg[] {
   const zone = sectionZone(seating)
   const plain = (leg: SeatLeg): ZoneLeg => ({ leg, zone, seatWidth: ZONE_SEAT_WIDTH[zone] })
-  const gap = seating.gap && d >= seating.gap.from ? seating.gap : undefined
+  // The gaps of this row (all centered: the widest one wins).
+  const active = (seating.gaps ?? []).filter((g) => d >= g.from && d < g.to)
+  const gap = active.length > 0 ? active.reduce((a, b) => (b.width > a.width ? b : a)) : undefined
   if ((!seating.tribune && !gap) || legs.length !== 1) return legs.map(plain)
   const leg = legs[0]
   const length = legLength(leg)

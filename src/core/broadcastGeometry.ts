@@ -58,7 +58,7 @@ export function broadcastWidth(booths: number): number {
 export function broadcastGap(tier: BroadcastTier, placement: SectionPlacement): RowGap | undefined {
   if (!tier.broadcast || !isBroadcastSide(placement)) return undefined
   const from = tier.setback + (tier.rows - boothRows(tier)) * tier.rowDepth
-  return { from, width: broadcastWidth(tier.broadcast.booths) + 2 * AISLE_WIDTH }
+  return { from, to: Infinity, width: broadcastWidth(tier.broadcast.booths) + 2 * AISLE_WIDTH }
 }
 
 export interface BroadcastParts {

@@ -4,7 +4,7 @@
 
 import { AISLE_WIDTH, SEAT_WIDTH } from './constants'
 import { isSectionBuilt, legLength, type PlanLayout, resolvePlanLayout, ROUNDED_LAYOUT, sectionPlan, sideLength } from './sectionPlan'
-import { broadcastGap } from './broadcastGeometry'
+import { sectionRowGaps } from './rowGaps'
 import { zoneLegs } from './seating'
 import type { Section, SectionPlacement, StadiumSpec, Tier } from './spec'
 import { resolveTiers } from './tierLayout'
@@ -91,8 +91,8 @@ export function sectionCapacity(
 ): number {
   if (!isSectionBuilt(section, layout)) return 0
   const plan = sectionPlan(section.placement, layout, field)
-  // The TV booths take the middle of the back rows of the main side.
-  const seating = { ...section, gap: broadcastGap(tier, section.placement) }
+  // The TV booths and the tunnel take the middle of some rows.
+  const seating = { ...section, gaps: sectionRowGaps(tier, section.placement) }
   let total = 0
   for (let row = 0; row < tier.rows; row++) {
     const d = cornerRowRadius(tier, row)

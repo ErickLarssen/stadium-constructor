@@ -80,6 +80,12 @@ export const tierSchema = z.object({
    * platform at the top of this tier, on the main side (west). Only one tier can have them.
    */
   broadcast: z.object({ booths: z.number().int().min(4).max(20) }).optional(),
+  /**
+   * Dressing-room tunnel (phase 13), only on the LOWER tier: fixed (concrete mouth) or
+   * retractable (plus a folding tube), coming out in the middle of the main side (west) or
+   * behind a goal (north end).
+   */
+  tunnel: z.object({ kind: z.enum(['fixed', 'retractable']), position: z.enum(['side', 'end']) }).optional(),
   /** Seat color of the whole tier (phase 11); without it, the club seat color. */
   seatColor: hexColor.optional(),
   /** Seat pattern of the whole tier (phase 11); without it, one plain color. See seatPattern.ts. */
@@ -200,6 +206,10 @@ export const stadiumSpecSchema = z.object({
   // The TV booths are one row in the whole stadium.
   if (spec.tiers.filter((tier) => tier.broadcast).length > 1) {
     ctx.addIssue({ code: 'custom', path: ['tiers'], message: 'As cabines de TV ficam em um anel só.' })
+  }
+  // The tunnel comes out from under the lower tier.
+  if (spec.tiers.some((tier) => tier.tunnel && tier.level !== 0)) {
+    ctx.addIssue({ code: 'custom', path: ['tiers'], message: 'O túnel fica no anel inferior.' })
   }
   // The tribuna de honra is a block in the middle of a straight side: never in a corner.
   if (spec.tiers.some((tier) => tier.sections.some((section) => section.tribune && section.placement.kind === 'corner'))) {

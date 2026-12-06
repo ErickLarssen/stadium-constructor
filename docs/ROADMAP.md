@@ -140,11 +140,13 @@ Plano aprovado em 2026-12-05, em 5 etapas:
 - [x] **LED externo:** fachada e cobertura iluminadas nas cores do clube, com padrões e animações (inspiração: arenas com fachada de LED) (**Etapa 4**)
 - [x] Ajuste de qualidade gráfica (baixa / média / alta) para manter os 60 fps com muitos elementos (**Etapa 5**; com tudo ligado no estádio grande: Alta 95 fps, Média 101, Baixa 120)
 
-## Fase 17 — Fachada e estrutura externa
+## Fase 17 — Fachada e estrutura externa ✅ concluída
 - [x] Estilos de fachada: concreto aparente, painéis metálicos, almofadas de membrana, treliças, vidro (**Etapa 1**)
 - [x] **Colunas e torres estruturais:** torres nos cantos que sustentam a cobertura, com rampas em espiral (inspiração: estádios italianos clássicos) (**Etapa 2**)
 - [x] **Temas decorativos:** padrões e elementos de inspiração cultural e de paisagem (ex.: padrões geométricos, elementos que lembram tendas ou dunas, inspirados em estádios do Oriente Médio), sempre como desenhos originais (**Etapa 3**: padrão geométrico, coroa de tenda, ondas de duna)
 - [x] Letreiro com o nome do estádio: o usuário escolhe entre só o lado principal (oeste) ou os quatro lados (decisão do dono em 2026-12-06) (**Etapa 4**)
+
+**Etapa 5 (fechamento):** com tudo ligado no estádio grande, à noite (cobertura total, escadas, refletores no topo de torres de treliça, LED em ondas sobre almofadas, coroa de tenda e letreiro): Alta 89 fps, Média 93, Baixa 120. O letreiro ganhou contorno escuro para ficar legível sobre o LED claro.
 
 Pedido do dono em 2026-12-06, para decidir depois (não planejado ainda): **mais temas decorativos** (três é pouco) e **escolha de cor** dos temas (hoje cada tema usa cores fixas ou do clube).
 

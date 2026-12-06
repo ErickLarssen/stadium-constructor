@@ -1,6 +1,6 @@
 // The stadium name sign (core/stadiumSign.ts says where). The text is drawn once on a canvas
 // with a system font (no font download), in the club secondary color on a transparent
-// background, and redrawn only when the name or the color changes. At night the letters glow
+// background (with a dark outline), and redrawn only when the name or the color changes. At night the letters glow
 // (they follow nightAmount, like the LED facade).
 
 import { useFrame } from '@react-three/fiber'
@@ -13,6 +13,7 @@ import { nightAmount } from './nightAmount'
 const FONT_SIZE = 160
 const FONT = `900 ${FONT_SIZE}px "Arial Black", "Segoe UI", Arial, sans-serif`
 const PADDING = 0.15
+const OUTLINE = FONT_SIZE * 0.1
 const NIGHT_GLOW = 0.9
 
 /** The text as a texture, and its shape (width / height). */
@@ -30,7 +31,16 @@ function drawText(text: string): { map: CanvasTexture; aspect: number } | null {
   ctx.fillStyle = '#ffffff'
   ctx.textAlign = 'center'
   ctx.textBaseline = 'middle'
-  ctx.fillText(clean, canvas.width / 2, height / 2 + FONT_SIZE * 0.04, canvas.width - FONT_SIZE * PADDING * 0.5)
+  const x = canvas.width / 2
+  const y = height / 2 + FONT_SIZE * 0.04
+  const maxWidth = canvas.width - FONT_SIZE * PADDING * 0.5
+  // A dark outline around the letters: readable on any wall (a bright LED facade included). The
+  // material color tints only the light fill; the outline stays dark and does not glow.
+  ctx.strokeStyle = '#15171a'
+  ctx.lineWidth = OUTLINE
+  ctx.lineJoin = 'round'
+  ctx.strokeText(clean, x, y, maxWidth)
+  ctx.fillText(clean, x, y, maxWidth)
   const map = new CanvasTexture(canvas)
   map.colorSpace = SRGBColorSpace
   map.anisotropy = 8

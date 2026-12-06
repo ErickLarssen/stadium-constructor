@@ -194,6 +194,8 @@ export const stadiumSpecSchema = z.object({
       texts: z.array(z.string().max(20)).min(1).max(6),
       background: hexColor,
       textColor: hexColor,
+      /** LED strips on the front of every upper tier (same texts). Without it, none. */
+      tierStrips: z.literal(true).optional(),
     })
     .optional(),
 }).superRefine((spec, ctx) => {

@@ -5,9 +5,63 @@
 
 import { useFrame } from '@react-three/fiber'
 import { type ReactNode, useEffect, useMemo, useRef } from 'react'
-import { BoxGeometry, CanvasTexture, type InstancedMesh, type MeshBasicMaterial, Object3D, PlaneGeometry, SRGBColorSpace } from 'three'
+import { BufferAttribute, BufferGeometry, BoxGeometry, CanvasTexture, type InstancedMesh, type MeshBasicMaterial, Object3D, PlaneGeometry, SRGBColorSpace } from 'three'
 import { BOARD_HEIGHT, boardSlots, LED_INTERVAL, type BoardSlot } from '../core/adBoards'
+import { boxSectionIds } from '../core/boxGeometry'
+import { isSectionBuilt, resolvePlanLayout, sectionPlan } from '../core/sectionPlan'
+import { applyTransform, sectionTransform } from '../core/standGeometry'
+import { resolveTiers } from '../core/tierLayout'
+import { buildStripPanels, hasTierStrip, type StripPanel } from '../core/tierStrips'
+import type { StadiumSpec } from '../core/spec'
 import { useStadiumStore } from '../store/useStadiumStore'
+
+/**
+ * The LED strips of every upper tier, in world coordinates, as one geometry per text group
+ * (panel k of the whole stadium starts with text k mod n, like the boards).
+ */
+function stripGeometries(spec: Pick<StadiumSpec, 'tiers' | 'field' | 'layout'>, texts: number): BufferGeometry[] {
+  const layout = resolvePlanLayout(spec)
+  const resolved = resolveTiers(spec.tiers)
+  const boxIds = boxSectionIds(resolved, layout)
+  const groups: { positions: number[]; normals: number[]; uvs: number[] }[] = Array.from({ length: texts }, () => ({
+    positions: [],
+    normals: [],
+    uvs: [],
+  }))
+  let k = 0
+  for (const tier of resolved) {
+    if (!hasTierStrip(tier)) continue
+    for (const section of tier.sections) {
+      if (!isSectionBuilt(section, layout)) continue
+      // Same concrete as the stand draws (boxes change the front wall).
+      const stepTier = boxIds.has(section.id) ? tier : { ...tier, boxBand: undefined }
+      const panels: StripPanel[] = buildStripPanels(stepTier, sectionPlan(section.placement, layout, spec.field).path)
+      const transform = sectionTransform(section.placement, spec.field)
+      const turn = (x: number, z: number): [number, number] => {
+        const p = applyTransform({ ...transform, position: [0, 0, 0] }, [x, 0, z])
+        return [p[0], p[2]]
+      }
+      for (const panel of panels) {
+        const group = groups[k++ % texts]
+        for (let i = 0; i < panel.positions.length; i += 3) {
+          const [x, y, z] = applyTransform(transform, [panel.positions[i], panel.positions[i + 1], panel.positions[i + 2]])
+          group.positions.push(x, y, z)
+          const [nx, nz] = turn(panel.normals[i], panel.normals[i + 2])
+          group.normals.push(nx, panel.normals[i + 1], nz)
+        }
+        group.uvs.push(...panel.uvs)
+      }
+    }
+  }
+  return groups.map((group) => {
+    const geometry = new BufferGeometry()
+    geometry.setAttribute('position', new BufferAttribute(new Float32Array(group.positions), 3))
+    geometry.setAttribute('normal', new BufferAttribute(new Float32Array(group.normals), 3))
+    geometry.setAttribute('uv', new BufferAttribute(new Float32Array(group.uvs), 2))
+    geometry.computeBoundingSphere()
+    return geometry
+  })
+}
 
 /** Boards lean back a little, like real ones. */
 const TILT = (10 * Math.PI) / 180
@@ -96,6 +150,17 @@ export default function AdBoards() {
   const boards = useStadiumStore((state) => state.spec.boards)
   const field = useStadiumStore((state) => state.spec.field)
   const tunnel = useStadiumStore((state) => state.spec.tiers.find((tier) => tier.level === 0)?.tunnel?.position ?? null)
+  const tiers = useStadiumStore((state) => state.spec.tiers)
+  const layoutSpec = useStadiumStore((state) => state.spec.layout)
+  const strips = boards?.tierStrips === true
+  const textCount = boards?.texts.length ?? 0
+
+  // LED strips between tiers: rebuilt only when the stadium or the number of texts changes.
+  const stripGroups = useMemo(
+    () => (strips && textCount > 0 ? stripGeometries({ tiers, field, layout: layoutSpec }, textCount) : []),
+    [strips, textCount, tiers, field, layoutSpec],
+  )
+  useEffect(() => () => stripGroups.forEach((geometry) => geometry.dispose()), [stripGroups])
 
   const layout = useMemo(() => {
     if (!boards) return null
@@ -111,21 +176,42 @@ export default function AdBoards() {
     () => boards?.texts.map((text) => textTexture(text, boards.background, boards.textColor, boards.kind === 'led')) ?? [],
     [boards],
   )
+  // The strips are always LED: with static boards they need their own LED-look textures.
+  const stripTextures = useMemo(
+    () =>
+      !boards || !strips
+        ? []
+        : boards.kind === 'led'
+          ? textures
+          : boards.texts.map((text) => textTexture(text, boards.background, boards.textColor, true)),
+    [boards, strips, textures],
+  )
   useEffect(() => {
     // New textures start again at turn 0 (each group shows its own text).
     shown.current = 0
-    return () => textures.forEach((texture) => texture.dispose())
-  }, [textures])
+    return () => {
+      textures.forEach((texture) => texture.dispose())
+      stripTextures.forEach((texture) => texture.dispose())
+    }
+  }, [textures, stripTextures])
 
   // LED: every LED_INTERVAL seconds, each group moves on to the next text.
+  // The strips always change.
   const materials = useRef<(MeshBasicMaterial | null)[]>([])
+  const stripMaterials = useRef<(MeshBasicMaterial | null)[]>([])
   useFrame(({ clock }) => {
-    if (boards?.kind !== 'led' || textures.length < 2) return
+    const led = boards?.kind === 'led'
+    if ((!led && !strips) || textures.length < 2) return
     const turn = Math.floor(clock.elapsedTime / LED_INTERVAL) % textures.length
     if (turn === shown.current) return
     shown.current = turn
-    materials.current.forEach((material, g) => {
-      if (material) material.map = textures[(g + turn) % textures.length]
+    if (led) {
+      materials.current.forEach((material, g) => {
+        if (material) material.map = textures[(g + turn) % textures.length]
+      })
+    }
+    stripMaterials.current.forEach((material, g) => {
+      if (material) material.map = stripTextures[(g + turn) % stripTextures.length]
     })
   })
 
@@ -152,6 +238,15 @@ export default function AdBoards() {
           </Instances>
         ),
       )}
+      {stripGroups.map((geometry, g) => (
+        <mesh key={`strip${g}`} geometry={geometry}>
+          <meshBasicMaterial
+            ref={(material: MeshBasicMaterial | null) => void (stripMaterials.current[g] = material)}
+            map={stripTextures[g]}
+            toneMapped={false}
+          />
+        </mesh>
+      ))}
     </group>
   )
 }

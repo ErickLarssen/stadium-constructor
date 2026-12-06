@@ -606,3 +606,18 @@ describe('ad boards', () => {
     expect(store().spec.boards?.texts.length).toBe(1)
   })
 })
+
+describe('LED strips between tiers', () => {
+  beforeEach(() => store().setSpec(createDefaultSpec()))
+
+  it('only with boards on; off drops the field', () => {
+    store().setTierStrips(true)
+    expect(store().spec.boards).toBeUndefined()
+    store().setBoardsKind('static')
+    store().setTierStrips(true)
+    expect(store().spec.boards?.tierStrips).toBe(true)
+    store().setTierStrips(false)
+    expect(store().spec.boards?.tierStrips).toBeUndefined()
+    expect(JSON.stringify(store().spec.boards)).not.toContain('tierStrips')
+  })
+})

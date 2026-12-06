@@ -119,10 +119,10 @@ Plano aprovado em 2026-12-05, em 5 etapas:
 - [x] Estrutura aparente: treliças, cabos, mastros (**Etapa 2:** treliças embaixo da cobertura, ou mastros atrás das arquibancadas com cabos)
 - [x] Cobertura por anel; cor e material (cobertura por setor foi feita na Fase 10, Etapa 7) (**Etapa 3:** "Cobre até": todos os anéis, superior e intermediário, ou só o superior; material na Etapa 1)
 
-## Fase 13 — Dentro do campo
+## Fase 13 — Dentro do campo ✅ concluída
 - [x] Gols: estilos de rede (**retangular** ou **véu de noiva**), cor da rede (**Etapa 1**)
 - [x] **Túneis de vestiário:** túnel fixo sob a arquibancada, túnel retrátil (sanfona), posição (lateral ou atrás do gol) (**Etapa 3**)
-- [ ] **Placas de publicidade:** estáticas ou de LED, em volta do campo e entre anéis, com textos e cores do usuário (patrocinadores fictícios) (em volta do campo: **Etapa 4**; entre anéis: Etapa 5)
+- [x] **Placas de publicidade:** estáticas ou de LED, em volta do campo e entre anéis, com textos e cores do usuário (patrocinadores fictícios) (em volta do campo: **Etapa 4**; entre anéis: **Etapa 5**)
 - [x] Padrão do gramado (listras, xadrez, círculos) (**Etapa 2**)
 
 ## Fase 14 — Circulação e saídas de emergência

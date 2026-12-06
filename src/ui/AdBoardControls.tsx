@@ -19,6 +19,8 @@ export default function AdBoardControls() {
   const addBoardText = useStadiumStore((state) => state.addBoardText)
   const removeBoardText = useStadiumStore((state) => state.removeBoardText)
   const setBoardColor = useStadiumStore((state) => state.setBoardColor)
+  const setTierStrips = useStadiumStore((state) => state.setTierStrips)
+  const hasUpperTier = useStadiumStore((state) => state.spec.tiers.some((tier) => tier.level >= 1))
 
   return (
     <>
@@ -73,6 +75,22 @@ export default function AdBoardControls() {
           <p className="slider-control__hint">Use nomes inventados: até {MAX_BOARD_TEXTS} anúncios de {MAX_BOARD_TEXT_LENGTH} letras.</p>
           <ColorField label="Fundo das placas" value={boards.background} onChange={(color) => setBoardColor('background', color)} />
           <ColorField label="Texto das placas" value={boards.textColor} onChange={(color) => setBoardColor('textColor', color)} />
+          <div className="choice-rows">
+            <label className="choice-rows__check">
+              <input
+                type="checkbox"
+                checked={boards.tierStrips === true}
+                disabled={!hasUpperTier}
+                onChange={(event) => setTierStrips(event.target.checked)}
+              />
+              Faixa de LED entre os anéis
+            </label>
+          </div>
+          <p className="slider-control__hint">
+            {hasUpperTier
+              ? 'Na frente de cada anel superior, com os mesmos anúncios, sempre trocando.'
+              : 'Precisa de um anel superior: a faixa fica na frente dele.'}
+          </p>
         </>
       )}
     </>

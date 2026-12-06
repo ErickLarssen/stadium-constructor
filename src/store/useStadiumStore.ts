@@ -89,6 +89,8 @@ interface StadiumState {
   removeBoardText: (index: number) => void
   /** Background or text color of the boards. Moving around in the color picker is one undo step. */
   setBoardColor: (which: 'background' | 'textColor', color: string) => void
+  /** LED strips on the front of the upper tiers (only with ad boards on). */
+  setTierStrips: (on: boolean) => void
   /** Goal net style: box (rectangular) or veil (véu de noiva). */
   setGoalNetStyle: (netStyle: GoalNetStyle) => void
   /** Goal net color. Moving around in the color picker is one undo step. */
@@ -376,6 +378,13 @@ export const useStadiumStore = create<StadiumState>()((set, get) => {
       const { spec } = get()
       if (!spec.boards || spec.boards[which] === color) return
       commit({ ...spec, boards: { ...spec.boards, [which]: color } }, `boards:${which}`)
+    },
+
+    setTierStrips: (on) => {
+      const { spec } = get()
+      if (!spec.boards || (spec.boards.tierStrips ?? false) === on) return
+      const { tierStrips: _old, ...rest } = spec.boards
+      commit({ ...spec, boards: on ? { ...rest, tierStrips: true } : rest }, null)
     },
 
     setGoalNetStyle: (netStyle) => {

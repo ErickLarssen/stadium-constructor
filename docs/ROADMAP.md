@@ -140,6 +140,10 @@ Plano aprovado em 2026-12-05, em 5 etapas:
 - [x] **LED externo:** fachada e cobertura iluminadas nas cores do clube, com padrões e animações (inspiração: arenas com fachada de LED) (**Etapa 4**)
 - [x] Ajuste de qualidade gráfica (baixa / média / alta) para manter os 60 fps com muitos elementos (**Etapa 5**; com tudo ligado no estádio grande: Alta 95 fps, Média 101, Baixa 120)
 
+**Correções pedidas pelo dono em 2026-12-06 (antes da Fase 20):**
+- [x] **Etapa A — Torres de refletores só onde fazem sentido:** com os quatro cantos abertos (formato Retangular, ou os dois fundos "abertos"; com ou sem cobertura) ou no oval sem nenhuma cobertura. Fora disso a opção fica desativada, com o motivo; se uma mudança quebrar a regra, as torres saem na mesma mudança (o desfazer traz de volta). Estádios e links antigos abrem, só sem as torres.
+- [ ] **Etapa B — Barras de luz sobre as laterais:** no oval sem cobertura, duas barras longas de refletores sobre o alto dos anéis oeste e leste
+
 ## Fase 17 — Fachada e estrutura externa ✅ concluída
 - [x] Estilos de fachada: concreto aparente, painéis metálicos, almofadas de membrana, treliças, vidro (**Etapa 1**)
 - [x] **Colunas e torres estruturais:** torres nos cantos que sustentam a cobertura, com rampas em espiral (inspiração: estádios italianos clássicos) (**Etapa 2**)

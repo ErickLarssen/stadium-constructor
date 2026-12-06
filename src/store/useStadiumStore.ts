@@ -5,6 +5,7 @@
 // (immutable updates), so React knows exactly what changed.
 
 import { type BoardKind, DEFAULT_BOARDS, MAX_BOARD_TEXT_LENGTH, MAX_BOARD_TEXTS } from '../core/adBoards'
+import { floodlightTowersBlocker } from '../core/floodlights'
 import { create } from 'zustand'
 import { createHistory, recordChange, redo, undo, type History } from '../core/history'
 import { createDefaultSpec, type EndStyle, type PlacementKey, type Roof, type SeatModel, type SeatPattern, type TierBoxes, type RoofCoverage, type RoofStyle, type Section, type StadiumEnd, type StadiumShape, type StadiumSpec, type Tier, DEFAULT_GOALS, type GoalNetStyle, type Goals, type GrassPattern, type ExitKind, type FloodlightKind, type FacadePattern, type FacadeStyle, type TowerStyle, type DecorationChoice, type SignChoice, isFullRoof } from '../core/spec'
@@ -203,7 +204,7 @@ export const useStadiumStore = create<StadiumState>()((set, get) => {
    */
   function commit(next: StadiumSpec, key: string | null) {
     const { spec, history } = get()
-    const { spec: fixed, dropped } = withFittedBenches(withoutBrokenHalo(next))
+    const { spec: fixed, dropped } = withFittedBenches(withoutBrokenFloodlights(withoutBrokenHalo(next)))
     set({ spec: fixed, history: recordChange(history, spec, key, Date.now()), benchesNotice: dropped })
   }
 
@@ -286,6 +287,7 @@ export const useStadiumStore = create<StadiumState>()((set, get) => {
     setFloodlights: (floodlights) => {
       const { spec } = get()
       if ((spec.lighting?.floodlights ?? 'none') === floodlights) return
+      if (floodlights === 'towers' && floodlightTowersBlocker(spec) !== null) return
       const { floodlights: _old, ...others } = spec.lighting ?? {}
       commit(withLighting(spec, floodlights === 'none' ? others : { ...others, floodlights }), null)
     },
@@ -781,6 +783,17 @@ function withoutBrokenHalo(spec: StadiumSpec): StadiumSpec {
   const positions = spec.screens.positions.filter((p) => p !== 'halo')
   const { screens, ...rest } = spec
   return positions.length === 0 ? rest : { ...rest, screens: { ...screens, positions } }
+}
+
+/**
+ * Floodlight towers only stand where they are allowed (floodlightTowersBlocker). When a change
+ * breaks that rule (closing the corners, a roof on the oval), they go away in that same change
+ * (undo brings them back).
+ */
+function withoutBrokenFloodlights(spec: StadiumSpec): StadiumSpec {
+  if (spec.lighting?.floodlights !== 'towers' || floodlightTowersBlocker(spec) === null) return spec
+  const { floodlights: _old, ...others } = spec.lighting
+  return withLighting(spec, others)
 }
 
 /** The stadium with this lighting block; an empty one (no floodlights, no facade) is dropped. */

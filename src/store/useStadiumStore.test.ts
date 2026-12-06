@@ -691,10 +691,26 @@ describe('floodlights', () => {
   beforeEach(() => store().setSpec(createDefaultSpec()))
 
   it('towers on and off; none drops the block', () => {
+    store().setStadiumShape('rectangular')
     store().setFloodlights('towers')
     expect(store().spec.lighting).toEqual({ floodlights: 'towers' })
     store().setFloodlights('none')
     expect(store().spec.lighting).toBeUndefined()
+  })
+
+  it('towers are refused where not allowed, and go away when a change breaks the rule (undo brings them back)', () => {
+    // The default stadium is rounded, corners closed: refused, nothing changes, nothing to undo.
+    store().setFloodlights('towers')
+    expect(store().spec.lighting).toBeUndefined()
+    store().setStadiumShape('rectangular')
+    store().setFloodlights('towers')
+    expect(store().spec.lighting?.floodlights).toBe('towers')
+    // Closing the corners takes the towers away in the same change.
+    store().setStadiumShape('square')
+    expect(store().spec.lighting).toBeUndefined()
+    store().undo()
+    expect(store().spec.layout.shape).toBe('rectangular')
+    expect(store().spec.lighting?.floodlights).toBe('towers')
   })
 })
 
@@ -704,6 +720,7 @@ describe('LED facade', () => {
   it('lives next to the floodlights; the block goes away only when both are off', () => {
     store().setFacadePattern('waves')
     expect(store().spec.lighting).toEqual({ facade: { pattern: 'waves' } })
+    store().setStadiumShape('rectangular')
     store().setFloodlights('towers')
     expect(store().spec.lighting).toEqual({ facade: { pattern: 'waves' }, floodlights: 'towers' })
     store().setFacadePattern('none')

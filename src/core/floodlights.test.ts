@@ -15,6 +15,7 @@ import {
   SPREAD_MARGIN,
   stadiumTop,
   towerFeet,
+  floodlightTowersBlocker,
 } from './floodlights'
 import { allTrianglesFaceTheirNormals } from './meshTestUtils'
 import { roofTopHeight, roofUnderside, stadiumRoofSpans } from './roofGeometry'
@@ -23,12 +24,57 @@ import { resolveTiers } from './tierLayout'
 import { createDefaultSpec, stadiumSpecSchema, type StadiumShape, type StadiumSpec } from './spec'
 import { createLargeStadiumSpec } from './testStadiums'
 
-function withTowers(shape: StadiumShape = 'rounded'): StadiumSpec {
+/**
+ * A stadium where towers are allowed: the oval with no roof, the rectangular shape, and the other
+ * shapes with both ends "open" (all four corners open).
+ */
+function withTowers(shape: StadiumShape = 'rectangular'): StadiumSpec {
   const spec = createLargeStadiumSpec()
-  spec.layout = { ...spec.layout, shape }
+  const ends = shape === 'rounded' || shape === 'square' ? { north: 'open' as const, south: 'open' as const } : spec.layout.ends
+  spec.layout = { ...spec.layout, shape, ends }
+  if (shape === 'oval') spec.roof = { ...spec.roof, coverage: 'none' }
   spec.lighting = { floodlights: 'towers' }
   return spec
 }
+
+describe('where towers are allowed', () => {
+  const with_ = (shape: StadiumShape, coverage: 'none' | 'partial', ends?: 'open') => {
+    const spec = createLargeStadiumSpec()
+    spec.layout = { ...spec.layout, shape, ends: ends ? { north: ends, south: ends } : undefined }
+    spec.roof = { ...spec.roof, coverage }
+    delete spec.roof.sectionCoverage
+    return spec
+  }
+
+  it('four open corners (rectangular, or both ends open), with or without a roof', () => {
+    for (const coverage of ['none', 'partial'] as const) {
+      expect(floodlightTowersBlocker(with_('rectangular', coverage))).toBeNull()
+      expect(floodlightTowersBlocker(with_('rounded', coverage, 'open'))).toBeNull()
+      expect(floodlightTowersBlocker(with_('square', coverage, 'open'))).toBeNull()
+    }
+  })
+
+  it('an oval only without a roof; closed corners never', () => {
+    expect(floodlightTowersBlocker(with_('oval', 'none'))).toBeNull()
+    expect(floodlightTowersBlocker(with_('oval', 'partial'))).toBe('roof')
+    for (const coverage of ['none', 'partial'] as const) {
+      expect(floodlightTowersBlocker(with_('rounded', coverage))).toBe('shape')
+      expect(floodlightTowersBlocker(with_('square', coverage))).toBe('shape')
+    }
+    // One end open is not enough: the other two corners are closed.
+    const half = with_('square', 'none')
+    half.layout = { ...half.layout, ends: { north: 'open', south: 'same' } }
+    expect(floodlightTowersBlocker(half)).toBe('shape')
+  })
+
+  it('where they are not allowed (an old link), nothing is drawn', () => {
+    const spec = { ...with_('rounded', 'partial'), lighting: { floodlights: 'towers' as const } }
+    const lights = buildFloodlights(spec)
+    expect(lights.sources).toEqual([])
+    expect(lights.steel.length).toBe(0)
+    expect(lights.overhead).toBeNull()
+  })
+})
 
 describe('spec', () => {
   it('accepts towers, refuses unknown styles', () => {
@@ -86,7 +132,8 @@ for (const shape of ['rounded', 'oval', 'square', 'rectangular'] as StadiumShape
 
 describe('without stands', () => {
   it('the towers stand beyond the corners of the field', () => {
-    const spec = { ...createDefaultSpec(), tiers: [], lighting: { floodlights: 'towers' as const } }
+    const base = createDefaultSpec()
+    const spec = { ...base, layout: { ...base.layout, shape: 'rectangular' as const }, tiers: [], lighting: { floodlights: 'towers' as const } }
     const feet = towerFeet(spec)
     expect(feet).toHaveLength(4)
     for (const [x, z] of feet) {
@@ -101,6 +148,7 @@ describe('cone of light', () => {
   it('reaches the corners of the field and of the stands, and not far beyond', () => {
     const spec = withTowers()
     const lights = buildFloodlights(spec)
+    expect(lights.sources).toHaveLength(4)
     const anchors = exitAnchors(spec, 0)
     const points = [
       [spec.field.length / 2, 0, spec.field.width / 2],

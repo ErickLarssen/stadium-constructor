@@ -1,7 +1,7 @@
 // Lighting (phase 16): the floodlights of the stadium. They light up at night (the ☾ button in the
 // corner of the scene). It only reads and changes the StadiumSpec through the store.
 
-import { floodlightBlocker } from '../core/floodlights'
+import { floodlightBlocker, floodlightTowersBlocker } from '../core/floodlights'
 import type { FacadePattern, FloodlightKind } from '../core/spec'
 import { useStadiumStore } from '../store/useStadiumStore'
 import { useViewStore } from '../store/useViewStore'
@@ -37,6 +37,8 @@ export default function LightingControls() {
   const setFacadePattern = useStadiumStore((state) => state.setFacadePattern)
   // The roof styles need a roof somewhere.
   const blocked = useStadiumStore((state) => floodlightBlocker(state.spec) !== null)
+  // Towers only with the four corners open, or on an oval with no roof (core/floodlights.ts).
+  const towersBlocked = useStadiumStore((state) => floodlightTowersBlocker(state.spec))
 
   return (
     <section className="panel-section">
@@ -49,7 +51,10 @@ export default function LightingControls() {
               <option
                 key={option.value}
                 value={option.value}
-                disabled={blocked && (option.value === 'roof-edge' || option.value === 'ring') && option.value !== floodlights}
+                disabled={
+                  option.value !== floodlights &&
+                  ((blocked && (option.value === 'roof-edge' || option.value === 'ring')) || (towersBlocked !== null && option.value === 'towers'))
+                }
               >
                 {option.label}
               </option>
@@ -63,6 +68,10 @@ export default function LightingControls() {
           (floodlights === 'roof-edge' || floodlights === 'ring'
             ? ' Sem cobertura não há onde prendê-los: escolha uma cobertura ou as torres.'
             : ' A linha e o anel precisam de cobertura.')}
+        {floodlights === 'towers' && towersBlocked !== null && ' Neste estádio as torres não são mostradas.'}
+        {towersBlocked === 'shape' &&
+          ' As torres nos cantos só existem com os quatro cantos abertos (formato Retangular, ou os dois fundos "abertos") ou no estádio oval sem cobertura: com os cantos fechados, a luz vem da cobertura.'}
+        {towersBlocked === 'roof' && ' No oval, as torres nos cantos só existem sem cobertura: com cobertura, a luz vem dela.'}
         {floodlights !== 'none' && !night && ' Use o botão ☾ no canto da cena para ver acesos.'}
       </p>
       <div className="choice-rows">

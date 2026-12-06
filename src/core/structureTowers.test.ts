@@ -96,7 +96,8 @@ describe('pieces', () => {
 
 describe('floodlight towers', () => {
   it('with structural towers, the heads sit on top of them (no masts of their own)', () => {
-    const spec: StadiumSpec = { ...withTowers(), lighting: { floodlights: 'towers' } }
+    // Floodlight towers need the four corners open (a roof is fine then).
+    const spec: StadiumSpec = { ...withTowers('concrete', 'rectangular'), lighting: { floodlights: 'towers' } }
     const towers = structureTowers(spec)
     const lights = buildFloodlights(spec)
     expect(lights.sources.length).toBe(4)

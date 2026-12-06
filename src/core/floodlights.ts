@@ -19,7 +19,7 @@ import { cross, type MeshData, type PlanPoint, pointAtFraction, TriangleBuilder,
 import { roofTopAt, roofUnderside, stadiumRoofSpans } from './roofGeometry'
 import { profileAt } from './screens'
 import { stadiumTop, structureTowers } from './structureTowers'
-import { resolvePlanLayout, sectionPlan } from './sectionPlan'
+import { isCornerAvailable, resolvePlanLayout, sectionPlan, sectionsLayout } from './sectionPlan'
 import { applyTransform, sectionTransform } from './standGeometry'
 import type { StadiumSpec } from './spec'
 import { resolveTiers } from './tierLayout'
@@ -151,6 +151,24 @@ export function floodlightBlocker(spec: Pick<StadiumSpec, 'tiers' | 'field' | 'l
   return stadiumRoofSpans(resolveTiers(spec.tiers), spec.roof, resolvePlanLayout(spec)).length > 0 ? null : 'roof'
 }
 
+/**
+ * Whether floodlight towers can be built (decision of the owner, 2026-12-06): a stadium with a roof
+ * already has its lights inside, so towers outside only make sense when the four corners are open
+ * (rectangular shape, or both ends "open"; with or without a roof) or on an oval with no roof at
+ * all. 'shape' = closed corners and not an oval; 'roof' = an oval with a roof somewhere.
+ */
+export function floodlightTowersBlocker(spec: Pick<StadiumSpec, 'tiers' | 'field' | 'layout' | 'roof'>): 'shape' | 'roof' | null {
+  if (cornersOpen(spec.layout)) return null
+  if (spec.layout.shape !== 'oval') return 'shape'
+  return floodlightBlocker(spec) === null ? 'roof' : null
+}
+
+/** Whether none of the four corners can have a stand (rectangular shape or both ends "open"). */
+export function cornersOpen(layout: StadiumSpec['layout']): boolean {
+  const plan = sectionsLayout(layout)
+  return (['ne', 'se', 'sw', 'nw'] as const).every((corner) => !isCornerAvailable({ kind: 'corner', corner }, plan))
+}
+
 /** The floodlights of a stadium: towers, fixtures on the roof edge, or a light ring under it. */
 export function buildFloodlights(spec: LightingSpec): Floodlights {
   const sources: LightSource[] = []
@@ -158,7 +176,8 @@ export function buildFloodlights(spec: LightingSpec): Floodlights {
   const lamps: number[] = []
   const glows: number[] = []
   const strip = new TriangleBuilder()
-  const kind = spec.lighting?.floodlights
+  // Towers where they are not allowed (an old stadium or link) are not drawn.
+  const kind = spec.lighting?.floodlights === 'towers' && floodlightTowersBlocker(spec) !== null ? undefined : spec.lighting?.floodlights
   // What the light must reach: the corners of the field and the outer corners of the stands.
   const { length, width } = spec.field
   const targets: Vec3[] = kind

@@ -327,6 +327,7 @@ As Fases 10 a 21 do `ROADMAP.md` acrescentam muitas partes novas (formato dos an
 | Cobertura por setor (nenhuma/parcial/total) | Trazida da Fase 12 para a Fase 10 a pedido do dono do projeto (2026-12-06) |
 | Pista de atletismo só no formato oval | A pista cabe naturalmente na elipse; nos outros formatos as arquibancadas atrás dos gols ficariam ~36 m longe; aprovado em 2026-12-06 |
 | Imagem própria do escudo fora do `StadiumSpec`, só no navegador | Única exceção ao "spec único": uma imagem deixaria o link enorme e espalharia uma figura que pode ter direitos de outra pessoa; aprovado em 2026-12-06 |
+| Torres de refletores só com os quatro cantos abertos ou no oval sem cobertura | Estádio com cobertura já tem a luz nela; torres por fora só fazem sentido onde não há onde prendê-la ou nos cantos abertos. `floodlightTowersBlocker` (core/floodlights.ts); a store tira as torres quando uma mudança quebra a regra (`withoutBrokenFloodlights`); estádios antigos abrem sem desenhá-las. Aprovado em 2026-12-06 |
 | oxlint em vez de ESLint | Padrão do modelo atual do Vite; 1 dependência só, mais rápido, sem atrito com o TypeScript 7 |
 
 ### Iluminação (Fase 16)

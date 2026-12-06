@@ -598,3 +598,23 @@
   color: #9aa3b2;
   padding-left: 10px;
 }
+
+/* Ad board texts: the text box and a small remove button side by side. */
+.board-text {
+  display: flex;
+  align-items: flex-end;
+  gap: 6px;
+}
+
+.board-text .name-field {
+  flex: 1;
+}
+
+.board-text__remove {
+  margin-bottom: 2px;
+}
+
+.board-text__add {
+  width: 100%;
+  margin-top: 4px;
+}

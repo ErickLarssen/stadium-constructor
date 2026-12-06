@@ -4,6 +4,7 @@
 // Every action creates new objects instead of editing the old ones
 // (immutable updates), so React knows exactly what changed.
 
+import { type BoardKind, DEFAULT_BOARDS, MAX_BOARD_TEXT_LENGTH, MAX_BOARD_TEXTS } from '../core/adBoards'
 import { create } from 'zustand'
 import { createHistory, recordChange, redo, undo, type History } from '../core/history'
 import { createDefaultSpec, type EndStyle, type PlacementKey, type Roof, type SeatModel, type SeatPattern, type TierBoxes, type RoofCoverage, type RoofStyle, type Section, type StadiumEnd, type StadiumShape, type StadiumSpec, type Tier, DEFAULT_GOALS, type GoalNetStyle, type Goals, type GrassPattern } from '../core/spec'
@@ -78,6 +79,16 @@ interface StadiumState {
   setTunnelPosition: (position: 'side' | 'end') => void
   /** Mowing pattern of the grass. */
   setGrassPattern: (pattern: GrassPattern) => void
+  /** Ad boards around the field: static, LED, or null for none (they start with sample texts). */
+  setBoardsKind: (kind: BoardKind | null) => void
+  /** Changes one ad text (trimmed, at most MAX_BOARD_TEXT_LENGTH letters; an empty text is ignored). */
+  setBoardText: (index: number, text: string) => void
+  /** Adds an ad text (up to MAX_BOARD_TEXTS). */
+  addBoardText: () => void
+  /** Removes an ad text (at least one stays). */
+  removeBoardText: (index: number) => void
+  /** Background or text color of the boards. Moving around in the color picker is one undo step. */
+  setBoardColor: (which: 'background' | 'textColor', color: string) => void
   /** Goal net style: box (rectangular) or veil (véu de noiva). */
   setGoalNetStyle: (netStyle: GoalNetStyle) => void
   /** Goal net color. Moving around in the color picker is one undo step. */
@@ -329,6 +340,42 @@ export const useStadiumStore = create<StadiumState>()((set, get) => {
       // Plain is the default: drop the block (keeps the stadium and its link small).
       const { pitch: _old, ...rest } = spec
       commit(pattern === 'plain' ? rest : { ...rest, pitch: { pattern } }, null)
+    },
+
+    setBoardsKind: (kind) => {
+      const { spec } = get()
+      if ((spec.boards?.kind ?? null) === kind) return
+      const { boards: old, ...rest } = spec
+      if (kind === null) return commit(rest, null)
+      commit({ ...rest, boards: { ...(old ?? DEFAULT_BOARDS), kind } }, null)
+    },
+
+    setBoardText: (index, text) => {
+      const { spec } = get()
+      const value = text.trim().slice(0, MAX_BOARD_TEXT_LENGTH)
+      if (!spec.boards || value === '' || spec.boards.texts[index] === undefined || spec.boards.texts[index] === value) return
+      const texts = spec.boards.texts.map((t, i) => (i === index ? value : t))
+      commit({ ...spec, boards: { ...spec.boards, texts } }, null)
+    },
+
+    addBoardText: () => {
+      const { spec } = get()
+      if (!spec.boards || spec.boards.texts.length >= MAX_BOARD_TEXTS) return
+      const texts = [...spec.boards.texts, `Patrocinador ${spec.boards.texts.length + 1}`]
+      commit({ ...spec, boards: { ...spec.boards, texts } }, null)
+    },
+
+    removeBoardText: (index) => {
+      const { spec } = get()
+      if (!spec.boards || spec.boards.texts.length <= 1 || spec.boards.texts[index] === undefined) return
+      const texts = spec.boards.texts.filter((_, i) => i !== index)
+      commit({ ...spec, boards: { ...spec.boards, texts } }, null)
+    },
+
+    setBoardColor: (which, color) => {
+      const { spec } = get()
+      if (!spec.boards || spec.boards[which] === color) return
+      commit({ ...spec, boards: { ...spec.boards, [which]: color } }, `boards:${which}`)
     },
 
     setGoalNetStyle: (netStyle) => {

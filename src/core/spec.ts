@@ -184,6 +184,18 @@ export const stadiumSpecSchema = z.object({
   goals: z.object({ netStyle: z.enum(['box', 'veil']), netColor: hexColor }).optional(),
   /** The grass (phase 13): mowing pattern. Without it, plain (one color). */
   pitch: z.object({ pattern: z.enum(['plain', 'stripes', 'checker', 'circles']) }).optional(),
+  /**
+   * Advertising boards around the field (phase 13): static or LED, 1 to 6 texts of fictitious
+   * sponsors (up to 20 characters each), background and text colors. Without it, no boards.
+   */
+  boards: z
+    .object({
+      kind: z.enum(['static', 'led']),
+      texts: z.array(z.string().max(20)).min(1).max(6),
+      background: hexColor,
+      textColor: hexColor,
+    })
+    .optional(),
 }).superRefine((spec, ctx) => {
   // Tier levels must be 0, 1, 2… in sequence, without repeats or gaps,
   // because each upper tier starts where the one below ends.
@@ -238,6 +250,7 @@ export type StadiumSpec = z.infer<typeof stadiumSpecSchema>
 export type Goals = NonNullable<StadiumSpec['goals']>
 export type GoalNetStyle = Goals['netStyle']
 export type GrassPattern = NonNullable<StadiumSpec['pitch']>['pattern']
+export type Boards = NonNullable<StadiumSpec['boards']>
 /** The goals of a stadium that does not choose: box nets in white. */
 export const DEFAULT_GOALS: Goals = { netStyle: 'box', netColor: '#ffffff' }
 

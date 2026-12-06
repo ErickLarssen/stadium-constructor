@@ -575,3 +575,34 @@ describe('tunnel', () => {
     expect('tunnel' in lower()).toBe(false)
   })
 })
+
+describe('ad boards', () => {
+  beforeEach(() => store().setSpec(createDefaultSpec()))
+
+  it('turn on with sample texts, edit, add, remove, colors, off', () => {
+    store().setBoardsKind('static')
+    expect(store().spec.boards?.texts.length).toBe(4)
+    store().setBoardsKind('led')
+    expect(store().spec.boards?.kind).toBe('led')
+    store().setBoardText(0, '  Café Serra  ')
+    expect(store().spec.boards?.texts[0]).toBe('Café Serra')
+    store().setBoardText(0, '   ') // empty: ignored
+    expect(store().spec.boards?.texts[0]).toBe('Café Serra')
+    store().addBoardText()
+    store().addBoardText()
+    store().addBoardText() // at most 6
+    expect(store().spec.boards?.texts.length).toBe(6)
+    store().removeBoardText(5)
+    expect(store().spec.boards?.texts.length).toBe(5)
+    store().setBoardColor('background', '#ff0000')
+    expect(store().spec.boards?.background).toBe('#ff0000')
+    store().setBoardsKind(null)
+    expect('boards' in store().spec).toBe(false)
+  })
+
+  it('always keeps at least one text', () => {
+    store().setBoardsKind('static')
+    for (let i = 0; i < 10; i++) store().removeBoardText(0)
+    expect(store().spec.boards?.texts.length).toBe(1)
+  })
+})

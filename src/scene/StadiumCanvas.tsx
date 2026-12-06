@@ -11,6 +11,7 @@ import { resolveTiers } from '../core/tierLayout'
 import { useStadiumStore } from '../store/useStadiumStore'
 import CameraFraming from './CameraFraming'
 import CameraZoom from './CameraZoom'
+import AdBoards from './AdBoards'
 import Field from './Field'
 import Goals from './Goals'
 import RetractableRoof from './RetractableRoof'
@@ -88,6 +89,7 @@ export default function StadiumCanvas() {
 
       <Field />
       <Goals />
+      <AdBoards />
       <Track />
       <Stands />
       <Roof />

@@ -7,6 +7,7 @@ import { isSectionBuilt, sectionsLayout } from '../core/sectionPlan'
 import { DEFAULT_GOALS, type GoalNetStyle, type GrassPattern } from '../core/spec'
 import { formatInteger } from './format'
 import { useStadiumStore } from '../store/useStadiumStore'
+import AdBoardControls from './AdBoardControls'
 import ColorField from './ColorField'
 
 const NET_STYLES: { value: GoalNetStyle; label: string; hint: string }[] = [
@@ -127,6 +128,7 @@ export default function PitchControls() {
       </div>
       <p className="slider-control__hint">{NET_STYLES.find((option) => option.value === goals.netStyle)?.hint}</p>
       <ColorField label="Cor da rede" value={goals.netColor} onChange={setGoalNetColor} />
+      <AdBoardControls />
     </section>
   )
 }

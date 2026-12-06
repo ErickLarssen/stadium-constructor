@@ -1,7 +1,7 @@
 // The picture on the video screens (phase 15), drawn by the browser on a canvas: the score
 // with a running clock, the stadium name, or the club crest. No fonts or images are downloaded.
 // The crest is a simple shield in the club colors with its initials, until the crest editor
-// (phase 18) exists.
+// (phase 19) exists.
 
 import { clubAbbreviation, formatClock } from '../core/screens'
 

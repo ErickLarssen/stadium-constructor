@@ -131,7 +131,7 @@ Plano aprovado em 2026-12-05, em 5 etapas:
 
 ## Fase 15 — Telões e placar ✅ concluída
 - [x] Telões: atrás dos gols, nos cantos, pendurado no centro da cobertura, anel de LED 360° (atrás dos gols: **Etapa 1**; cantos: **Etapa 2**; central: **Etapa 3**; anel de LED: **Etapa 4**)
-- [x] Tamanho e conteúdo (placar, escudo, nome do estádio) (**Etapa 1**; escudo provisório até a Fase 18)
+- [x] Tamanho e conteúdo (placar, escudo, nome do estádio) (**Etapa 1**; escudo provisório até a Fase 19)
 - [x] **Halo 360°**: faixa alta de telões pendurada em volta de toda a borda interna da cobertura, com treliça visível, face interna inclinada para o gramado e face traseira para os anéis superiores; só com cobertura total, exclui o anel de LED (**Etapa 5**)
 
 ## Fase 16 — Iluminação ✅ concluída
@@ -144,18 +144,41 @@ Plano aprovado em 2026-12-05, em 5 etapas:
 - [ ] Estilos de fachada: concreto aparente, painéis metálicos, almofadas de membrana, treliças, vidro
 - [ ] **Colunas e torres estruturais:** torres nos cantos que sustentam a cobertura, com rampas em espiral (inspiração: estádios italianos clássicos)
 - [ ] **Temas decorativos:** padrões e elementos de inspiração cultural e de paisagem (ex.: padrões geométricos, elementos que lembram tendas ou dunas, inspirados em estádios do Oriente Médio), sempre como desenhos originais
-- [ ] Letreiro com o nome do estádio
+- [ ] Letreiro com o nome do estádio: o usuário escolhe entre só o lado principal (oeste) ou os quatro lados (decisão do dono em 2026-12-06)
 
-## Fase 18 — Escudo e logos do clube
+Decisão do dono em 2026-12-06: com torres estruturais nos cantos, os refletores de torre (Fase 16) passam para o topo delas, em vez de terem mastros próprios.
+
+## Fase 18 — Bancos de reservas
+Decisão do dono em 2026-12-06: logo depois da Fase 17 (as fases seguintes foram renumeradas).
+
+Dois bancos (mandante e visitante) no lado principal (lateral oeste, o mesmo das cabines de TV e do túnel), simétricos em relação à linha do meio. Três estilos, com nomes genéricos na tela (os estádios reais citados são só inspiração):
+- **Nível do campo** (inspiração: Nubank Parque): banco sobre a faixa em volta do gramado, cobertura curva de acrílico transparente com estrutura metálica.
+- **Afundado** (inspiração: Maracanã): banco rebaixado no chão, assento abaixo do nível do gramado, cobertura baixa.
+- **Na arquibancada** (inspiração: Old Trafford e muitos estádios ingleses): banco embutido nas primeiras fileiras do anel inferior, com muretas laterais; tira as cadeiras que ocupa.
+
+Opções: assentos por banco, estilo da cadeira (concha esportiva ou poltrona), cor (padrão nas cores do clube) e distância dos bancos à linha do meio. Área técnica pela Regra 3 da IFAB: linha branca tracejada 1 m para cada lado da área dos assentos e até 1 m da linha lateral.
+
+- [ ] **Etapa 1 — Dados e regras (sem 3D):** bloco opcional `benches` no spec (estádios e links antigos abrem iguais, sem migração); funções puras em `src/core/` com a posição de cada banco e de cada área técnica; validações no `superRefine`, com mensagem em português: "na arquibancada" exige anel inferior construído no lado oeste; os bancos (com a área técnica) não podem invadir o túnel de vestiário nem, no estilo "na arquibancada", a tribuna de honra; a distância à linha do meio fica entre o mínimo (as duas áreas técnicas não se encostam) e o máximo (a área técnica não passa do fim da lateral e fica longe da bandeira de escanteio).
+  **Pronto quando:** testes de simetria dos dois bancos, das medidas da área técnica (1 m de cada lado dos assentos, borda da frente a 1 m da linha lateral), dos limites de distância e de cada validação (aceita e recusa, com a mensagem); um estádio salvo sem o bloco e um link antigo abrem e passam na validação sem mudança; build, test e lint passando.
+- [ ] **Etapa 2 — Estilo "nível do campo" + área técnica + painel:** banco, cadeiras (`InstancedMesh`) e cobertura curva de acrílico transparente com estrutura metálica, tudo gerado por código; linha tracejada branca da área técnica no gramado; as placas de publicidade deixam o espaço dos bancos livre (como já fazem na saída do túnel); seção "Bancos de reservas" no painel (estilo, assentos, cadeira, cor, distância), com as opções impossíveis desativadas e o motivo.
+  **Pronto quando:** os dois bancos aparecem simétricos e cabem entre a linha lateral e a arquibancada (teste); a linha tracejada bate com a área técnica calculada na Etapa 1 (teste); mudar assentos, cadeira, cor e distância muda a cena; desfazer funciona; o estádio grande continua acima de 60 fps.
+- [ ] **Etapa 3 — Estilo "afundado":** fosso rebaixado no chão, assento abaixo do nível do gramado, cobertura baixa; o chão em volta tem a abertura do fosso.
+  **Pronto quando:** testes de que o assento fica abaixo do gramado, de que a cobertura fica baixa (até uma altura máxima definida no plano da etapa) e de que o fosso não invade o gramado nem a arquibancada; visual conferido de cima e de perto; fps mantido.
+- [ ] **Etapa 4 — Estilo "na arquibancada":** banco embutido nas primeiras fileiras do anel inferior, com muretas laterais; as cadeiras ocupadas saem pelo mesmo caminho dos vãos do túnel e das cabines de TV (`core/rowGaps.ts`), usado igual pela capacidade e pelo desenho.
+  **Pronto quando:** teste de que a capacidade com os bancos é a capacidade sem eles menos as cadeiras tiradas (número exato); teste de que as cadeiras desenhadas continuam iguais à capacidade; a validação da tribuna de honra da Etapa 1 cobre esse estilo; visual com as muretas; fps mantido.
+- [ ] **Etapa 5 — Fechamento:** medir o estádio grande com cada estilo e tudo ligado (noite, refletores, telões), revisar os textos da tela, atualizar `docs/ARQUITETURA.md`.
+  **Pronto quando:** build, test e lint passando; fase marcada aqui; fps medido e anotado.
+
+## Fase 19 — Escudo e logos do clube
 - [ ] **Editor de escudo** do clube fictício: formatos, cores, iniciais e símbolos simples (cabe no link compartilhável)
 - [ ] Onde aplicar: fachada, cobertura, telões, círculo central, cadeiras formando o escudo na arquibancada
 - [ ] Opcional: enviar uma imagem própria. Imagens não cabem no link: só funcionam no navegador de quem enviou, ou com a galeria (backend). O app deixa claro que só se deve usar criação própria (sem escudos de clubes reais).
 
-## Fase 19 — Cenário do entorno
+## Fase 20 — Cenário do entorno
 - [ ] Ambientes: cidade, parque, campo aberto, deserto, montanhas, litoral
 - [ ] Elementos ao redor: praça de acesso, estacionamento, árvores, ruas
 
-## Fase 20 — Modelos prontos
+## Fase 21 — Modelos prontos
 - [ ] Modelos para começar, combinando as opções acima (ex.: "caldeirão oval", "arena compacta", "clássico com colunas"), com nomes fictícios
 
 ## Outras ideias

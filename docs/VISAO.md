@@ -26,7 +26,7 @@ Para que muitas opções não atrapalhem quem é leigo (ver critério de sucesso
 
 ### O que deve ser personalizável (depois do MVP)
 
-Registrado em 2026-12-05. Detalhes e ordem em `docs/ROADMAP.md` (Fases 10 a 20):
+Registrado em 2026-12-05 (bancos de reservas acrescentados em 2026-12-06). Detalhes e ordem em `docs/ROADMAP.md` (Fases 10 a 21):
 
 - **Formato dos anéis:** retangular, quadrado, arredondado e oval/elíptico; anel em balanço
 - **Setores:** populares, VIP, tribuna de honra, camarotes; modelos e cores de cadeira por setor
@@ -38,6 +38,7 @@ Registrado em 2026-12-05. Detalhes e ordem em `docs/ROADMAP.md` (Fases 10 a 20):
 - **Fachada e estrutura externa:** estilos, colunas e torres estruturais, temas decorativos de inspiração cultural e de paisagem
 - **Escudo e logos** do clube fictício, aplicados em várias partes do estádio
 - **Cenário do entorno:** cidade, deserto, montanhas, litoral etc.
+- **Bancos de reservas:** mandante e visitante no lado principal, em três estilos (no nível do campo com cobertura de acrílico, afundado no chão, embutido na arquibancada), com número de assentos, modelo e cor das cadeiras, distância da linha do meio e área técnica marcada no gramado (Regra 3 da IFAB)
 
 **Estádios reais como inspiração:** o usuário citou estádios reais como referência (formatos ovais, quadrados e retangulares; fachadas de LED; colunas nos cantos; decoração de inspiração cultural). Eles orientam os **estilos genéricos** oferecidos, mas o app não traz réplicas, nomes, escudos ou marcas reais (ver "Fora do projeto").
 
@@ -59,7 +60,7 @@ Registrado em 2026-12-05. Detalhes e ordem em `docs/ROADMAP.md` (Fases 10 a 20):
 - Câmera "sentado na arquibancada", para admirar o estádio de dentro
 - Galeria pública de estádios (aí sim exige servidor e banco de dados)
 - Desafios opcionais (ex.: "30 mil lugares só com anel inferior")
-- Todas as opções da seção "O que deve ser personalizável" acima (Fases 10 a 20 do `ROADMAP.md`)
+- Todas as opções da seção "O que deve ser personalizável" acima (Fases 10 a 21 do `ROADMAP.md`)
 
 ## Fora do projeto (decisão tomada)
 

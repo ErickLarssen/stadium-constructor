@@ -21,6 +21,7 @@ import { type SeatingWithGaps, type SectionSeating, sectionZone, ZONE_SEAT_WIDTH
 import { legLength, type PlanLayout, ROUNDED_LAYOUT, sectionPlan, type SectionPlan } from './sectionPlan'
 import type { SectionPlacement, StadiumSpec } from './spec'
 import { buildStepProfile } from './standGeometry'
+import { vomitoryBand } from './vomitoryGeometry'
 import type { SeatTier } from './seatLayout'
 
 /** Tallest intermediate step of an aisle stair. */
@@ -57,15 +58,18 @@ export function planAisleStairs(tier: SeatTier, plan: Pick<SectionPlan, 'seatLeg
   const nosings: number[] = []
   const profile = buildStepProfile(tier)
   const rules = sectionAisleRules(tier, plan, ZONE_SEAT_WIDTH[sectionZone(seating)])
+  const band = vomitoryBand(tier)
   profile.forEach((row, r) => {
     const next = profile[r + 1]
     const middle = (row.dStart + row.dEnd) / 2
     const rise = next ? next.y - row.y : 0
     const count = next ? stepsPerRow(rise) : 1
     const depth = (row.dEnd - row.dStart) / count
-    for (const piece of rowPieces(plan, seating, middle, rules)) {
+    for (const piece of rowPieces(plan, seating, middle, rules, tier.aisleEvery, band)) {
       const width = aisleWidth(piece.seatWidth) - 2 * STAIR_SIDE_GAP
       for (const center of legRow(legLength(piece.leg), piece.seatWidth, tier.aisleEvery, piece.rule).aisles) {
+        // No stair where a vomitory opens (its walls and landing are there).
+        if (piece.holes.includes(center)) continue
         const { x, z, theta } = legPointAt(piece.leg, center)
         // Outward from the middle of the row (the leg is at the middle of the step).
         const at = (d: number): [number, number] => [x + Math.sin(theta) * (d - middle), z + Math.cos(theta) * (d - middle)]

@@ -43,6 +43,8 @@ interface StadiumState {
   setSectionEnabled: (tierId: string, sectionId: string, enabled: boolean) => void
   /** Adds a tier on top (up to 3). With no tiers, adds a lower tier. */
   addTier: () => void
+  /** Vomitories (openings in the middle of the tiers) on every tier, or off. */
+  setVomitories: (on: boolean) => void
   /** Removes the top tier (only the top one: the others rest on the tiers below them). */
   removeTopTier: () => void
   /** Shape of the whole stadium (all tiers): rounded, rectangular or square corners. */
@@ -205,8 +207,20 @@ export const useStadiumStore = create<StadiumState>()((set, get) => {
       if (spec.tiers.length >= MAX_TIERS) return
       const id = nextTierId(spec.tiers)
       const below = topTier(spec)
-      const tier = below ? createUpperTier(below, id) : createLowerTier(id)
+      const created = below ? createUpperTier(below, id) : createLowerTier(id)
+      // A new tier follows the vomitories of the tier below.
+      const tier = below?.vomitories ? { ...created, vomitories: true as const } : created
       commit({ ...spec, tiers: [...spec.tiers, tier] }, null)
+    },
+
+    setVomitories: (on) => {
+      const { spec } = get()
+      if (spec.tiers.length === 0 || spec.tiers.every((t) => (t.vomitories ?? false) === on)) return
+      const tiers = spec.tiers.map((t) => {
+        const { vomitories: _old, ...rest } = t
+        return on ? { ...rest, vomitories: true as const } : rest
+      })
+      commit({ ...spec, tiers }, null)
     },
 
     removeTopTier: () => {

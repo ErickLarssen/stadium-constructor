@@ -14,6 +14,7 @@ import ClubIdentity from './ClubIdentity'
 import './editor.css'
 import { UNNAMED_STADIUM } from './labels'
 import BroadcastControls from './BroadcastControls'
+import CirculationControls from './CirculationControls'
 import PitchControls from './PitchControls'
 import RoofControls from './RoofControls'
 import ShapeControls from './ShapeControls'
@@ -141,6 +142,7 @@ export default function EditorPanel() {
         <RoofControls />
         <BroadcastControls />
         <PitchControls />
+        <CirculationControls />
       </div>
     </aside>
   )

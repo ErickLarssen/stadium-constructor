@@ -8,12 +8,13 @@ import { SEAT_WIDTH } from './constants'
 import { SEAT_MODELS } from './seatModels'
 import { sectionRowGaps } from './rowGaps'
 import { legPointAt, legRow, legRowSeats, rowPieces, sectionAisleRules } from './rowLayout'
+import { vomitoryBand } from './vomitoryGeometry'
 import { type SeatingWithGaps, type SectionSeating, sectionZone, ZONE_SEAT_WIDTH, zoneSeatModel } from './seating'
 import { legLength, type PlanLayout, ROUNDED_LAYOUT, sectionPlan, type SectionPlan } from './sectionPlan'
 import type { SeatModel, SectionPlacement, StadiumSpec, Tier } from './spec'
 import { buildStepProfile, type StepTier } from './standGeometry'
 
-export type SeatTier = StepTier & Pick<Tier, 'aisleEvery' | 'broadcast' | 'tunnel' | 'level'>
+export type SeatTier = StepTier & Pick<Tier, 'aisleEvery' | 'broadcast' | 'tunnel' | 'level' | 'vomitories'>
 
 /** Floats per instance matrix (a 4x4 matrix). */
 export const MATRIX_SIZE = 16
@@ -71,9 +72,11 @@ export function planSeatGroups(
 ): SeatGroup[] {
   // Straight aisles in the legs that grow from row to row (rowLayout.ts).
   const rules = sectionAisleRules(tier, plan, ZONE_SEAT_WIDTH[sectionZone(seating)])
+  // Vomitories take seats in the middle rows (vomitoryGeometry.ts).
+  const band = vomitoryBand(tier)
   const rows = buildStepProfile(tier).map((step) => ({
     y: step.y,
-    pieces: rowPieces(plan, seating, (step.dStart + step.dEnd) / 2, rules).map((piece) => ({
+    pieces: rowPieces(plan, seating, (step.dStart + step.dEnd) / 2, rules, tier.aisleEvery, band).map((piece) => ({
       ...piece,
       model: zoneSeatModel(piece.zone, seating),
     })),
@@ -82,7 +85,7 @@ export function planSeatGroups(
   const counts = new Map<SeatModel, number>()
   for (const row of rows) {
     for (const piece of row.pieces) {
-      const seats = legRowSeats(legLength(piece.leg), piece.seatWidth, tier.aisleEvery, piece.rule)
+      const seats = legRowSeats(legLength(piece.leg), piece.seatWidth, tier.aisleEvery, piece.rule, piece.holes)
       counts.set(piece.model, (counts.get(piece.model) ?? 0) + seats)
     }
   }
@@ -107,7 +110,7 @@ export function planSeatGroups(
       const group = groups.find((g) => g.model === piece.model)
       if (!group) continue
       const widen = piece.seatWidth / SEAT_WIDTH
-      const layout = legRow(legLength(piece.leg), piece.seatWidth, tier.aisleEvery, piece.rule)
+      const layout = legRow(legLength(piece.leg), piece.seatWidth, tier.aisleEvery, piece.rule, piece.holes)
       layout.seats.forEach((at, i) => {
         const { x, z, theta } = legPointAt(piece.leg, at)
         const seat = group.next++

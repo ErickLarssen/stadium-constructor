@@ -19,6 +19,7 @@ import BroadcastBooths from './BroadcastBooths'
 import Tunnel from './Tunnel'
 import { isTunnelSection } from '../core/tunnelGeometry'
 import AisleStairs from './AisleStairs'
+import Vomitories from './Vomitories'
 import Boxes from './Boxes'
 import { toBufferGeometry } from './toBufferGeometry'
 
@@ -176,6 +177,7 @@ function Stand({
         <BroadcastBooths placement={placement} tier={tier} field={field} layout={layout} />
       )}
       <AisleStairs placement={placement} tier={tier} field={field} layout={layout} seating={seating} />
+      {tier.vomitories && <Vomitories placement={placement} tier={tier} field={field} layout={layout} seating={seating} />}
       {seatGroups.map((group) => (
         <SeatInstances key={group.model} model={group.model} matrices={group.matrices} tags={group.tags} paint={paint} />
       ))}

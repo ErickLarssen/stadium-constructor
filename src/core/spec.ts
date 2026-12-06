@@ -86,6 +86,8 @@ export const tierSchema = z.object({
    * behind a goal (north end).
    */
   tunnel: z.object({ kind: z.enum(['fixed', 'retractable']), position: z.enum(['side', 'end']) }).optional(),
+  /** Vomitories (phase 14): openings in the middle of this tier, on some aisles (they take seats). */
+  vomitories: z.literal(true).optional(),
   /** Seat color of the whole tier (phase 11); without it, the club seat color. */
   seatColor: hexColor.optional(),
   /** Seat pattern of the whole tier (phase 11); without it, one plain color. See seatPattern.ts. */

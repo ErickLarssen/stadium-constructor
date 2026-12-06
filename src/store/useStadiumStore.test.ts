@@ -621,3 +621,16 @@ describe('LED strips between tiers', () => {
     expect(JSON.stringify(store().spec.boards)).not.toContain('tierStrips')
   })
 })
+
+describe('vomitories', () => {
+  beforeEach(() => store().setSpec(createDefaultSpec()))
+
+  it('on every tier at once; a new tier follows; off removes the flag', () => {
+    store().setVomitories(true)
+    expect(store().spec.tiers.every((t) => t.vomitories)).toBe(true)
+    store().addTier()
+    expect(store().spec.tiers.every((t) => t.vomitories)).toBe(true)
+    store().setVomitories(false)
+    expect(store().spec.tiers.some((t) => 'vomitories' in t)).toBe(false)
+  })
+})

@@ -25,6 +25,30 @@ import type { Tier } from './spec'
 
 export type AisleRule = { kind: 'classic' } | { kind: 'radial'; blocks: number }
 
+/**
+ * Vomitories (phase 14): an opening in the middle of a tier on some aisles. The rows it takes
+ * lose the seats next to that aisle: everything within VOMITORY_HOLE of the aisle's middle
+ * (the opening, its walls and a little room). See vomitoryGeometry.ts.
+ */
+export const VOMITORY_WIDTH = 2.4
+export const VOMITORY_WALL = 0.25
+export const VOMITORY_HOLE = VOMITORY_WIDTH / 2 + VOMITORY_WALL
+/** A vomitory on every this-many aisles of a leg (and at least one per leg with aisles). */
+export const VOMITORY_EVERY = 3
+
+/** Which aisles (their middles) get a vomitory: every VOMITORY_EVERY-th, centered on the leg. */
+export function vomitoryAisles(aisles: readonly number[]): number[] {
+  if (aisles.length === 0) return []
+  const start = Math.floor(((aisles.length - 1) % VOMITORY_EVERY) / 2)
+  return aisles.filter((_, i) => i >= start && (i - start) % VOMITORY_EVERY === 0)
+}
+
+/** Rows (by their middle, meters from the field line) where the vomitories take seats. */
+export interface VomitoryBand {
+  from: number
+  to: number
+}
+
 export const CLASSIC: AisleRule = { kind: 'classic' }
 
 /** One row of one leg: where each seat is (meters along the leg), its block, and the aisle middles. */
@@ -51,7 +75,21 @@ export function radialBlocks(longest: number, aisleEvery: number, seatWidth: num
 }
 
 /** Seats and aisles of one row of a leg of this length. */
-export function legRow(length: number, seatWidth: number, aisleEvery: number, rule: AisleRule = CLASSIC): LegRow {
+export function legRow(
+  length: number,
+  seatWidth: number,
+  aisleEvery: number,
+  rule: AisleRule = CLASSIC,
+  holes: readonly number[] = [],
+): LegRow {
+  const row = legRowAisles(length, seatWidth, aisleEvery, rule)
+  if (holes.length === 0) return row
+  // Vomitories: no seat within VOMITORY_HOLE of their aisle (counting the seat's own half width).
+  const keep = row.seats.map((s) => holes.every((h) => Math.abs(s - h) >= VOMITORY_HOLE + seatWidth / 2 - 1e-9))
+  return { ...row, seats: row.seats.filter((_, i) => keep[i]), blocks: row.blocks.filter((_, i) => keep[i]) }
+}
+
+function legRowAisles(length: number, seatWidth: number, aisleEvery: number, rule: AisleRule): LegRow {
   const seats: number[] = []
   const blocks: number[] = []
   const aisles: number[] = []
@@ -90,9 +128,15 @@ export function legRow(length: number, seatWidth: number, aisleEvery: number, ru
 }
 
 /** Number of seats in one row of a leg (fast path for the classic rule). */
-export function legRowSeats(length: number, seatWidth: number, aisleEvery: number, rule: AisleRule = CLASSIC): number {
-  if (rule.kind === 'classic') return seatsInRow(length, aisleEvery, seatWidth)
-  return legRow(length, seatWidth, aisleEvery, rule).seats.length
+export function legRowSeats(
+  length: number,
+  seatWidth: number,
+  aisleEvery: number,
+  rule: AisleRule = CLASSIC,
+  holes: readonly number[] = [],
+): number {
+  if (rule.kind === 'classic' && holes.length === 0) return seatsInRow(length, aisleEvery, seatWidth)
+  return legRow(length, seatWidth, aisleEvery, rule, holes).seats.length
 }
 
 /** A point of a leg at distance `s` from its start, with the turn θ of a seat there (θ = 0 faces local -Z). */
@@ -156,15 +200,29 @@ export function sectionAisleRules(tier: RowsTier, plan: Pick<SectionPlan, 'seatL
 /** One piece of a row with the rule its seats follow. */
 export interface RowPiece extends ZoneLeg {
   rule: AisleRule
+  /** Middles of the aisles with a vomitory in this row (empty outside the vomitory rows). */
+  holes: number[]
 }
 
 /**
  * The pieces of a row (zoneLegs) with their rules. A row cut by a tribune or a gap (straight
  * sides only: TV booths, tunnel) keeps the classic rule for its pieces.
  */
-export function rowPieces(plan: Pick<SectionPlan, 'seatLegs'>, seating: SeatingWithGaps, d: number, rules: readonly AisleRule[]): RowPiece[] {
+export function rowPieces(
+  plan: Pick<SectionPlan, 'seatLegs'>,
+  seating: SeatingWithGaps,
+  d: number,
+  rules: readonly AisleRule[],
+  aisleEvery = 1,
+  vomitories?: VomitoryBand,
+): RowPiece[] {
   const legs = plan.seatLegs(d)
   const pieces = zoneLegs(legs, seating, d)
   const whole = pieces.length === legs.length && pieces.every((piece, i) => piece.leg === legs[i])
-  return pieces.map((piece, i) => ({ ...piece, rule: whole && legs.length === rules.length ? rules[i] : CLASSIC }))
+  const inBand = vomitories !== undefined && d >= vomitories.from && d < vomitories.to
+  return pieces.map((piece, i) => {
+    const rule = whole && legs.length === rules.length ? rules[i] : CLASSIC
+    const holes = inBand ? vomitoryAisles(legRowAisles(legLength(piece.leg), piece.seatWidth, aisleEvery, rule).aisles) : []
+    return { ...piece, rule, holes }
+  })
 }

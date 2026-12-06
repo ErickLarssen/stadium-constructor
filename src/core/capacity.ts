@@ -6,6 +6,7 @@ import { AISLE_WIDTH, SEAT_WIDTH } from './constants'
 import { isSectionBuilt, legLength, type PlanLayout, resolvePlanLayout, ROUNDED_LAYOUT, sectionPlan, sideLength } from './sectionPlan'
 import { sectionRowGaps } from './rowGaps'
 import { sectionAisleRules, legRowSeats, rowPieces } from './rowLayout'
+import { vomitoryBand } from './vomitoryGeometry'
 import { sectionZone, ZONE_SEAT_WIDTH } from './seating'
 import type { Section, SectionPlacement, StadiumSpec, Tier } from './spec'
 import { resolveTiers } from './tierLayout'
@@ -96,11 +97,12 @@ export function sectionCapacity(
   const seating = { ...section, gaps: sectionRowGaps(tier, section.placement) }
   // Straight aisles in the legs that grow from row to row (rowLayout.ts).
   const rules = sectionAisleRules(tier, plan, ZONE_SEAT_WIDTH[sectionZone(section)])
+  const band = vomitoryBand(tier)
   let total = 0
   for (let row = 0; row < tier.rows; row++) {
     const d = cornerRowRadius(tier, row)
-    for (const piece of rowPieces(plan, seating, d, rules)) {
-      total += legRowSeats(legLength(piece.leg), piece.seatWidth, tier.aisleEvery, piece.rule)
+    for (const piece of rowPieces(plan, seating, d, rules, tier.aisleEvery, band)) {
+      total += legRowSeats(legLength(piece.leg), piece.seatWidth, tier.aisleEvery, piece.rule, piece.holes)
     }
   }
   return total

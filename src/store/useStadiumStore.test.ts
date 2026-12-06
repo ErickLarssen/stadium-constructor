@@ -634,3 +634,14 @@ describe('vomitories', () => {
     expect(store().spec.tiers.some((t) => 'vomitories' in t)).toBe(false)
   })
 })
+
+describe('outside exits', () => {
+  beforeEach(() => store().setSpec(createDefaultSpec()))
+
+  it('stairs, then none removes the field', () => {
+    store().setExits('stairs')
+    expect(store().spec.exits).toBe('stairs')
+    store().setExits('none')
+    expect('exits' in store().spec).toBe(false)
+  })
+})

@@ -200,6 +200,8 @@ export const stadiumSpecSchema = z.object({
       tierStrips: z.literal(true).optional(),
     })
     .optional(),
+  /** Outside exits (phase 14): stair towers at the four outer corners. Without it, none. */
+  exits: z.enum(['stairs']).optional(),
 }).superRefine((spec, ctx) => {
   // Tier levels must be 0, 1, 2… in sequence, without repeats or gaps,
   // because each upper tier starts where the one below ends.
@@ -316,3 +318,6 @@ export function createDefaultSpec(): StadiumSpec {
     roof: { coverage: 'none', style: 'flat', color: '#d9d9d9' },
   }
 }
+
+/** Outside exits choice in the panel: none, or the kind stored in spec.exits. */
+export type ExitKind = 'none' | NonNullable<StadiumSpec['exits']>

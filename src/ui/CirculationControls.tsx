@@ -1,17 +1,28 @@
-// Circulation (phase 14): how people get in and out. Vomitories for now; outside stairs and
-// ramps come next. It only reads and changes the StadiumSpec through the store.
+// Circulation (phase 14): how people get in and out. Vomitories and the outside exits
+// (stair towers; helical ramps come next). It only reads and changes the StadiumSpec through the store.
 
 import { useMemo } from 'react'
 import { computeCapacity } from '../core/capacity'
+import { exitAnchors } from '../core/exitStairs'
+import type { ExitKind } from '../core/spec'
 import { resolveTiers } from '../core/tierLayout'
 import { VOMITORY_MIN_ROWS, vomitoryRows } from '../core/vomitoryGeometry'
 import { VOMITORY_EVERY } from '../core/rowLayout'
 import { useStadiumStore } from '../store/useStadiumStore'
 import { formatInteger } from './format'
 
+const EXIT_OPTIONS: { value: ExitKind; label: string }[] = [
+  { value: 'none', label: 'Nenhuma' },
+  { value: 'stairs', label: 'Escadas' },
+]
+
 export default function CirculationControls() {
   const spec = useStadiumStore((state) => state.spec)
   const setVomitories = useStadiumStore((state) => state.setVomitories)
+  const setExits = useStadiumStore((state) => state.setExits)
+  const exits: ExitKind = spec.exits ?? 'none'
+  // Corners where a tower fits (the stand there is tall enough).
+  const towers = useMemo(() => exitAnchors(spec).length, [spec])
   const on = spec.tiers.length > 0 && spec.tiers.every((tier) => tier.vomitories)
 
   // Seats the vomitories take, and the tiers too short to have them.
@@ -42,6 +53,25 @@ export default function CirculationControls() {
           ? `Entradas no meio de cada anel, a cada ${VOMITORY_EVERY} corredores. Tiram ${formatInteger(info.removed)} lugares.` +
             (info.short > 0 ? ` Anéis com menos de ${VOMITORY_MIN_ROWS} fileiras ficam sem.` : '')
           : 'Túneis por baixo dos degraus, por onde o público entra e sai. Tiram algumas cadeiras.'}
+      </p>
+      <div className="choice-rows">
+        <label className="choice-rows__row">
+          <span>Saídas externas</span>
+          <select value={exits} onChange={(event) => setExits(event.target.value as ExitKind)}>
+            {EXIT_OPTIONS.map((option) => (
+              <option key={option.value} value={option.value}>
+                {option.label}
+              </option>
+            ))}
+          </select>
+        </label>
+      </div>
+      <p className="slider-control__hint">
+        {exits === 'stairs'
+          ? towers === 4
+            ? 'Uma torre de escada em cada quina, por fora, até o alto da arquibancada.'
+            : `Torres em ${towers} de 4 quinas (as outras não têm arquibancada alta o bastante).`
+          : 'Torres de escada por fora do estádio, nas quatro quinas.'}
       </p>
     </section>
   )

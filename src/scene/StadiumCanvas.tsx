@@ -12,6 +12,7 @@ import { useStadiumStore } from '../store/useStadiumStore'
 import CameraFraming from './CameraFraming'
 import CameraZoom from './CameraZoom'
 import AdBoards from './AdBoards'
+import ExitStairs from './ExitStairs'
 import Field from './Field'
 import Goals from './Goals'
 import RetractableRoof from './RetractableRoof'
@@ -92,6 +93,7 @@ export default function StadiumCanvas() {
       <AdBoards />
       <Track />
       <Stands />
+      <ExitStairs />
       <Roof />
       <RetractableRoof />
 

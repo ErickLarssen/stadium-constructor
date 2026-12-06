@@ -7,7 +7,7 @@
 import { type BoardKind, DEFAULT_BOARDS, MAX_BOARD_TEXT_LENGTH, MAX_BOARD_TEXTS } from '../core/adBoards'
 import { create } from 'zustand'
 import { createHistory, recordChange, redo, undo, type History } from '../core/history'
-import { createDefaultSpec, type EndStyle, type PlacementKey, type Roof, type SeatModel, type SeatPattern, type TierBoxes, type RoofCoverage, type RoofStyle, type Section, type StadiumEnd, type StadiumShape, type StadiumSpec, type Tier, DEFAULT_GOALS, type GoalNetStyle, type Goals, type GrassPattern } from '../core/spec'
+import { createDefaultSpec, type EndStyle, type PlacementKey, type Roof, type SeatModel, type SeatPattern, type TierBoxes, type RoofCoverage, type RoofStyle, type Section, type StadiumEnd, type StadiumShape, type StadiumSpec, type Tier, DEFAULT_GOALS, type GoalNetStyle, type Goals, type GrassPattern, type ExitKind } from '../core/spec'
 import { createLowerTier, createUpperTier, MAX_TIERS, nextTierId } from '../core/tierLimits'
 import { BOX_MIN_GAP } from '../core/tierLayout'
 import { BOOTH_COUNT } from '../core/broadcastGeometry'
@@ -43,6 +43,8 @@ interface StadiumState {
   setSectionEnabled: (tierId: string, sectionId: string, enabled: boolean) => void
   /** Adds a tier on top (up to 3). With no tiers, adds a lower tier. */
   addTier: () => void
+  /** Outside exits at the four corners: none or stair towers. */
+  setExits: (exits: ExitKind) => void
   /** Vomitories (openings in the middle of the tiers) on every tier, or off. */
   setVomitories: (on: boolean) => void
   /** Removes the top tier (only the top one: the others rest on the tiers below them). */
@@ -211,6 +213,13 @@ export const useStadiumStore = create<StadiumState>()((set, get) => {
       // A new tier follows the vomitories of the tier below.
       const tier = below?.vomitories ? { ...created, vomitories: true as const } : created
       commit({ ...spec, tiers: [...spec.tiers, tier] }, null)
+    },
+
+    setExits: (exits) => {
+      const { spec } = get()
+      if ((spec.exits ?? 'none') === exits) return
+      const { exits: _old, ...rest } = spec
+      commit(exits === 'none' ? rest : { ...rest, exits }, null)
     },
 
     setVomitories: (on) => {

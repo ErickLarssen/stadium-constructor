@@ -743,3 +743,16 @@ describe('structural towers', () => {
     expect(store().spec.towers).toEqual({ style: 'lattice' })
   })
 })
+
+describe('decorative theme', () => {
+  beforeEach(() => store().setSpec(createDefaultSpec()))
+
+  it('theme; none drops the block; undo', () => {
+    store().setDecoration('dune')
+    expect(store().spec.decoration).toEqual({ theme: 'dune' })
+    store().setDecoration('none')
+    expect(store().spec.decoration).toBeUndefined()
+    store().undo()
+    expect(store().spec.decoration).toEqual({ theme: 'dune' })
+  })
+})

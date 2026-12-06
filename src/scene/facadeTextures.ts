@@ -3,6 +3,7 @@
 // in meters, so `repeat` sets how many meters one copy of the picture covers.
 
 import { CanvasTexture, RepeatWrapping, SRGBColorSpace } from 'three'
+import { GEOMETRIC_TILE, geometricMaskAt } from '../core/decorations'
 
 /** Concrete: one picture is a 4 × 4 m block of 2 × 2 panels, with joints and form-tie holes. */
 export const CONCRETE_METERS = 4
@@ -71,4 +72,24 @@ export function metalTexture(): CanvasTexture {
   ctx.fillStyle = gradient
   ctx.fillRect(0, 0, width, 32)
   return texture(canvas, METAL_METERS)
+}
+
+/** Geometric screen: one tile (GEOMETRIC_TILE meters), white where solid, transparent where open. */
+export function geometricTexture(): CanvasTexture {
+  const size = 128
+  const canvas = document.createElement('canvas')
+  canvas.width = size
+  canvas.height = size
+  const ctx = canvas.getContext('2d')!
+  const image = ctx.createImageData(size, size)
+  for (let py = 0; py < size; py++) {
+    for (let px = 0; px < size; px++) {
+      const solid = geometricMaskAt(((px + 0.5) / size) * GEOMETRIC_TILE, ((py + 0.5) / size) * GEOMETRIC_TILE)
+      const i = (py * size + px) * 4
+      image.data[i] = image.data[i + 1] = image.data[i + 2] = 255
+      image.data[i + 3] = solid ? 255 : 0
+    }
+  }
+  ctx.putImageData(image, 0, 0)
+  return texture(canvas, GEOMETRIC_TILE)
 }

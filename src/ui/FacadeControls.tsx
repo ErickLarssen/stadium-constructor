@@ -2,7 +2,7 @@
 // reads and changes the StadiumSpec through the store.
 
 import { facadeColor } from '../core/facadeStyles'
-import type { FacadeStyle, TowerStyle } from '../core/spec'
+import type { DecorationChoice, FacadeStyle, TowerStyle } from '../core/spec'
 import { towersBlocker } from '../core/structureTowers'
 import { useStadiumStore } from '../store/useStadiumStore'
 import ColorField from './ColorField'
@@ -22,6 +22,13 @@ const TOWERS: { value: TowerStyle; label: string }[] = [
   { value: 'lattice', label: 'Treliça metálica' },
 ]
 
+const THEMES: { value: DecorationChoice; label: string; hint: string }[] = [
+  { value: 'none', label: 'Nenhum', hint: 'Sem tema decorativo.' },
+  { value: 'geometric', label: 'Padrão geométrico', hint: 'Tela vazada de estrelas de oito pontas, na cor secundária, por fora da fachada.' },
+  { value: 'tent', label: 'Coroa de tenda', hint: 'Picos de lona na borda de cima, alternando branco e a cor primária.' },
+  { value: 'dune', label: 'Ondas de duna', hint: 'Faixa no alto com a borda ondulada, em camadas de tons de areia.' },
+]
+
 export default function FacadeControls() {
   const facade = useStadiumStore((state) => state.spec.facade)
   const colors = useStadiumStore((state) => state.spec.meta.colors)
@@ -30,6 +37,9 @@ export default function FacadeControls() {
   const setFacadeColor = useStadiumStore((state) => state.setFacadeColor)
   const style: FacadeStyle = facade?.style ?? 'none'
   const towers = useStadiumStore((state) => state.spec.towers)
+  const decoration = useStadiumStore((state) => state.spec.decoration)
+  const setDecoration = useStadiumStore((state) => state.setDecoration)
+  const theme: DecorationChoice = decoration?.theme ?? 'none'
   const floodlightTowers = useStadiumStore((state) => state.spec.lighting?.floodlights === 'towers')
   const noRoof = useStadiumStore((state) => towersBlocker(state.spec) === 'roof')
   const setTowerStyle = useStadiumStore((state) => state.setTowerStyle)
@@ -72,6 +82,19 @@ export default function FacadeControls() {
           )}
         </ColorField>
       )}
+      <div className="choice-rows">
+        <label className="choice-rows__row">
+          <span>Tema decorativo</span>
+          <select value={theme} onChange={(event) => setDecoration(event.target.value as DecorationChoice)}>
+            {THEMES.map((option) => (
+              <option key={option.value} value={option.value}>
+                {option.label}
+              </option>
+            ))}
+          </select>
+        </label>
+      </div>
+      <p className="slider-control__hint">{THEMES.find((option) => option.value === theme)?.hint}</p>
       <div className="choice-rows">
         <label className="choice-rows__row">
           <span>Torres estruturais</span>

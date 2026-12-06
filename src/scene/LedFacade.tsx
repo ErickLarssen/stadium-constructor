@@ -20,15 +20,16 @@ export default function LedFacade() {
   const lighting = useStadiumStore((state) => state.spec.lighting)
   // With a facade style, the LED goes outside its pieces.
   const facade = useStadiumStore((state) => state.spec.facade)
+  const decoration = useStadiumStore((state) => state.spec.decoration)
   const colors = useStadiumStore((state) => state.spec.meta.colors)
 
   const geometry = useMemo(() => {
-    const mesh = buildLedFacade({ tiers, field, layout, roof, lighting, facade })
+    const mesh = buildLedFacade({ tiers, field, layout, roof, lighting, facade, decoration })
     if (mesh.positions.length === 0) return null
     const built = toBufferGeometry(mesh)
     built.setAttribute('height', new BufferAttribute(mesh.heights, 1))
     return built
-  }, [tiers, field, layout, roof, lighting, facade])
+  }, [tiers, field, layout, roof, lighting, facade, decoration])
   useEffect(() => () => geometry?.dispose(), [geometry])
 
   const material = useMemo(() => createLedFacadeMaterial(), [])

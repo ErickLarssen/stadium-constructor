@@ -217,6 +217,8 @@ export const stadiumSpecSchema = z.object({
    * roof (it needs a roof). With floodlight towers, their heads sit on top of them.
    */
   towers: z.object({ style: z.enum(['concrete', 'lattice']) }).optional(),
+  /** Decorative theme (phase 17, step 3): original designs on the outside. Without it, none. */
+  decoration: z.object({ theme: z.enum(['geometric', 'tent', 'dune']) }).optional(),
   lighting: z
     .object({
       floodlights: z.enum(['towers', 'roof-edge', 'ring']).optional(),
@@ -365,6 +367,8 @@ export function createDefaultSpec(): StadiumSpec {
 }
 
 /** Outside exits choice in the panel: none, or the kind stored in spec.exits. */
+/** Decorative theme, or none. */
+export type DecorationChoice = 'none' | NonNullable<StadiumSpec['decoration']>['theme']
 /** Structural tower style, or none. */
 export type TowerStyle = 'none' | NonNullable<StadiumSpec['towers']>['style']
 /** Facade style, or none. */

@@ -17,6 +17,7 @@ import CameraFraming from './CameraFraming'
 import CameraZoom from './CameraZoom'
 import AdBoards from './AdBoards'
 import ExitStairs from './ExitStairs'
+import Decorations from './Decorations'
 import Facade from './Facade'
 import Field from './Field'
 import StructureTowers from './StructureTowers'
@@ -108,6 +109,7 @@ export default function StadiumCanvas() {
       <Floodlights />
       <Facade />
       <StructureTowers />
+      <Decorations />
       <LedFacade />
       <FpsWatch />
 

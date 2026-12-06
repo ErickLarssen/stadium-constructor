@@ -127,7 +127,7 @@ Plano aprovado em 2026-12-05, em 5 etapas:
 
 ## Fase 14 — Circulação e saídas de emergência
 - [ ] Estilos de **saídas de emergência**: vomitórios (aberturas na arquibancada), escadas externas, rampas helicoidais
-- [ ] Escadarias e corredores visíveis entre os blocos de cadeiras
+- [x] Escadarias e corredores visíveis entre os blocos de cadeiras (**Etapa 1**)
 
 ## Fase 15 — Telões e placar
 - [ ] Telões: atrás dos gols, nos cantos, pendurado no centro da cobertura, anel de LED 360°

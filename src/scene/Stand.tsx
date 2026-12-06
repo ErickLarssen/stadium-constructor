@@ -18,6 +18,7 @@ import { isBroadcastSide } from '../core/broadcastGeometry'
 import BroadcastBooths from './BroadcastBooths'
 import Tunnel from './Tunnel'
 import { isTunnelSection } from '../core/tunnelGeometry'
+import AisleStairs from './AisleStairs'
 import Boxes from './Boxes'
 import { toBufferGeometry } from './toBufferGeometry'
 
@@ -174,6 +175,7 @@ function Stand({
       {tier.broadcast && isBroadcastSide(placement) && (
         <BroadcastBooths placement={placement} tier={tier} field={field} layout={layout} />
       )}
+      <AisleStairs placement={placement} tier={tier} field={field} layout={layout} seating={seating} />
       {seatGroups.map((group) => (
         <SeatInstances key={group.model} model={group.model} matrices={group.matrices} tags={group.tags} paint={paint} />
       ))}

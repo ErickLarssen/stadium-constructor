@@ -1,0 +1,206 @@
+// Substitutes' benches (phase 18, step 1): where the two benches and their technical areas go,
+// the limits of their distance to the halfway line, and the rules they must follow. Pure
+// functions: no React, no three.js. Drawing comes in the next steps.
+//
+//   seen from above, west side (world z < 0 is outward; the field is above the touchline)
+//
+//            field                     halfway line                     field
+//   ─────────────────────────────────────────┼───────────────────────────────────── touchline
+//              <- 1 m ->                      │                      <- 1 m ->
+//        ┌┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┐               │               ┌┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┐  <- technical area:
+//        ┆  1 m [ seats  ] 1 m ┆<- distance ->│<- distance -> ┆ 1 m [  seats ] 1 m  ┆     front 1 m from the
+//        └┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┘               │               └┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┘     touchline (IFAB Law 3)
+//   ═════════════════════════════ first row of the lower tier ═════════════════════════
+//
+// The two benches are mirror images across the halfway line (x = 0), on the main side (west,
+// the side of the TV booths and the tunnel). The spec stores one set of measures.
+
+import { TUNNEL_OPENING } from './adBoards'
+import { type PlanPoint } from './meshBuilder'
+import { isSectionBuilt, resolvePlanLayout, sectionPlan } from './sectionPlan'
+import type { StadiumSpec } from './spec'
+import { applyTransform, sectionTransform } from './standGeometry'
+import { resolveTiers } from './tierLayout'
+
+export type Benches = NonNullable<StadiumSpec['benches']>
+export type BenchStyle = Benches['style']
+
+/** Seats per bench. */
+export const MIN_BENCH_SEATS = 6
+export const MAX_BENCH_SEATS = 25
+/** Width of one bench seat (along the touchline). */
+export const BENCH_SEAT_WIDTH = 0.55
+/** The technical area goes this far beyond the seats on each side (IFAB Law 3). */
+export const AREA_SIDE = 1
+/** The front of the technical area is this far from the touchline (IFAB Law 3). */
+export const AREA_TOUCHLINE_GAP = 1
+/** The two technical areas are at least this far apart. */
+export const MIN_AREA_GAP = 1
+/** The technical area ends at least this far from the goal line (away from the corner flag). */
+export const CORNER_CLEARANCE = 10
+/** Pitch-level bench: standing room in front of it, its depth (seats and cover) and a gap behind. */
+export const BENCH_FRONT_SPACE = 1.5
+export const BENCH_DEPTH = 2
+export const BENCH_BACK_CLEARANCE = 0.3
+/** Room a pitch-level bench needs between the touchline and the first row of the stand. */
+export const PITCH_BENCH_ROOM = AREA_TOUCHLINE_GAP + BENCH_FRONT_SPACE + BENCH_DEPTH + BENCH_BACK_CLEARANCE
+
+/** What the panel turns on (step 2): pitch level, 14 shell seats, 6 m from the halfway line. */
+export const DEFAULT_BENCHES: Benches = { style: 'pitch', seats: 14, seatModel: 'shell', distance: 6 }
+
+type BenchSpec = Pick<StadiumSpec, 'tiers' | 'field' | 'layout'>
+
+/** Length of the seats of one bench. */
+export function benchLength(seats: number): number {
+  return seats * BENCH_SEAT_WIDTH
+}
+
+/** Length of one technical area (the seats plus AREA_SIDE on each side). */
+export function areaLength(seats: number): number {
+  return benchLength(seats) + 2 * AREA_SIDE
+}
+
+/** The lower tier with a built west side, or undefined. */
+function westLowerTier(spec: BenchSpec) {
+  const layout = resolvePlanLayout(spec)
+  return resolveTiers(spec.tiers).find(
+    (tier) => tier.level === 0 && tier.sections.some((s) => isSectionBuilt(s, layout) && s.placement.kind === 'side' && s.placement.side === 'west'),
+  )
+}
+
+/** Whether the tunnel comes out in the middle of the west side. */
+function sideTunnel(spec: Pick<StadiumSpec, 'tiers'>): boolean {
+  return spec.tiers.some((tier) => tier.level === 0 && tier.tunnel?.position === 'side')
+}
+
+/** Width of the tribuna de honra in the middle of the west side of the lower tier (0 = none). */
+export function westTribuneWidth(spec: BenchSpec): number {
+  const tier = westLowerTier(spec)
+  const section = tier?.sections.find((s) => s.placement.kind === 'side' && s.placement.side === 'west')
+  return section?.tribune?.width ?? 0
+}
+
+export interface DistanceLimits {
+  min: number
+  max: number
+  /** Why the minimum is what it is. */
+  minReason: 'areas' | 'tunnel'
+}
+
+/**
+ * The allowed distance from the halfway line to the inner end of each technical area: far enough
+ * that the two areas do not touch (and clear of the tunnel mouth, when it comes out on this side),
+ * close enough that the area ends CORNER_CLEARANCE before the goal line.
+ */
+export function distanceLimits(spec: Pick<StadiumSpec, 'tiers' | 'field'>, seats: number): DistanceLimits {
+  const areas = MIN_AREA_GAP / 2
+  const tunnel = sideTunnel(spec) ? TUNNEL_OPENING / 2 : 0
+  return {
+    min: Math.max(areas, tunnel),
+    max: spec.field.length / 2 - CORNER_CLEARANCE - areaLength(seats),
+    minReason: tunnel > areas ? 'tunnel' : 'areas',
+  }
+}
+
+/** A rectangle on the ground (world): x along the touchline, z outward (z < 0 on the west side). */
+export interface GroundRect {
+  xMin: number
+  xMax: number
+  /** The edge nearer to the field (larger z) and the farther one. */
+  zNear: number
+  zFar: number
+}
+
+export interface BenchPlace {
+  /** Which half of the field it is in: +1 = north (x > 0), -1 = south. */
+  half: 1 | -1
+  /** Where the seats go along the touchline (world x). */
+  xMin: number
+  xMax: number
+  /** The technical area (IFAB Law 3), marked with a dashed white line. */
+  area: GroundRect
+}
+
+/**
+ * The two benches (north half first). The technical area reaches from AREA_TOUCHLINE_GAP outside
+ * the touchline back to the bench (or to the first row of the stand, in the 'stand' style).
+ */
+export function benchPlaces(spec: Pick<StadiumSpec, 'tiers' | 'field' | 'layout' | 'benches'>): BenchPlace[] {
+  const benches = spec.benches
+  if (!benches) return []
+  const touchline = -spec.field.width / 2
+  const inner = benches.distance
+  const outer = inner + areaLength(benches.seats)
+  const back = benches.style === 'stand' ? standFront(spec, inner, outer) : AREA_TOUCHLINE_GAP + BENCH_FRONT_SPACE + BENCH_DEPTH
+  return ([1, -1] as const).map((half) => {
+    const [xMin, xMax] = half === 1 ? [inner, outer] : [-outer, -inner]
+    return {
+      half,
+      xMin: xMin + AREA_SIDE,
+      xMax: xMax - AREA_SIDE,
+      area: { xMin, xMax, zNear: touchline - AREA_TOUCHLINE_GAP, zFar: touchline - back },
+    }
+  })
+}
+
+/** Distance from the touchline to the first row of the west lower tier (smallest over |x| in [from, to]); Infinity without one. */
+export function standFront(spec: BenchSpec, from: number, to: number): number {
+  const tier = westLowerTier(spec)
+  if (!tier) return Infinity
+  const placement = { kind: 'side', side: 'west' } as const
+  const transform = sectionTransform(placement, spec.field)
+  const path = sectionPlan(placement, resolvePlanLayout(spec), spec.field)
+    .path(tier.setback)
+    .map((p: PlanPoint) => applyTransform(transform, [p[0], 0, p[1]]))
+  // The first row as z(x), sampled over both halves (the side may not be symmetric in every shape).
+  const zAt = (x: number): number => {
+    for (let i = 0; i < path.length - 1; i++) {
+      const [ax, , az] = path[i]
+      const [bx, , bz] = path[i + 1]
+      if ((x - ax) * (x - bx) <= 0 && ax !== bx) return az + ((bz - az) * (x - ax)) / (bx - ax)
+    }
+    // Outside the side: the nearer end.
+    const nearest = path.reduce((a, b) => (Math.abs(b[0] - x) < Math.abs(a[0] - x) ? b : a))
+    return nearest[2]
+  }
+  let nearest = Infinity
+  const samples = 16
+  for (const sign of [1, -1]) {
+    for (let k = 0; k <= samples; k++) {
+      const x = sign * (from + ((to - from) * k) / samples)
+      nearest = Math.min(nearest, -zAt(x) - spec.field.width / 2)
+    }
+  }
+  return nearest
+}
+
+/** What is wrong with the benches (messages in Portuguese, for the panel and the validation). Empty = fine. */
+export function benchIssues(spec: Pick<StadiumSpec, 'tiers' | 'field' | 'layout' | 'benches'>): string[] {
+  const benches = spec.benches
+  if (!benches) return []
+  const issues: string[] = []
+  const limits = distanceLimits(spec, benches.seats)
+  const meters = (value: number) => `${Math.round(value * 10) / 10}`.replace('.', ',')
+  if (limits.max < limits.min) {
+    issues.push('Os bancos não cabem na lateral: diminua o número de assentos.')
+  } else if (benches.distance < limits.min || benches.distance > limits.max) {
+    issues.push(`A distância dos bancos à linha do meio deve ficar entre ${meters(limits.min)} m e ${meters(limits.max)} m.`)
+  }
+  // Clearer than the distance message alone: the tunnel comes out in the middle of the west side.
+  if (limits.minReason === 'tunnel' && benches.distance < limits.min) {
+    issues.push('Os bancos não podem invadir a saída do túnel de vestiário.')
+  }
+  const inner = benches.distance
+  const outer = inner + areaLength(benches.seats)
+  if (benches.style === 'pitch' && standFront(spec, inner, outer) < PITCH_BENCH_ROOM) {
+    issues.push(`Os bancos no nível do campo precisam de ${meters(PITCH_BENCH_ROOM)} m entre a linha lateral e a primeira fileira: afaste o anel inferior do campo.`)
+  }
+  if (benches.style === 'stand') {
+    if (!westLowerTier(spec)) {
+      issues.push('Os bancos na arquibancada precisam do anel inferior construído no lado oeste.')
+    } else if (inner < westTribuneWidth(spec) / 2) {
+      issues.push('Os bancos na arquibancada não podem invadir a tribuna de honra.')
+    }
+  }
+  return issues
+}

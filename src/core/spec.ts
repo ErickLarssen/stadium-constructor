@@ -7,6 +7,7 @@
 //   east  = +Z side, west = -Z side  (along the touchlines)
 
 import { z } from 'zod'
+import { benchIssues, MAX_BENCH_SEATS, MIN_BENCH_SEATS } from './benches'
 import { FIELD_LENGTH, FIELD_RUNOFF, FIELD_WIDTH } from './constants'
 
 const hexColor = z.string().regex(/^#[0-9a-fA-F]{6}$/, 'Cor deve estar no formato #rrggbb')
@@ -221,6 +222,20 @@ export const stadiumSpecSchema = z.object({
   decoration: z.object({ theme: z.enum(['geometric', 'tent', 'dune']) }).optional(),
   /** Stadium name sign (phase 17, step 4): on the main side (west) or on all four sides. */
   sign: z.object({ sides: z.enum(['main', 'all']) }).optional(),
+  /**
+   * Substitutes' benches (phase 18): two mirrored benches on the west side. seats per bench,
+   * seat model, seat color (without it, the club colors) and the distance from the halfway line
+   * to the inner end of each technical area. Rules in core/benches.ts (benchIssues).
+   */
+  benches: z
+    .object({
+      style: z.enum(['pitch', 'sunken', 'stand']),
+      seats: z.number().int().min(MIN_BENCH_SEATS).max(MAX_BENCH_SEATS),
+      seatModel: z.enum(['shell', 'armchair']),
+      color: hexColor.optional(),
+      distance: z.number().min(0).max(100),
+    })
+    .optional(),
   lighting: z
     .object({
       floodlights: z.enum(['towers', 'roof-edge', 'ring']).optional(),
@@ -279,6 +294,8 @@ export const stadiumSpecSchema = z.object({
   if (spec.screens?.positions.includes('halo') && !isFullRoof(spec.roof)) {
     ctx.addIssue({ code: 'custom', path: ['screens'], message: 'O halo 360° precisa de cobertura total em todos os lados e cantos.' })
   }
+  // Substitutes' benches (phase 18): distance limits, room at pitch level, tunnel, tribune.
+  for (const message of benchIssues(spec)) ctx.addIssue({ code: 'custom', path: ['benches'], message })
   if (spec.screens?.positions.includes('halo') && spec.screens.positions.includes('ring')) {
     ctx.addIssue({ code: 'custom', path: ['screens'], message: 'O halo 360° e o anel de LED ocupam o mesmo lugar: escolha só um.' })
   }

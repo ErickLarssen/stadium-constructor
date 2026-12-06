@@ -182,12 +182,12 @@ Etapas aprovadas pelo dono em 2026-12-06:
 - [x] **Etapa 2 — Editor no painel:** seção "Escudo" com prévia ao vivo
 - [x] **Etapa 3 — Onde aparece (parte 1):** telões, letreiro da fachada, grama atrás dos gols e bandeirinhas de escanteio (o escudo no círculo central foi retirado: não existe no futebol profissional)
 - [x] **Etapa 4 — Onde aparece (parte 2):** cobertura (vista de cima) e fachada de LED
-- [ ] **Etapa 5 — Mosaico de cadeiras:** as cadeiras de um setor formam o escudo
+- [x] **Etapa 5 — Mosaico de cadeiras:** as cadeiras de um setor formam o escudo (lateral leste ou atrás de um gol, no anel escolhido)
 - [ ] **Etapa 6 — Imagem própria (opcional):** só no navegador de quem enviou, fora do link, com aviso de usar só criação própria
 - [ ] **Etapa 7 — Fechamento:** fps, textos, documentação
 
 - [ ] **Editor de escudo** do clube fictício: formatos, cores, iniciais e símbolos simples (cabe no link compartilhável)
-- [ ] Onde aplicar: fachada, cobertura, telões, círculo central, cadeiras formando o escudo na arquibancada
+- [ ] Onde aplicar: fachada, cobertura, telões, grama atrás dos gols e bandeirinhas de escanteio, cadeiras formando o escudo na arquibancada
 - [ ] Opcional: enviar uma imagem própria. Imagens não cabem no link: só funcionam no navegador de quem enviou, ou com a galeria (backend). O app deixa claro que só se deve usar criação própria (sem escudos de clubes reais).
 
 ## Fase 20 — Cenário do entorno

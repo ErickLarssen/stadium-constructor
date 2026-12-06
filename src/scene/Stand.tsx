@@ -7,9 +7,13 @@
 import { memo, useEffect, useLayoutEffect, useMemo, useRef } from 'react'
 import { BoxGeometry, type BufferGeometry, InstancedBufferAttribute, type InstancedMesh } from 'three'
 import { QUALITY } from '../core/quality'
+import { useStadiumStore } from '../store/useStadiumStore'
 import { useViewStore } from '../store/useViewStore'
 import { MATRIX_SIZE, type SeatTags, sectionSeatGroups } from '../core/seatLayout'
 import { type SeatPaint, seatColors } from '../core/seatPattern'
+import { CREST_DARK, crestColors } from '../core/crest'
+import { type MosaicFrame, type MosaicPicture, mosaicFrame, paintCrestMosaic } from '../core/crestMosaic'
+import { drawCrestOnCanvas } from './crestCanvas'
 import { buildSeatModel, SEAT_MODELS } from '../core/seatModels'
 import type { PlanLayout } from '../core/sectionPlan'
 import type { SectionSeating } from '../core/seating'
@@ -43,6 +47,38 @@ interface SeatInstancesProps {
   matrices: Float32Array
   tags: SeatTags
   paint: SeatPaint
+  /** The club crest made of seats (phase 19), when this section has it. */
+  mosaic?: Mosaic
+}
+
+interface Mosaic {
+  frame: MosaicFrame
+  picture: MosaicPicture
+}
+
+const MOSAIC_PICTURE = 256
+/** Width of the dark outline of the seat mosaic, as a share of the picture (about one seat). */
+const MOSAIC_OUTLINE = 0.06
+
+/** The crest mosaic of this section, if the crest is set to be here (side and tier level). */
+function useMosaic(tier: ResolvedTier, placement: SectionPlacement): Mosaic | undefined {
+  const crest = useStadiumStore((state) => state.spec.crest)
+  const clubColors = useStadiumStore((state) => state.spec.meta.colors)
+  const here = crest?.seats !== undefined && placement.kind === 'side' && placement.side === crest.seats.side && tier.level === crest.seats.tier
+  const frame = useMemo(() => (here ? mosaicFrame(tier) : null), [here, tier])
+  return useMemo(() => {
+    if (!crest || !frame) return undefined
+    const canvas = document.createElement('canvas')
+    canvas.width = MOSAIC_PICTURE
+    canvas.height = MOSAIC_PICTURE
+    const ctx = canvas.getContext('2d', { willReadFrequently: true })!
+    // Seats are big pixels: a thick dark outline keeps the crest apart from seats of its own color.
+    const outline = MOSAIC_PICTURE * MOSAIC_OUTLINE
+    const size = MOSAIC_PICTURE - outline
+    drawCrestOnCanvas(ctx, crest, crestColors(crest, clubColors), outline / 2, outline / 2, size, { width: outline, color: CREST_DARK })
+    const image = ctx.getImageData(0, 0, MOSAIC_PICTURE, MOSAIC_PICTURE)
+    return { frame, picture: { width: image.width, height: image.height, data: image.data } }
+  }, [crest, clubColors, frame])
 }
 
 /**
@@ -50,12 +86,16 @@ interface SeatInstancesProps {
  * Each seat has its own color ("instanceColor"), so patterns cost nothing extra to draw.
  * Changing a color only recomputes the colors, never the positions.
  */
-function SeatInstances({ model, matrices, tags, paint }: SeatInstancesProps) {
+function SeatInstances({ model, matrices, tags, paint, mosaic }: SeatInstancesProps) {
   // Low graphics quality: every seat is a plain box (far fewer triangles).
   const simple = useViewStore((state) => QUALITY[state.quality].simpleSeats)
   const seatCount = matrices.length / MATRIX_SIZE
   const ref = useRef<InstancedMesh>(null)
-  const colors = useMemo(() => seatColors(tags, paint), [tags, paint])
+  const colors = useMemo(() => {
+    const result = seatColors(tags, paint)
+    if (mosaic) paintCrestMosaic(result, matrices, tags, mosaic.frame, mosaic.picture)
+    return result
+  }, [tags, paint, matrices, mosaic])
   useLayoutEffect(() => {
     const mesh = ref.current
     if (!mesh) return
@@ -123,6 +163,7 @@ function Stand({
   secondaryColor,
 }: StandProps) {
   const transform = useMemo(() => sectionTransform(placement, field), [placement, field])
+  const mosaic = useMosaic(tier, placement)
 
   // Steps and walls: number arrays from core -> three.js geometries.
   // Colors are not dependencies: changing a color only repaints, it does not rebuild.
@@ -200,7 +241,7 @@ function Stand({
       <AisleStairs placement={placement} tier={tier} field={field} layout={layout} seating={seating} />
       {tier.vomitories && <Vomitories placement={placement} tier={tier} field={field} layout={layout} seating={seating} />}
       {seatGroups.map((group) => (
-        <SeatInstances key={group.model} model={group.model} matrices={group.matrices} tags={group.tags} paint={paint} />
+        <SeatInstances key={group.model} model={group.model} matrices={group.matrices} tags={group.tags} paint={paint} mosaic={mosaic} />
       ))}
     </group>
   )

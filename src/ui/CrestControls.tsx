@@ -2,7 +2,9 @@
 // the club crest. It only changes the spec through the store actions.
 
 import { useMemo } from 'react'
+import { type MosaicSide, mosaicTiers } from '../core/crestMosaic'
 import { roofCrest } from '../core/roofCrest'
+import { tierName } from './labels'
 import { cleanInitials, type Crest, crestColors, goalEndCrests, MAX_INITIALS } from '../core/crest'
 import { useStadiumStore } from '../store/useStadiumStore'
 import ColorField from './ColorField'
@@ -35,6 +37,12 @@ const SYMBOLS: { value: Crest['symbol']; label: string }[] = [
   { value: 'bird', label: 'Ave' },
 ]
 
+const MOSAIC_SIDES: { value: MosaicSide; label: string }[] = [
+  { value: 'east', label: 'Lateral leste (em frente à principal)' },
+  { value: 'north', label: 'Atrás do gol (norte)' },
+  { value: 'south', label: 'Atrás do gol (sul)' },
+]
+
 const COLOR_LABELS = ['Cor do fundo', 'Cor do padrão', 'Cor dos detalhes'] as const
 
 export default function CrestControls() {
@@ -52,6 +60,11 @@ export default function CrestControls() {
   const roof = useStadiumStore((state) => state.spec.roof)
   const roofFits = useMemo(() => roofCrest({ tiers, field, layout, roof }) !== null, [tiers, field, layout, roof])
   const hasLed = useStadiumStore((state) => state.spec.lighting?.facade !== undefined)
+  const mosaicLevels = useMemo(
+    () => ({ east: mosaicTiers({ tiers, layout, field }, 'east'), north: mosaicTiers({ tiers, layout, field }, 'north'), south: mosaicTiers({ tiers, layout, field }, 'south') }),
+    [tiers, layout, field],
+  )
+  const tierCount = tiers.length
 
   if (!crest) {
     return (
@@ -166,6 +179,46 @@ export default function CrestControls() {
           Mostrar na fachada de LED
         </label>
       </div>
+      <div className="choice-rows">
+        <label className="choice-rows__row">
+          <span>Mosaico nas cadeiras</span>
+          <select
+            value={crest.seats?.side ?? 'none'}
+            onChange={(event) => {
+              const side = event.target.value as 'none' | MosaicSide
+              if (side === 'none') return updateCrest({ seats: undefined })
+              const levels = mosaicLevels[side]
+              const keep = crest.seats && levels.includes(crest.seats.tier) ? crest.seats.tier : levels[0]
+              if (keep !== undefined) updateCrest({ seats: { side, tier: keep } })
+            }}
+          >
+            <option value="none">Nenhum</option>
+            {MOSAIC_SIDES.map((option) => (
+              <option key={option.value} value={option.value} disabled={mosaicLevels[option.value].length === 0}>
+                {option.label}
+              </option>
+            ))}
+          </select>
+        </label>
+        {crest.seats && (
+          <label className="choice-rows__row">
+            <span>Anel do mosaico</span>
+            <select
+              value={crest.seats.tier}
+              onChange={(event) => updateCrest({ seats: { side: crest.seats!.side, tier: Number(event.target.value) as 0 | 1 | 2 } })}
+            >
+              {mosaicLevels[crest.seats.side].map((level) => (
+                <option key={level} value={level}>
+                  {tierName(level, tierCount)}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
+      </div>
+      {crest.seats && !mosaicLevels[crest.seats.side].includes(crest.seats.tier) && (
+        <p className="slider-control__hint">Esse anel não existe mais nesse lado (ou ficou raso demais): o mosaico não aparece. Escolha outro anel.</p>
+      )}
       {!goalEndsFit && (
         <p className="slider-control__hint">Não há grama livre atrás dos gols para pintar o escudo: aumente a área em volta do campo.</p>
       )}

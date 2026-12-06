@@ -869,3 +869,20 @@ describe('club crest places', () => {
     expect(store().spec.crest?.led).toBeUndefined()
   })
 })
+
+describe('club crest seat mosaic', () => {
+  beforeEach(() => store().setSpec(createDefaultSpec()))
+
+  it('on, change of tier, off; valid; capacity unchanged; undo', () => {
+    const before = capacity()
+    store().createCrest()
+    store().updateCrest({ seats: { side: 'east', tier: 0 } })
+    expect(store().spec.crest?.seats).toEqual({ side: 'east', tier: 0 })
+    expect(stadiumSpecSchema.safeParse(store().spec).success).toBe(true)
+    expect(capacity()).toBe(before)
+    store().updateCrest({ seats: undefined })
+    expect(store().spec.crest?.seats).toBeUndefined()
+    store().undo()
+    expect(store().spec.crest?.seats).toEqual({ side: 'east', tier: 0 })
+  })
+})

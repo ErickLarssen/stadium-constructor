@@ -253,6 +253,8 @@ export const stadiumSpecSchema = z.object({
       /** Painted on top of the roof over the main side, and repeated on the LED facade (step 4). */
       roof: z.boolean().optional(),
       led: z.boolean().optional(),
+      /** Seat mosaic (step 5): the seats of one section of a tier form the crest. */
+      seats: z.object({ side: z.enum(['east', 'north', 'south']), tier: z.union([z.literal(0), z.literal(1), z.literal(2)]) }).optional(),
     })
     .optional(),
   lighting: z

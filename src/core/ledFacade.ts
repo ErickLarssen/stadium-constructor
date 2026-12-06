@@ -30,19 +30,38 @@ export const FACADE_BOTTOM = SKIN_BOTTOM
 export interface FacadeMesh extends MeshData {
   /** 0 at the bottom of the skin, 1 at its top, one per vertex. */
   heights: Float32Array
+  /** Where the repeated club crest falls, three per vertex (facadeSkin SkinMesh.crest). */
+  crest: Float32Array
 }
+
+/** Crests on the LED: one every CREST_SPACING crest sizes along the wall. */
+export const CREST_SPACING = 2.5
 
 /** The LED skin of a stadium (empty when the facade is off). World coordinates. */
 export function buildLedFacade(spec: Pick<StadiumSpec, 'tiers' | 'field' | 'layout' | 'roof' | 'lighting' | 'facade'> & Partial<Pick<StadiumSpec, 'decoration'>>): FacadeMesh {
-  if (!spec.lighting?.facade) return { positions: new Float32Array(), normals: new Float32Array(), heights: new Float32Array() }
-  const { positions, normals, heights } = skinMesh(facadeSkin(spec, ledOffset(spec)))
-  return { positions, normals, heights }
+  if (!spec.lighting?.facade) return { positions: new Float32Array(), normals: new Float32Array(), heights: new Float32Array(), crest: new Float32Array() }
+  const { positions, normals, heights, crest } = skinMesh(facadeSkin(spec, ledOffset(spec)))
+  return { positions, normals, heights, crest }
 }
 
 /** How far outside the wall the LED is: always outside the facade style and the decoration. */
 export function ledOffset(spec: Pick<StadiumSpec, 'facade'> & Partial<Pick<StadiumSpec, 'decoration'>>): number {
   if (spec.decoration) return DECORATION_OFFSET + OVER_DECORATION
   return spec.facade ? FACADE_OFFSET + STYLE_DEPTH : FACADE_OFFSET
+}
+
+/**
+ * Where a crest falls on the LED (the shader does the same): along = meters along the wall from
+ * the middle of the section, up = meters from the middle of its height. Returns the point in the
+ * crest picture (0..1, y up) or null between crests.
+ */
+export function ledCrestPoint(along: number, up: number, size: number): [number, number] | null {
+  const spacing = size * CREST_SPACING
+  const local = along / spacing
+  const dx = (local - Math.floor(local + 0.5)) * spacing
+  const u = dx / size + 0.5
+  const v = up / size + 0.5
+  return u >= 0 && u <= 1 && v >= 0 && v <= 1 ? [u, v] : null
 }
 
 export type LedPattern = NonNullable<NonNullable<StadiumSpec['lighting']>['facade']>['pattern']

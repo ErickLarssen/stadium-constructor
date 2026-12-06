@@ -110,7 +110,18 @@ export interface SkinMesh {
   uvs: Float32Array
   /** 0 at the bottom of the skin, 1 at its top, one per vertex. */
   heights: Float32Array
+  /**
+   * For the club crest repeated on the LED (phase 19), three per vertex: meters from the middle
+   * of the section along the wall (growing to the right of someone outside looking at it), meters
+   * up from the middle of its height, and the size of the crest there (CREST_ON_SKIN of the height,
+   * at most MAX_SKIN_CREST).
+   */
+  crest: Float32Array
 }
+
+/** The crest on the skin: this share of the wall height, and at most this many meters. */
+export const CREST_ON_SKIN = 0.6
+export const MAX_SKIN_CREST = 20
 
 /** The skin as triangles facing out (two per piece of outline). */
 export function skinMesh(sections: readonly SkinSection[]): SkinMesh {
@@ -118,8 +129,11 @@ export function skinMesh(sections: readonly SkinSection[]): SkinMesh {
   const normals: number[] = []
   const uvs: number[] = []
   const heights: number[] = []
+  const crest: number[] = []
   for (const section of sections) {
     const { points, distances, bottom, top } = section
+    const length = distances[distances.length - 1]
+    const crestSize = Math.min(MAX_SKIN_CREST, (top - bottom) * CREST_ON_SKIN)
     section.normals.forEach((normal, i) => {
       const a = points[i]
       const b = points[i + 1]
@@ -134,6 +148,8 @@ export function skinMesh(sections: readonly SkinSection[]): SkinMesh {
         [a, distances[i], 1],
       ]
       const order = forward ? [0, 1, 2, 0, 2, 3] : [0, 2, 1, 0, 3, 2]
+      // To the right of someone outside facing the wall: (nz, 0, -nx). Does a → b go that way?
+      const rightward = (b[0] - a[0]) * normal[2] - (b[2] - a[2]) * normal[0] >= 0 ? 1 : -1
       for (const k of order) {
         const [p, u, h] = quad[k]
         const y = bottom + (top - bottom) * h
@@ -141,8 +157,9 @@ export function skinMesh(sections: readonly SkinSection[]): SkinMesh {
         normals.push(...normal)
         uvs.push(u, y - bottom)
         heights.push(h)
+        crest.push(rightward * (u - length / 2), y - (bottom + top) / 2, crestSize)
       }
     })
   }
-  return { positions: new Float32Array(positions), normals: new Float32Array(normals), uvs: new Float32Array(uvs), heights: new Float32Array(heights) }
+  return { positions: new Float32Array(positions), normals: new Float32Array(normals), uvs: new Float32Array(uvs), heights: new Float32Array(heights), crest: new Float32Array(crest) }
 }

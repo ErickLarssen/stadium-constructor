@@ -8,7 +8,9 @@ import { buildLedFacade, DAY_GLOW, NIGHT_GLOW } from '../core/ledFacade'
 import { QUALITY } from '../core/quality'
 import { useStadiumStore } from '../store/useStadiumStore'
 import { useViewStore } from '../store/useViewStore'
-import { createLedFacadeMaterial, setLedFacade } from './ledFacadeMaterial'
+import { crestColors } from '../core/crest'
+import { crestTexture } from './crestTexture'
+import { createLedFacadeMaterial, setLedCrest, setLedFacade } from './ledFacadeMaterial'
 import { nightAmount } from './nightAmount'
 import { toBufferGeometry } from './toBufferGeometry'
 
@@ -22,12 +24,19 @@ export default function LedFacade() {
   const facade = useStadiumStore((state) => state.spec.facade)
   const decoration = useStadiumStore((state) => state.spec.decoration)
   const colors = useStadiumStore((state) => state.spec.meta.colors)
+  const crest = useStadiumStore((state) => state.spec.crest)
+  const crestMap = useMemo(
+    () => (crest?.led ? crestTexture(crest, crestColors(crest, colors), { width: 512, height: 512, background: null, fill: 1 }) : null),
+    [crest, colors],
+  )
+  useEffect(() => () => crestMap?.dispose(), [crestMap])
 
   const geometry = useMemo(() => {
     const mesh = buildLedFacade({ tiers, field, layout, roof, lighting, facade, decoration })
     if (mesh.positions.length === 0) return null
     const built = toBufferGeometry(mesh)
     built.setAttribute('height', new BufferAttribute(mesh.heights, 1))
+    built.setAttribute('crest', new BufferAttribute(mesh.crest, 3))
     return built
   }, [tiers, field, layout, roof, lighting, facade, decoration])
   useEffect(() => () => geometry?.dispose(), [geometry])
@@ -42,6 +51,9 @@ export default function LedFacade() {
   useEffect(() => {
     if (materialRef.current && pattern) setLedFacade(materialRef.current, pattern, colors.primary, colors.secondary)
   }, [pattern, colors.primary, colors.secondary, geometry])
+  useEffect(() => {
+    if (materialRef.current) setLedCrest(materialRef.current, crestMap)
+  }, [crestMap, geometry])
 
   useFrame(({ clock }) => {
     const current = materialRef.current

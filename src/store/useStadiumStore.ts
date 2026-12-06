@@ -63,8 +63,8 @@ interface StadiumState {
   /** Crest (phase 19): a new one from the club name, or none (back to the provisional crest). */
   createCrest: () => void
   removeCrest: () => void
-  /** Shape, pattern, initials (cleaned), symbol or painted behind the goals. */
-  updateCrest: (changes: Partial<Pick<Crest, 'shape' | 'pattern' | 'initials' | 'symbol' | 'goalEnds'>>) => void
+  /** Shape, pattern, initials (cleaned), symbol, or where else it shows (behind the goals, the roof, the LED facade). */
+  updateCrest: (changes: Partial<Pick<Crest, 'shape' | 'pattern' | 'initials' | 'symbol' | 'goalEnds' | 'roof' | 'led'>>) => void
   /** One of the three colors (0 background, 1 pattern, 2 details); null = back to the club colors. */
   setCrestColor: (index: 0 | 1 | 2, color: string) => void
   resetCrestColors: () => void

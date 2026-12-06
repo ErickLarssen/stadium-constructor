@@ -854,3 +854,18 @@ describe('club crest', () => {
     expect(store().spec.crest?.colors).toBeUndefined()
   })
 })
+
+describe('club crest places', () => {
+  beforeEach(() => store().setSpec(createDefaultSpec()))
+
+  it('goal ends, roof and LED: one undo step each', () => {
+    store().createCrest()
+    store().updateCrest({ goalEnds: true })
+    store().updateCrest({ roof: true })
+    store().updateCrest({ led: true })
+    expect(store().spec.crest).toMatchObject({ goalEnds: true, roof: true, led: true })
+    expect(stadiumSpecSchema.safeParse(store().spec).success).toBe(true)
+    store().undo()
+    expect(store().spec.crest?.led).toBeUndefined()
+  })
+})

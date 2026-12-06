@@ -1,6 +1,8 @@
 // The "Escudo" section of the editor panel (phase 19, step 2): a live preview and the choices of
 // the club crest. It only changes the spec through the store actions.
 
+import { useMemo } from 'react'
+import { roofCrest } from '../core/roofCrest'
 import { cleanInitials, type Crest, crestColors, goalEndCrests, MAX_INITIALS } from '../core/crest'
 import { useStadiumStore } from '../store/useStadiumStore'
 import ColorField from './ColorField'
@@ -45,6 +47,11 @@ export default function CrestControls() {
   const resetCrestColors = useStadiumStore((state) => state.resetCrestColors)
   const field = useStadiumStore((state) => state.spec.field)
   const goalEndsFit = goalEndCrests(field).length > 0
+  const tiers = useStadiumStore((state) => state.spec.tiers)
+  const layout = useStadiumStore((state) => state.spec.layout)
+  const roof = useStadiumStore((state) => state.spec.roof)
+  const roofFits = useMemo(() => roofCrest({ tiers, field, layout, roof }) !== null, [tiers, field, layout, roof])
+  const hasLed = useStadiumStore((state) => state.spec.lighting?.facade !== undefined)
 
   if (!crest) {
     return (
@@ -140,10 +147,31 @@ export default function CrestControls() {
           />
           Pintar na grama atrás dos gols
         </label>
+        <label className="choice-rows__check">
+          <input
+            type="checkbox"
+            checked={crest.roof === true}
+            disabled={!roofFits && crest.roof !== true}
+            onChange={(event) => updateCrest({ roof: event.target.checked })}
+          />
+          Pintar no topo da cobertura (lado principal)
+        </label>
+        <label className="choice-rows__check">
+          <input
+            type="checkbox"
+            checked={crest.led === true}
+            disabled={!hasLed && crest.led !== true}
+            onChange={(event) => updateCrest({ led: event.target.checked })}
+          />
+          Mostrar na fachada de LED
+        </label>
       </div>
       {!goalEndsFit && (
         <p className="slider-control__hint">Não há grama livre atrás dos gols para pintar o escudo: aumente a área em volta do campo.</p>
       )}
+      {!roofFits && <p className="slider-control__hint">Para pintar o escudo na cobertura, ponha cobertura no lado principal (oeste).</p>}
+      {crest.roof && roofFits && <p className="slider-control__hint">O escudo da cobertura aparece nas vistas de cima.</p>}
+      {!hasLed && <p className="slider-control__hint">Para mostrar o escudo na fachada, ligue o LED na fachada (seção Iluminação).</p>}
       <p className="slider-control__hint">Use só criações próprias: nada de escudos de clubes reais.</p>
       <button type="button" className="link-button" onClick={removeCrest}>
         Remover escudo

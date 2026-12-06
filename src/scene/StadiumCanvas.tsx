@@ -32,6 +32,7 @@ import RetractableRoof from './RetractableRoof'
 import SceneLighting from './SceneLighting'
 import Screens from './Screens'
 import Roof from './Roof'
+import RoofCrest from './RoofCrest'
 import Stand from './Stand'
 import Track from './Track'
 
@@ -104,6 +105,7 @@ export default function StadiumCanvas() {
       <Field />
       <GoalEndCrests />
       <CornerFlags />
+      <RoofCrest />
       <Goals />
       <AdBoards />
       <Track />

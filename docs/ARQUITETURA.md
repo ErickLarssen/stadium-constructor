@@ -308,3 +308,7 @@ As Fases 10 a 20 do `ROADMAP.md` acrescentam muitas partes novas (formato dos an
 | Cobertura por setor (nenhuma/parcial/total) | Trazida da Fase 12 para a Fase 10 a pedido do dono do projeto (2026-12-06) |
 | Pista de atletismo só no formato oval | A pista cabe naturalmente na elipse; nos outros formatos as arquibancadas atrás dos gols ficariam ~36 m longe; aprovado em 2026-12-06 |
 | oxlint em vez de ESLint | Padrão do modelo atual do Vite; 1 dependência só, mais rápido, sem atrito com o TypeScript 7 |
+
+### Iluminação (Fase 16)
+
+**Dia e noite** (Etapa 1): preferência de quem está vendo, **fora do `StadiumSpec` e do link** (decisão do dono, 2026-12-06). Fica em `store/useViewStore.ts` e sempre começa de dia. O botão ☀/☾ fica junto aos botões de câmera. `core/dayNight.ts` (funções puras, com testes) dá a luz de cada momento da troca: intensidade e cor da luz ambiente e do sol/lua, a cor de fundo, e se aparece o céu de dia ou as estrelas. `scene/SceneLighting.tsx` segue essa função quadro a quadro durante a troca (`DAY_NIGHT_SECONDS`) e para de mexer nas luzes quando chega ao dia ou à noite. Telões, halo e placas de LED usam material que não depende das luzes, por isso se destacam de noite.

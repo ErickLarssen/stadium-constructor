@@ -1,7 +1,7 @@
 // The 3D scene: canvas, camera, orbit controls, lights and sky.
 // Rules from CLAUDE.md: dpr limited to 1.5 and no shadows (performance).
 
-import { OrbitControls, Sky, Stats } from '@react-three/drei'
+import { OrbitControls, Stats } from '@react-three/drei'
 import { Canvas } from '@react-three/fiber'
 import { useMemo } from 'react'
 import { boxSectionIds } from '../core/boxGeometry'
@@ -16,6 +16,7 @@ import ExitStairs from './ExitStairs'
 import Field from './Field'
 import Goals from './Goals'
 import RetractableRoof from './RetractableRoof'
+import SceneLighting from './SceneLighting'
 import Screens from './Screens'
 import Roof from './Roof'
 import Stand from './Stand'
@@ -23,7 +24,6 @@ import Track from './Track'
 
 // Where the sun is. Used by both the sky and the directional light,
 // so the light comes from where the sun appears.
-const SUN_POSITION: [number, number, number] = [150, 120, 80]
 
 /** Draws one Stand for every enabled side and corner of every tier in the spec. */
 function Stands() {
@@ -84,10 +84,8 @@ export default function StadiumCanvas() {
       shadows={false}
       camera={{ position: [90, 70, 110], fov: 50, near: 0.5, far: 20000 }}
     >
-      <Sky sunPosition={SUN_POSITION} distance={10000} />
-
-      <ambientLight intensity={0.6} />
-      <directionalLight position={SUN_POSITION} intensity={1.6} />
+      {/* Sky, sun or moon and stars: day or night (SceneLighting). */}
+      <SceneLighting />
 
       <Field />
       <Goals />

@@ -1,11 +1,14 @@
 // Camera buttons in the corner of the 3D scene: zoom in, zoom out and
-// "see the whole stadium". They only send requests (useCameraStore); the scene moves the camera.
+// "see the whole stadium", and day/night (useViewStore). They only send requests (useCameraStore); the scene moves the camera.
 
 import { useCameraStore } from '../store/useCameraStore'
+import { useViewStore } from '../store/useViewStore'
 
 export default function CameraButtons() {
   const zoom = useCameraStore((state) => state.zoom)
   const frameStadium = useCameraStore((state) => state.frameStadium)
+  const night = useViewStore((state) => state.night)
+  const toggleNight = useViewStore((state) => state.toggleNight)
 
   return (
     <div className="camera-buttons" role="group" aria-label="Câmera">
@@ -35,6 +38,16 @@ export default function CameraButtons() {
         onClick={frameStadium}
       >
         ⌖
+      </button>
+      <button
+        type="button"
+        className="camera-buttons__button"
+        title={night ? 'Ver de dia' : 'Ver de noite'}
+        aria-label={night ? 'Ver de dia' : 'Ver de noite'}
+        aria-pressed={night}
+        onClick={toggleNight}
+      >
+        {night ? '☀' : '☾'}
       </button>
     </div>
   )

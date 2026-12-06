@@ -136,7 +136,7 @@ Plano aprovado em 2026-12-05, em 5 etapas:
 
 ## Fase 16 — Iluminação
 - [ ] **Refletores:** torres nos cantos, linha na borda da cobertura, anel de luz
-- [ ] Modo noite com os refletores acesos
+- [ ] Modo noite com os refletores acesos (**Etapa 1** feita: botão dia/noite, céu estrelado e luz da lua; os refletores acendem a partir da Etapa 2)
 - [ ] **LED externo:** fachada e cobertura iluminadas nas cores do clube, com padrões e animações (inspiração: arenas com fachada de LED)
 - [ ] Ajuste de qualidade gráfica (baixa / média / alta) para manter os 60 fps com muitos elementos
 

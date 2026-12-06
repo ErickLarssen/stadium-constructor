@@ -62,6 +62,8 @@ interface StadiumState {
   setRoofStyle: (style: RoofStyle) => void
   /** Roof material: opaque or translucent. */
   setRoofMaterial: (material: 'opaque' | 'translucent') => void
+  /** Roof per tier: how many tiers from the top the roof reaches (1 or 2), or null for all of them. */
+  setRoofReach: (reach: number | null) => void
   /** Exposed roof structure: none, trusses or masts with cables. */
   setRoofStructure: (structure: 'none' | 'truss' | 'masts') => void
   /** Roof color, e.g. "#d9d9d9". */
@@ -240,6 +242,14 @@ export const useStadiumStore = create<StadiumState>()((set, get) => {
       if (spec.roof.style === style) return
       const color = style === 'membrane' && spec.roof.color === DEFAULT_ROOF_COLOR ? MEMBRANE_COLOR : spec.roof.color
       commit({ ...spec, roof: { ...spec.roof, style, color } }, null)
+    },
+
+    setRoofReach: (reach) => {
+      const { spec } = get()
+      if ((spec.roof.reach ?? null) === reach) return
+      // All tiers is the default: drop the field (keeps the stadium and its link small).
+      const { reach: _old, ...roof } = spec.roof
+      commit({ ...spec, roof: reach === null ? roof : { ...roof, reach } }, null)
     },
 
     setRoofStructure: (structure) => {

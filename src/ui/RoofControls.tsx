@@ -46,6 +46,15 @@ export default function RoofControls() {
   const setRoofStyle = useStadiumStore((state) => state.setRoofStyle)
   const setRoofMaterial = useStadiumStore((state) => state.setRoofMaterial)
   const setRoofStructure = useStadiumStore((state) => state.setRoofStructure)
+  const setRoofReach = useStadiumStore((state) => state.setRoofReach)
+  // Roof per tier: with 2 tiers, "all" or "only the upper one"; with 3, also "upper and middle".
+  // A reach as big as the number of tiers means all of them.
+  const reach = roof.reach !== undefined && roof.reach < tiers.length ? roof.reach : null
+  const reachOptions: { value: number | null; label: string }[] = [
+    { value: null, label: 'Todos os anéis' },
+    ...(tiers.length >= 3 ? [{ value: 2, label: 'Anel superior e intermediário' }] : []),
+    ...(tiers.length >= 2 ? [{ value: 1, label: 'Só o anel superior' }] : []),
+  ]
 
   // Only the sides and corners that have stands in some tier can get a roof.
   const layout = sectionsLayout(layoutSpec)
@@ -114,6 +123,30 @@ export default function RoofControls() {
 
       {anyRoof && (
         <>
+          {tiers.length >= 2 && (
+            <>
+              <div className="choice-rows">
+                <label className="choice-rows__row">
+                  <span>Cobre até</span>
+                  <select
+                    value={reach ?? 'all'}
+                    onChange={(event) => setRoofReach(event.target.value === 'all' ? null : Number(event.target.value))}
+                  >
+                    {reachOptions.map((option) => (
+                      <option key={option.value ?? 'all'} value={option.value ?? 'all'}>
+                        {option.label}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              </div>
+              <p className="slider-control__hint">
+                {reach === null
+                  ? 'A cobertura chega até a frente do anel inferior.'
+                  : 'A cobertura sai do alto e chega só até a frente dos anéis escolhidos; os de baixo ficam a céu aberto.'}
+              </p>
+            </>
+          )}
           <div className="choice-rows">
             <label className="choice-rows__row">
               <span>Estilo</span>

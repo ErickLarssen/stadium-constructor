@@ -47,12 +47,13 @@ export default function Roof() {
   const style = useStadiumStore((state) => state.spec.roof.style)
   const translucent = useStadiumStore((state) => state.spec.roof.material === 'translucent')
   const structureKind = useStadiumStore((state) => state.spec.roof.structure)
+  const reach = useStadiumStore((state) => state.spec.roof.reach)
   const wallColor = useStadiumStore((state) => state.spec.meta.colors.primary)
 
   const pieces = useMemo(() => {
     const resolved = resolveTiers(tiers)
     const layout = resolvePlanLayout({ layout: layoutSpec, tiers, field })
-    return stadiumRoofSpans(resolved, { coverage, sectionCoverage }, layout).map(({ placement, span }) => {
+    return stadiumRoofSpans(resolved, { coverage, sectionCoverage, reach }, layout).map(({ placement, span }) => {
       const data = buildSectionRoofParts(placement, span, field, layout, style)
       return {
         placement,
@@ -68,7 +69,7 @@ export default function Roof() {
         transform: sectionTransform(placement, field),
       }
     })
-  }, [tiers, field, coverage, sectionCoverage, layoutSpec, style, structureKind])
+  }, [tiers, field, coverage, sectionCoverage, layoutSpec, style, structureKind, reach])
 
   // Free the old geometries from GPU memory when they are replaced or removed.
   useEffect(

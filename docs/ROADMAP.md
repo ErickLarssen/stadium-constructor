@@ -117,7 +117,7 @@ Plano aprovado em 2026-12-05, em 5 etapas:
   - [x] **Etapa 1:** estilos laje plana, metálica, membrana tensionada e em arco; material opaco ou translúcido (vale para qualquer estilo)
   - [ ] **Etapa 4:** retrátil (aberta/fechada), só com cobertura nas laterais leste e oeste
 - [x] Estrutura aparente: treliças, cabos, mastros (**Etapa 2:** treliças embaixo da cobertura, ou mastros atrás das arquibancadas com cabos)
-- [ ] Cobertura por anel; cor e material (cobertura por setor foi feita na Fase 10, Etapa 7)
+- [x] Cobertura por anel; cor e material (cobertura por setor foi feita na Fase 10, Etapa 7) (**Etapa 3:** "Cobre até": todos os anéis, superior e intermediário, ou só o superior; material na Etapa 1)
 
 ## Fase 13 — Dentro do campo
 - [ ] Gols: estilos de rede (**retangular** ou **véu de noiva**), cor da rede

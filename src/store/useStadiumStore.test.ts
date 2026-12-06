@@ -507,3 +507,14 @@ describe('roof structure', () => {
     expect('structure' in store().spec.roof).toBe(false)
   })
 })
+
+describe('roof reach', () => {
+  beforeEach(() => store().setSpec(createDefaultSpec()))
+
+  it('sets the reach and drops the field for all tiers', () => {
+    store().setRoofReach(1)
+    expect(store().spec.roof.reach).toBe(1)
+    store().setRoofReach(null)
+    expect('reach' in store().spec.roof).toBe(false)
+  })
+})

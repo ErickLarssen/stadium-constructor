@@ -65,15 +65,31 @@ function samePlacement(a: SectionPlacement, b: SectionPlacement): boolean {
 }
 
 /**
+ * The tiers whose rows the front of the roof reaches: the `reach` top tiers of the stadium
+ * among `covered` (or all of them without `reach`). If none of those top tiers is built here,
+ * the outermost tier of the section (the roof always starts at its back).
+ */
+function reachedTiers(tiers: readonly Tier[], covered: readonly Tier[], reach: number | undefined): readonly Tier[] {
+  if (reach === undefined) return covered
+  const top = Math.max(...tiers.map((tier) => tier.level))
+  const reached = covered.filter((tier) => tier.level > top - reach)
+  if (reached.length > 0) return reached
+  const back = Math.max(...covered.map(tierBackEdge))
+  return covered.filter((tier) => tierBackEdge(tier) === back)
+}
+
+/**
  * The roof over one section, or null if there is none
  * (no roof chosen, or no tier turned on in that section).
  * `tiers` must be RESOLVED (absolute setback and baseHeight).
+ * `reach`: how many tiers, from the top, the roof reaches (roof per tier); without it, all of them.
  */
 export function roofSpan(
   tiers: readonly Tier[],
   placement: SectionPlacement,
   coverage: Roof['coverage'],
   shape: StadiumShape | PlanLayout = 'rounded',
+  reach?: number,
 ): RoofSpan | null {
   if (coverage === 'none') return null
   const covered = tiers.filter((tier) =>
@@ -83,7 +99,9 @@ export function roofSpan(
 
   const dBack = Math.max(...covered.map(tierBackEdge))
   const standTop = Math.max(...covered.map(tierTopHeight))
-  const fullFront = Math.max(0, Math.min(...covered.map((tier) => tier.setback)) - ROOF_FRONT_OVERHANG)
+  // "Full" goes past the first row of the tiers it reaches; "partial" covers the back half of them.
+  const front = reachedTiers(tiers, covered, reach)
+  const fullFront = Math.max(0, Math.min(...front.map((tier) => tier.setback)) - ROOF_FRONT_OVERHANG)
   const dFront = coverage === 'full' ? fullFront : dBack - (dBack - fullFront) * PARTIAL_ROOF_FRACTION
   const heightBack = standTop + ROOF_CLEARANCE
   const heightFront = heightBack + (dBack - dFront) * Math.tan((ROOF_SLOPE_DEGREES * Math.PI) / 180)
@@ -294,7 +312,7 @@ export function buildSectionRoofGeometry(
 }
 
 /** The roof choices: the whole-stadium coverage and the sections with their own. */
-export type RoofChoice = Pick<Roof, 'coverage' | 'sectionCoverage'>
+export type RoofChoice = Pick<Roof, 'coverage' | 'sectionCoverage' | 'reach'>
 
 /** The coverage of one section: its own choice, or the whole-stadium one. */
 export function sectionRoofCoverage(roof: RoofChoice, placement: SectionPlacement): Roof['coverage'] {
@@ -312,7 +330,7 @@ export function stadiumRoofSpans(
 ): { placement: SectionPlacement; span: RoofSpan }[] {
   const choice: RoofChoice = typeof roof === 'string' ? { coverage: roof } : roof
   return ALL_PLACEMENTS.flatMap((placement) => {
-    const span = roofSpan(tiers, placement, sectionRoofCoverage(choice, placement), shape)
+    const span = roofSpan(tiers, placement, sectionRoofCoverage(choice, placement), shape, choice.reach)
     return span ? [{ placement, span }] : []
   })
 }

@@ -113,6 +113,12 @@ export const roofSchema = z.object({
    * the stands with cables holding the roof. Without it, none (the back wall holds the roof).
    */
   structure: z.enum(['truss', 'masts']).optional(),
+  /**
+   * Roof per tier (phase 12): how many tiers, counted from the top, the roof reaches
+   * (1 = only the upper tier, 2 = upper and middle). Without it (or with as many as the
+   * stadium has), it reaches every tier.
+   */
+  reach: z.number().int().min(1).max(2).optional(),
   color: hexColor,
 })
 

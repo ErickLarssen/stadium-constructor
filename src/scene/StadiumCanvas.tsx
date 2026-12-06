@@ -12,6 +12,7 @@ import { useStadiumStore } from '../store/useStadiumStore'
 import CameraFraming from './CameraFraming'
 import CameraZoom from './CameraZoom'
 import Field from './Field'
+import Goals from './Goals'
 import RetractableRoof from './RetractableRoof'
 import Roof from './Roof'
 import Stand from './Stand'
@@ -86,6 +87,7 @@ export default function StadiumCanvas() {
       <directionalLight position={SUN_POSITION} intensity={1.6} />
 
       <Field />
+      <Goals />
       <Track />
       <Stands />
       <Roof />

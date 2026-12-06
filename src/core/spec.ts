@@ -171,6 +171,11 @@ export const stadiumSpecSchema = z.object({
   layout: layoutSchema,
   tiers: z.array(tierSchema).max(3),
   roof: roofSchema,
+  /**
+   * Goals (phase 13): net style (box = rectangular, veil = "véu de noiva") and net color.
+   * The goals are always drawn; without this block, box nets in white.
+   */
+  goals: z.object({ netStyle: z.enum(['box', 'veil']), netColor: hexColor }).optional(),
 }).superRefine((spec, ctx) => {
   // Tier levels must be 0, 1, 2… in sequence, without repeats or gaps,
   // because each upper tier starts where the one below ends.
@@ -218,6 +223,10 @@ export type EndStyle = z.infer<typeof endStyleSchema>
 /** The two ends of the stadium, behind the goals. */
 export type StadiumEnd = 'north' | 'south'
 export type StadiumSpec = z.infer<typeof stadiumSpecSchema>
+export type Goals = NonNullable<StadiumSpec['goals']>
+export type GoalNetStyle = Goals['netStyle']
+/** The goals of a stadium that does not choose: box nets in white. */
+export const DEFAULT_GOALS: Goals = { netStyle: 'box', netColor: '#ffffff' }
 
 /** The one-word name of a placement: the side ("north"…) or the corner ("ne"…). */
 export function placementKey(placement: SectionPlacement): PlacementKey {

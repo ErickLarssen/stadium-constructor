@@ -6,7 +6,7 @@
 
 import { create } from 'zustand'
 import { createHistory, recordChange, redo, undo, type History } from '../core/history'
-import { createDefaultSpec, type EndStyle, type PlacementKey, type Roof, type SeatModel, type SeatPattern, type TierBoxes, type RoofCoverage, type RoofStyle, type Section, type StadiumEnd, type StadiumShape, type StadiumSpec, type Tier } from '../core/spec'
+import { createDefaultSpec, type EndStyle, type PlacementKey, type Roof, type SeatModel, type SeatPattern, type TierBoxes, type RoofCoverage, type RoofStyle, type Section, type StadiumEnd, type StadiumShape, type StadiumSpec, type Tier, DEFAULT_GOALS, type GoalNetStyle, type Goals } from '../core/spec'
 import { createLowerTier, createUpperTier, MAX_TIERS, nextTierId } from '../core/tierLimits'
 import { BOX_MIN_GAP } from '../core/tierLayout'
 import { BOOTH_COUNT } from '../core/broadcastGeometry'
@@ -72,6 +72,10 @@ interface StadiumState {
   setRoofStructure: (structure: 'none' | 'truss' | 'masts') => void
   /** Roof color, e.g. "#d9d9d9". */
   setRoofColor: (color: string) => void
+  /** Goal net style: box (rectangular) or veil (véu de noiva). */
+  setGoalNetStyle: (netStyle: GoalNetStyle) => void
+  /** Goal net color. Moving around in the color picker is one undo step. */
+  setGoalNetColor: (netColor: string) => void
   /** Stadium name, e.g. "Arena Nova" (cut to MAX_NAME_LENGTH letters). */
   setStadiumName: (name: string) => void
   /** Club name (cut to MAX_NAME_LENGTH letters). */
@@ -106,6 +110,13 @@ interface StadiumState {
   setBroadcastBooths: (booths: number) => void
   undo: () => void
   redo: () => void
+}
+
+/** The spec with these goals; back to the defaults, the block is dropped (keeps the link small). */
+function withGoals(spec: StadiumSpec, goals: Goals): StadiumSpec {
+  const { goals: _old, ...rest } = spec
+  const isDefault = goals.netStyle === DEFAULT_GOALS.netStyle && goals.netColor === DEFAULT_GOALS.netColor
+  return isDefault ? rest : { ...rest, goals }
 }
 
 /** The default roof color (grey) and the color a membrane roof gets instead (white fabric). */
@@ -283,6 +294,20 @@ export const useStadiumStore = create<StadiumState>()((set, get) => {
       // Opaque is the default: drop the field (keeps the stadium and its link small).
       const { material: _old, ...roof } = spec.roof
       commit({ ...spec, roof: material === 'opaque' ? roof : { ...roof, material } }, null)
+    },
+
+    setGoalNetStyle: (netStyle) => {
+      const { spec } = get()
+      const goals = spec.goals ?? DEFAULT_GOALS
+      if (goals.netStyle === netStyle) return
+      commit(withGoals(spec, { ...goals, netStyle }), null)
+    },
+
+    setGoalNetColor: (netColor) => {
+      const { spec } = get()
+      const goals = spec.goals ?? DEFAULT_GOALS
+      if (goals.netColor === netColor) return
+      commit(withGoals(spec, { ...goals, netColor }), 'goals:color')
     },
 
     setRoofColor: (color) => {

@@ -533,3 +533,19 @@ describe('retractable roof', () => {
     expect('retractable' in store().spec.roof).toBe(false)
   })
 })
+
+describe('goals', () => {
+  beforeEach(() => store().setSpec(createDefaultSpec()))
+
+  it('net style and color; back to the defaults drops the block', () => {
+    store().setGoalNetStyle('veil')
+    expect(store().spec.goals).toEqual({ netStyle: 'veil', netColor: '#ffffff' })
+    store().setGoalNetColor('#ff0000')
+    store().setGoalNetColor('#ff0011')
+    expect(store().spec.goals?.netColor).toBe('#ff0011')
+    store().undo()
+    expect(store().spec.goals?.netColor).toBe('#ffffff')
+    store().setGoalNetStyle('box')
+    expect('goals' in store().spec).toBe(false)
+  })
+})

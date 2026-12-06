@@ -642,3 +642,12 @@
   align-items: center;
   gap: 10px;
 }
+
+.crest-controls__subtitle {
+  margin: 8px 0 0;
+  font-size: 12px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: #9aa3b2;
+}

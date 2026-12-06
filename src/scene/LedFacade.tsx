@@ -38,7 +38,7 @@ export default function LedFacade() {
     if (mesh.positions.length === 0) return null
     const built = toBufferGeometry(mesh)
     built.setAttribute('height', new BufferAttribute(mesh.heights, 1))
-    built.setAttribute('crest', new BufferAttribute(mesh.crest, 3))
+    built.setAttribute('crest', new BufferAttribute(mesh.crest, 4))
     return built
   }, [tiers, field, layout, roof, lighting, facade, decoration])
   useEffect(() => () => geometry?.dispose(), [geometry])

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { allTrianglesFaceTheirNormals } from './meshTestUtils'
-import { facadeSkin, MAX_SKIN_CREST, skinMesh } from './facadeSkin'
+import { facadeSkin, hasFold, MAX_SKIN_CREST, skinMesh } from './facadeSkin'
 import { aroundAt, buildLedFacade, CREST_SPACING, FACADE_BOTTOM, ledCrestPoint, ledOffset, ledPatternAt, PULSE_LOW, STRIPES, type LedPattern } from './ledFacade'
 import { roofTopHeight, stadiumRoofSpans } from './roofGeometry'
 import { resolvePlanLayout } from './sectionPlan'
@@ -128,16 +128,41 @@ describe('club crest on the LED', () => {
     expect(ledCrestPoint(0, 6, 10)).toBeNull()
   })
 
+  it('no crests on a section with a sharp fold (the corners of a square stadium); smooth curves keep them', () => {
+    for (const shape of ['square', 'oval'] as StadiumShape[]) {
+      const base = createLargeStadiumSpec()
+      const spec = { ...base, layout: { ...base.layout, shape }, lighting: { facade: { pattern: 'solid' as const } } }
+      for (const section of facadeSkin(spec, ledOffset(spec))) {
+        const mesh = skinMesh([section])
+        const folded = hasFold(section.normals)
+        if (shape === 'oval') expect(folded).toBe(false)
+        for (let v = 0; v < mesh.crest.length / 4; v++) expect(mesh.crest[v * 4 + 3] === 0).toBe(folded)
+      }
+    }
+    expect(hasFold([[1, 0, 0], [0, 0, 1]])).toBe(true)
+    expect(hasFold([[1, 0, 0], [Math.cos(0.2), 0, Math.sin(0.2)]])).toBe(false)
+  })
+
+  it('only whole crests: none that would cross the end of the section', () => {
+    // Section 60 m long (half 30), crests of 10 m every 25 m: the middle one, and the ones at ±25
+    // would reach ±30 exactly, so they fit; with half 29 they do not.
+    expect(ledCrestPoint(25, 0, 10, 30)).toEqual([0.5, 0.5])
+    expect(ledCrestPoint(25, 0, 10, 29)).toBeNull()
+    expect(ledCrestPoint(-27, 0, 10, 29)).toBeNull()
+    expect(ledCrestPoint(2, 0, 10, 29)).toEqual([0.7, 0.5])
+  })
+
   it('crest coordinates for every vertex: size from the wall height, centered along each section', () => {
     const spec = { ...createLargeStadiumSpec(), lighting: { facade: { pattern: 'solid' as const } } }
     const mesh = buildLedFacade(spec)
-    expect(mesh.crest.length).toBe(mesh.heights.length * 3)
+    expect(mesh.crest.length).toBe(mesh.heights.length * 4)
     for (let v = 0; v < mesh.heights.length; v++) {
-      const size = mesh.crest[v * 3 + 2]
+      const size = mesh.crest[v * 4 + 2]
+      expect(mesh.crest[v * 4 + 3]).toBeGreaterThan(0)
       expect(size).toBeGreaterThan(0)
       expect(size).toBeLessThanOrEqual(MAX_SKIN_CREST)
       // Middle of the height at 0: bottom vertices below, top ones above.
-      expect(Math.sign(mesh.crest[v * 3 + 1])).toBe(mesh.heights[v] > 0.5 ? 1 : -1)
+      expect(Math.sign(mesh.crest[v * 4 + 1])).toBe(mesh.heights[v] > 0.5 ? 1 : -1)
     }
   })
 
@@ -148,7 +173,10 @@ describe('club crest on the LED', () => {
       const section = sections.find((s) => s.placement.kind === 'side' && s.placement.side === side)!
       const mesh = skinMesh([section])
       expect(mesh.crest.length).toBeGreaterThan(0)
-      for (let v = 0; v < mesh.crest.length / 3; v++) expect(mesh.crest[v * 3]).toBeCloseTo(sign * mesh.positions[v * 3], 4)
+      for (let v = 0; v < mesh.crest.length / 4; v++) {
+        expect(mesh.crest[v * 4]).toBeCloseTo(sign * mesh.positions[v * 3], 4)
+        expect(mesh.crest[v * 4 + 3]).toBeCloseTo(spec.field.length / 2, 4)
+      }
     }
   })
 

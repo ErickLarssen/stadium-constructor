@@ -30,7 +30,7 @@ export const FACADE_BOTTOM = SKIN_BOTTOM
 export interface FacadeMesh extends MeshData {
   /** 0 at the bottom of the skin, 1 at its top, one per vertex. */
   heights: Float32Array
-  /** Where the repeated club crest falls, three per vertex (facadeSkin SkinMesh.crest). */
+  /** Where the repeated club crest falls, four per vertex (facadeSkin SkinMesh.crest). */
   crest: Float32Array
 }
 
@@ -52,13 +52,17 @@ export function ledOffset(spec: Pick<StadiumSpec, 'facade'> & Partial<Pick<Stadi
 
 /**
  * Where a crest falls on the LED (the shader does the same): along = meters along the wall from
- * the middle of the section, up = meters from the middle of its height. Returns the point in the
- * crest picture (0..1, y up) or null between crests.
+ * the middle of the section, up = meters from the middle of its height, half = half the length of
+ * the section. Returns the point in the crest picture (0..1, y up) or null between crests, and
+ * for crests that would not fit whole in the section (they would bend round a corner or touch the
+ * crest of the next section).
  */
-export function ledCrestPoint(along: number, up: number, size: number): [number, number] | null {
+export function ledCrestPoint(along: number, up: number, size: number, half = Infinity): [number, number] | null {
   const spacing = size * CREST_SPACING
   const local = along / spacing
-  const dx = (local - Math.floor(local + 0.5)) * spacing
+  const center = Math.floor(local + 0.5) * spacing
+  if (Math.abs(center) + size / 2 > half) return null
+  const dx = along - center
   const u = dx / size + 0.5
   const v = up / size + 0.5
   return u >= 0 && u <= 1 && v >= 0 && v <= 1 ? [u, v] : null

@@ -176,7 +176,7 @@ Opções: assentos por banco, estilo da cadeira (concha esportiva ou poltrona), 
   Pedidos do dono na revisão (2026-12-06): (1) com o banco na arquibancada, as escadas das 3 primeiras fileiras saíam do lugar: agora a fileira é montada inteira e só as cadeiras do trecho do banco saem (as escadas ficam alinhadas; uma escada que caia dentro do banco some nessas fileiras); (2) separação entre torcida e reservas: painéis de acrílico nas laterais (sobre as muretas) e no fundo, e cobertura baixa de acrílico, com molduras de aço. Também na revisão: com pista de atletismo, a área técnica do banco na arquibancada vai só até a borda interna da pista. Conferido nos 4 formatos e no oval com pista, sem erros; estádio grande com os bancos na arquibancada: ~94 fps de dia, ~97 à noite.
   **Pronto quando:** build, test e lint passando; fase marcada aqui; fps medido e anotado.
 
-## Fase 19 — Escudo e logos do clube
+## Fase 19 — Escudo e logos do clube ✅ (concluída em 2026-12-06)
 Etapas aprovadas pelo dono em 2026-12-06:
 - [x] **Etapa 1 — Dados e desenho do escudo (sem 3D):** bloco opcional `crest` (formato, padrão, 3 cores, até 4 iniciais, símbolo); funções puras que transformam o escudo em formas 2D; cabe no link
 - [x] **Etapa 2 — Editor no painel:** seção "Escudo" com prévia ao vivo
@@ -184,10 +184,10 @@ Etapas aprovadas pelo dono em 2026-12-06:
 - [x] **Etapa 4 — Onde aparece (parte 2):** cobertura (vista de cima) e fachada de LED
 - [x] **Etapa 5 — Mosaico de cadeiras:** as cadeiras de um setor formam o escudo (lateral leste ou atrás de um gol, no anel escolhido)
 - [x] **Etapa 6 — Imagem própria (opcional):** só no navegador de quem enviou, fora do link, com aviso de usar só criação própria
-- [ ] **Etapa 7 — Fechamento:** fps, textos, documentação
+- [x] **Etapa 7 — Fechamento:** fps, textos, documentação (estádio grande com tudo ligado: 89 a 121 fps nos 4 formatos, 91 fps à noite; seção Escudo dividida em "Desenho" e "Onde o escudo aparece"; na fachada de LED só escudos inteiros, nenhum dobrando nas quinas)
 
-- [ ] **Editor de escudo** do clube fictício: formatos, cores, iniciais e símbolos simples (cabe no link compartilhável)
-- [ ] Onde aplicar: fachada, cobertura, telões, grama atrás dos gols e bandeirinhas de escanteio, cadeiras formando o escudo na arquibancada
+- [x] **Editor de escudo** do clube fictício: formatos, cores, iniciais e símbolos simples (cabe no link compartilhável)
+- [x] Onde aplicar: fachada, cobertura, telões, grama atrás dos gols e bandeirinhas de escanteio, cadeiras formando o escudo na arquibancada
 - [ ] Opcional: enviar uma imagem própria. Imagens não cabem no link: só funcionam no navegador de quem enviou, ou com a galeria (backend). O app deixa claro que só se deve usar criação própria (sem escudos de clubes reais).
 
 ## Fase 20 — Cenário do entorno

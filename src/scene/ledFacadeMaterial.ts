@@ -12,10 +12,10 @@ const PATTERNS: Record<LedPattern, number> = { solid: 0, gradient: 1, stripes: 2
 
 const vertexShader = /* glsl */ `
   attribute float height;
-  attribute vec3 crest;
+  attribute vec4 crest;
   varying vec3 vWorld;
   varying float vHeight;
-  varying vec3 vCrest;
+  varying vec4 vCrest;
   void main() {
     vec4 world = modelMatrix * vec4(position, 1.0);
     vWorld = world.xyz;
@@ -36,7 +36,7 @@ const fragmentShader = /* glsl */ `
   uniform float crestOn;
   varying vec3 vWorld;
   varying float vHeight;
-  varying vec3 vCrest;
+  varying vec4 vCrest;
   const float TAU = 6.28318530718;
   void main() {
     float around = atan(vWorld.z, vWorld.x) / TAU + 0.5;
@@ -51,9 +51,9 @@ const fragmentShader = /* glsl */ `
     vec3 color = mix(primary, secondary, mixing) * brightness;
     if (crestOn > 0.5 && vCrest.z > 0.0) {
       float spacing = vCrest.z * ${CREST_SPACING.toFixed(2)};
-      float local = vCrest.x / spacing;
-      vec2 uv = vec2((local - floor(local + 0.5)) * spacing / vCrest.z + 0.5, vCrest.y / vCrest.z + 0.5);
-      if (uv.x >= 0.0 && uv.x <= 1.0 && uv.y >= 0.0 && uv.y <= 1.0) {
+      float center = floor(vCrest.x / spacing + 0.5) * spacing;
+      vec2 uv = vec2((vCrest.x - center) / vCrest.z + 0.5, vCrest.y / vCrest.z + 0.5);
+      if (abs(center) + vCrest.z * 0.5 <= vCrest.w && uv.x >= 0.0 && uv.x <= 1.0 && uv.y >= 0.0 && uv.y <= 1.0) {
         vec4 picture = texture2D(crestMap, uv);
         color = mix(color, picture.rgb, picture.a);
       }

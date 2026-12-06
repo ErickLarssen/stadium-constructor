@@ -111,10 +111,11 @@ export interface SkinMesh {
   /** 0 at the bottom of the skin, 1 at its top, one per vertex. */
   heights: Float32Array
   /**
-   * For the club crest repeated on the LED (phase 19), three per vertex: meters from the middle
+   * For the club crest repeated on the LED (phase 19), four per vertex: meters from the middle
    * of the section along the wall (growing to the right of someone outside looking at it), meters
-   * up from the middle of its height, and the size of the crest there (CREST_ON_SKIN of the height,
-   * at most MAX_SKIN_CREST).
+   * up from the middle of its height, the size of the crest there (CREST_ON_SKIN of the height,
+   * at most MAX_SKIN_CREST), and half the length of the section (only whole crests are drawn; 0 on
+   * a section with a sharp fold, like the corner of a square stadium, so no crest bends round it).
    */
   crest: Float32Array
 }
@@ -122,6 +123,19 @@ export interface SkinMesh {
 /** The crest on the skin: this share of the wall height, and at most this many meters. */
 export const CREST_ON_SKIN = 0.6
 export const MAX_SKIN_CREST = 20
+/** A turn sharper than this between two pieces of a section is a fold: no crests on that section. */
+export const CREST_FOLD_DEGREES = 30
+
+/** Whether the outline of a section turns sharply somewhere (its normals). */
+export function hasFold(normals: readonly Vec3[]): boolean {
+  const limit = Math.cos((CREST_FOLD_DEGREES * Math.PI) / 180)
+  for (let i = 1; i < normals.length; i++) {
+    const a = normals[i - 1]
+    const b = normals[i]
+    if (a[0] * b[0] + a[2] * b[2] < limit) return true
+  }
+  return false
+}
 
 /** The skin as triangles facing out (two per piece of outline). */
 export function skinMesh(sections: readonly SkinSection[]): SkinMesh {
@@ -134,6 +148,7 @@ export function skinMesh(sections: readonly SkinSection[]): SkinMesh {
     const { points, distances, bottom, top } = section
     const length = distances[distances.length - 1]
     const crestSize = Math.min(MAX_SKIN_CREST, (top - bottom) * CREST_ON_SKIN)
+    const crestHalf = hasFold(section.normals) ? 0 : length / 2
     section.normals.forEach((normal, i) => {
       const a = points[i]
       const b = points[i + 1]
@@ -157,7 +172,7 @@ export function skinMesh(sections: readonly SkinSection[]): SkinMesh {
         normals.push(...normal)
         uvs.push(u, y - bottom)
         heights.push(h)
-        crest.push(rightward * (u - length / 2), y - (bottom + top) / 2, crestSize)
+        crest.push(rightward * (u - length / 2), y - (bottom + top) / 2, crestSize, crestHalf)
       }
     })
   }

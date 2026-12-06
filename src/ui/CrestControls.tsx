@@ -132,6 +132,7 @@ export default function CrestControls() {
         </p>
       )}
       {imageMessage && <p className="slider-control__hint">{imageMessage}</p>}
+      <h3 className="crest-controls__subtitle">Desenho</h3>
       <div className="segmented crest-controls__shapes" role="group" aria-label="Formato do escudo">
         {SHAPES.map((option) => (
           <button
@@ -194,6 +195,11 @@ export default function CrestControls() {
           )}
         </ColorField>
       ))}
+      <h3 className="crest-controls__subtitle">Onde o escudo aparece</h3>
+      <p className="slider-control__hint">
+        Sempre nas bandeirinhas de escanteio e, quando estão ligados, no letreiro da fachada e nos telões (conteúdo "Escudo" ou
+        "Alternando"). Escolha também (o mosaico forma o escudo com as cores das cadeiras):
+      </p>
       <div className="choice-rows">
         <label className="choice-rows__check">
           <input
@@ -225,7 +231,7 @@ export default function CrestControls() {
       </div>
       <div className="choice-rows">
         <label className="choice-rows__row">
-          <span>Mosaico nas cadeiras</span>
+          <span>Mosaico</span>
           <select
             value={crest.seats?.side ?? 'none'}
             onChange={(event) => {
@@ -246,7 +252,7 @@ export default function CrestControls() {
         </label>
         {crest.seats && (
           <label className="choice-rows__row">
-            <span>Anel do mosaico</span>
+            <span>Anel</span>
             <select
               value={crest.seats.tier}
               onChange={(event) => updateCrest({ seats: { side: crest.seats!.side, tier: Number(event.target.value) as 0 | 1 | 2 } })}

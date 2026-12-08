@@ -209,7 +209,8 @@ export const stadiumSpecSchema = z.object({
     })
     .optional(),
   /**
-   * Floodlights (phase 16): towers outside the corners, fixtures on the roof edge, a light ring
+   * Floodlights (phase 16): 'towers' = masts on top of the stands at the corners (until 2026-12-07,
+   * tall towers on the ground outside), fixtures on the roof edge, a light ring
    * under it (these two need a roof; without one they are not drawn), or long light bars on top of
    * the west and east stands (2026-12-06; only on an oval with no roof). They light
    * up at night (a viewer choice, not part of the stadium). Without it, none.

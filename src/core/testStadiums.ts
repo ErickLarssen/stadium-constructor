@@ -1,5 +1,5 @@
 // Ready-made stadiums used for tests and for the performance check.
-// Not a user-facing feature (presets for users come after the MVP).
+// Not a user-facing feature: the templates users choose from are in templates.ts (phase 21).
 
 import { createDefaultSpec, createTierSections, type StadiumSpec } from './spec'
 

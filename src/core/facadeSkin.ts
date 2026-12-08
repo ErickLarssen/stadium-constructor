@@ -11,6 +11,7 @@
 // the distance walked along it, and the bottom and top of the skin there.
 
 import { cross, type Vec3 } from './meshBuilder'
+import { placementBoxWall } from './boxWall'
 import { ALL_PLACEMENTS, BACK_WALL_THICKNESS, roofTopAt, stadiumRoofSpans } from './roofGeometry'
 import { samePlacement } from './screens'
 import { isSectionBuilt, resolvePlanLayout, tierSectionPlan } from './sectionPlan'
@@ -45,8 +46,10 @@ export function facadeSkin(spec: SkinSpec, offset: number): SkinSection[] {
     const built = tiers.filter((tier) => tier.sections.some((s) => isSectionBuilt(s, layout) && samePlacement(s.placement, placement))).map((tier) => tierAt(tier, placement))
     if (built.length === 0) continue
     const outer = built.reduce((a, b) => (tierBackEdge(b) > tierBackEdge(a) ? b : a))
-    let d = tierBackEdge(outer)
-    let top = Math.max(...built.map((tier) => tierTopHeight(tier)))
+    // A "paredão de camarotes" (phase 26): the skin wraps it.
+    const wall = placementBoxWall(tiers, placement, layout)
+    let d = Math.max(tierBackEdge(outer), wall?.to ?? 0)
+    let top = Math.max(...built.map((tier) => tierTopHeight(tier)), wall?.top ?? 0)
     // With a roof, the skin goes up its back too.
     const span = spans.find((s) => samePlacement(s.placement, placement))?.span
     if (span) {

@@ -17,9 +17,9 @@
 //          from        to
 
 import { addBoxBand, boxCountAlong, type BoxBuilders, type BoxParts } from './boxGeometry'
-import { pathCaps, pathSurface, type PlanPath, TriangleBuilder } from './meshBuilder'
+import { type MeshData, pathCaps, pathSurface, type PlanPath, TriangleBuilder } from './meshBuilder'
 import { isSectionBuilt, type PlanLayout, tierSectionPlan } from './sectionPlan'
-import type { PlacementKey, Section, SectionBoxWall, StadiumSpec, Tier } from './spec'
+import type { PlacementKey, Section, SectionBoxWall, SectionPlacement, StadiumShape, StadiumSpec, Tier } from './spec'
 import { BOX_CLEAR_HEIGHT, BOX_DEPTH, BOX_MIN_GAP, type BoxBand, type ResolvedTier, tierAt, tierBackEdge, tierTopHeight } from './tierLayout'
 
 /**
@@ -32,6 +32,8 @@ export const BOX_WALL_DEFAULT_FLOORS = 3
 
 /** The sides that can have a wall (corners never do). */
 const WALL_SIDES: readonly PlacementKey[] = ['north', 'south', 'east', 'west']
+/** The four straight sides, as placements (to look for walls). */
+export const SIDE_PLACEMENTS: readonly SectionPlacement[] = (['north', 'south', 'east', 'west'] as const).map((side) => ({ kind: 'side', side }))
 
 function keyOf(section: Pick<Section, 'placement'>): PlacementKey {
   return section.placement.kind === 'side' ? section.placement.side : section.placement.corner
@@ -61,10 +63,34 @@ export function boxWallShape(tier: Pick<ResolvedTier, 'setback' | 'rows' | 'rowD
 }
 
 /** Whether a section's wall is built: a straight side, built, and no tier above it built at that side. */
-export function isBoxWallActive(tiers: readonly Pick<Tier, 'level' | 'sections'>[], tier: Pick<Tier, 'level'>, section: Section, layout: PlanLayout): boolean {
+export function isBoxWallActive(
+  tiers: readonly Pick<Tier, 'level' | 'sections'>[],
+  tier: Pick<Tier, 'level'>,
+  section: Section,
+  layout: PlanLayout | StadiumShape,
+): boolean {
   if (!section.boxWall || !WALL_SIDES.includes(keyOf(section)) || !isSectionBuilt(section, layout)) return false
   const key = keyOf(section)
   return !tiers.some((other) => other.level > tier.level && other.sections.some((s) => keyOf(s) === key && isSectionBuilt(s, layout)))
+}
+
+/**
+ * The wall built at a placement, or undefined. `tiers`: the resolved tiers, or the tiers as they are
+ * at that placement (tierAt of a tier already there is itself). For the parts around the stand that
+ * read the back edge and the top of a side (facade, roof, stairs, masts, light bars, screens): with a
+ * wall, the side ends at wall.to and goes up to wall.top.
+ */
+export function placementBoxWall(
+  tiers: readonly ResolvedTier[],
+  placement: SectionPlacement,
+  layout: PlanLayout | StadiumShape,
+): BoxWall | undefined {
+  if (placement.kind !== 'side') return undefined
+  for (const tier of tiers) {
+    const section = tier.sections.find((s) => s.placement.kind === 'side' && s.placement.side === placement.side)
+    if (section?.boxWall && isBoxWallActive(tiers, tier, section, layout)) return boxWallShape(tierAt(tier, placement), section.boxWall)
+  }
+  return undefined
 }
 
 /** A wall to draw: its section, the tier as it is there, the wall and its plan path. */
@@ -100,9 +126,15 @@ export function boxWallCount(wall: BoxWall, path: PlanPath): number {
   return wall.floors.length > 0 ? wall.floors.length * boxCountAlong(wall.floors[0], path) : 0
 }
 
+/** The meshes of a wall: the boxes, and its outside (back wall and ends, in the club color like the stands). */
+export interface BoxWallParts extends BoxParts {
+  shell: MeshData
+}
+
 /** The wall's meshes (local frame of the section): the floors of boxes, the slabs, the back wall, the ends. */
-export function buildBoxWallParts(wall: BoxWall, path: PlanPath): BoxParts {
+export function buildBoxWallParts(wall: BoxWall, path: PlanPath): BoxWallParts {
   const out: BoxBuilders = { room: new TriangleBuilder(), glass: new TriangleBuilder(), parapet: new TriangleBuilder() }
+  const shell = new TriangleBuilder()
   const { from, to, top } = wall
   wall.floors.forEach((band, k) => {
     // The front of the slab under this floor goes down to the ceiling of the floor below (or the ground).
@@ -115,15 +147,15 @@ export function buildBoxWallParts(wall: BoxWall, path: PlanPath): BoxParts {
   pathSurface(out.room, path, [from, lastCeiling], [from, top], [-1, 0])
   pathSurface(out.room, path, [from, top], [to, top], [0, 1])
   // Back wall, from the ground (the outside of the stadium on this side).
-  pathSurface(out.room, path, [to, 0], [to, top], [1, 0])
+  pathSurface(shell, path, [to, 0], [to, top], [1, 0])
   // Both ends of the side: one wall from the ground to the top.
-  pathCaps(out.room, path, [
+  pathCaps(shell, path, [
     [from, 0],
     [to, 0],
     [to, top],
     [from, top],
   ])
-  return { room: out.room.build(), glass: out.glass.build(), parapet: out.parapet.build() }
+  return { room: out.room.build(), glass: out.glass.build(), parapet: out.parapet.build(), shell: shell.build() }
 }
 
 /** Boxes in the walls of each tier, by tier id (tiers without a wall are left out). */

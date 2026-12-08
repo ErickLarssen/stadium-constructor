@@ -16,6 +16,7 @@
 // on the corner stand where there is one, else at the end of a side stand.
 
 import { exitAnchors } from './exitStairs'
+import { placementBoxWall } from './boxWall'
 import { cross, type MeshData, type PlanPoint, pointAtFraction, TriangleBuilder, type Vec3 } from './meshBuilder'
 import { roofTopAt, roofTopHeight, roofUnderside, stadiumRoofSpans } from './roofGeometry'
 import { profileAt, samePlacement } from './screens'
@@ -107,7 +108,9 @@ export function mastFeet(spec: Pick<StadiumSpec, 'tiers' | 'field' | 'layout' | 
       for (const section of resolvedTier.sections) {
         if (!isSectionBuilt(section, layout)) continue
         const tier = tierAt(resolvedTier, section.placement)
-        const back = tierBackEdge(tier) - MAST_INSET
+        // A "paredão de camarotes" (phase 26): the mast stands on its roof.
+        const wall = section.boxWall ? placementBoxWall(tiers, section.placement, layout) : undefined
+        const back = Math.max(tierBackEdge(tier), wall?.to ?? 0) - MAST_INSET
         if (back <= tier.setback) continue
         const corner = section.placement.kind === 'corner'
         const transform = sectionTransform(section.placement, field)
@@ -117,7 +120,7 @@ export function mastFeet(spec: Pick<StadiumSpec, 'tiers' | 'field' | 'layout' | 
         // The ends of a side stand: MAST_INSET in along it.
         const inset = corner ? 0 : MAST_INSET / length
         const span = spans.find((s) => samePlacement(s.placement, section.placement))
-        const y = Math.max(tierTopHeight(tier), span ? roofTopHeight(span.span, spec.roof.style) : 0)
+        const y = Math.max(tierTopHeight(tier), wall?.top ?? 0, span ? roofTopHeight(span.span, spec.roof.style) : 0)
         for (let k = 0; k <= 32; k++) {
           const [px, pz] = pointAtFraction(path, inset + ((1 - 2 * inset) * k) / 32).point
           const [x, , z] = applyTransform(transform, [px, 0, pz])
@@ -243,11 +246,14 @@ export function lightBarsBlocker(spec: Pick<StadiumSpec, 'tiers' | 'field' | 'la
 export function lightBarPath(spec: Pick<StadiumSpec, 'tiers' | 'field' | 'layout'>, side: 'west' | 'east'): Vec3[] | null {
   const layout = resolvePlanLayout(spec)
   const placement = { kind: 'side' as const, side }
-  const built = resolveTiers(spec.tiers).filter((tier) => tier.sections.some((s) => isSectionBuilt(s, layout) && samePlacement(s.placement, placement))).map((tier) => tierAt(tier, placement))
+  const tiers = resolveTiers(spec.tiers)
+  const built = tiers.filter((tier) => tier.sections.some((s) => isSectionBuilt(s, layout) && samePlacement(s.placement, placement))).map((tier) => tierAt(tier, placement))
   if (built.length === 0) return null
   const outer = built.reduce((a, b) => (tierBackEdge(b) > tierBackEdge(a) ? b : a))
-  const top = Math.max(...built.map(tierTopHeight))
-  const path = tierSectionPlan(placement, outer, layout, spec.field).path(tierBackEdge(outer) - BAR_INSET)
+  // A "paredão de camarotes" (phase 26): the bar goes on its roof.
+  const wall = placementBoxWall(tiers, placement, layout)
+  const top = Math.max(...built.map(tierTopHeight), wall?.top ?? 0)
+  const path = tierSectionPlan(placement, outer, layout, spec.field).path(Math.max(tierBackEdge(outer), wall?.to ?? 0) - BAR_INSET)
   const pathLength = path.slice(1).reduce((sum, p, i) => sum + Math.hypot(p[0] - path[i][0], p[1] - path[i][1]), 0)
   const pieces = Math.max(1, Math.round((pathLength * BAR_SHARE) / BAR_PIECE))
   const transform = sectionTransform(placement, spec.field)

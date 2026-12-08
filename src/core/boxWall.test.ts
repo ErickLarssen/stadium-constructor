@@ -7,6 +7,13 @@ import { placementKey, sectionSchema, type StadiumSpec } from './spec'
 import { createLargeStadiumSpec } from './testStadiums'
 import { BOX_CLEAR_HEIGHT, BOX_DEPTH, BOX_MIN_GAP, resolveTiers, tierBackEdge, tierTopHeight } from './tierLayout'
 import { polylineLength } from './meshBuilder'
+import { buildSectionRoofParts, stadiumRoofSpans } from './roofGeometry'
+import { facadeSkin } from './facadeSkin'
+import { lightBarPath } from './floodlights'
+import { stadiumTop } from './structureTowers'
+import { stadiumBounds } from './cameraFraming'
+import { applyTransform, sectionTransform } from './standGeometry'
+import { placementBoxWall } from './boxWall'
 
 const WALL = { floors: 3, style: 'glass' } as const
 
@@ -92,5 +99,58 @@ describe('paredão de camarotes (phase 26, step 4)', () => {
     expect(sectionSchema.safeParse({ ...base, boxWall: { floors: 4, style: 'glass' } }).success).toBe(true)
     expect(sectionSchema.safeParse({ ...base, boxWall: { floors: 5, style: 'glass' } }).success).toBe(false)
     expect(sectionSchema.safeParse({ ...base, boxWall: { floors: 0, style: 'glass' } }).success).toBe(false)
+  })
+
+  describe('around the wall', () => {
+    const EAST = { kind: 'side', side: 'east' } as const
+    const setup = () => {
+      const base = wallStadium()
+      const spec = { ...base, roof: { ...base.roof, coverage: 'full' as const } }
+      const layout = resolvePlanLayout(spec)
+      const wall = placementBoxWall(resolveTiers(spec.tiers), EAST, layout)!
+      return { spec, layout, wall }
+    }
+
+    it('the roof starts on top of the wall and the skin wraps it', () => {
+      const { spec, layout, wall } = setup()
+      expect(wall).toBeDefined()
+      const span = stadiumRoofSpans(resolveTiers(spec.tiers), spec.roof, layout).find((s) => placementKey(s.placement) === 'east')!.span
+      expect(span.dBack).toBeCloseTo(wall.to, 9)
+      expect(span.standTop).toBeCloseTo(wall.top, 9)
+      const parts = buildSectionRoofParts(EAST, span, spec.field, layout, 'flat')
+      expect([...parts.slab.positions].every(Number.isFinite)).toBe(true)
+      const skin = facadeSkin(spec, 1).find((s) => placementKey(s.placement) === 'east')!
+      expect(skin.top).toBeGreaterThanOrEqual(wall.top)
+    })
+
+    it('the light bar goes on its roof; the stadium top and bounds count it', () => {
+      const { spec, wall } = setup()
+      const bar = lightBarPath(spec, 'east')!
+      for (const [, y] of bar) expect(y).toBeGreaterThan(wall.top)
+      const tall = { ...spec, roof: { ...spec.roof, coverage: 'none' as const } }
+      tall.tiers = tall.tiers.map((t) => ({ ...t, sections: t.sections.map((s) => (s.boxWall ? { ...s, boxWall: { floors: 4, style: 'glass' as const } } : s)) }))
+      const tallWall = placementBoxWall(resolveTiers(tall.tiers), EAST, resolvePlanLayout(tall))!
+      expect(stadiumTop(tall)).toBeGreaterThanOrEqual(tallWall.top)
+      expect(stadiumBounds(tall).height).toBeGreaterThanOrEqual(tallWall.top)
+    })
+
+    it.each(['rounded', 'square', 'oval'] as const)('its ends are on the line where the side meets its corners (%s)', (shape) => {
+      const base = wallStadium()
+      const spec = { ...base, layout: { ...base.layout, shape } }
+      const layout = resolvePlanLayout(spec)
+      const wall = placementBoxWall(resolveTiers(spec.tiers), EAST, layout)!
+      const world = (placement: Parameters<typeof sectionTransform>[0], p: [number, number]) => applyTransform(sectionTransform(placement, spec.field), [p[0], 0, p[1]])
+      for (const corner of ['ne', 'se'] as const) {
+        const placement = { kind: 'corner', corner } as const
+        for (const d of [wall.from, wall.to]) {
+          const side = sectionPlan(EAST, layout, spec.field).path(d)
+          const ends = [side[0], side[side.length - 1]].map((p) => world(EAST, p))
+          const near = sectionPlan(placement, layout, spec.field).path(d)
+          const cornerEnds = [near[0], near[near.length - 1]].map((p) => world(placement, p))
+          const gap = Math.min(...ends.flatMap(([x, , z]) => cornerEnds.map(([cx, , cz]) => Math.hypot(cx - x, cz - z))))
+          expect(gap).toBeLessThan(0.01)
+        }
+      }
+    })
   })
 })

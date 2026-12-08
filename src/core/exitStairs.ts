@@ -16,6 +16,7 @@
 // piece is a box: one instance matrix each, drawn with InstancedMesh (unit box).
 
 import { isSectionBuilt, resolvePlanLayout, tierSectionPlan } from './sectionPlan'
+import { placementBoxWall } from './boxWall'
 import type { StadiumSpec } from './spec'
 import { applyTransform, sectionTransform } from './standGeometry'
 import { resolveTiers, tierBackEdge, tierTopHeight, tierAt } from './tierLayout'
@@ -68,6 +69,7 @@ export function exitAnchors(spec: Pick<StadiumSpec, 'tiers' | 'field' | 'layout'
   const layout = resolvePlanLayout(spec)
   const { field } = spec
   const anchors: ExitAnchor[] = []
+  const tiers = resolveTiers(spec.tiers)
   for (const [sx, sz] of [
     [1, 1],
     [-1, 1],
@@ -81,14 +83,16 @@ export function exitAnchors(spec: Pick<StadiumSpec, 'tiers' | 'field' | 'layout'
     let maxZ = 0
     let boxHeight = 0
     let corner = false
-    for (const resolvedTier of resolveTiers(spec.tiers)) {
+    for (const resolvedTier of tiers) {
       for (const section of resolvedTier.sections) {
         if (!isSectionBuilt(section, layout)) continue
         const tier = tierAt(resolvedTier, section.placement)
-        const height = tierTopHeight(tier)
+        // A "paredão de camarotes" (phase 26): the side ends behind it and goes up to its top.
+        const wall = section.boxWall ? placementBoxWall(tiers, section.placement, layout) : undefined
+        const height = Math.max(tierTopHeight(tier), wall?.top ?? 0)
         const transform = sectionTransform(section.placement, field)
         const points = tierSectionPlan(section.placement, tier, layout, field)
-          .path(tierBackEdge(tier))
+          .path(Math.max(tierBackEdge(tier), wall?.to ?? 0))
           .map(([px, pz]) => applyTransform(transform, [px, 0, pz]))
           .filter(([x, , z]) => x * sx > 1e-6 && z * sz > 1e-6)
         if (points.length === 0) continue

@@ -15,6 +15,7 @@
 // The screens are 16:9. Under a roof a screen may be made smaller to fit (same shape).
 
 import { type MeshData, pointAtFraction, TriangleBuilder, type Vec3 } from './meshBuilder'
+import { placementBoxWall } from './boxWall'
 import { buildBandPanels, type StripPanel } from './tierStrips'
 import { ALL_PLACEMENTS, roofUnderside, stadiumRoofSpans } from './roofGeometry'
 import { isSectionBuilt, type PlanLayout, resolvePlanLayout, sectionPlan, tierSectionPlan } from './sectionPlan'
@@ -151,8 +152,10 @@ function sectionSlot(
   }
   const span = spans.find((s) => samePlacement(s.placement, placement))?.span
   if (!span) {
-    const back = Math.max(...built.map(tierBackEdge))
-    const top = Math.max(...built.map(tierTopHeight))
+    // A "paredão de camarotes" (phase 26): the screen stands on its roof.
+    const wall = placementBoxWall(resolveTiers(spec.tiers), placement, resolvePlanLayout(spec))
+    const back = Math.max(...built.map(tierBackEdge), wall?.to ?? 0)
+    const top = Math.max(...built.map(tierTopHeight), wall?.top ?? 0)
     const [x, z] = at(back - CASE_DEPTH)
     return slot(x, z, top + FRAME_LIFT + full.height / 2, full.width, full.height, 'stand')
   }
@@ -395,8 +398,10 @@ export function ringLayout(spec: ScreensSpec): RingMesh {
       band = { d: span.dFront - RING_OUT, bottom: top - RING_HEIGHT, top }
     } else {
       const outer = built.reduce((a, b) => (tierBackEdge(b) > tierBackEdge(a) ? b : a))
-      const bottom = tierTopHeight(outer) + 0.1
-      band = { d: tierBackEdge(outer) - 0.1, bottom, top: bottom + RING_HEIGHT }
+      // A "paredão de camarotes" (phase 26): the ring runs along the top of its front.
+      const wall = placementBoxWall(tiers, placement, layout)
+      const bottom = Math.max(tierTopHeight(outer), wall?.top ?? 0) + 0.1
+      band = { d: (wall ? wall.from : tierBackEdge(outer)) - 0.1, bottom, top: bottom + RING_HEIGHT }
     }
     const transform = sectionTransform(placement, spec.field)
     // Without a roof the band sits on the back edge: a corner ramp moves it onto the ramp (phase 26).

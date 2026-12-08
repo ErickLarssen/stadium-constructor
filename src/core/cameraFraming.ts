@@ -6,6 +6,7 @@
 //    looks at the center of the field from the same direction (front-right, from above).
 
 import { BACK_WALL_THICKNESS, roofTopHeight, stadiumRoofSpans } from './roofGeometry'
+import { placementBoxWall, SIDE_PLACEMENTS } from './boxWall'
 import { BACKSTAY_LENGTH, MAST_OFFSET, mastTopHeight } from './roofStructure'
 import { buildRetractableRoof } from './retractableRoof'
 import type { StadiumSpec } from './spec'
@@ -51,6 +52,13 @@ export function stadiumBounds(spec: StadiumSpec): StadiumBounds {
   for (const tier of tiers.flatMap(tierVersions)) {
     depth = Math.max(depth, tierBackEdge(tier))
     height = Math.max(height, tierTopHeight(tier))
+  }
+  // "Paredões de camarotes" (phase 26).
+  for (const placement of SIDE_PLACEMENTS) {
+    const wall = placementBoxWall(tiers, placement, layout)
+    if (!wall) continue
+    depth = Math.max(depth, wall.to)
+    height = Math.max(height, wall.top)
   }
   for (const { span } of stadiumRoofSpans(tiers, spec.roof, layout)) {
     depth = Math.max(depth, span.dBack + BACK_WALL_THICKNESS)

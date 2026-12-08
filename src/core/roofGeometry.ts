@@ -28,6 +28,7 @@ import { isSectionBuilt, type PlanLayout, ROUNDED_LAYOUT, sectionPlan } from './
 import { type Corner, placementKey, type Roof, type RoofStyle, type SectionPlacement, type Side, type StadiumShape, type StadiumSpec, type Tier } from './spec'
 import { tierBackEdge, tierTopHeight, tierAt, type ResolvedTier } from './tierLayout'
 import { type CornerTransition, transitionFrame } from './transitionCorner'
+import { placementBoxWall } from './boxWall'
 
 /** Free height between the top step and the roof, at the back. */
 export const ROOF_CLEARANCE = 3.5
@@ -133,8 +134,10 @@ function roofSpanOf(
   )
   if (covered.length === 0) return null
 
-  const dBack = Math.max(...covered.map(tierBackEdge))
-  const standTop = Math.max(...covered.map(tierTopHeight))
+  // A "paredão de camarotes" (phase 26) is the back of its side: the roof starts on top of it.
+  const wall = placementBoxWall(tiers as ResolvedTier[], placement, shape)
+  const dBack = Math.max(...covered.map(tierBackEdge), wall?.to ?? 0)
+  const standTop = Math.max(...covered.map(tierTopHeight), wall?.top ?? 0)
   // "Full" goes past the first row of the tiers it reaches; "partial" covers the back half of them.
   const front = reachedTiers(tiers, covered, reach)
   const fullFront = Math.max(0, Math.min(...front.map((tier) => tier.setback)) - ROOF_FRONT_OVERHANG)

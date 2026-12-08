@@ -14,6 +14,7 @@
 // the stand and the tower. It needs a roof somewhere (it is there to hold it up).
 
 import { exitAnchors } from './exitStairs'
+import { placementBoxWall, SIDE_PLACEMENTS } from './boxWall'
 import { RAMP_INNER_RADIUS, rampCenter } from './exitRamps'
 import { cross, pointAtFraction, type Vec3 } from './meshBuilder'
 import { roofTopAt, roofTopHeight, stadiumRoofSpans } from './roofGeometry'
@@ -55,8 +56,11 @@ export function towersBlocker(spec: Pick<StadiumSpec, 'tiers' | 'field' | 'layou
 /** Highest point of the stadium: the top of the stands and of the roof. */
 export function stadiumTop(spec: Pick<StadiumSpec, 'tiers' | 'field' | 'layout' | 'roof'>): number {
   const tiers = resolveTiers(spec.tiers)
-  const stands = Math.max(0, ...tiers.flatMap(tierVersions).map((tier) => tierTopHeight(tier)))
-  const spans = stadiumRoofSpans(tiers, spec.roof, resolvePlanLayout(spec))
+  const layout = resolvePlanLayout(spec)
+  // "Paredões de camarotes" (phase 26) count as stands.
+  const walls = SIDE_PLACEMENTS.map((placement) => placementBoxWall(tiers, placement, layout)?.top ?? 0)
+  const stands = Math.max(0, ...walls, ...tiers.flatMap(tierVersions).map((tier) => tierTopHeight(tier)))
+  const spans = stadiumRoofSpans(tiers, spec.roof, layout)
   return Math.max(stands, ...spans.map(({ span }) => roofTopHeight(span, spec.roof.style)))
 }
 

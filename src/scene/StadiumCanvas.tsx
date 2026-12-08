@@ -122,7 +122,7 @@ function Stands() {
     <>
       {stands}
       {walls.map((placed) => (
-        <BoxWall key={`wall-${placed.sectionId}`} placed={placed} field={field} parapetColor={colors.secondary} />
+        <BoxWall key={`wall-${placed.sectionId}`} placed={placed} field={field} parapetColor={colors.secondary} shellColor={colors.primary} />
       ))}
     </>
   )

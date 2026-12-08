@@ -5,9 +5,8 @@
 // resolveTiers (tierLayout.ts) resolves the tiers again for each side that has an active override
 // and keeps the result in `tier.at[side]`; tierAt() gives the tier as it is at a placement.
 //
-// Temporary rules of step 1 (lifted in steps 2 and 3 of phase 26):
-//   1. an override only counts on the TOP tier of its side (nothing rests on it);
-//   2. the corners next to a side with an override are not built (no transition yet).
+// Temporary rule of step 1 (lifted in step 3 of phase 26): an override only counts on the TOP tier
+// of its side (nothing rests on it). The corners next to a different side are ramps (transitionCorner.ts).
 
 // Only TYPES from spec.ts: spec.ts uses benches.ts, which uses tierLayout.ts, which uses this file.
 import type { PlacementKey, SectionPlacement, SectionOverride, Tier } from './spec'
@@ -20,14 +19,6 @@ export function sideKey(placement: SectionPlacement): PlacementKey {
 /** The sides that can have an override (corners never do). */
 export const OVERRIDE_SIDES: readonly PlacementKey[] = ['north', 'south', 'east', 'west']
 
-/** The corners next to each side. */
-export const SIDE_CORNERS: Record<'north' | 'south' | 'east' | 'west', readonly PlacementKey[]> = {
-  north: ['ne', 'nw'],
-  south: ['se', 'sw'],
-  east: ['ne', 'se'],
-  west: ['nw', 'sw'],
-}
-
 /** The fields of a tier a side can change. */
 export const OVERRIDE_FIELDS = ['rows', 'rake', 'riserHeight', 'topRiserHeight', 'cValue', 'setback'] as const
 
@@ -37,7 +28,7 @@ function sectionAt(tier: Pick<Tier, 'sections'>, key: PlacementKey) {
 
 /**
  * Whether a tier is the top one at a side: no tier above it has that side turned on.
- * Rule 1 of step 1: only there an override counts.
+ * Rule of step 1: only there an override counts.
  */
 export function isTopAtSide(tiers: readonly Pick<Tier, 'level' | 'sections'>[], tier: Pick<Tier, 'level'>, key: PlacementKey): boolean {
   return !tiers.some((other) => other.level > tier.level && sectionAt(other, key)?.enabled === true)
@@ -89,20 +80,4 @@ export function applyOverride<T extends Tier>(tier: T, override: SectionOverride
 /** The sides where some tier has an active override. */
 export function sidesWithOverrides(tiers: readonly Tier[]): PlacementKey[] {
   return OVERRIDE_SIDES.filter((key) => tiers.some((tier) => activeOverride(tiers, tier, key) !== undefined))
-}
-
-/**
- * Rule 2 of step 1: a corner of a tier is not built while one of its two sides, in the same tier,
- * has an active override.
- */
-export function isCornerBlockedByOverride(
-  tiers: readonly Pick<Tier, 'level' | 'sections'>[],
-  tier: Pick<Tier, 'level' | 'sections'> & Partial<Pick<Tier, (typeof OVERRIDE_FIELDS)[number]>>,
-  placement: SectionPlacement,
-): boolean {
-  if (placement.kind !== 'corner') return false
-  const corner = placement.corner
-  return OVERRIDE_SIDES.some(
-    (side) => SIDE_CORNERS[side as keyof typeof SIDE_CORNERS].includes(corner) && activeOverride(tiers, tier, side) !== undefined,
-  )
 }

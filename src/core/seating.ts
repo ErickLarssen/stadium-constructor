@@ -74,28 +74,36 @@ export function subLeg(leg: SeatLeg, from: number, to: number): SeatLeg {
     return { kind: 'arc', radius: leg.radius, from: leg.from + (span * from) / length, to: leg.from + (span * to) / length }
   }
   // Polyline: keep the points between `from` and `to`, cutting the first and last segments.
+  // Heights (transition corners) are cut the same way.
   const points: [number, number][] = []
+  const heights: number[] = []
+  const h = leg.heights
   let walked = 0
   for (let i = 1; i < leg.points.length; i++) {
     const a = leg.points[i - 1]
     const b = leg.points[i]
     const segment = Math.hypot(b[0] - a[0], b[1] - a[1])
-    const point = (s: number): [number, number] => {
+    const push = (s: number) => {
       const t = segment === 0 ? 0 : (s - walked) / segment
-      return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]
+      points.push([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t])
+      if (h) heights.push(h[i - 1] + (h[i] - h[i - 1]) * t)
     }
-    if (points.length === 0 && from <= walked + segment) points.push(point(Math.max(from, walked)))
+    if (points.length === 0 && from <= walked + segment) push(Math.max(from, walked))
     if (points.length > 0) {
       if (to <= walked + segment) {
-        points.push(point(to))
+        push(to)
         break
       }
       points.push(b)
+      if (h) heights.push(h[i])
     }
     walked += segment
   }
-  if (points.length < 2) points.push(points[0] ?? leg.points[leg.points.length - 1])
-  return { kind: 'polyline', points }
+  if (points.length < 2) {
+    points.push(points[0] ?? leg.points[leg.points.length - 1])
+    if (h) heights.push(heights[0] ?? h[h.length - 1])
+  }
+  return h ? { kind: 'polyline', points, heights } : { kind: 'polyline', points }
 }
 
 /**

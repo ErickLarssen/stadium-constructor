@@ -10,7 +10,7 @@ import { type SeatingWithBench, sectionRowGaps } from './rowGaps'
 import { legPointAt, legRow, legRowSeats, rowPieces, sectionAisleRules } from './rowLayout'
 import { vomitoryBand } from './vomitoryGeometry'
 import { type SeatingWithGaps, sectionZone, ZONE_SEAT_WIDTH, zoneSeatModel } from './seating'
-import { legLength, type PlanLayout, ROUNDED_LAYOUT, sectionPlan, type SectionPlan } from './sectionPlan'
+import { legLength, type PlanLayout, ROUNDED_LAYOUT, type SectionPlan, tierSectionPlan } from './sectionPlan'
 import type { SeatModel, SectionPlacement, StadiumSpec, Tier } from './spec'
 import { buildStepProfile, type StepTier } from './standGeometry'
 
@@ -112,9 +112,9 @@ export function planSeatGroups(
       const widen = piece.seatWidth / SEAT_WIDTH
       const layout = legRow(legLength(piece.leg), piece.seatWidth, tier.aisleEvery, piece.rule, piece.holes, piece.drops)
       layout.seats.forEach((at, i) => {
-        const { x, z, theta } = legPointAt(piece.leg, at)
+        const { x, z, theta, y } = legPointAt(piece.leg, at)
         const seat = group.next++
-        writeSeat(group.matrices, seat * MATRIX_SIZE, theta, x, row.y, z, widen)
+        writeSeat(group.matrices, seat * MATRIX_SIZE, theta, x, y ?? row.y, z, widen)
         group.tags.row[seat] = rowIndex
         group.tags.block[seat] = blocksBefore + layout.blocks[i]
         group.tags.column[seat] = column++
@@ -163,7 +163,7 @@ export function sectionSeatGroups(
   seating: SeatingWithBench = {},
 ): SeatGroup[] {
   // The TV booths and the tunnel take the middle of some rows.
-  return planSeatGroups(tier, sectionPlan(placement, layout, field), { ...seating, gaps: sectionRowGaps(tier, placement, seating.bench) })
+  return planSeatGroups(tier, tierSectionPlan(placement, tier, layout, field), { ...seating, gaps: sectionRowGaps(tier, placement, seating.bench) })
 }
 
 /** Seat matrices of any section, in its local frame. The tier must be resolved. */
@@ -174,7 +174,7 @@ export function sectionSeatMatrices(
   layout: PlanLayout = ROUNDED_LAYOUT,
   seating: SeatingWithBench = {},
 ): Float32Array {
-  return planSeatMatrices(tier, sectionPlan(placement, layout, field), { ...seating, gaps: sectionRowGaps(tier, placement, seating.bench) })
+  return planSeatMatrices(tier, tierSectionPlan(placement, tier, layout, field), { ...seating, gaps: sectionRowGaps(tier, placement, seating.bench) })
 }
 
 /** Reads the position (translation) of seat number `index` from a matrices array. */

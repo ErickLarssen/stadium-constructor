@@ -4,7 +4,7 @@
 
 import { type StandBenchCut, standBenchCut } from './benches'
 import { AISLE_WIDTH, SEAT_WIDTH } from './constants'
-import { isSectionBuilt, legLength, type PlanLayout, resolvePlanLayout, ROUNDED_LAYOUT, sectionPlan, sideLength } from './sectionPlan'
+import { isSectionBuilt, legLength, type PlanLayout, resolvePlanLayout, ROUNDED_LAYOUT, sideLength, tierSectionPlan } from './sectionPlan'
 import { sectionRowGaps } from './rowGaps'
 import { sectionAisleRules, legRowSeats, rowPieces } from './rowLayout'
 import { vomitoryBand } from './vomitoryGeometry'
@@ -94,7 +94,7 @@ export function sectionCapacity(
   bench?: StandBenchCut,
 ): number {
   if (!isSectionBuilt(section, layout)) return 0
-  const plan = sectionPlan(section.placement, layout, field)
+  const plan = tierSectionPlan(section.placement, tier, layout, field)
   // The TV booths, the tunnel and the benches in the stand take some rows.
   const seating = { ...section, gaps: sectionRowGaps(tier, section.placement, bench) }
   // Straight aisles in the legs that grow from row to row (rowLayout.ts).

@@ -2,7 +2,7 @@
 // rake and setback. It only changes the spec through the store actions.
 
 import { isSectionBuilt, type PlanLayout } from '../core/sectionPlan'
-import { activeOverride, isTopAtSide, SIDE_CORNERS } from '../core/sectionOverride'
+import { isTopAtSide } from '../core/sectionOverride'
 import { placementKey, type Section, type SectionOverride, type Tier } from '../core/spec'
 import {
   C_VALUE_OPTIONS,
@@ -43,16 +43,13 @@ export default function SectionOverrideControls({ tier, below, layout }: Props) 
   const setOverride = useStadiumStore((state) => state.setSectionOverride)
   const sides = tier.sections.filter((section) => section.placement.kind === 'side' && isSectionBuilt(section, layout))
   if (sides.length === 0) return null
-  // Corners that stay open because a side next to them is different (step 1 rule; see sectionOverride.ts).
-  const openCorners =
-    layout.shape !== 'rectangular' &&
-    sides.some((section) => activeOverride(allTiers, tier, placementKey(section.placement)) !== undefined)
 
   return (
     <div className="tier-card__group">
       <span className="tier-card__label">Lados com medidas próprias</span>
       <p className="slider-control__hint">
-        Um lado pode ter fileiras, inclinação e distância diferentes do resto do anel.
+        Um lado pode ter fileiras, inclinação e distância diferentes do resto do anel. Os cantos ao lado dele viram
+        uma rampa de um lado para o outro.
       </p>
       <div className="choice-rows">
         {sides.map((section) => (
@@ -68,9 +65,6 @@ export default function SectionOverrideControls({ tier, below, layout }: Props) 
           />
         ))}
       </div>
-      {openCorners && (
-        <p className="slider-control__hint">Os cantos ao lado de um lado diferente ficam abertos (por enquanto).</p>
-      )}
     </div>
   )
 }
@@ -99,7 +93,7 @@ function SideOverride({
   const isLower = tier.level === 0
   const angle = Math.round(stepAngleDegrees(side.riserHeight, side.rowDepth))
   const topAngle = Math.round(stepAngleDegrees(side.topRiserHeight, side.rowDepth))
-  const key = placementKey(section.placement) as keyof typeof SIDE_CORNERS
+  const key = placementKey(section.placement)
 
   return (
     <div className="choice-rows__item">

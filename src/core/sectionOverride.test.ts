@@ -3,7 +3,7 @@ import { computeCapacity, sectionCapacity } from './capacity'
 import { checkFeasibility } from './feasibility'
 import { stadiumRoofSpans } from './roofGeometry'
 import { MATRIX_SIZE, sectionSeatMatrices } from './seatLayout'
-import { activeOverride, applyOverride, isCornerBlockedByOverride, isTopAtSide, sidesWithOverrides } from './sectionOverride'
+import { activeOverride, applyOverride, isTopAtSide, sidesWithOverrides } from './sectionOverride'
 import { isSectionBuilt, resolvePlanLayout } from './sectionPlan'
 import { createDefaultSpec, placementKey, stadiumSpecSchema, type SectionOverride, type StadiumSpec } from './spec'
 import { createFromTemplate, STADIUM_TEMPLATES } from './templates'
@@ -115,21 +115,18 @@ describe('section override (phase 26, step 1)', () => {
     expect(activeOverride(alone.tiers, alone.tiers.find((t) => t.id === lower.id)!, 'east')).toEqual({ rows: 5 })
   })
 
-  it('rule 2: the corners next to a different side are not built (only in that tier)', () => {
+  it('the corners next to a different side become ramps (only in that tier)', () => {
     const base = createLargeStadiumSpec()
     const top = topTierId(base)
     const spec = withOverride(base, top, 'east', { rows: 10 })
     expect(sidesWithOverrides(spec.tiers)).toEqual(['east'])
-    const tier = spec.tiers.find((t) => t.id === top)!
-    expect(isCornerBlockedByOverride(spec.tiers, tier, { kind: 'corner', corner: 'ne' })).toBe(true)
-    expect(isCornerBlockedByOverride(spec.tiers, tier, { kind: 'corner', corner: 'se' })).toBe(true)
-    expect(isCornerBlockedByOverride(spec.tiers, tier, { kind: 'corner', corner: 'nw' })).toBe(false)
     const resolved = resolveTiers(spec.tiers)
-    const enabled = (id: string, key: string) => resolved.find((t) => t.id === id)!.sections.find((s) => placementKey(s.placement) === key)!.enabled
-    expect(enabled(top, 'ne')).toBe(false)
-    expect(enabled(top, 'nw')).toBe(base.tiers.find((t) => t.id === top)!.sections.find((s) => placementKey(s.placement) === 'nw')!.enabled)
-    const lower = base.tiers.find((t) => t.level === 0)!
-    expect(enabled(lower.id, 'ne')).toBe(true)
+    const tier = resolved.find((t) => t.id === top)!
+    expect(tierAt(tier, { kind: 'corner', corner: 'ne' }).transition).toBeDefined()
+    expect(tierAt(tier, { kind: 'corner', corner: 'se' }).transition).toBeDefined()
+    expect(tierAt(tier, { kind: 'corner', corner: 'nw' })).toBe(tier)
+    const lower = resolved.find((t) => t.level === 0)!
+    expect(tierAt(lower, { kind: 'corner', corner: 'ne' })).toBe(lower)
   })
 
   it('the roof over a deeper side follows that side', () => {

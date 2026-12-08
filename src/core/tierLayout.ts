@@ -8,8 +8,9 @@
 // resolveTiers() turns that into ABSOLUTE values (distance from the field line,
 // height above the grass), which is what capacity and the 3D scene use.
 
-import { activeOverride, applyOverride, isCornerBlockedByOverride, sideKey, sidesWithOverrides } from './sectionOverride'
-import type { PlacementKey, SectionPlacement, Tier } from './spec'
+import { activeOverride, applyOverride, sideKey, sidesWithOverrides } from './sectionOverride'
+import type { Corner, PlacementKey, SectionPlacement, Side, Tier } from './spec'
+import { CORNER_SIDES, type CornerTransition, transitionRows } from './transitionCorner'
 
 /** Horizontal distance from the field line to the back edge of the last row. */
 export function tierBackEdge(tier: Pick<Tier, 'setback' | 'rows' | 'rowDepth'>): number {
@@ -146,6 +147,8 @@ export type ResolvedTier = Tier & {
    * that side's changes). Use tierAt() to read it.
    */
   at?: Partial<Record<PlacementKey, ResolvedTier>>
+  /** Phase 26: only in `at[corner]`, a corner between two different sides (a ramp, see transitionCorner.ts). */
+  transition?: CornerTransition
 }
 
 /** A tier and its own versions at each side (phase 26): for maxima over the whole stadium. */
@@ -179,20 +182,18 @@ export function resolveTiers(tiers: readonly Tier[]): ResolvedTier[] {
     return { side, lowest, tiers: resolveStack(tiers.map((tier) => applyOverride(tier, activeOverride(tiers, tier, side)))) }
   })
   return resolved.map((tier, i) => {
-    // Corners next to a side with its own measures are not built yet (sectionOverride.ts, rule 2).
-    // The tier as stored (an upper tier's setback there is relative, like the override's).
-    const stored = tiers.find((t) => t.id === tier.id) ?? tier
-    const blocked = (section: Tier['sections'][number]) => section.enabled && isCornerBlockedByOverride(tiers, stored, section.placement)
-    const sections = tier.sections.some(blocked)
-      ? tier.sections.map((section) => (blocked(section) ? { ...section, enabled: false } : section))
-      : tier.sections
     const at: NonNullable<ResolvedTier['at']> = {}
     for (const { side, lowest, tiers: atSide } of atSides) {
-      if (tier.level >= lowest) at[side] = { ...atSide[i], sections }
+      if (tier.level >= lowest) at[side] = atSide[i]
     }
-    const hasAt = Object.keys(at).length > 0
-    if (sections === tier.sections && !hasAt) return tier
-    return { ...tier, sections, ...(hasAt ? { at } : {}) }
+    if (Object.keys(at).length === 0) return tier
+    // A corner next to a side with its own measures is a ramp from one side to the other (transitionCorner.ts).
+    for (const [corner, [first, second]] of Object.entries(CORNER_SIDES) as [Corner, readonly [Side, Side]][]) {
+      if (!at[first] && !at[second]) continue
+      const transition = { from: at[first] ?? tier, to: at[second] ?? tier }
+      at[corner] = { ...transition.from, rows: transitionRows(transition), transition }
+    }
+    return { ...tier, at }
   })
 }
 

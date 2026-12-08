@@ -23,6 +23,7 @@ import type { SectionSeating } from '../core/seating'
 import type { SeatModel, SeatPattern, SectionPlacement, StadiumSpec } from '../core/spec'
 import { buildSectionStandParts, type PlacementTransform, sectionTransform, type StandCut } from '../core/standGeometry'
 import { rowCValues, viewQualityColors } from '../core/viewQuality'
+import { rainColors, rainCover, rowRainAngles, sectionRainSpan } from '../core/rainCover'
 import type { ResolvedTier } from '../core/tierLayout'
 import { isBroadcastSide } from '../core/broadcastGeometry'
 import BroadcastBooths from './BroadcastBooths'
@@ -53,16 +54,18 @@ interface SeatInstancesProps {
   paint: SeatPaint
   /** The club crest made of seats (phase 19), when this section has it. */
   mosaic?: Mosaic
-  /** "Mapa de calor da visão" (phase 24): when set, each seat shows its view quality instead of its color. */
-  viewMap?: ViewMap | null
+  /** Seat map (phase 24): when set, each seat shows the map (view or rain) instead of its color. */
+  seatMap?: SeatMapPaint | null
 }
 
-/** What the view map needs to color the seats of a section (core/viewQuality.ts). */
-interface ViewMap {
-  rowC: number[]
-  transform: PlacementTransform
-  field: StadiumSpec['field']
-}
+/**
+ * What a seat map needs to color the seats of a section:
+ * view = core/viewQuality.ts (C value of each row + distance of each seat);
+ * rain = core/rainCover.ts (angle to the roof edge of each row).
+ */
+type SeatMapPaint =
+  | { kind: 'view'; rowC: number[]; transform: PlacementTransform; field: StadiumSpec['field'] }
+  | { kind: 'rain'; rowAngles: number[]; allCovered: boolean }
 
 interface Mosaic {
   frame: MosaicFrame
@@ -100,18 +103,19 @@ function useMosaic(tier: ResolvedTier, placement: SectionPlacement): Mosaic | un
  * Each seat has its own color ("instanceColor"), so patterns cost nothing extra to draw.
  * Changing a color only recomputes the colors, never the positions.
  */
-function SeatInstances({ model, matrices, tags, paint, mosaic, viewMap }: SeatInstancesProps) {
+function SeatInstances({ model, matrices, tags, paint, mosaic, seatMap }: SeatInstancesProps) {
   // Low graphics quality: every seat is a plain box (far fewer triangles).
   const simple = useViewStore((state) => QUALITY[state.quality].simpleSeats)
   const seatCount = matrices.length / MATRIX_SIZE
   const ref = useRef<InstancedMesh>(null)
   const colors = useMemo(() => {
-    // The view map replaces the club colors (and the crest mosaic) while it is on.
-    if (viewMap) return viewQualityColors(matrices, tags, viewMap.rowC, viewMap.transform, viewMap.field)
+    // A seat map replaces the club colors (and the crest mosaic) while it is on.
+    if (seatMap?.kind === 'view') return viewQualityColors(matrices, tags, seatMap.rowC, seatMap.transform, seatMap.field)
+    if (seatMap?.kind === 'rain') return rainColors(tags, seatMap.rowAngles, seatMap.allCovered)
     const result = seatColors(tags, paint)
     if (mosaic) paintCrestMosaic(result, matrices, tags, mosaic.frame, mosaic.picture)
     return result
-  }, [tags, paint, matrices, mosaic, viewMap])
+  }, [tags, paint, matrices, mosaic, seatMap])
   useLayoutEffect(() => {
     const mesh = ref.current
     if (!mesh) return
@@ -188,13 +192,24 @@ function Stand({
   const mosaic = useMosaic(tier, placement)
   // The crowd only exists in photo mode (phase 22).
   const crowd = usePhotoStore((state) => (state.active ? state.crowd : 'empty'))
-  // "Mapa de calor da visão" (phase 24): never in photo mode.
+  // Seat maps (phase 24): view quality or rain; never in photo mode.
   const photo = usePhotoStore((state) => state.active)
-  const seatMap = useViewStore((state) => state.seatMap)
-  const viewMap = useMemo<ViewMap | null>(
-    () => (seatMap === 'view' && !photo ? { rowC: rowCValues(tier), transform, field } : null),
-    [seatMap, photo, tier, transform, field],
-  )
+  const seatMapChoice = useViewStore((state) => state.seatMap)
+  const map = photo ? 'off' : seatMapChoice
+  // The rain map needs the roof over this section (it depends on every tier and on the roof).
+  // Read only while the rain map is on, so other edits do not re-render every stand.
+  const rain = map === 'rain'
+  const allTiers = useStadiumStore((state) => (rain ? state.spec.tiers : null))
+  const roof = useStadiumStore((state) => (rain ? state.spec.roof : null))
+  const layoutSpec = useStadiumStore((state) => (rain ? state.spec.layout : null))
+  const seatMap = useMemo<SeatMapPaint | null>(() => {
+    if (map === 'view') return { kind: 'view', rowC: rowCValues(tier), transform, field }
+    if (map === 'rain' && allTiers && roof && layoutSpec) {
+      const cover = rainCover({ tiers: allTiers, roof, layout: layoutSpec, field })
+      return { kind: 'rain', rowAngles: rowRainAngles(tier, sectionRainSpan(cover, placement)), allCovered: cover.allCovered }
+    }
+    return null
+  }, [map, tier, transform, field, allTiers, roof, layoutSpec, placement])
 
   // Steps and walls: number arrays from core -> three.js geometries.
   // Colors are not dependencies: changing a color only repaints, it does not rebuild.
@@ -282,7 +297,7 @@ function Stand({
           tags={group.tags}
           paint={paint}
           mosaic={mosaic}
-          viewMap={viewMap}
+          seatMap={seatMap}
         />
       ))}
       {crowd !== 'empty' && (

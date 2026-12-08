@@ -29,6 +29,7 @@ const LIGHT_LABEL: Record<FeasibilityLight, string> = {
 const SEAT_MAP_OPTIONS: { value: SeatMap; label: string }[] = [
   { value: 'off', label: 'Desligado' },
   { value: 'view', label: 'Visão' },
+  { value: 'rain', label: 'Chuva' },
 ]
 
 const LEVEL_ICON: Record<FeasibilityLevel, string> = { block: '⛔', warning: '⚠️', info: 'ℹ️' }

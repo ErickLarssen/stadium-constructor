@@ -15,8 +15,8 @@ function storedQuality(): Quality {
   }
 }
 
-/** What the seats show (phase 24): their normal colors, or a map (the view quality; the rain map comes next). */
-export type SeatMap = 'off' | 'view'
+/** What the seats show (phase 24): their normal colors, or a map (the view quality or who gets wet in the rain). */
+export type SeatMap = 'off' | 'view' | 'rain'
 
 interface ViewState {
   night: boolean

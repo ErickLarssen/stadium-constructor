@@ -4,6 +4,7 @@ import { MERGE_WINDOW_MS } from '../core/history'
 import { createDefaultSpec, stadiumSpecSchema } from '../core/spec'
 import { MAX_NAME_LENGTH, useStadiumStore } from './useStadiumStore'
 import { createFromTemplate } from '../core/templates'
+import { createLargeStadiumSpec } from '../core/testStadiums'
 import { useFeasibilityStore } from './useFeasibilityStore'
 import { useNoticeStore } from './useNoticeStore'
 
@@ -1073,5 +1074,57 @@ describe('different sides (phase 26)', () => {
     const corner = store().spec.tiers[0].sections.find((s) => s.placement.kind === 'corner')!
     store().setSectionOverrideOn(tierId(), corner.id, true)
     expect(store().spec.tiers[0].sections.find((s) => s.id === corner.id)!.override).toBeUndefined()
+  })
+})
+
+describe('paredão de camarotes (phase 26)', () => {
+  const side = (level: number, name: string) =>
+    store()
+      .spec.tiers.find((t) => t.level === level)!
+      .sections.find((s) => s.placement.kind === 'side' && s.placement.side === name)!
+  beforeEach(() => {
+    now = 7_000_000
+    vi.spyOn(Date, 'now').mockImplementation(() => now)
+    store().setSpec(createLargeStadiumSpec())
+    tick()
+  })
+  afterEach(() => vi.restoreAllMocks())
+
+  it('turning a wall on turns off that side above, and one undo brings everything back', () => {
+    const lower = store().spec.tiers.find((t) => t.level === 0)!
+    store().setSectionBoxWall(lower.id, side(0, 'east').id, { floors: 3, style: 'glass' })
+    expect(side(0, 'east').boxWall).toEqual({ floors: 3, style: 'glass' })
+    expect(side(1, 'east').enabled).toBe(false)
+    expect(side(2, 'east').enabled).toBe(false)
+    expect(side(1, 'west').enabled).toBe(true)
+    expect(stadiumSpecSchema.safeParse(store().spec).success).toBe(true)
+    store().undo()
+    expect(side(0, 'east').boxWall).toBeUndefined()
+    expect(side(1, 'east').enabled).toBe(true)
+  })
+
+  it('dragging the floors is one undo step; turning it off turns the tiers above back on', () => {
+    const lower = store().spec.tiers.find((t) => t.level === 0)!
+    store().setSectionBoxWall(lower.id, side(0, 'east').id, { floors: 1, style: 'balcony' })
+    tick()
+    for (const floors of [2, 3, 4]) {
+      store().setSectionBoxWall(lower.id, side(0, 'east').id, { floors, style: 'balcony' })
+      tick(16)
+    }
+    expect(side(0, 'east').boxWall?.floors).toBe(4)
+    store().undo()
+    expect(side(0, 'east').boxWall?.floors).toBe(1)
+    store().setSectionBoxWall(lower.id, side(0, 'east').id, null)
+    expect(side(0, 'east').boxWall).toBeUndefined()
+    expect(side(1, 'east').enabled).toBe(true)
+    expect(side(2, 'east').enabled).toBe(true)
+  })
+
+  it('corners never get a wall', () => {
+    const lower = store().spec.tiers.find((t) => t.level === 0)!
+    const corner = lower.sections.find((s) => s.placement.kind === 'corner')!
+    const before = store().spec
+    store().setSectionBoxWall(lower.id, corner.id, { floors: 2, style: 'glass' })
+    expect(store().spec).toBe(before)
   })
 })

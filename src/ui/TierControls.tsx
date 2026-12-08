@@ -28,6 +28,7 @@ import BoxControls from './BoxControls'
 import SectionSeatColors from './SectionSeatColors'
 import TierSeatColors from './TierSeatColors'
 import SectionOverrideControls from './SectionOverrideControls'
+import BoxWallControls from './BoxWallControls'
 import SectionSeatingControls from './SectionSeatingControls'
 import SectionToggles from './SectionToggles'
 import SliderControl from './SliderControl'
@@ -249,6 +250,8 @@ export default function TierControls({
           </div>
 
           <SectionOverrideControls tier={tier} below={below} layout={layout} />
+
+          <BoxWallControls tier={tier} layout={layout} />
 
           <SectionSeatingControls tier={tier} layout={layout} />
 

@@ -14,7 +14,7 @@ import { checkFeasibility, normBreaks } from '../core/feasibility'
 import { useFeasibilityStore } from './useFeasibilityStore'
 import { useNoticeStore } from './useNoticeStore'
 import { createHistory, recordChange, redo, undo, type History } from '../core/history'
-import { createDefaultSpec, type EndStyle, type PlacementKey, type Roof, type SeatModel, type SeatPattern, type TierBoxes, type RoofCoverage, type RoofStyle, type Section, type SectionOverride, type StadiumEnd, type StadiumShape, type StadiumSpec, type Tier, DEFAULT_GOALS, type GoalNetStyle, type Goals, type GrassPattern, type ExitKind, type FloodlightKind, type FacadePattern, type FacadeStyle, type TowerStyle, type DecorationChoice, type SignChoice, isFullRoof } from '../core/spec'
+import { createDefaultSpec, type EndStyle, type PlacementKey, type Roof, type SeatModel, type SeatPattern, type TierBoxes, type RoofCoverage, type RoofStyle, type Section, type SectionBoxWall, type SectionOverride, type StadiumEnd, type StadiumShape, type StadiumSpec, type Tier, DEFAULT_GOALS, type GoalNetStyle, type Goals, type GrassPattern, type ExitKind, type FloodlightKind, type FacadePattern, type FacadeStyle, type TowerStyle, type DecorationChoice, type SignChoice, isFullRoof } from '../core/spec'
 import { type Benches, type BenchStyle, benchesToTurnOn, withFittedBenches } from '../core/benches'
 import { cleanInitials, type Crest, crestColors, defaultCrest } from '../core/crest'
 import { createLowerTier, createUpperTier, MAX_TIERS, nextTierId } from '../core/tierLimits'
@@ -163,6 +163,12 @@ interface StadiumState {
    * the tier (off = the override is removed).
    */
   setSectionOverrideOn: (tierId: string, sectionId: string, on: boolean) => void
+  /**
+   * Phase 26: "paredão de camarotes" behind a straight side; null = none. Turning it on turns off that
+   * side in the tiers above (the wall takes their place) and turning it off turns them back on, in the
+   * same undo step. Changing the floors or the style of a wall: dragging is one undo step.
+   */
+  setSectionBoxWall: (tierId: string, sectionId: string, wall: SectionBoxWall | null) => void
   /** Phase 26: change some of a side's own values. Dragging the same slider is one undo step. */
   setSectionOverride: (tierId: string, sectionId: string, changes: Partial<SectionOverride>) => void
   /** Tribuna de honra of one straight side: its width in meters, or null to remove it. Dragging is one undo step. */
@@ -743,6 +749,38 @@ export const useStadiumStore = create<StadiumState>()((set, get) => {
       if (!tier || !section || section.placement.kind !== 'side' || (section.override !== undefined) === on) return
       commit(
         mapSection(spec, tierId, sectionId, ({ override: _old, ...rest }) => (on ? { ...rest, override: overrideFromTier(tier) } : rest)),
+        null,
+      )
+    },
+
+    setSectionBoxWall: (tierId, sectionId, wall) => {
+      const { spec } = get()
+      const tier = spec.tiers.find((t) => t.id === tierId)
+      const section = tier?.sections.find((s) => s.id === sectionId)
+      if (!tier || !section || section.placement.kind !== 'side') return
+      if (JSON.stringify(section.boxWall ?? null) === JSON.stringify(wall)) return
+      const withWall = mapSection(spec, tierId, sectionId, ({ boxWall: _old, ...rest }) => (wall ? { ...rest, boxWall: wall } : rest))
+      // Only changing the floors or the style of a wall: nothing else moves.
+      if (section.boxWall && wall) {
+        commit(withWall, `boxWall:${sectionId}`)
+        return
+      }
+      // On or off: the same side of every tier above goes off (on) or back on (off).
+      const side = section.placement.side
+      commit(
+        {
+          ...withWall,
+          tiers: withWall.tiers.map((other) =>
+            other.level <= tier.level
+              ? other
+              : {
+                  ...other,
+                  sections: other.sections.map((s) =>
+                    s.placement.kind === 'side' && s.placement.side === side ? { ...s, enabled: wall === null } : s,
+                  ),
+                },
+          ),
+        },
         null,
       )
     },

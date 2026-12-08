@@ -49,6 +49,8 @@ describe('section override (phase 26, step 1)', () => {
   it('without overrides, every tier resolves to the same objects as before', () => {
     for (const template of STADIUM_TEMPLATES) {
       const spec = createFromTemplate(template.id)
+      // The "D" template (phase 26) has a side of its own on purpose.
+      if (spec.tiers.some((t) => t.sections.some((s) => s.override))) continue
       for (const tier of resolveTiers(spec.tiers)) {
         expect(tier.at).toBeUndefined()
         for (const section of tier.sections) expect(tierAt(tier, section.placement)).toBe(tier)

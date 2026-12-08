@@ -18,13 +18,14 @@ const CAPACITY: Record<TemplateId, [number, number]> = {
   'modern-arena': [52000, 66000],
   olympic: [40000, 56000],
   desert: [28000, 42000],
+  'd-stand': [32000, 46000],
 }
 
 describe('stadium templates', () => {
-  it('six templates with unique ids and names', () => {
-    expect(STADIUM_TEMPLATES).toHaveLength(6)
-    expect(new Set(STADIUM_TEMPLATES.map((t) => t.id)).size).toBe(6)
-    expect(new Set(STADIUM_TEMPLATES.map((t) => t.name)).size).toBe(6)
+  it('seven templates with unique ids and names', () => {
+    expect(STADIUM_TEMPLATES).toHaveLength(7)
+    expect(new Set(STADIUM_TEMPLATES.map((t) => t.id)).size).toBe(7)
+    expect(new Set(STADIUM_TEMPLATES.map((t) => t.name)).size).toBe(7)
   })
 
   it('each call gives a fresh copy', () => {

@@ -258,12 +258,12 @@ Origem: `docs/PLANO-V2.md` (proposta) e `docs/REFERENCIAS.md` (números com font
 
 **Pronto quando:** cadeiras desenhadas = capacidade em toda a faixa do slider e o oval atual continua idêntico.
 
-## Fase 26 — Lados independentes (assimetria)
+## Fase 26 — Lados independentes (assimetria) ✅ (concluída em 2026-12-08)
 - [x] **Etapa 1 — Sobrescrever por lado:** fileiras, inclinação e recuo (`section.override`, opcional). Travas provisórias: só no anel mais alto do lado, e os cantos vizinhos ficam abertos. Estádio grande com o leste diferente: 93 fps parado, 50 arrastando rápido as fileiras do lado
 - [x] **Etapa 2 — Cantos de transição** entre dois lados diferentes, sem frestas: canto em rampa (mistura gradual dos dois lados), com cobertura, fachada, escadas, camarotes, placas e mapas acompanhando. Estádio grande com os 4 lados diferentes do anel de cima: 88 fps parado, 49 arrastando no ritmo normal e 39 no rápido; emendas do telhado a 0,1 mm
 - [x] **Etapa 3 — Anéis de cima** apoiados lado a lado (`resolveTiers` por setor): o ajuste vale em qualquer anel e os de cima se apoiam nele. Estádio grande com o anel de baixo diferente no leste e no oeste: 87 fps parado; arrastando as fileiras do anel de baixo, 20 a 31 fps (sem lados diferentes já dava 20 a 31: cada mudança no anel de baixo refaz os de cima, uns 320 ms contra 245 ms antes)
 - [x] **Etapa 4 — "Paredão de camarotes":** lado reto e alto de camarotes empilhados (1 a 4 andares, REFERENCIAS.md seção 6); fachada, cobertura, escadas, mastros, barras de luz e telões contam com ele. Estádio grande com paredão de 3 andares no leste: 98 fps parado, 40 arrastando os andares
-- [ ] **Etapa 5 — Fechamento**
+- [x] **Etapa 5 — Fechamento:** novo modelo pronto "Estádio em D" (três lados de três anéis e um lado reto com paredão de 3 andares; 39.518 lugares, viabilidade "Tudo plausível"). Testado: cadeiras desenhadas = capacidade, as 6 rampas encostam nos lados, o paredão encosta nos cantos, a cobertura começa em cima dele, e o link ida e volta. No navegador: 120 fps parado (dia e noite), 68 arrastando as fileiras do lado reto, 73 os andares; vistas de cima, de fora pelos lados e de uma cadeira, sem frestas. Arrastar rápido as fileiras do anel de baixo do estádio grande fica em ~20 fps (registrado em ARQUITETURA › Desempenho)
 
 **Pronto quando:** um estádio em "D" monta sem frestas de nenhum ângulo de câmera e a capacidade bate.
 
@@ -333,7 +333,7 @@ Origem: `docs/PLANO-V2.md` (proposta) e `docs/REFERENCIAS.md` (números com font
 **Pronto quando:** uma foto do estádio grande termina no notebook em tempo aceitável (meta definida no teste curto).
 
 ## Outras ideias
-- Desempenho: arrastar rápido um slider que reconstrói a geometria do oval grande (Fileiras, Cantos) fica perto de 30 fps; reconstruir só os setores que mudaram, ou esperar o arrasto terminar para refazer as cadeiras
+- Desempenho: arrastar rápido um slider que reconstrói a geometria do oval grande (Fileiras, Cantos) fica perto de 30 fps, e o das fileiras do anel de baixo de um estádio de 3 anéis, perto de 20 (Fase 26); reconstruir só os setores que mudaram, ou esperar o arrasto terminar para refazer as cadeiras
 - Aviso de chuva no quadro de viabilidade (ex.: "40% das cadeiras com pouca proteção")
 - Câmera sentada: andar de cadeira em cadeira com as setas do teclado
 - Mapa da visão: conferir se a borda do anel de baixo esconde parte do campo para o anel de cima

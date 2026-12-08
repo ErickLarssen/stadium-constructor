@@ -5,7 +5,7 @@
 import { DEFAULT_BENCHES } from './benches'
 import { createDefaultSpec, createTierSections, type StadiumSpec, type Tier } from './spec'
 
-export type TemplateId = 'oval-cauldron' | 'compact-arena' | 'classic-columns' | 'modern-arena' | 'olympic' | 'desert'
+export type TemplateId = 'oval-cauldron' | 'compact-arena' | 'classic-columns' | 'modern-arena' | 'olympic' | 'desert' | 'd-stand'
 
 export interface StadiumTemplate {
   id: TemplateId
@@ -146,6 +146,36 @@ function desert(): StadiumSpec {
   return spec
 }
 
+/**
+ * A "D" (phase 26): three steep sides with three tiers, and a fourth straight side (east) with a few
+ * rows and a wall of boxes behind them; the corners next to it are ramps.
+ */
+function dStand(): StadiumSpec {
+  const spec = base('Estádio da Ladeira', 'Clube Atlético Ribeira', '#7a1f3d', '#f2e6c9')
+  spec.tiers = [
+    // Steep, but the top step stays under ~34° (REFERENCIAS.md, section 1: inclinação máxima).
+    tier(0, 22, { rake: 'progressive', topRiserHeight: 0.52 }),
+    tier(1, 16, { riserHeight: 0.5, topRiserHeight: 0.56, rake: 'progressive' }),
+    tier(2, 14, { riserHeight: 0.55, topRiserHeight: 0.6, rake: 'progressive' }),
+  ].map((t) => ({
+    ...t,
+    sections: t.sections.map((section) => {
+      if (section.placement.kind !== 'side' || section.placement.side !== 'east') return section
+      // The flat side: a few rows and a wall of 3 floors of boxes (REFERENCIAS.md, section 6); nothing above.
+      if (t.level === 0) return { ...section, override: { rows: 8 }, boxWall: { floors: 3, style: 'balcony' as const } }
+      return { ...section, enabled: false }
+    }),
+  }))
+  // A partial roof: on the flat side it starts on top of the wall.
+  spec.roof = { coverage: 'partial', style: 'metal', color: '#cfd2d6' }
+  spec.lighting = { floodlights: 'roof-edge' }
+  spec.pitch = { pattern: 'stripes' }
+  spec.benches = { ...DEFAULT_BENCHES }
+  spec.exits = 'stairs'
+  spec.surroundings = { environment: 'city', elements: ['plaza', 'streets', 'trees'] }
+  return spec
+}
+
 export const STADIUM_TEMPLATES: readonly StadiumTemplate[] = [
   { id: 'oval-cauldron', name: 'Caldeirão Oval', description: 'Oval de dois anéis bem inclinados, sem cobertura, com barras de luz sobre as laterais.', colors: ['#b3221e', '#1a1a1a'], create: ovalCauldron },
   { id: 'compact-arena', name: 'Arena Compacta', description: 'Um anel só, cantos arredondados e cobertura completa.', colors: ['#1f7a3e', '#ffffff'], create: compactArena },
@@ -153,6 +183,7 @@ export const STADIUM_TEMPLATES: readonly StadiumTemplate[] = [
   { id: 'modern-arena', name: 'Arena Moderna', description: 'Três anéis, cobertura translúcida, fachada de LED e telões nos cantos.', colors: ['#5b2a86', '#f5c400'], create: modernArena },
   { id: 'olympic', name: 'Estádio Olímpico', description: 'Oval com pista de atletismo e cobertura em arco nas laterais, num parque.', colors: ['#0f5c8c', '#ffffff'], create: olympic },
   { id: 'desert', name: 'Estádio do Deserto', description: 'Quadrado, com decoração de dunas e fachada cor de areia, no deserto.', colors: ['#c8781e', '#3b2a1a'], create: desert },
+  { id: 'd-stand', name: 'Estádio em D', description: 'Três lados íngremes de três anéis e um lado reto, baixo, com um paredão de camarotes.', colors: ['#7a1f3d', '#f2e6c9'], create: dStand },
 ]
 
 /** A fresh copy of a template's stadium. */

@@ -3,11 +3,12 @@
 // The field size comes from the StadiumSpec (spec.field), read from the store.
 
 import { useEffect, useMemo } from 'react'
-import { Color, DataTexture, LinearMipmapLinearFilter, Path, Shape, ShapeGeometry, SRGBColorSpace } from 'three'
+import { Color, DataTexture, LinearMipmapLinearFilter, Path, Shape, ShapeGeometry, SRGBColorSpace, Vector2 } from 'three'
 import { pitHoles } from '../core/benchGeometry'
 import type { GroundRect } from '../core/benches'
 import { grassPatternImage } from '../core/grassPattern'
 import { computeFieldLines, type FieldLine } from '../core/fieldLines'
+import { STADIUM_FLOOR_COLOR, stadiumFloorOutline } from '../core/stadiumFloor'
 import { environmentLook, GROUND_TILE } from '../core/surroundings'
 import { groundTexture, groundTint } from './groundTexture'
 import { useStadiumStore } from '../store/useStadiumStore'
@@ -15,6 +16,8 @@ import { useStadiumStore } from '../store/useStadiumStore'
 // Flat things are stacked a few centimeters apart so they do not flicker
 // ("z-fighting") when the camera is far away.
 const GROUND_Y = -0.05
+/** The stadium's own floor, above the environment's ground and the plaza (-0.03), below the runoff. */
+const FLOOR_Y = -0.015
 const RUNOFF_Y = 0
 const PITCH_Y = 0.02
 const LINES_Y = 0.04
@@ -90,6 +93,22 @@ function holedPlane(width: number, depth: number, holes: readonly GroundRect[]):
   return geometry
 }
 
+/** The stadium floor: the outline of core/stadiumFloor.ts, holed where the pits of sunken benches are. */
+function floorGeometry(outline: readonly [number, number][], holes: readonly GroundRect[]): ShapeGeometry {
+  // Plane frame: world z = -y.
+  const shape = new Shape(outline.map(([x, z]) => new Vector2(x, -z)))
+  for (const hole of holes) {
+    const path = new Path()
+    path.moveTo(hole.xMin, -hole.zNear)
+    path.lineTo(hole.xMin, -hole.zFar)
+    path.lineTo(hole.xMax, -hole.zFar)
+    path.lineTo(hole.xMax, -hole.zNear)
+    path.closePath()
+    shape.holes.push(path)
+  }
+  return new ShapeGeometry(shape)
+}
+
 export default function Field() {
   // Only the field part of the spec: changing a tier does not redraw the field.
   const field = useStadiumStore((state) => state.spec.field)
@@ -147,6 +166,10 @@ export default function Field() {
     () => (holes.length === 0 ? null : { ground: holedPlane(GROUND_SIZE, GROUND_SIZE, holes), runoff: holedPlane(runoffLength, runoffWidth, holes) }),
     [holes, runoffLength, runoffWidth],
   )
+  // Inside the stadium, its own neutral floor, whatever the environment around it.
+  const outline = useMemo(() => stadiumFloorOutline({ tiers, field, layout }), [tiers, field, layout])
+  const floor = useMemo(() => (outline ? floorGeometry(outline, holes) : null), [outline, holes])
+  useEffect(() => () => floor?.dispose(), [floor])
   useEffect(
     () => () => {
       holed?.ground.dispose()
@@ -169,6 +192,12 @@ export default function Field() {
         {!holed && <planeGeometry args={[GROUND_SIZE, GROUND_SIZE]} />}
         <meshLambertMaterial key={ground ? look.groundKind : 'plain'} color={tint} map={ground} />
       </mesh>
+
+      {floor && (
+        <mesh position={[0, FLOOR_Y, 0]} rotation={FLAT} geometry={floor}>
+          <meshLambertMaterial color={STADIUM_FLOOR_COLOR} />
+        </mesh>
+      )}
 
       {/* Runoff strip around the pitch (darker green). */}
       <mesh position={[0, RUNOFF_Y, 0]} rotation={FLAT} geometry={holed?.runoff}>

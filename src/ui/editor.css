@@ -932,3 +932,36 @@
   color: #c9d0db;
   cursor: pointer;
 }
+
+.feasibility__figures {
+  margin: 0;
+  display: grid;
+  gap: 6px;
+  padding: 8px 10px;
+  border-radius: 6px;
+  background: #222831;
+}
+
+.feasibility__figures div {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  column-gap: 8px;
+}
+
+.feasibility__figures dt {
+  font-size: 13px;
+  color: #c9d0db;
+}
+
+.feasibility__figures dd {
+  display: contents;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.feasibility__figures small {
+  grid-column: 1 / -1;
+  font-size: 11px;
+  font-weight: 400;
+  color: #9aa3b2;
+}

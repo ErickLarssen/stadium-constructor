@@ -48,6 +48,7 @@ Os estádios citados são **referência de engenharia e de ideia**. O projeto co
 | Tempo de saída da arquibancada até o sistema de saída | **8 min** (pode ser menor, até ~2,5 min, conforme risco de incêndio) | [Norma] | SGSA, exemplos de cálculo |
 | Vazão máxima de saída | **66 pessoas/metro/min** em degraus; **82** em piso plano | [Norma] | SGSA, página de saída |
 | Tempo de entrada (para calcular catracas) | **60 min** | [Norma] | FIFA 5.1 |
+| Vazão de entrada por catraca | **até 660 pessoas/hora** | [Norma] | SGSA (Green Guide), página de entrada |
 | Corredor mínimo | **1,2 m**; **1,8 m** onde dois cadeirantes precisam se cruzar | [Norma] | FIFA 2.3 |
 | Altura livre mínima | **2,4 m** | [Norma] | FIFA 2.3 |
 | Escada | mudar de direção depois de no máximo **36 degraus** | [Norma] | FIFA 2.3 |
@@ -133,6 +134,7 @@ Recomendação: path tracing como "Foto realista" (fiel) e IA, se um dia entrar,
 - UEFA, art. 36 (área de transmissão): https://documents.uefa.com/r/PxVtjcYr9Ntgwd0wYgq2xw/PHTPDdalQIIISrmHzV_tZQ
 - Categorias UEFA (resumo): https://en.wikipedia.org/wiki/UEFA_stadium_categories
 - SGSA, saída (vazões): https://sgsa.org.uk/physical-factors/circulation/egress/
+- SGSA, entrada (660 pessoas por catraca por hora, acrescentado em 2026-12-08): https://sgsa.org.uk/physical-factors/circulation/ingress/
 - SGSA, setores em pé: https://sgsa.org.uk/physical-factors/spectator-accommodation/standing/
 - SGSA, exemplo de cálculo (8 min): https://sgsa.org.uk/wp-content/uploads/2024/02/Worked-Example-B-Cricket.pdf
 - Linha de visão e valor C: https://en.wikipedia.org/wiki/Sightline_(architecture)

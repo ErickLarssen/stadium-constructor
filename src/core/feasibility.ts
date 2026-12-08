@@ -10,6 +10,8 @@
 //
 // Messages are UI text (pt-BR) and never name the tier or section: the panel adds that from `target`.
 
+import { computeCapacity } from './capacity'
+import { AISLE_WIDTH } from './constants'
 import { sectionPlan, isSectionBuilt, legLength, resolvePlanLayout } from './sectionPlan'
 import { legPointAt } from './rowLayout'
 import type { SectionPlacement, StadiumSpec, Tier } from './spec'
@@ -263,5 +265,104 @@ export function aisleEveryRange(current: number, followNorms: boolean): Range {
   return {
     ...TIER_LIMITS.aisleEvery,
     max: Math.min(TIER_LIMITS.aisleEvery.max, Math.max(FEASIBILITY.maxSeatsBetweenAisles, current)),
+  }
+}
+
+// ---------------------------------------------------------------------------------------------
+// "Números do estádio" (phase 23, step 4): figures shown in the panel, never warnings.
+
+export const FIGURES = {
+  /** REFERENCIAS.md §3 "Vazão máxima de saída": 66 pessoas/metro/min em degraus [Norma] (SGSA). */
+  exitFlowOnSteps: 66,
+  /** REFERENCIAS.md §3 "Tempo de saída da arquibancada até o sistema de saída": 8 min [Norma] (SGSA). Shown as the reference. */
+  exitReferenceMinutes: 8,
+  /** REFERENCIAS.md §3 "Tempo de entrada (para calcular catracas)": 60 min [Norma] (FIFA 5.1). */
+  entryMinutes: 60,
+  /** REFERENCIAS.md §3 "Vazão de entrada por catraca": até 660 pessoas/hora [Norma] (SGSA, Green Guide). */
+  turnstilePerHour: 660,
+  /** REFERENCIAS.md §4 "Capacidade mínima sentada": 200 / 1.500 / 4.500 / 8.000 (categorias 1 a 4) [Norma] (UEFA). */
+  uefaMinSeats: [200, 1500, 4500, 8000],
+  /** REFERENCIAS.md §2 "Campo recomendado": 105 × 68 m (UEFA categorias 2 a 4) [Norma]. */
+  uefaPitch: { length: 105, width: 68 },
+  /** REFERENCIAS.md §2 "Campo aceito (categoria 1 UEFA)": 100–105 × 64–68 m [Norma]. */
+  uefaPitchCategory1: { minLength: 100, maxLength: 105, minWidth: 64, maxWidth: 68 },
+} as const
+
+/** UEFA category: 1 to 4, or 0 when the stadium reaches none. */
+export type UefaCategory = 0 | 1 | 2 | 3 | 4
+
+export interface StadiumFigures {
+  /** Estimated minutes to leave the stands, for the slowest tier (null = no stands). */
+  exitMinutes: number | null
+  /** The slowest tier. */
+  exitTierId: string | null
+  /** Turnstiles needed to let everybody in within the entry time. */
+  turnstiles: number
+  uefaCategory: UefaCategory
+  /** True when the capacity would allow a higher category, but the field size does not. */
+  categoryLimitedByField: boolean
+}
+
+/**
+ * Estimated minutes to leave one tier by its aisles: everybody walks to the nearest aisle, so each
+ * aisle takes `aisleEvery` people per row (half a block from each side), from every row it serves.
+ * With vomitories (in the middle of the tier) people go up or down to them, so an aisle serves half
+ * the rows. Flow: aisle width (AISLE_WIDTH, as drawn) × 66 people per meter per minute on steps.
+ * A simple estimate: stairs, concourses and gates are not modeled.
+ */
+export function tierExitMinutes(tier: Pick<Tier, 'rows' | 'aisleEvery' | 'vomitories'>): number {
+  const rowsServed = tier.vomitories ? Math.ceil(tier.rows / 2) : tier.rows
+  return (tier.aisleEvery * rowsServed) / (AISLE_WIDTH * FIGURES.exitFlowOnSteps)
+}
+
+/** Turnstiles needed: capacity ÷ (660 people per hour × 1 hour of entry). */
+export function turnstilesNeeded(capacity: number): number {
+  if (capacity <= 0) return 0
+  return Math.ceil(capacity / (FIGURES.turnstilePerHour * (FIGURES.entryMinutes / 60)))
+}
+
+/** Highest category the field size allows: 4 at 105 × 68, 1 inside 100–105 × 64–68, 0 otherwise. */
+export function pitchCategoryLimit(field: Pick<StadiumSpec['field'], 'length' | 'width'>): UefaCategory {
+  const near = (a: number, b: number) => Math.abs(a - b) < EPSILON
+  if (near(field.length, FIGURES.uefaPitch.length) && near(field.width, FIGURES.uefaPitch.width)) return 4
+  const c1 = FIGURES.uefaPitchCategory1
+  const fits =
+    field.length >= c1.minLength - EPSILON &&
+    field.length <= c1.maxLength + EPSILON &&
+    field.width >= c1.minWidth - EPSILON &&
+    field.width <= c1.maxWidth + EPSILON
+  return fits ? 1 : 0
+}
+
+/** Category the seats alone reach (the highest minimum the capacity passes). */
+export function capacityCategory(capacity: number): UefaCategory {
+  let category: UefaCategory = 0
+  FIGURES.uefaMinSeats.forEach((min, i) => {
+    if (capacity >= min) category = (i + 1) as UefaCategory
+  })
+  return category
+}
+
+/** The figures of the "Números do estádio" box. */
+export function stadiumFigures(spec: StadiumSpec, capacity: number = computeCapacity(spec)): StadiumFigures {
+  const layout = resolvePlanLayout(spec)
+  let exitMinutes: number | null = null
+  let exitTierId: string | null = null
+  for (const tier of spec.tiers) {
+    if (!tier.sections.some((section) => isSectionBuilt(section, layout))) continue
+    const minutes = tierExitMinutes(tier)
+    if (exitMinutes === null || minutes > exitMinutes) {
+      exitMinutes = minutes
+      exitTierId = tier.id
+    }
+  }
+  const bySeats = capacityCategory(capacity)
+  const byField = pitchCategoryLimit(spec.field)
+  return {
+    exitMinutes,
+    exitTierId,
+    turnstiles: turnstilesNeeded(capacity),
+    uefaCategory: Math.min(bySeats, byField) as UefaCategory,
+    categoryLimitedByField: byField < bySeats,
   }
 }

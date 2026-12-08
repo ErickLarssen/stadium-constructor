@@ -12,6 +12,12 @@ import {
   normBreaks,
   rowDepthRange,
   aisleEveryRange,
+  capacityCategory,
+  FIGURES,
+  pitchCategoryLimit,
+  stadiumFigures,
+  tierExitMinutes,
+  turnstilesNeeded,
   farthestSeat,
   steepestRiser,
 } from './feasibility'
@@ -227,5 +233,69 @@ describe('slider ranges with "Seguir normas"', () => {
   it('start at the current value of a stadium already outside the norm', () => {
     expect(rowDepthRange(0.75, true).min).toBeCloseTo(0.75)
     expect(aisleEveryRange(35, true).max).toBe(35)
+  })
+})
+
+describe('tierExitMinutes', () => {
+  it('is aisleEvery × rows ÷ (1 m aisle × 66 people/m/min)', () => {
+    // 20 seats × 25 rows = 500 people per aisle -> 500 / 66 ≈ 7.6 min (the default stadium).
+    expect(tierExitMinutes({ rows: 25, aisleEvery: 20 })).toBeCloseTo(500 / 66)
+  })
+
+  it('halves the rows an aisle serves when the tier has vomitories', () => {
+    expect(tierExitMinutes({ rows: 25, aisleEvery: 20, vomitories: true })).toBeCloseTo((20 * 13) / 66)
+  })
+})
+
+describe('turnstilesNeeded', () => {
+  it('lets everybody in within 60 min at 660 people per turnstile', () => {
+    expect(turnstilesNeeded(60_000)).toBe(91)
+    expect(turnstilesNeeded(660)).toBe(1)
+    expect(turnstilesNeeded(661)).toBe(2)
+    expect(turnstilesNeeded(0)).toBe(0)
+  })
+})
+
+describe('UEFA category', () => {
+  it('follows the minimum seated capacity of each category', () => {
+    expect(capacityCategory(199)).toBe(0)
+    expect(capacityCategory(200)).toBe(1)
+    expect(capacityCategory(1500)).toBe(2)
+    expect(capacityCategory(4500)).toBe(3)
+    expect(capacityCategory(8000)).toBe(4)
+  })
+
+  it('needs a 105 × 68 field above category 1', () => {
+    expect(pitchCategoryLimit({ length: 105, width: 68 })).toBe(4)
+    expect(pitchCategoryLimit({ length: 100, width: 64 })).toBe(1)
+    expect(pitchCategoryLimit({ length: 90, width: 60 })).toBe(0)
+  })
+})
+
+describe('stadiumFigures', () => {
+  it('gives the figures of the default stadium', () => {
+    const figures = stadiumFigures(createDefaultSpec())
+    expect(figures.exitMinutes).toBeCloseTo(500 / 66)
+    expect(figures.exitTierId).toBe('tier-0')
+    expect(figures.turnstiles).toBe(Math.ceil(15800 / FIGURES.turnstilePerHour))
+    expect(figures).toMatchObject({ uefaCategory: 4, categoryLimitedByField: false })
+  })
+
+  it('says when the field holds the category back', () => {
+    const spec = createDefaultSpec()
+    const figures = stadiumFigures({ ...spec, field: { ...spec.field, length: 100, width: 64 } })
+    expect(figures).toMatchObject({ uefaCategory: 1, categoryLimitedByField: true })
+  })
+
+  it('has no exit time when no stand is built', () => {
+    const spec = createDefaultSpec()
+    const tiers = spec.tiers.map((t) => ({ ...t, sections: t.sections.map((s) => ({ ...s, enabled: false })) }))
+    expect(stadiumFigures({ ...spec, tiers }, 0)).toMatchObject({ exitMinutes: null, turnstiles: 0, uefaCategory: 0 })
+  })
+
+  it.each(STADIUM_TEMPLATES.map((t) => t.id))('works for the template %s (category 4)', (id) => {
+    const figures = stadiumFigures(createFromTemplate(id))
+    expect(figures.uefaCategory).toBe(4)
+    expect(figures.exitMinutes).toBeGreaterThan(0)
   })
 })

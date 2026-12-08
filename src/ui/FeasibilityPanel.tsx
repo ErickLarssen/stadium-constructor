@@ -10,9 +10,12 @@ import {
   type FeasibilityResult,
   feasibilityKey,
   feasibilityLight,
+  FIGURES,
+  stadiumFigures,
 } from '../core/feasibility'
 import { useFeasibilityStore } from '../store/useFeasibilityStore'
 import { useStadiumStore } from '../store/useStadiumStore'
+import { formatInteger } from './format'
 import { sectionName, tierName } from './labels'
 
 const LIGHT_LABEL: Record<FeasibilityLight, string> = {
@@ -40,6 +43,8 @@ function summary(results: readonly FeasibilityResult[]): string {
 export default function FeasibilityPanel() {
   const spec = useStadiumStore((state) => state.spec)
   const results = useMemo(() => checkFeasibility(spec), [spec])
+  const figures = useMemo(() => stadiumFigures(spec), [spec])
+  const exitTier = spec.tiers.find((t) => t.id === figures.exitTierId)
   const light = feasibilityLight(results)
   const highlight = useFeasibilityStore((state) => state.highlight)
   const toggle = useFeasibilityStore((state) => state.toggle)
@@ -96,6 +101,42 @@ export default function FeasibilityPanel() {
         <input type="checkbox" checked={followNorms} onChange={(event) => setFollowNorms(event.target.checked)} />
         Seguir normas FIFA/UEFA
       </label>
+      {open && (
+        <dl className="feasibility__figures" aria-label="Números do estádio">
+          <div>
+            <dt>Tempo de saída</dt>
+            <dd>
+              {figures.exitMinutes === null
+                ? '—'
+                : `${figures.exitMinutes.toLocaleString('pt-BR', { maximumFractionDigits: 1 })} min`}
+              <small>
+                {exitTier ? `${tierName(exitTier.level, spec.tiers.length)}, o mais lento. ` : ''}
+                Referência: até {FIGURES.exitReferenceMinutes} min (SGSA). Estimativa pelos corredores.
+              </small>
+            </dd>
+          </div>
+          <div>
+            <dt>Catracas necessárias</dt>
+            <dd>
+              {formatInteger(figures.turnstiles)}
+              <small>
+                Para todos entrarem em {FIGURES.entryMinutes} min, {formatInteger(FIGURES.turnstilePerHour)} pessoas por
+                catraca por hora (FIFA 5.1, SGSA).
+              </small>
+            </dd>
+          </div>
+          <div>
+            <dt>Categoria UEFA estimada</dt>
+            <dd>
+              {figures.uefaCategory === 0 ? 'Nenhuma' : figures.uefaCategory}
+              <small>
+                {figures.categoryLimitedByField ? 'Limitada pelo tamanho do campo. ' : ''}
+                Só pela capacidade e pelo campo; iluminação, área de TV e vagas VIP ainda não entram.
+              </small>
+            </dd>
+          </div>
+        </dl>
+      )}
       {open && (
         <ul className="feasibility__list">
           {results.length === 0 && <li className="feasibility__empty">Nada fora das referências usadas.</li>}

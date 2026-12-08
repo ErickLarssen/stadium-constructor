@@ -1,0 +1,207 @@
+// Feasibility engine (phase 23): checks a stadium against real-world numbers.
+// Pure functions: no React, no three.js.
+//
+// Three levels (decision of 2026-12-08, see docs/ARQUITETURA.md):
+//   block   = physically impossible (reserved: today the editor controls already prevent it)
+//   warning = outside a norm or a usual practice; the stadium still opens and can be edited
+//   info    = useful to know, nothing wrong
+// `norm` says whether the number comes from an official norm ([Norma] in docs/REFERENCIAS.md).
+// Only those can be locked by the "Seguir normas" switch (step 3); [Secundária] numbers never lock.
+//
+// Messages are UI text (pt-BR) and never name the tier or section: the panel adds that from `target`.
+
+import { sectionPlan, isSectionBuilt, legLength, resolvePlanLayout } from './sectionPlan'
+import { legPointAt } from './rowLayout'
+import type { SectionPlacement, StadiumSpec, Tier } from './spec'
+import { applyTransform, sectionTransform } from './standGeometry'
+import { resolveTiers, rowRise, type ResolvedTier } from './tierLayout'
+import { stepAngleDegrees } from './tierLimits'
+
+export type FeasibilityLevel = 'block' | 'warning' | 'info'
+
+/** Which part of the stadium a result is about (for the panel to highlight it). No target = the field. */
+export interface FeasibilityTarget {
+  tierId: string
+  placement?: SectionPlacement
+}
+
+export interface FeasibilityResult {
+  /** Fixed name of the rule, e.g. "step-depth". */
+  id: string
+  level: FeasibilityLevel
+  /** Text shown in the panel (pt-BR). */
+  message: string
+  /** Where the number comes from, e.g. "FIFA 5.2". */
+  source: string
+  /** True when the number is an official norm ([Norma]); false for [Secundária]. */
+  norm: boolean
+  target?: FeasibilityTarget
+}
+
+/** Every number the rules use. Each one cites its line in docs/REFERENCIAS.md. */
+export const FEASIBILITY = {
+  /** REFERENCIAS.md §1 "Inclinação máxima da arquibancada": ~34° [Secundária] (Archgyan; BMO Stadium). */
+  maxSlopeDegrees: 34,
+  /** REFERENCIAS.md §1 "Profundidade do degrau (público geral)": mín. 0,80 m [Norma] (FIFA 5.2). */
+  minRowDepth: 0.8,
+  /** REFERENCIAS.md §1 "Cadeiras entre dois corredores": até ~28 [Norma] (FIFA 5.2). */
+  maxSeatsBetweenAisles: 28,
+  /** REFERENCIAS.md §1 "Distância de visão": ótima até 150 m do canto oposto [Norma] (FIFA 2.3). */
+  optimalViewingDistance: 150,
+  /** REFERENCIAS.md §1 "Distância de visão": máxima 190 m [Norma] (FIFA 2.3). */
+  maxViewingDistance: 190,
+  /** REFERENCIAS.md §1 "Faixa plana ao redor do campo": mín. 2 m [Norma] (FIFA 2.3 / 5.3). */
+  minRunoff: 2,
+} as const
+
+/** Tolerance for comparing meters and degrees (0.8 stored as 0.8000000001 must not warn). */
+const EPSILON = 1e-6
+
+const LEVEL_ORDER: Record<FeasibilityLevel, number> = { block: 0, warning: 1, info: 2 }
+
+/** "0,75" — pt-BR number with up to `digits` decimals. */
+function formatNumber(value: number, digits = 2): string {
+  return value.toLocaleString('pt-BR', { maximumFractionDigits: digits })
+}
+
+/** The tallest step of a tier: the last one in a progressive rake (same rule as rowRise). */
+export function steepestRiser(tier: Pick<Tier, 'rows' | 'riserHeight' | 'rake' | 'topRiserHeight'>): number {
+  if (tier.rake !== 'progressive' || tier.rows <= 2) return tier.riserHeight
+  return rowRise(tier, tier.rows - 1) - rowRise(tier, tier.rows - 2)
+}
+
+/** Slope: the steepest step of each tier, up to ~34°. */
+export function checkSlope(tiers: readonly Tier[]): FeasibilityResult[] {
+  return tiers.flatMap((tier) => {
+    const angle = stepAngleDegrees(steepestRiser(tier), tier.rowDepth)
+    if (angle <= FEASIBILITY.maxSlopeDegrees + EPSILON) return []
+    return [
+      {
+        id: 'slope',
+        level: 'warning' as const,
+        message: `Inclinação de ${formatNumber(angle, 0)}° no degrau mais íngreme: acima de ~${FEASIBILITY.maxSlopeDegrees}°, o mais íngreme que se costuma construir.`,
+        source: 'Archgyan; BMO Stadium',
+        norm: false,
+        target: { tierId: tier.id },
+      },
+    ]
+  })
+}
+
+/** Step depth: at least 0.80 m per row. */
+export function checkRowDepth(tiers: readonly Tier[]): FeasibilityResult[] {
+  return tiers.flatMap((tier) => {
+    if (tier.rowDepth >= FEASIBILITY.minRowDepth - EPSILON) return []
+    return [
+      {
+        id: 'row-depth',
+        level: 'warning' as const,
+        message: `Degrau com ${formatNumber(tier.rowDepth)} m de profundidade: a norma pede no mínimo ${formatNumber(FEASIBILITY.minRowDepth)} m.`,
+        source: 'FIFA 5.2',
+        norm: true,
+        target: { tierId: tier.id },
+      },
+    ]
+  })
+}
+
+/** Seats between two aisles: up to ~28. */
+export function checkAisles(tiers: readonly Tier[]): FeasibilityResult[] {
+  return tiers.flatMap((tier) => {
+    if (tier.aisleEvery <= FEASIBILITY.maxSeatsBetweenAisles) return []
+    return [
+      {
+        id: 'aisles',
+        level: 'warning' as const,
+        message: `${tier.aisleEvery} cadeiras entre dois corredores: a norma pede no máximo ~${FEASIBILITY.maxSeatsBetweenAisles}.`,
+        source: 'FIFA 5.2',
+        norm: true,
+        target: { tierId: tier.id },
+      },
+    ]
+  })
+}
+
+/** Points sampled along each seat leg of the last row (enough to find the farthest end of a straight or curved row). */
+const LEG_SAMPLES = 8
+
+/**
+ * Farthest seat of a (resolved) tier from the far corner of the field, in meters, and the section
+ * where it is. Estimate: points along the middle of the LAST row, at the height of its step,
+ * against the 4 field corners (the farthest one is the opposite corner). Null if no section is built.
+ */
+export function farthestSeat(
+  tier: ResolvedTier,
+  spec: Pick<StadiumSpec, 'field' | 'layout' | 'tiers'>,
+): { distance: number; placement: SectionPlacement } | null {
+  const layout = resolvePlanLayout(spec)
+  const lastRow = tier.rows - 1
+  const d = tier.setback + (lastRow + 0.5) * tier.rowDepth
+  const y = tier.baseHeight + rowRise(tier, lastRow)
+  const halfLength = spec.field.length / 2
+  const halfWidth = spec.field.width / 2
+  let best: { distance: number; placement: SectionPlacement } | null = null
+  for (const section of tier.sections) {
+    if (!isSectionBuilt(section, layout)) continue
+    const transform = sectionTransform(section.placement, spec.field)
+    for (const leg of sectionPlan(section.placement, layout, spec.field).seatLegs(d)) {
+      const length = legLength(leg)
+      for (let k = 0; k <= LEG_SAMPLES; k++) {
+        const local = legPointAt(leg, (length * k) / LEG_SAMPLES)
+        const [x, , z] = applyTransform(transform, [local.x, 0, local.z])
+        // Farthest field corner: on the other side of the center along both axes.
+        const distance = Math.hypot(Math.abs(x) + halfLength, y, Math.abs(z) + halfWidth)
+        if (!best || distance > best.distance) best = { distance, placement: section.placement }
+      }
+    }
+  }
+  return best
+}
+
+/** Viewing distance: optimal up to 150 m, at most 190 m from the far corner of the field. */
+export function checkViewingDistance(spec: Pick<StadiumSpec, 'field' | 'layout' | 'tiers'>): FeasibilityResult[] {
+  return resolveTiers(spec.tiers).flatMap((tier) => {
+    const far = farthestSeat(tier, spec)
+    if (!far || far.distance <= FEASIBILITY.optimalViewingDistance) return []
+    const tooFar = far.distance > FEASIBILITY.maxViewingDistance
+    const meters = formatNumber(Math.round(far.distance), 0)
+    return [
+      {
+        id: 'viewing-distance',
+        level: tooFar ? ('warning' as const) : ('info' as const),
+        message: tooFar
+          ? `Cadeira mais distante a ${meters} m do canto oposto do campo: a norma aceita no máximo ${FEASIBILITY.maxViewingDistance} m.`
+          : `Cadeira mais distante a ${meters} m do canto oposto do campo: a visão ótima vai até ${FEASIBILITY.optimalViewingDistance} m (o máximo é ${FEASIBILITY.maxViewingDistance} m).`,
+        source: 'FIFA 2.3',
+        norm: true,
+        target: { tierId: tier.id, placement: far.placement },
+      },
+    ]
+  })
+}
+
+/** Flat strip around the field: at least 2 m. */
+export function checkRunoff(field: StadiumSpec['field']): FeasibilityResult[] {
+  if (field.runoff >= FEASIBILITY.minRunoff - EPSILON) return []
+  return [
+    {
+      id: 'runoff',
+      level: 'warning',
+      message: `Faixa ao redor do campo com ${formatNumber(field.runoff)} m: a norma pede no mínimo ${formatNumber(FEASIBILITY.minRunoff)} m.`,
+      source: 'FIFA 2.3 / 5.3',
+      norm: true,
+    },
+  ]
+}
+
+/** Every rule, most serious first (block, then warning, then info; same level keeps rule order). */
+export function checkFeasibility(spec: StadiumSpec): FeasibilityResult[] {
+  const results = [
+    ...checkSlope(spec.tiers),
+    ...checkRowDepth(spec.tiers),
+    ...checkAisles(spec.tiers),
+    ...checkViewingDistance(spec),
+    ...checkRunoff(spec.field),
+  ]
+  return results.sort((a, b) => LEVEL_ORDER[a.level] - LEVEL_ORDER[b.level])
+}

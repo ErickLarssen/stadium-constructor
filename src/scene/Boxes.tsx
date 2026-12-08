@@ -4,7 +4,7 @@
 // Geometry is rebuilt only when the band, the section or the field change, and old geometry is disposed.
 
 import { useEffect, useMemo } from 'react'
-import { buildSectionBoxParts } from '../core/boxGeometry'
+import { type BoxParts, buildSectionBoxParts } from '../core/boxGeometry'
 import type { PlanLayout } from '../core/sectionPlan'
 import type { SectionPlacement, StadiumSpec } from '../core/spec'
 import type { BoxBand } from '../core/tierLayout'
@@ -26,14 +26,20 @@ interface BoxesProps {
 }
 
 export default function Boxes({ placement, band, field, layout, parapetColor, tier }: BoxesProps) {
-  const parts = useMemo(() => {
-    const data = buildSectionBoxParts(placement, band, field, layout, tier)
-    return {
+  const data = useMemo(() => buildSectionBoxParts(placement, band, field, layout, tier), [placement, band, field, layout, tier])
+  return <BoxPartsMeshes data={data} parapetColor={parapetColor} />
+}
+
+/** The meshes of boxes (also the stacked floors of a "paredão de camarotes", BoxWall.tsx). */
+export function BoxPartsMeshes({ data, parapetColor }: { data: BoxParts; parapetColor: string }) {
+  const parts = useMemo(
+    () => ({
       room: toBufferGeometry(data.room),
       glass: toBufferGeometry(data.glass),
       parapet: data.parapet.positions.length > 0 ? toBufferGeometry(data.parapet) : null,
-    }
-  }, [placement, band, field, layout, tier])
+    }),
+    [data],
+  )
   useEffect(
     () => () => {
       parts.room.dispose()

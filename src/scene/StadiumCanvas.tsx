@@ -8,6 +8,8 @@ import { OrbitControls, Stats } from '@react-three/drei'
 import { Canvas } from '@react-three/fiber'
 import { useMemo } from 'react'
 import { boxSectionIds } from '../core/boxGeometry'
+import { stadiumBoxWalls } from '../core/boxWall'
+import BoxWall from './BoxWall'
 import { BASE_MAX_DISTANCE, MIN_ZOOM_DISTANCE } from '../core/cameraFraming'
 import { isSectionBuilt, resolvePlanLayout, shapeLayout } from '../core/sectionPlan'
 import { resolveTiers, tierAt, type ResolvedTier } from '../core/tierLayout'
@@ -88,7 +90,10 @@ function Stands() {
     return byId
   }, [resolved, boxIds])
 
-  return resolved.flatMap((tier) =>
+  // "Paredões de camarotes" (phase 26): floors of boxes behind straight sides with no tier above.
+  const walls = useMemo(() => stadiumBoxWalls(resolved, layout, field), [resolved, layout, field])
+
+  const stands = resolved.flatMap((tier) =>
     tier.sections.flatMap((section) => {
       // Off, or not part of this shape (a rectangular stadium has no corners).
       if (!isSectionBuilt(section, layout)) return []
@@ -112,6 +117,14 @@ function Stands() {
         />,
       ]
     }),
+  )
+  return (
+    <>
+      {stands}
+      {walls.map((placed) => (
+        <BoxWall key={`wall-${placed.sectionId}`} placed={placed} field={field} parapetColor={colors.secondary} />
+      ))}
+    </>
   )
 }
 

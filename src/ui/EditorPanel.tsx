@@ -3,6 +3,7 @@
 
 import { useEffect, useMemo, useState } from 'react'
 import { tierBoxCounts } from '../core/boxGeometry'
+import { tierBoxWallCounts } from '../core/boxWall'
 import { standBenchCut } from '../core/benches'
 import { tierCapacity } from '../core/capacity'
 import { resolvePlanLayout } from '../core/sectionPlan'
@@ -77,7 +78,13 @@ export default function EditorPanel() {
     for (const tier of resolveTiers(spec.tiers)) byId.set(tier.id, tierCapacity(tier, spec.field, layout, bench))
     return byId
   }, [spec])
-  const boxCounts = useMemo(() => tierBoxCounts(spec, resolvePlanLayout(spec)), [spec])
+  // Boxes between tiers plus the boxes of a "paredão de camarotes" (phase 26).
+  const boxCounts = useMemo(() => {
+    const layout = resolvePlanLayout(spec)
+    const counts = tierBoxCounts(spec, layout)
+    for (const [id, count] of Object.entries(tierBoxWallCounts(spec, resolveTiers(spec.tiers), layout))) counts[id] = (counts[id] ?? 0) + count
+    return counts
+  }, [spec])
 
   // Which tier card is open (only screen state, not part of the stadium).
   const [expandedId, setExpandedId] = useState<string | null>(tiers[0]?.id ?? null)

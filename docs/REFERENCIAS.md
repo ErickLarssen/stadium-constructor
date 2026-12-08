@@ -111,6 +111,15 @@ Isso pode virar um **mapa de calor "quem se molha"** e um aviso no relatório de
 | **Lusail** | Arquibancada vista de fora como um "vaso" dourado; entradas sob a curva da fachada; estádio sobre um **pódio** largo. | Fachada que segue o corte da arquibancada; **pódio/plataforma** de acesso |
 | **Maracanã** | Cobertura de cabos com um anel de compressão sobre **60 pilares** e três anéis de tração. | Mesma "roda de bicicleta" com pilares visíveis por fora |
 
+### Paredão de camarotes (pesquisa de 2026-12-08)
+
+| Item | Valor | Confiança | Fonte |
+|---|---|---|---|
+| Andares de camarotes empilhados num lado | **até 4** (Ford Field: "four levels of suites", o maior encontrado); **3** é comum (Nissan Stadium: três níveis de suítes) | [Caso real] / [Secundária] | Site do Ford Field; SuiteHop (Nissan Stadium) |
+| Lado plano só de camarotes | La Bombonera tem um quarto lado plano, uma parede de camarotes ("palcos"); as fontes não dizem quantos andares | [Secundária] | EventEscapes (guia de lugares da Bombonera) |
+
+**Uso no projeto:** o paredão vai de **1 a 4 andares**, padrão **3**. Cada andar usa as medidas dos camarotes da Fase 11 (3 m livres + 1 m de laje, 5 m de fundo): são escolhas do projeto, não números de norma.
+
 ## 7. Foto realista: o que é possível
 
 | Caminho | O que entrega | Limite | Confiança |
@@ -151,5 +160,6 @@ Recomendação: path tracing como "Foto realista" (fiel) e IA, se um dia entrar,
 - Allianz Arena: https://britannica.com/topic/Allianz-Arena e https://en.wikipedia.org/wiki/Allianz_Arena
 - Coberturas (recordes): https://www.thorntontomasetti.com/project/shanghai-stadium , https://www.guinnessworldrecords.com/world-records/114027-largest-stadium-tensile-roof , https://www.guinnessworldrecords.com/world-records/81251-longest-single-span-roof-structure , https://structurae.net/en/structures/guangdong-olympic-stadium
 - Maracanã (anéis da cobertura): https://www.uai.com.br/?p=191599
+- Paredão de camarotes: https://www.fordfield.com/stadium-info/about-ford-field , https://suitehop.com/venues/nissan-stadium-suites e https://eventescapes.com/venues/la-bombonera/seating-guide
 - Path tracing para three.js: https://github.com/gkjohnson/three-gpu-pathtracer
 - Renderização por IA a partir do 3D: https://www.studiomatrx.org/students/ai-assisted-design-workflows/diffusion-on-the-viewport e https://docs.comfy.org/tutorials/controlnet/depth-controlnet.md

@@ -90,12 +90,7 @@ export function buildBoxParts(band: BoxBand, path: PlanPath): BoxParts {
   const room = new TriangleBuilder()
   const glass = new TriangleBuilder()
   const parapet = new TriangleBuilder()
-  const glassAt = glassDistance(band)
-
-  // Floor of the boxes (and of the balcony in front of them).
-  pathSurface(room, path, [band.from, band.floor], [band.to, band.floor], [0, 1])
-  // Wall under the floor, facing the field (seen when the upper tier is set back).
-  pathSurface(room, path, [band.from, 0], [band.from, band.floor], [-1, 0])
+  addBoxBand({ room, glass, parapet }, band, path, 0)
   // Side walls where the section ends (from the ground to the ceiling).
   pathCaps(room, path, [
     [band.from, 0],
@@ -103,6 +98,29 @@ export function buildBoxParts(band: BoxBand, path: PlanPath): BoxParts {
     [band.to, band.ceiling],
     [band.from, band.ceiling],
   ])
+  return { room: room.build(), glass: glass.build(), parapet: parapet.build() }
+}
+
+/** Builders for the three parts of boxes. */
+export interface BoxBuilders {
+  room: TriangleBuilder
+  glass: TriangleBuilder
+  parapet: TriangleBuilder
+}
+
+/**
+ * One band of boxes, without the side walls at the ends of the section: floor, the wall under the
+ * floor facing the field (from `base` up: the ground, or the floor below in a stacked wall), glass,
+ * dividers and, for a balcony, the parapet.
+ */
+export function addBoxBand(out: BoxBuilders, band: BoxBand, path: PlanPath, base: number) {
+  const { room, glass, parapet } = out
+  const glassAt = glassDistance(band)
+
+  // Floor of the boxes (and of the balcony in front of them).
+  pathSurface(room, path, [band.from, band.floor], [band.to, band.floor], [0, 1])
+  // Wall under the floor, facing the field (seen when the upper tier is set back).
+  if (band.floor > base) pathSurface(room, path, [band.from, base], [band.from, band.floor], [-1, 0])
   // Glass front.
   pathSurface(glass, path, [glassAt, band.floor], [glassAt, band.ceiling], [-1, 0])
 
@@ -135,8 +153,6 @@ export function buildBoxParts(band: BoxBand, path: PlanPath): BoxParts {
     pathSurface(parapet, path, [band.from, top], [back, top], [0, 1])
     pathSurface(parapet, path, [back, band.floor], [back, top], [1, 0])
   }
-
-  return { room: room.build(), glass: glass.build(), parapet: parapet.build() }
 }
 
 /** The boxes of any section, in its local frame. */

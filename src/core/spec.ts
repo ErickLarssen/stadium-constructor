@@ -50,6 +50,13 @@ export const sectionSchema = z.object({
       setback: z.number().min(-10).max(200).optional(),
     })
     .optional(),
+  /**
+   * Phase 26: a "paredão de camarotes" behind this side: `floors` floors of boxes stacked in a straight
+   * wall, right behind the last row. Straight sides only, and only where no tier above is built at
+   * that side (the store turns them off). 1 to 4 floors: REFERENCIAS.md, section 6 (Paredão de camarotes).
+   * See boxWall.ts.
+   */
+  boxWall: z.object({ floors: z.number().int().min(1).max(4), style: z.enum(['glass', 'balcony', 'recessed']) }).optional(),
 })
 
 /**
@@ -388,6 +395,7 @@ export type RoofStyle = Roof['style']
 export type PlacementKey = z.infer<typeof placementKeySchema>
 /** A side's own rows, rake and setback (phase 26). */
 export type SectionOverride = NonNullable<z.infer<typeof sectionSchema>['override']>
+export type SectionBoxWall = NonNullable<Section['boxWall']>
 export type Layout = z.infer<typeof layoutSchema>
 export type StadiumShape = Layout['shape']
 export type EndStyle = z.infer<typeof endStyleSchema>

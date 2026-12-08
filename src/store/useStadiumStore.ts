@@ -113,8 +113,8 @@ interface StadiumState {
   setRoofColor: (color: string) => void
   /** Dressing-room tunnel under the lower tier: fixed, retractable, or null for none. */
   setTunnelKind: (kind: 'fixed' | 'retractable' | null) => void
-  /** Where the tunnel comes out: middle of the main side, or behind a goal. */
-  setTunnelPosition: (position: 'side' | 'end') => void
+  /** Where the tunnel comes out: middle of the main side, or the diagonal of the south-west corner. */
+  setTunnelPosition: (position: 'side' | 'corner') => void
   /** Mowing pattern of the grass. */
   setGrassPattern: (pattern: GrassPattern) => void
   /** Ad boards around the field: static, LED, or null for none (they start with sample texts). */

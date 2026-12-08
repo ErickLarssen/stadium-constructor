@@ -1,6 +1,7 @@
 // The dressing-room tunnel (túnel de vestiário, phase 13). Pure functions: no React, no three.js.
 //
-// The players come out from under the LOWER tier, in the middle of the main side (west). Like the
+// The players come out from under the LOWER tier, in the middle of the main side (west) or on the
+// diagonal of the south-west corner (2026-12-07, as in American football stadiums). Like the
 // vomitories, the tunnel is sunk INTO the stand (decision of the owner, 2026-12-07): nothing sticks
 // out above the steps. The front rows lower than the tunnel roof are cut away down to the ground,
 // a trench TUNNEL_TRENCH wide; its walls are the cut steps (with a railing on top) and at its back
@@ -50,9 +51,14 @@ export type TunnelTier = Pick<Tier, 'level' | 'rows' | 'rowDepth' | 'setback' | 
 
 /** Whether the tunnel of this tier comes out of this section. */
 export function isTunnelSection(tier: Pick<Tier, 'level' | 'tunnel'>, placement: SectionPlacement): boolean {
-  if (!tier.tunnel || tier.level !== 0 || placement.kind !== 'side') return false
-  return tier.tunnel.position === 'side' ? placement.side === 'west' : placement.side === 'north'
+  if (!tier.tunnel || tier.level !== 0) return false
+  return tier.tunnel.position === 'side'
+    ? placement.kind === 'side' && placement.side === 'west'
+    : placement.kind === 'corner' && placement.corner === TUNNEL_CORNER
 }
+
+/** The corner of the diagonal tunnel. */
+export const TUNNEL_CORNER = 'sw' as const
 
 /** How many front rows are lower than the tunnel roof (they are cut into the trench). */
 export function tunnelRows(tier: TunnelTier): number {
@@ -72,24 +78,48 @@ export function tunnelBack(tier: TunnelTier): number {
 }
 
 /**
- * The line of the tunnel in the section's plan (local frame): through the middle of the section,
- * square to the rows. On a side it is plan x = 0.
+ * The line of the tunnel in the section's plan (local frame), square to the rows. On a side it is
+ * plan x = 0 (the middle); in a corner, the diagonal out of the corner of the field (the origin of
+ * the corner's frame, with the stand where x and z are positive).
  */
-function tunnelLine(): { a: PlanPoint; b: PlanPoint } {
-  return { a: [0, 0], b: [0, 1] }
+export function tunnelLine(placement: SectionPlacement): { a: PlanPoint; b: PlanPoint } {
+  return placement.kind === 'side' ? { a: [0, 0], b: [0, 1] } : { a: [0, 0], b: [1, 1] }
+}
+
+/** Where the tunnel line crosses a row of the section: a fraction (0..1) of the row's path. */
+export function tunnelFraction(points: readonly PlanPoint[], line: { a: PlanPoint; b: PlanPoint }): number {
+  const dx = line.b[0] - line.a[0]
+  const dz = line.b[1] - line.a[1]
+  const side = (p: PlanPoint) => (p[0] - line.a[0]) * dz - (p[1] - line.a[1]) * dx
+  const total = polylineLength(points)
+  let walked = 0
+  for (let i = 1; i < points.length; i++) {
+    const p = points[i - 1]
+    const q = points[i]
+    const segment = Math.hypot(q[0] - p[0], q[1] - p[1])
+    const sp = side(p)
+    const sq = side(q)
+    if (sp === 0 || sp * sq < 0 || sq === 0) {
+      const t = sp === sq ? 0 : sp / (sp - sq)
+      return total > 0 ? (walked + t * segment) / total : 0.5
+    }
+    walked += segment
+  }
+  return 0.5
 }
 
 /** The seats the trench removes from a section, or undefined (no tunnel here, or the stand starts high enough). */
 export function tunnelGap(tier: TunnelTier, placement: SectionPlacement): RowGap | undefined {
   if (!isTunnelSection(tier, placement)) return undefined
   if (tunnelRows(tier) === 0) return undefined
-  return { from: -Infinity, to: tunnelBack(tier), width: TUNNEL_TRENCH, line: { ...tunnelLine(), half: TUNNEL_TRENCH / 2 } }
+  return { from: -Infinity, to: tunnelBack(tier), width: TUNNEL_TRENCH, line: { ...tunnelLine(placement), half: TUNNEL_TRENCH / 2 } }
 }
 
 /** The trench the tunnel cuts into the steps of its section (for the stand concrete), or undefined. */
-export function tunnelCut(tier: TunnelTier, placement: SectionPlacement): StandCut | undefined {
+export function tunnelCut(tier: TunnelTier, placement: SectionPlacement, path: PlanPath): StandCut | undefined {
   if (!isTunnelSection(tier, placement) || tunnelRows(tier) === 0) return undefined
-  return { from: -Infinity, to: tunnelBack(tier), floor: 0, halfWidth: TUNNEL_TRENCH / 2, holes: () => [0.5] }
+  const line = tunnelLine(placement)
+  return { from: -Infinity, to: tunnelBack(tier), floor: 0, halfWidth: TUNNEL_TRENCH / 2, holes: (d) => [tunnelFraction(path(d), line)] }
 }
 
 export interface TunnelParts {
@@ -102,7 +132,7 @@ export interface TunnelParts {
 }
 
 /** The tunnel of a section along its plan path (local frame of the section). The tier must be resolved. */
-export function buildTunnelParts(tier: TunnelTier, path: PlanPath): TunnelParts {
+export function buildTunnelParts(tier: TunnelTier, path: PlanPath, line = tunnelLine({ kind: 'side', side: 'west' })): TunnelParts {
   const concrete = new TriangleBuilder()
   const dark = new TriangleBuilder()
   const tube = new TriangleBuilder()
@@ -115,10 +145,10 @@ export function buildTunnelParts(tier: TunnelTier, path: PlanPath): TunnelParts 
   const half = TUNNEL_WIDTH / 2
   const trench = TUNNEL_TRENCH / 2
 
-  // A point `s` meters from the middle of the section (along the row), `d` from the field line.
+  // A point `s` meters from the tunnel line (along the row), `d` from the field line.
   const at = (s: number, d: number, y: number): Vec3 => {
     const points = path(d)
-    const { point } = pointAtFraction(points, 0.5 + s / polylineLength(points))
+    const { point } = pointAtFraction(points, tunnelFraction(points, line) + s / polylineLength(points))
     return [point[0], y, point[1]]
   }
   const box = (out: TriangleBuilder, s0: number, s1: number, d0: number, d1: number, y0: number, y1: number) =>
@@ -192,5 +222,5 @@ export function buildSectionTunnelParts(
   field: StadiumSpec['field'],
   layout: PlanLayout = ROUNDED_LAYOUT,
 ): TunnelParts {
-  return buildTunnelParts(tier, sectionPlan(placement, layout, field).path)
+  return buildTunnelParts(tier, sectionPlan(placement, layout, field).path, tunnelLine(placement))
 }

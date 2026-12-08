@@ -43,11 +43,10 @@ describe('ad board placement', () => {
     slots.forEach((slot, k) => expect(slot.text).toBe(k % 3))
   })
 
-  it('leaves the tunnel way free (west side or north end)', () => {
+  it('leaves the tunnel way free (west side; the corner tunnel comes out where the corners are already free)', () => {
     const side = boardSlots(field, 'static', 1, 'side').filter((s) => s.z < -field.width / 2)
     for (const s of side) expect(Math.abs(s.x) - BOARD_LENGTH / 2).toBeGreaterThanOrEqual(TUNNEL_OPENING / 2 - 1e-9)
-    const end = boardSlots(field, 'static', 1, 'end').filter((s) => s.x > field.length / 2)
-    for (const s of end) expect(Math.abs(s.z) - BOARD_LENGTH / 2).toBeGreaterThanOrEqual(TUNNEL_OPENING / 2 - 1e-9)
+    expect(boardSlots(field, 'static', 1, 'corner')).toEqual(boardSlots(field, 'static', 1))
     expect(side.length).toBeLessThan(boardSlots(field, 'static', 1).filter((s) => s.z < -field.width / 2).length)
   })
 })

@@ -16,7 +16,7 @@ import { CREST_DARK, crestColors } from '../core/crest'
 import { type MosaicFrame, type MosaicPicture, mosaicFrame, paintCrestMosaic } from '../core/crestMosaic'
 import { drawCrestOnCanvas } from './crestCanvas'
 import { buildSeatModel, SEAT_MODELS } from '../core/seatModels'
-import type { PlanLayout } from '../core/sectionPlan'
+import { type PlanLayout, sectionPlan } from '../core/sectionPlan'
 import type { SectionSeating } from '../core/seating'
 import type { SeatModel, SeatPattern, SectionPlacement, StadiumSpec } from '../core/spec'
 import { buildSectionStandParts, sectionTransform, type StandCut } from '../core/standGeometry'
@@ -182,7 +182,7 @@ function Stand({
         })
       : undefined
     // The dressing-room tunnel is a trench cut into the front rows (core/tunnelGeometry.ts).
-    const tunnel = tunnelCut(tier, placement)
+    const tunnel = tunnelCut(tier, placement, sectionPlan(placement, layout, field).path)
     const cuts = [vomitories, tunnel].filter((c): c is StandCut => c !== undefined)
     const data = buildSectionStandParts(placement, tier, field, layout, cuts)
     return {

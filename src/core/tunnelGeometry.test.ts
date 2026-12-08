@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest'
 import { computeCapacity, sectionCapacity } from './capacity'
 import { allTrianglesFaceTheirNormals, meshBounds } from './meshTestUtils'
 import { MATRIX_SIZE, seatPosition, sectionSeatMatrices } from './seatLayout'
-import { isSectionBuilt, resolvePlanLayout } from './sectionPlan'
+import { pointAtFraction } from './meshBuilder'
+import { isSectionBuilt, resolvePlanLayout, sectionPlan } from './sectionPlan'
 import { createDefaultSpec, stadiumSpecSchema, type StadiumShape, type StadiumSpec } from './spec'
 import { createLargeStadiumSpec } from './testStadiums'
 import { buildSectionStandParts, buildStepProfile } from './standGeometry'
@@ -18,15 +19,18 @@ import {
   TUNNEL_WIDTH,
   tunnelBack,
   tunnelCut,
+  tunnelFraction,
   tunnelGap,
+  tunnelLine,
   tunnelGapWidth,
   tunnelRows,
 } from './tunnelGeometry'
 
 const west = { kind: 'side', side: 'west' } as const
 const north = { kind: 'side', side: 'north' } as const
+const sw = { kind: 'corner', corner: 'sw' } as const
 
-function withTunnel(kind: 'fixed' | 'retractable', position: 'side' | 'end', shape: StadiumShape = 'rounded', booths = false): StadiumSpec {
+function withTunnel(kind: 'fixed' | 'retractable', position: 'side' | 'corner', shape: StadiumShape = 'rounded', booths = false): StadiumSpec {
   const spec = createLargeStadiumSpec()
   spec.layout = { ...spec.layout, shape }
   spec.tiers = spec.tiers.map((tier) =>
@@ -36,14 +40,46 @@ function withTunnel(kind: 'fixed' | 'retractable', position: 'side' | 'end', sha
 }
 
 describe('tunnel placement and seats', () => {
-  it('comes out of the lower tier: west side or north end', () => {
+  it('comes out of the lower tier: west side or the south-west corner', () => {
     const tier = resolveTiers(withTunnel('fixed', 'side').tiers)[0]
     expect(isTunnelSection(tier, west)).toBe(true)
     expect(isTunnelSection(tier, north)).toBe(false)
-    const end = resolveTiers(withTunnel('fixed', 'end').tiers)[0]
-    expect(isTunnelSection(end, north)).toBe(true)
-    expect(isTunnelSection(end, west)).toBe(false)
+    const corner = resolveTiers(withTunnel('fixed', 'corner').tiers)[0]
+    expect(isTunnelSection(corner, sw)).toBe(true)
+    expect(isTunnelSection(corner, west)).toBe(false)
+    expect(isTunnelSection(corner, { kind: 'corner', corner: 'ne' })).toBe(false)
   })
+
+  it('old stadiums and links with the tunnel behind the goal open with it on the side', () => {
+    const spec = createDefaultSpec() as unknown as { tiers: { tunnel?: unknown }[] }
+    spec.tiers[0] = { ...spec.tiers[0], tunnel: { kind: 'fixed', position: 'end' } }
+    const result = stadiumSpecSchema.safeParse(spec)
+    expect(result.success).toBe(true)
+    expect(result.success && result.data.tiers[0].tunnel).toEqual({ kind: 'fixed', position: 'side' })
+  })
+
+  for (const shape of ['rounded', 'square', 'oval'] as StadiumShape[]) {
+    it(`${shape}: the diagonal trench runs along the corner's diagonal, on the stand`, () => {
+      const spec = withTunnel('fixed', 'corner', shape)
+      const layout = resolvePlanLayout(spec)
+      const tier = resolveTiers(spec.tiers)[0]
+      const plan = sectionPlan(sw, layout, spec.field)
+      const line = tunnelLine(sw)
+      for (const d of [tier.setback, tunnelBack(tier)]) {
+        const points = plan.path(d)
+        const { point } = pointAtFraction(points, tunnelFraction(points, line))
+        // On the diagonal x = z of the corner's frame.
+        expect(point[0]).toBeCloseTo(point[1], 4)
+        expect(point[0]).toBeGreaterThan(0)
+      }
+      const parts = buildSectionTunnelParts(sw, tier, spec.field, layout)
+      expect(allTrianglesFaceTheirNormals(parts.dark)).toBe(true)
+      for (let i = 0; i < parts.dark.positions.length; i += 3) {
+        // The mouth is square to the diagonal, centered on it.
+        expect(Math.abs(parts.dark.positions[i] - parts.dark.positions[i + 2])).toBeLessThan(TUNNEL_WIDTH * Math.SQRT2)
+      }
+    })
+  }
 
   it('takes the front rows lower than its roof; none when the stand starts high', () => {
     const tier = resolveTiers(withTunnel('fixed', 'side').tiers)[0]
@@ -56,7 +92,7 @@ describe('tunnel placement and seats', () => {
   })
 
   for (const shape of ['rounded', 'oval', 'square'] as StadiumShape[]) {
-    for (const position of ['side', 'end'] as const) {
+    for (const position of ['side', 'corner'] as const) {
       it(`${shape} / ${position}: seats drawn = capacity, no seat in the tunnel, capacity drops`, () => {
         const spec = withTunnel('fixed', position, shape, true) // booths on the same side too
         const layout = resolvePlanLayout(spec)
@@ -66,7 +102,7 @@ describe('tunnel placement and seats', () => {
           const matrices = sectionSeatMatrices(section.placement, tier, spec.field, layout, section)
           expect(matrices.length / MATRIX_SIZE).toBe(sectionCapacity(section, tier, spec.field, layout))
         }
-        const placement = position === 'side' ? west : north
+        const placement = position === 'side' ? west : sw
         const section = tier.sections.find((s) => JSON.stringify(s.placement) === JSON.stringify(placement))
         if (!section || !isSectionBuilt(section, layout)) return
         const gap = tunnelGap(tier, placement)!
@@ -74,7 +110,11 @@ describe('tunnel placement and seats', () => {
         if (shape === 'rounded') {
           for (let i = 0; i < matrices.length / MATRIX_SIZE; i++) {
             const [x, , z] = seatPosition(matrices, i)
-            if (z < gap.to) expect(Math.abs(x)).toBeGreaterThan(TUNNEL_WIDTH / 2)
+            // Distance to the tunnel line: plan x = 0 on the side, the diagonal x = z in the corner.
+            const off = position === 'side' ? Math.abs(x) : Math.abs(x - z) / Math.SQRT2
+            // Distance from the field line: z on the side; in the rounded corner, the radius around the field corner.
+            const d = position === 'side' ? z : Math.hypot(x, z)
+            if (d < gap.to) expect(off).toBeGreaterThan(TUNNEL_WIDTH / 2)
           }
         }
         const plain = createLargeStadiumSpec()
@@ -111,7 +151,7 @@ describe('tunnel geometry', () => {
     const spec = withTunnel('fixed', 'side')
     const layout = resolvePlanLayout(spec)
     const tier = resolveTiers(spec.tiers)[0]
-    const cut = tunnelCut(tier, west)!
+    const cut = tunnelCut(tier, west, sectionPlan(west, layout, spec.field).path)!
     expect(cut.floor).toBe(0)
     const steps = buildSectionStandParts(west, tier, spec.field, layout, [cut]).steps
     const plain = buildSectionStandParts(west, tier, spec.field, layout).steps
@@ -136,7 +176,7 @@ describe('tunnel geometry', () => {
     }
     // Elsewhere the stand is untouched: just as tall.
     expect(meshBounds(steps).max[1]).toBeCloseTo(meshBounds(plain).max[1])
-    expect(tunnelCut(tier, { kind: 'side', side: 'east' })).toBeUndefined()
+    expect(tunnelCut(tier, { kind: 'side', side: 'east' }, sectionPlan(west, layout, spec.field).path)).toBeUndefined()
   })
 
   it('the rows by the trench keep their aisles: every seat lines up with a seat of the row behind', () => {
@@ -177,7 +217,7 @@ describe('tunnel geometry', () => {
 
   it('schema: only on the lower tier', () => {
     const spec = createDefaultSpec()
-    spec.tiers[0] = { ...spec.tiers[0], tunnel: { kind: 'fixed', position: 'end' } }
+    spec.tiers[0] = { ...spec.tiers[0], tunnel: { kind: 'fixed', position: 'corner' } }
     expect(stadiumSpecSchema.safeParse(spec).success).toBe(true)
     const big = createLargeStadiumSpec()
     big.tiers = big.tiers.map((t) => (t.level === 1 ? { ...t, tunnel: { kind: 'fixed', position: 'side' } } : t))

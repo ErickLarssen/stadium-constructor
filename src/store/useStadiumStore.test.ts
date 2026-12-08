@@ -568,9 +568,9 @@ describe('tunnel', () => {
     store().setTunnelKind('fixed')
     const lower = () => store().spec.tiers.find((t) => t.level === 0)!
     expect(lower().tunnel).toEqual({ kind: 'fixed', position: 'side' })
-    store().setTunnelPosition('end')
+    store().setTunnelPosition('corner')
     store().setTunnelKind('retractable')
-    expect(lower().tunnel).toEqual({ kind: 'retractable', position: 'end' })
+    expect(lower().tunnel).toEqual({ kind: 'retractable', position: 'corner' })
     store().setTunnelKind(null)
     expect('tunnel' in lower()).toBe(false)
   })

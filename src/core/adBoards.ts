@@ -50,7 +50,7 @@ export interface BoardSlot {
 }
 
 /** Where the tunnel comes out, if there is one (its opening is left free). */
-export type TunnelPosition = 'side' | 'end' | null
+export type TunnelPosition = 'side' | 'corner' | null
 
 /**
  * Every board around the field. `texts` = how many texts the user has (at least 1).
@@ -103,7 +103,7 @@ export function boardSlots(
   line(-halfLength, halfLength, Math.PI, (s) => [s, halfWidth + side], [])
   line(-halfLength, halfLength, 0, (s) => [s, -(halfWidth + side)], tunnel === 'side' ? [tunnelOpening, ...westOpenings] : westOpenings)
   // Goal lines: north (+X, where the tunnel can be) faces -X, south (-X) faces +X.
-  line(-halfWidth, halfWidth, -Math.PI / 2, (s) => [halfLength + end, s], tunnel === 'end' ? [tunnelOpening] : [])
+  line(-halfWidth, halfWidth, -Math.PI / 2, (s) => [halfLength + end, s], [])
   line(-halfWidth, halfWidth, Math.PI / 2, (s) => [-(halfLength + end), s], [])
   return slots
 }

@@ -121,7 +121,7 @@ Plano aprovado em 2026-12-05, em 5 etapas:
 
 ## Fase 13 — Dentro do campo ✅ concluída
 - [x] Gols: estilos de rede (**retangular** ou **véu de noiva**), cor da rede (**Etapa 1**)
-- [x] **Túneis de vestiário:** túnel fixo sob a arquibancada, túnel retrátil (sanfona), posição (lateral ou atrás do gol) (**Etapa 3**)
+- [x] **Túneis de vestiário:** túnel fixo sob a arquibancada, túnel retrátil (sanfona), posição (lateral ou atrás do gol) (**Etapa 3**; em 2026-12-07 virou fosso e "atrás do gol" foi trocado por "na diagonal")
 - [x] **Placas de publicidade:** estáticas ou de LED, em volta do campo e entre anéis, com textos e cores do usuário (patrocinadores fictícios) (em volta do campo: **Etapa 4**; entre anéis: **Etapa 5**)
 - [x] Padrão do gramado (listras, xadrez, círculos) (**Etapa 2**)
 
@@ -196,7 +196,7 @@ Etapas aprovadas pelo dono em 2026-12-06:
 
 **Correções pedidas pelo dono em 2026-12-07 (antes da Fase 20):**
 - [x] **Etapa A — Túnel em fosso:** o túnel de vestiário (fixo e retrátil) vira uma vala cortada nas primeiras fileiras, como os vomitórios, sem nada saliente; as fileiras ao lado só perdem as cadeiras da vala e ficam alinhadas (corrige as fileiras "quebradas")
-- [ ] **Etapa B — Túnel na diagonal:** um túnel no canto sudoeste, no lugar da opção "atrás do gol"
+- [x] **Etapa B — Túnel na diagonal:** um túnel no canto sudoeste, no lugar da opção "atrás do gol" (estádios e links antigos com o túnel atrás do gol abrem com ele na lateral)
 - [ ] **Etapa C — Bancos com medidas reais:** frente dos bancos a 5 m da linha lateral (recomendação da FIFA: 5 a 8 m)
 
 ## Fase 20 — Cenário do entorno

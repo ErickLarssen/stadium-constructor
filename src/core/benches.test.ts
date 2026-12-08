@@ -119,8 +119,8 @@ describe('distance limits', () => {
     const limits = distanceLimits(spec, 14)
     expect(limits.min).toBeCloseTo(TUNNEL_OPENING / 2)
     expect(limits.minReason).toBe('tunnel')
-    // A tunnel at the end does not matter.
-    const end = withLower(createLargeStadiumSpec(), (tier) => ({ ...tier, tunnel: { kind: 'fixed', position: 'end' } }))
+    // A tunnel on the diagonal does not matter.
+    const end = withLower(createLargeStadiumSpec(), (tier) => ({ ...tier, tunnel: { kind: 'fixed', position: 'corner' } }))
     expect(distanceLimits(end, 14).minReason).toBe('areas')
   })
 

@@ -86,7 +86,14 @@ export const tierSchema = z.object({
    * retractable (plus a folding tube), coming out in the middle of the main side (west) or
    * behind a goal (north end).
    */
-  tunnel: z.object({ kind: z.enum(['fixed', 'retractable']), position: z.enum(['side', 'end']) }).optional(),
+  tunnel: z
+    .object({
+      kind: z.enum(['fixed', 'retractable']),
+      // 'corner' (2026-12-07): one tunnel on the diagonal of the south-west corner. The old 'end'
+      // (behind the north goal) was dropped: stadiums and links that have it open with 'side'.
+      position: z.preprocess((value) => (value === 'end' ? 'side' : value), z.enum(['side', 'corner'])),
+    })
+    .optional(),
   /** Vomitories (phase 14): openings in the middle of this tier, on some aisles (they take seats). */
   vomitories: z.literal(true).optional(),
   /** Seat color of the whole tier (phase 11); without it, the club seat color. */

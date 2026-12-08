@@ -137,38 +137,48 @@ function cutBoxBand(columns: StandColumn[], band: Pick<BoxBand, 'from' | 'to' | 
  * treads, risers, back wall, end caps and, for hanging rows, their underside.
  * Straight sides, arcs and square corners only differ in the path.
  */
-export function buildStandPartsAlongPath(tier: StepTier, path: PlanPath, cut?: StandCut): StandParts {
+export function buildStandPartsAlongPath(tier: StepTier, path: PlanPath, cut?: StandCut | readonly StandCut[]): StandParts {
   const out = new TriangleBuilder()
   const front = new TriangleBuilder()
   const back = new TriangleBuilder()
   const columns = buildStandColumns(tier)
   if (columns.length === 0) return buildParts(out, front, back)
-  const holes = cut ? cut.holes(cut.from) : []
-  if (!cut || holes.length === 0) {
+  const cuts: StandCut[] = (cut === undefined ? [] : Array.isArray(cut) ? [...(cut as readonly StandCut[])] : [cut as StandCut]).filter((c) => c.holes(c.from).length > 0)
+  if (cuts.length === 0) {
     sweepColumns(columns, path, out, front, back)
     return buildParts(out, front, back)
   }
-  // Vomitories: the stand is built in strips along the row. In the strips of the openings, the
-  // rows of the opening are lowered to its floor (a trench cut into the steps); the faces where
-  // the strips meet are the walls of the trench, flush with the steps.
-  const lowered = columns
-    .map((column) => {
-      const middle = (column.dStart + column.dEnd) / 2
-      if (middle < cut.from || middle >= cut.to) return column
-      return { ...column, top: cut.floor, bottom: Math.max(0, Math.min(column.bottom, cut.floor - OVERHANG_THICKNESS)) }
-    })
-    .filter((column) => column.top > column.bottom)
-  const half = (d: number) => cut.halfWidth / Math.max(1e-6, polylineLength(path(d)))
-  const edges: ((d: number) => number)[] = [() => 0]
-  holes.forEach((_, k) => {
-    edges.push((d) => Math.max(0, cut.holes(d)[k] - half(d)))
-    edges.push((d) => Math.min(1, cut.holes(d)[k] + half(d)))
+  // Vomitories and the tunnel trench: the stand is built in strips along the row. In the strips
+  // of the openings, the rows of the opening are lowered to its floor (a trench cut into the
+  // steps); the faces where the strips meet are the walls of the trench, flush with the steps.
+  const lower = (list: StandColumn[], c: StandCut) =>
+    list
+      .map((column) => {
+        const middle = (column.dStart + column.dEnd) / 2
+        if (middle < c.from || middle >= c.to) return column
+        return { ...column, top: Math.min(column.top, c.floor), bottom: Math.max(0, Math.min(column.bottom, c.floor - OVERHANG_THICKNESS)) }
+      })
+      .filter((column) => column.top > column.bottom)
+  // Every opening as a stretch of the path (fractions, functions of d), with its cut.
+  const referenceD = cuts.reduce((sum, c) => sum + (Math.max(c.from, tier.setback) + c.to) / 2, 0) / cuts.length
+  const openings = cuts.flatMap((c) => {
+    const half = (d: number) => c.halfWidth / Math.max(1e-6, polylineLength(path(d)))
+    return c.holes(c.from).map((_: number, k: number) => ({
+      cut: c,
+      start: (d: number) => Math.max(0, c.holes(d)[k] - half(d)),
+      end: (d: number) => Math.min(1, c.holes(d)[k] + half(d)),
+    }))
   })
-  edges.push(() => 1)
-  const referenceD = (cut.from + cut.to) / 2
+  const edges = [() => 0, ...openings.flatMap((o) => [o.start, o.end]), () => 1].sort((a, b) => a(referenceD) - b(referenceD))
   for (let j = 0; j < edges.length - 1; j++) {
-    const piece = subPath(path, edges[j], edges[j + 1], referenceD)
-    sweepColumns(j % 2 === 1 ? lowered : columns, piece, out, front, back)
+    const a = edges[j]
+    const b = edges[j + 1]
+    const middle = (a(referenceD) + b(referenceD)) / 2
+    if (b(referenceD) - a(referenceD) < 1e-9) continue
+    // The cuts whose opening covers this strip (openings may overlap: a vomitory and the tunnel).
+    const covering = openings.filter((o) => o.start(referenceD) <= middle && middle <= o.end(referenceD)).map((o) => o.cut)
+    const strip = covering.reduce(lower, columns)
+    sweepColumns(strip, subPath(path, a, b, referenceD), out, front, back)
   }
   return buildParts(out, front, back)
 }
@@ -328,7 +338,7 @@ export function buildSectionStandParts(
   tier: StepTier,
   field: StadiumSpec['field'],
   layout: PlanLayout = ROUNDED_LAYOUT,
-  cut?: StandCut,
+  cut?: StandCut | readonly StandCut[],
 ): StandParts {
   return buildStandPartsAlongPath(tier, sectionPlan(placement, layout, field).path, cut)
 }

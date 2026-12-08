@@ -19,7 +19,7 @@
 //                                           field corner
 
 import { aisleSlots, isSeatSlot, seatsInRow, slotsInRow } from './capacity'
-import { legSpanAtX, type SeatingWithGaps, type ZoneLeg, zoneLegs } from './seating'
+import { legSpanAtX, legSpanNearLine, type SeatingWithGaps, type ZoneLeg, zoneLegs } from './seating'
 import { legLength, type SeatLeg, type SectionPlan } from './sectionPlan'
 import type { Tier } from './spec'
 
@@ -229,12 +229,16 @@ export function rowPieces(
   const pieces = zoneLegs(legs, seating, d)
   const whole = pieces.length === legs.length && pieces.every((piece, i) => piece.leg === legs[i])
   const inBand = vomitories !== undefined && d >= vomitories.from && d < vomitories.to
-  const offCenter = (seating.gaps ?? []).filter((g) => g.x && d >= g.from && d < g.to)
+  const offCenter = (seating.gaps ?? []).filter((g) => (g.x || g.line) && d >= g.from && d < g.to)
   return pieces.map((piece, i) => {
     const rule = whole && legs.length === rules.length ? rules[i] : CLASSIC
     const holes = inBand ? vomitoryAisles(legRowAisles(legLength(piece.leg), piece.seatWidth, aisleEvery, rule).aisles) : []
     const drops = offCenter.flatMap((g) => {
-      const span = g.x ? legSpanAtX(piece.leg, g.x[0], g.x[1]) : null
+      const span = g.x
+        ? legSpanAtX(piece.leg, g.x[0], g.x[1])
+        : g.line
+          ? legSpanNearLine(piece.leg, g.line, (s) => legPointAt(piece.leg, s))
+          : null
       return span ? [span] : []
     })
     return { ...piece, rule, holes, drops }

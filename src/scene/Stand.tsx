@@ -19,12 +19,12 @@ import { buildSeatModel, SEAT_MODELS } from '../core/seatModels'
 import type { PlanLayout } from '../core/sectionPlan'
 import type { SectionSeating } from '../core/seating'
 import type { SeatModel, SeatPattern, SectionPlacement, StadiumSpec } from '../core/spec'
-import { buildSectionStandParts, sectionTransform } from '../core/standGeometry'
+import { buildSectionStandParts, sectionTransform, type StandCut } from '../core/standGeometry'
 import type { ResolvedTier } from '../core/tierLayout'
 import { isBroadcastSide } from '../core/broadcastGeometry'
 import BroadcastBooths from './BroadcastBooths'
 import Tunnel from './Tunnel'
-import { isTunnelSection } from '../core/tunnelGeometry'
+import { isTunnelSection, tunnelCut } from '../core/tunnelGeometry'
 import AisleStairs from './AisleStairs'
 import Vomitories from './Vomitories'
 import { sectionVomitoryCut } from '../core/vomitoryGeometry'
@@ -174,14 +174,17 @@ function Stand({
   const bench = useStandBenchCut(tier, placement)
   const cutTribune = seating.tribune?.width
   const parts = useMemo(() => {
-    const cut = tier.vomitories
+    const vomitories = tier.vomitories
       ? sectionVomitoryCut(placement, tier, field, layout, {
           seating: cutSeating,
           tribune: cutTribune === undefined ? undefined : { width: cutTribune },
           bench,
         })
       : undefined
-    const data = buildSectionStandParts(placement, tier, field, layout, cut)
+    // The dressing-room tunnel is a trench cut into the front rows (core/tunnelGeometry.ts).
+    const tunnel = tunnelCut(tier, placement)
+    const cuts = [vomitories, tunnel].filter((c): c is StandCut => c !== undefined)
+    const data = buildSectionStandParts(placement, tier, field, layout, cuts)
     return {
       steps: toBufferGeometry(data.steps),
       frontWall: toBufferGeometry(data.frontWall),

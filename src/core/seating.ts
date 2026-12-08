@@ -14,6 +14,7 @@
 // zone and seat width. Capacity and seat drawing both use it, so they always agree.
 
 import { AISLE_WIDTH, SEAT_WIDTH } from './constants'
+import type { PlanPoint } from './meshBuilder'
 import { legLength, type SeatLeg } from './sectionPlan'
 import type { SeatModel, Section } from './spec'
 
@@ -113,6 +114,32 @@ export interface RowGap {
   width: number
   /** Off-center gap: the part of the row whose plan x (local frame of the section) is in [x[0], x[1]]. */
   x?: readonly [number, number]
+  /**
+   * Gap along a line (the dressing-room tunnel trench): the part of the row closer than `half`
+   * meters to the plan line through a and b. Like `x`, it never cuts the row: the seats are only
+   * dropped, so the aisles of the row stay lined up with the rows behind.
+   */
+  line?: { a: PlanPoint; b: PlanPoint; half: number }
+}
+
+/** Where a leg is closer than `half` to the line through a and b: [from, to] meters along the leg, or null. */
+export function legSpanNearLine(leg: SeatLeg, line: { a: PlanPoint; b: PlanPoint; half: number }, pointAt: (s: number) => { x: number; z: number }): [number, number] | null {
+  const dx = line.b[0] - line.a[0]
+  const dz = line.b[1] - line.a[1]
+  const size = Math.hypot(dx, dz) || 1
+  const distance = (x: number, z: number) => Math.abs(((x - line.a[0]) * dz - (z - line.a[1]) * dx) / size)
+  const length = legLength(leg)
+  const step = 0.05
+  let from = Infinity
+  let to = -Infinity
+  for (let s = 0; s <= length + 1e-9; s += step) {
+    const p = pointAt(Math.min(s, length))
+    if (distance(p.x, p.z) <= line.half) {
+      from = Math.min(from, s)
+      to = Math.max(to, s)
+    }
+  }
+  return to > from ? [Math.max(0, from - step / 2), Math.min(length, to + step / 2)] : null
 }
 
 /**
@@ -163,7 +190,7 @@ export function zoneLegs(legs: readonly SeatLeg[], seating: SeatingWithGaps, d =
   const zone = sectionZone(seating)
   const plain = (leg: SeatLeg): ZoneLeg => ({ leg, zone, seatWidth: ZONE_SEAT_WIDTH[zone] })
   // The centered gaps of this row (the widest one wins). Off-center gaps do not cut (see RowGap).
-  const active = (seating.gaps ?? []).filter((g) => d >= g.from && d < g.to && !g.x)
+  const active = (seating.gaps ?? []).filter((g) => d >= g.from && d < g.to && !g.x && !g.line)
   const gap = active.length > 0 ? active.reduce((a, b) => (b.width > a.width ? b : a)) : undefined
   if ((!seating.tribune && !gap) || legs.length !== 1) return legs.map(plain)
   const leg = legs[0]

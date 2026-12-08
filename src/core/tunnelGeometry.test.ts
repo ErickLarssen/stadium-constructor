@@ -5,6 +5,7 @@ import { MATRIX_SIZE, seatPosition, sectionSeatMatrices } from './seatLayout'
 import { isSectionBuilt, resolvePlanLayout } from './sectionPlan'
 import { createDefaultSpec, stadiumSpecSchema, type StadiumShape, type StadiumSpec } from './spec'
 import { createLargeStadiumSpec } from './testStadiums'
+import { buildSectionStandParts, buildStepProfile } from './standGeometry'
 import { resolveTiers } from './tierLayout'
 import {
   buildSectionTunnelParts,
@@ -12,7 +13,11 @@ import {
   TUBE_STOP,
   TUNNEL_HEIGHT,
   TUNNEL_SLAB,
+  TUNNEL_RAIL_HEIGHT,
+  TUNNEL_TRENCH,
   TUNNEL_WIDTH,
+  tunnelBack,
+  tunnelCut,
   tunnelGap,
   tunnelGapWidth,
   tunnelRows,
@@ -82,14 +87,79 @@ describe('tunnel placement and seats', () => {
 })
 
 describe('tunnel geometry', () => {
-  it('fixed: walls and roof as tall as the tunnel; faces outward; no tube', () => {
+  it('fixed: a trench, nothing sticks out above the steps or in front of the stand; no tube', () => {
     const spec = withTunnel('fixed', 'side')
     const tier = resolveTiers(spec.tiers)[0]
     const parts = buildSectionTunnelParts(west, tier, spec.field, resolvePlanLayout(spec))
     expect(allTrianglesFaceTheirNormals(parts.concrete)).toBe(true)
     expect(allTrianglesFaceTheirNormals(parts.dark)).toBe(true)
-    expect(meshBounds(parts.concrete).max[1]).toBeCloseTo(TUNNEL_HEIGHT + TUNNEL_SLAB)
+    // Only the railing on the cut steps: never higher than the last cut row plus the railing.
+    const steps = buildStepProfile(tier)
+    const rows = tunnelRows(tier)
+    expect(meshBounds(parts.concrete).max[1]).toBeLessThanOrEqual(steps[rows - 1].y + TUNNEL_RAIL_HEIGHT + 1e-6)
+    // Local frame of the section: z = distance from the field line. Nothing in front of the stand.
+    expect(meshBounds(parts.concrete).min[2]).toBeGreaterThanOrEqual(tier.setback - 1e-6)
+    expect(meshBounds(parts.dark).min[2]).toBeGreaterThanOrEqual(tier.setback - 1e-6)
+    // The mouth is at the back of the trench, under the first row above it.
+    expect(meshBounds(parts.dark).max[2]).toBeCloseTo(tunnelBack(tier) - 0.02)
+    expect(meshBounds(parts.dark).max[1]).toBeCloseTo(TUNNEL_HEIGHT)
+    expect(steps[rows].y).toBeGreaterThanOrEqual(TUNNEL_HEIGHT + TUNNEL_SLAB)
     expect(parts.tube.positions.length).toBe(0)
+  })
+
+  it('the steps are cut down to the ground in the trench, and only there', () => {
+    const spec = withTunnel('fixed', 'side')
+    const layout = resolvePlanLayout(spec)
+    const tier = resolveTiers(spec.tiers)[0]
+    const cut = tunnelCut(tier, west)!
+    expect(cut.floor).toBe(0)
+    const steps = buildSectionStandParts(west, tier, spec.field, layout, [cut]).steps
+    const plain = buildSectionStandParts(west, tier, spec.field, layout).steps
+    const back = tunnelBack(tier)
+    const inTrench = (mesh: typeof steps) => {
+      let count = 0
+      for (let i = 0; i < mesh.positions.length; i += 3) {
+        const [x, y, z] = [mesh.positions[i], mesh.positions[i + 1], mesh.positions[i + 2]]
+        if (Math.abs(x) < TUNNEL_TRENCH / 2 - 0.05 && z > tier.setback + 0.05 && z < back - 0.05 && y > 0.01) count++
+      }
+      return count
+    }
+    expect(inTrench(steps)).toBe(0)
+    // The walls of the trench: concrete standing at its two edges, from the ground up the cut steps.
+    for (const sign of [-1, 1]) {
+      let wall = 0
+      for (let i = 0; i < steps.positions.length; i += 3) {
+        const [x, y, z] = [steps.positions[i], steps.positions[i + 1], steps.positions[i + 2]]
+        if (Math.abs(x - (sign * TUNNEL_TRENCH) / 2) < 1e-6 && z > tier.setback - 1e-6 && z < back + 1e-6 && y > 0.5) wall++
+      }
+      expect(wall).toBeGreaterThan(0)
+    }
+    // Elsewhere the stand is untouched: just as tall.
+    expect(meshBounds(steps).max[1]).toBeCloseTo(meshBounds(plain).max[1])
+    expect(tunnelCut(tier, { kind: 'side', side: 'east' })).toBeUndefined()
+  })
+
+  it('the rows by the trench keep their aisles: every seat lines up with a seat of the row behind', () => {
+    const spec = withTunnel('fixed', 'side')
+    const layout = resolvePlanLayout(spec)
+    const tier = resolveTiers(spec.tiers)[0]
+    const section = tier.sections.find((s) => s.placement.kind === 'side' && s.placement.side === 'west')!
+    const matrices = sectionSeatMatrices(west, tier, spec.field, layout, section)
+    const back = tunnelBack(tier)
+    const front: number[] = []
+    const behind: number[] = []
+    for (let i = 0; i < matrices.length / MATRIX_SIZE; i++) {
+      const [x, , z] = seatPosition(matrices, i)
+      if (z < tier.setback + tier.rowDepth) front.push(x)
+      else if (z >= back && z < back + tier.rowDepth) behind.push(x)
+    }
+    expect(front.length).toBeGreaterThan(0)
+    for (const x of front) {
+      expect(Math.abs(x)).toBeGreaterThan(TUNNEL_TRENCH / 2)
+      expect(behind.some((b) => Math.abs(b - x) < 1e-6)).toBe(true)
+    }
+    // Only the trench is missing: the front row has the seats of the row behind minus those in it.
+    expect(front.length).toBe(behind.filter((x) => Math.abs(x) > TUNNEL_TRENCH / 2 + 0.3).length)
   })
 
   it('retractable: a folding tube toward the field that stops before the field line', () => {

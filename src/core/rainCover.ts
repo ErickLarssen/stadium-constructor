@@ -10,14 +10,13 @@
 // The cut of a section is the same all along it, so the angle is computed once per row and section.
 
 import { hasRetractableSupport } from './retractableRoof'
-import type { CornerTransition } from './transitionCorner'
 import { type RoofSpan, stadiumRoofSpans } from './roofGeometry'
 import type { SeatTags } from './seatLayout'
 import { resolvePlanLayout } from './sectionPlan'
 import { placementKey, type PlacementKey, type SectionPlacement, type StadiumSpec } from './spec'
 import { type RakeTier, resolveTiers, rowRise, SEATED_EYE_HEIGHT } from './tierLayout'
 import { hexToLinear } from './seatPattern'
-import { VIEW_CLASS_COLORS, worstPerRow } from './viewQuality'
+import { VIEW_CLASS_COLORS } from './viewQuality'
 
 /** REFERENCIAS.md §5 "Proteção contra chuva": 15° and 30° from the vertical [Norma] (FIFA 2.5). */
 export const RAIN_ANGLES = { moderate: 15, good: 30 } as const
@@ -55,12 +54,7 @@ export function rainClass(angle: number): RainClass {
  * Angle of every row of a tier under a roof piece (the eye above the middle of the row,
  * SEATED_EYE_HEIGHT above the step). The tier must be resolved (absolute values).
  */
-export function rowRainAngles(tier: RakeTier & { transition?: CornerTransition }, span: RoofSpan | null): number[] {
-  // Phase 26, a corner ramp: each row gets the worse of the two sides, each under its own end of the roof.
-  if (tier.transition) {
-    const { from, to } = tier.transition
-    return worstPerRow(tier.rows, rowRainAngles(from, span?.ramp?.from ?? span), rowRainAngles(to, span?.ramp?.to ?? span))
-  }
+export function rowRainAngles(tier: RakeTier, span: RoofSpan | null): number[] {
   const angles: number[] = []
   for (let row = 0; row < tier.rows; row++) {
     const d = tier.setback + (row + 0.5) * tier.rowDepth

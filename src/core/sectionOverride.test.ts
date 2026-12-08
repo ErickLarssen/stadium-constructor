@@ -107,18 +107,26 @@ describe('section override (phase 26, step 1)', () => {
     expect(drawnSeats(spec)).toBe(computeCapacity(spec))
   })
 
-  it('the corners next to a different side become ramps (only in that tier)', () => {
+  it('a corner never mixes its sides: it goes on with the deeper one (step 6)', () => {
     const base = createLargeStadiumSpec()
     const top = topTierId(base)
-    const spec = withOverride(base, top, 'east', { rows: 10 })
-    expect(sidesWithOverrides(spec.tiers)).toEqual(['east'])
-    const resolved = resolveTiers(spec.tiers)
-    const tier = resolved.find((t) => t.id === top)!
-    expect(tierAt(tier, { kind: 'corner', corner: 'ne' }).transition).toBeDefined()
-    expect(tierAt(tier, { kind: 'corner', corner: 'se' }).transition).toBeDefined()
-    expect(tierAt(tier, { kind: 'corner', corner: 'nw' })).toBe(tier)
+    const plainTop = resolveTiers(base.tiers).find((t) => t.id === top)!
+    // A shorter east: its corners go on with the north and the south (the tier itself).
+    const shorter = withOverride(base, top, 'east', { rows: 10 })
+    expect(sidesWithOverrides(shorter.tiers)).toEqual(['east'])
+    const tier = resolveTiers(shorter.tiers).find((t) => t.id === top)!
+    for (const corner of ['ne', 'se', 'nw'] as const) expect(tierAt(tier, { kind: 'corner', corner })).toBe(tier)
+    // A deeper east: its corners go on with it.
+    const deeper = withOverride(base, top, 'east', { rows: plainTop.rows + 6 })
+    const resolved = resolveTiers(deeper.tiers)
+    const deep = resolved.find((t) => t.id === top)!
+    const east = tierAt(deep, { kind: 'side', side: 'east' })
+    expect(tierAt(deep, { kind: 'corner', corner: 'ne' })).toBe(east)
+    expect(tierAt(deep, { kind: 'corner', corner: 'se' })).toBe(east)
+    expect(tierAt(deep, { kind: 'corner', corner: 'nw' })).toBe(deep)
     const lower = resolved.find((t) => t.level === 0)!
     expect(tierAt(lower, { kind: 'corner', corner: 'ne' })).toBe(lower)
+    expect(drawnSeats(deeper)).toBe(computeCapacity(deeper))
   })
 
   it('the roof over a deeper side follows that side', () => {

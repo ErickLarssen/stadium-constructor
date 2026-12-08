@@ -50,9 +50,8 @@ export const TUBE_STOP = 1
 export type TunnelTier = Pick<Tier, 'level' | 'rows' | 'rowDepth' | 'setback' | 'baseHeight' | 'riserHeight' | 'topRiserHeight' | 'rake' | 'tunnel'>
 
 /** Whether the tunnel of this tier comes out of this section. */
-export function isTunnelSection(tier: Pick<Tier, 'level' | 'tunnel'> & { transition?: unknown }, placement: SectionPlacement): boolean {
-  // Phase 26: a corner ramp between two different sides has no tunnel (the trench is cut in straight steps).
-  if (!tier.tunnel || tier.level !== 0 || tier.transition) return false
+export function isTunnelSection(tier: Pick<Tier, 'level' | 'tunnel'>, placement: SectionPlacement): boolean {
+  if (!tier.tunnel || tier.level !== 0) return false
   return tier.tunnel.position === 'side'
     ? placement.kind === 'side' && placement.side === 'west'
     : placement.kind === 'corner' && placement.corner === TUNNEL_CORNER

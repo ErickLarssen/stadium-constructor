@@ -147,7 +147,7 @@ export function legRowSeats(
 }
 
 /** A point of a leg at distance `s` from its start, with the turn θ of a seat there (θ = 0 faces local -Z). */
-export function legPointAt(leg: SeatLeg, s: number): { x: number; z: number; theta: number; y?: number } {
+export function legPointAt(leg: SeatLeg, s: number): { x: number; z: number; theta: number } {
   if (leg.kind === 'arc') {
     const theta = leg.from + s / leg.radius
     return { x: leg.radius * Math.sin(theta), z: leg.radius * Math.cos(theta), theta }
@@ -169,16 +169,12 @@ export function legPointAt(leg: SeatLeg, s: number): { x: number; z: number; the
       const dx = (b[0] - a[0]) / segment
       const dz = (b[1] - a[1]) / segment
       const along = s - walked
-      const point = { x: a[0] + dx * along, z: a[1] + dz * along, theta: Math.atan2(-dz, dx) }
-      // Transition corners: the floor height along the row.
-      if (!leg.heights) return point
-      const t = Math.min(1, Math.max(0, along / segment))
-      return { ...point, y: leg.heights[i - 1] + (leg.heights[i] - leg.heights[i - 1]) * t }
+      return { x: a[0] + dx * along, z: a[1] + dz * along, theta: Math.atan2(-dz, dx) }
     }
     walked += segment
   }
   const [x, z] = leg.points[0]
-  return leg.heights ? { x, z, theta: 0, y: leg.heights[0] } : { x, z, theta: 0 }
+  return { x, z, theta: 0 }
 }
 
 /** The tier fields the rules depend on. */

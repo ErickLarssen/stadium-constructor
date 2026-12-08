@@ -18,7 +18,7 @@ import { MATRIX_SIZE } from './seatLayout'
 import { type SeatingWithBench, sectionRowGaps } from './rowGaps'
 import { aisleWidth, legPointAt, legRow, rowPieces, sectionAisleRules } from './rowLayout'
 import { type SeatingWithGaps, sectionZone, ZONE_SEAT_WIDTH } from './seating'
-import { legLength, type PlanLayout, ROUNDED_LAYOUT, type SectionPlan, tierSectionPlan } from './sectionPlan'
+import { legLength, type PlanLayout, ROUNDED_LAYOUT, type SectionPlan, sectionPlan } from './sectionPlan'
 import type { SectionPlacement, StadiumSpec } from './spec'
 import { buildStepProfile } from './standGeometry'
 import { vomitoryBand } from './vomitoryGeometry'
@@ -72,9 +72,8 @@ export function planAisleStairs(tier: SeatTier, plan: Pick<SectionPlan, 'seatLeg
         if (piece.holes.includes(center)) continue
         // No stair inside a bench in the stand (it takes those rows there).
         if (piece.drops.some(([a, b]) => center + width / 2 > a && center - width / 2 < b)) continue
-        // A corner ramp (phase 26) gives the height of the row's floor at this point.
-        const { x, z, theta, y } = legPointAt(piece.leg, center)
-        const floor = y ?? row.y
+        const { x, z, theta } = legPointAt(piece.leg, center)
+        const floor = row.y
         // Outward from the middle of the row (the leg is at the middle of the step).
         const at = (d: number): [number, number] => [x + Math.sin(theta) * (d - middle), z + Math.cos(theta) * (d - middle)]
         for (let k = 0; k < count; k++) {
@@ -101,7 +100,7 @@ export function sectionAisleStairs(
   layout: PlanLayout = ROUNDED_LAYOUT,
   seating: SeatingWithBench = {},
 ): AisleStairs {
-  return planAisleStairs(tier, tierSectionPlan(placement, tier, layout, field), { ...seating, gaps: sectionRowGaps(tier, placement, seating.bench) })
+  return planAisleStairs(tier, sectionPlan(placement, layout, field), { ...seating, gaps: sectionRowGaps(tier, placement, seating.bench) })
 }
 
 /** Number of instances in a matrix array. */

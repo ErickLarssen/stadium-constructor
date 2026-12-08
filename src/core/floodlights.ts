@@ -21,7 +21,7 @@ import { cross, type MeshData, type PlanPoint, pointAtFraction, TriangleBuilder,
 import { roofTopAt, roofTopHeight, roofUnderside, stadiumRoofSpans } from './roofGeometry'
 import { profileAt, samePlacement } from './screens'
 import { stadiumTop, structureTowers } from './structureTowers'
-import { isCornerAvailable, isSectionBuilt, resolvePlanLayout, sectionPlan, sectionsLayout, tierSectionPlan } from './sectionPlan'
+import { isCornerAvailable, isSectionBuilt, resolvePlanLayout, sectionPlan, sectionsLayout } from './sectionPlan'
 import { applyTransform, sectionTransform } from './standGeometry'
 import type { StadiumSpec } from './spec'
 import { resolveTiers, tierBackEdge, tierTopHeight, tierAt } from './tierLayout'
@@ -114,7 +114,7 @@ export function mastFeet(spec: Pick<StadiumSpec, 'tiers' | 'field' | 'layout' | 
         if (back <= tier.setback) continue
         const corner = section.placement.kind === 'corner'
         const transform = sectionTransform(section.placement, field)
-        const path = tierSectionPlan(section.placement, tier, layout, field).path(back)
+        const path = sectionPlan(section.placement, layout, field).path(back)
         const length = path.slice(1).reduce((sum, p, i) => sum + Math.hypot(p[0] - path[i][0], p[1] - path[i][1]), 0)
         if (length <= 2 * MAST_INSET) continue
         // The ends of a side stand: MAST_INSET in along it.
@@ -253,7 +253,7 @@ export function lightBarPath(spec: Pick<StadiumSpec, 'tiers' | 'field' | 'layout
   // A "paredão de camarotes" (phase 26): the bar goes on its roof.
   const wall = placementBoxWall(tiers, placement, layout)
   const top = Math.max(...built.map(tierTopHeight), wall?.top ?? 0)
-  const path = tierSectionPlan(placement, outer, layout, spec.field).path(Math.max(tierBackEdge(outer), wall?.to ?? 0) - BAR_INSET)
+  const path = sectionPlan(placement, layout, spec.field).path(Math.max(tierBackEdge(outer), wall?.to ?? 0) - BAR_INSET)
   const pathLength = path.slice(1).reduce((sum, p, i) => sum + Math.hypot(p[0] - path[i][0], p[1] - path[i][1]), 0)
   const pieces = Math.max(1, Math.round((pathLength * BAR_SHARE) / BAR_PIECE))
   const transform = sectionTransform(placement, spec.field)

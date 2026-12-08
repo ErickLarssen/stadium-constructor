@@ -6,7 +6,7 @@
 // and keeps the result in `tier.at[side]`; tierAt() gives the tier as it is at a placement.
 //
 // An override counts on any tier: the tiers above it at that side stand on the changed tier (step 3).
-// The corners next to a different side are ramps (transitionCorner.ts).
+// A corner next to a different side copies one of its two sides whole (tierLayout cornerSources).
 
 // Only TYPES from spec.ts: spec.ts uses benches.ts, which uses tierLayout.ts, which uses this file.
 import type { PlacementKey, SectionPlacement, SectionOverride, Tier } from './spec'

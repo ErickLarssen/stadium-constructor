@@ -18,7 +18,7 @@ import { type MeshData, pointAtFraction, TriangleBuilder, type Vec3 } from './me
 import { placementBoxWall } from './boxWall'
 import { buildBandPanels, type StripPanel } from './tierStrips'
 import { ALL_PLACEMENTS, roofUnderside, stadiumRoofSpans } from './roofGeometry'
-import { isSectionBuilt, type PlanLayout, resolvePlanLayout, sectionPlan, tierSectionPlan } from './sectionPlan'
+import { isSectionBuilt, type PlanLayout, resolvePlanLayout, sectionPlan } from './sectionPlan'
 import type { Corner, SectionPlacement, StadiumSpec } from './spec'
 import { applyTransform, buildStepProfile, sectionTransform } from './standGeometry'
 import { type ResolvedTier, resolveTiers, tierBackEdge, tierTopHeight, tierAt } from './tierLayout'
@@ -404,9 +404,7 @@ export function ringLayout(spec: ScreensSpec): RingMesh {
       band = { d: (wall ? wall.from : tierBackEdge(outer)) - 0.1, bottom, top: bottom + RING_HEIGHT }
     }
     const transform = sectionTransform(placement, spec.field)
-    // Without a roof the band sits on the back edge: a corner ramp moves it onto the ramp (phase 26).
-    const outer = built.reduce((a, b) => (tierBackEdge(b) > tierBackEdge(a) ? b : a))
-    const plan = span ? sectionPlan(placement, layout, spec.field) : tierSectionPlan(placement, outer, layout, spec.field)
+    const plan = sectionPlan(placement, layout, spec.field)
     for (const panel of buildBandPanels(plan.path, band, RING_PANEL_ASPECT)) {
       const positions = new Float32Array(panel.positions.length)
       const normals = new Float32Array(panel.normals.length)

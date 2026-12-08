@@ -14,7 +14,7 @@ import { cross, type Vec3 } from './meshBuilder'
 import { placementBoxWall } from './boxWall'
 import { ALL_PLACEMENTS, BACK_WALL_THICKNESS, roofTopAt, stadiumRoofSpans } from './roofGeometry'
 import { samePlacement } from './screens'
-import { isSectionBuilt, resolvePlanLayout, tierSectionPlan } from './sectionPlan'
+import { isSectionBuilt, resolvePlanLayout, sectionPlan } from './sectionPlan'
 import type { SectionPlacement, StadiumSpec } from './spec'
 import { applyTransform, sectionTransform } from './standGeometry'
 import { resolveTiers, tierBackEdge, tierTopHeight, tierAt } from './tierLayout'
@@ -60,7 +60,7 @@ export function facadeSkin(spec: SkinSpec, offset: number): SkinSection[] {
     if (top <= SKIN_BOTTOM + 0.5) continue
     const transform = sectionTransform(placement, spec.field)
     // A corner ramp (phase 26): its plan moves the back edge onto the ramp.
-    const plan = tierSectionPlan(placement, outer, layout, spec.field)
+    const plan = sectionPlan(placement, layout, spec.field)
     const toWorld = (p: [number, number]): Vec3 => applyTransform(transform, [p[0], 0, p[1]])
     const path = plan.path(d).map(toWorld)
     const out = plan.path(d + 1).map(toWorld)

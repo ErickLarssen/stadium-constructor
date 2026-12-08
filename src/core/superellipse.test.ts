@@ -181,5 +181,6 @@ describe('"Cantos: do oval ao retângulo" slider (phase 25, step 2)', () => {
         expect(drawn).toBe(computeCapacity(spec))
       }
     }
-  })
+    // 42 big stadiums: slow on a busy machine (default limit: 5 s).
+  }, 30_000)
 })

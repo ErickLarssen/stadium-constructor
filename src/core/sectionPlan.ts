@@ -30,8 +30,7 @@ import { firstRowDistance, hasTrack, type OvalOffset, ovalExponent, ovalKeepOut,
 import { OVAL_EXPONENT, superellipseAngleAtX, superellipseAngleAtZ, superellipsePoint, superellipseZAtX } from './superellipse'
 import type { Corner, EndStyle, Section, SectionPlacement, Side, StadiumEnd, StadiumShape, StadiumSpec } from './spec'
 import { TRACK_OUTER_RADIUS, TRACK_STANDS_MARGIN, TRACK_STRAIGHT } from './track'
-import { sectionTransform, type StepTier } from './standGeometry'
-import { transitionPlan } from './transitionCorner'
+import { sectionTransform } from './standGeometry'
 
 /**
  * Everything the plans need to know about the stadium shape: the shape itself and,
@@ -108,8 +107,7 @@ export const SQUARE_CORNER_GAP = SEAT_WIDTH
 export type SeatLeg =
   | { kind: 'line'; start: PlanPoint; end: PlanPoint }
   | { kind: 'arc'; radius: number; from: number; to: number }
-  // heights (phase 26, transition corners): height of the row's floor at each point; without it, the row's step height.
-  | { kind: 'polyline'; points: PlanPoint[]; heights?: number[] }
+  | { kind: 'polyline'; points: PlanPoint[] }
 
 export interface SectionPlan {
   path: PlanPath
@@ -259,20 +257,6 @@ export function sectionPlan(placement: SectionPlacement, layout: PlanLayout, fie
     path: arcPath(CORNER_SEGMENTS),
     seatLegs: (d) => [{ kind: 'arc', radius: d, from: 0, to: Math.PI / 2 }],
   }
-}
-
-/**
- * The plan of a section for one tier (as it is at that section, see tierLayout tierAt): a transition
- * corner (phase 26) has its own seat rows; everything else is sectionPlan.
- */
-export function tierSectionPlan(
-  placement: SectionPlacement,
-  tier: Pick<StepTier, 'setback' | 'rowDepth' | 'rows' | 'transition'>,
-  layout: PlanLayout,
-  field: StadiumSpec['field'],
-): SectionPlan {
-  const plan = sectionPlan(placement, layout, field)
-  return tier.transition ? transitionPlan(tier.transition, tier, plan.path) : plan
 }
 
 /** The part of the layout that decides which sections exist (shape and ends), from the spec's layout. */

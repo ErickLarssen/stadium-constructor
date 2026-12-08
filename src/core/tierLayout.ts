@@ -10,7 +10,6 @@
 
 import { activeOverride, applyOverride, sideKey, sidesWithOverrides } from './sectionOverride'
 import type { Corner, PlacementKey, SectionPlacement, Side, Tier } from './spec'
-import { CORNER_SIDES, type CornerTransition, transitionRows } from './transitionCorner'
 
 /** Horizontal distance from the field line to the back edge of the last row. */
 export function tierBackEdge(tier: Pick<Tier, 'setback' | 'rows' | 'rowDepth'>): number {
@@ -147,14 +146,11 @@ export type ResolvedTier = Tier & {
    * that side's changes). Use tierAt() to read it.
    */
   at?: Partial<Record<PlacementKey, ResolvedTier>>
-  /** Phase 26: only in `at[corner]`, a corner between two different sides (a ramp, see transitionCorner.ts). */
-  transition?: CornerTransition
 }
 
 /** A tier and its own versions at each side (phase 26): for maxima over the whole stadium. */
 export function tierVersions(tier: ResolvedTier): ResolvedTier[] {
-  // Transition corners are left out: the sides around them already reach every extreme.
-  return tier.at ? [tier, ...Object.values(tier.at).filter((own) => !own.transition)] : [tier]
+  return tier.at ? [tier, ...Object.values(tier.at)] : [tier]
 }
 
 /** A tier as it is at one placement: the side's own version (phase 26) or the tier itself. */
@@ -182,25 +178,65 @@ export function resolveTiers(tiers: readonly Tier[]): ResolvedTier[] {
     const lowest = Math.min(...changed.map((tier) => tier.level))
     return { side, lowest, tiers: resolveStack(tiers.map((tier) => applyOverride(tier, activeOverride(tier, side)))) }
   })
+  const versionAt = (side: Side, i: number): ResolvedTier => {
+    const own = atSides.find((entry) => entry.side === side)
+    return own && resolved[i].level >= own.lowest ? own.tiers[i] : resolved[i]
+  }
+  const sources = cornerSources(tiers, resolved, sides, versionAt)
   return resolved.map((tier, i) => {
     const at: NonNullable<ResolvedTier['at']> = {}
     for (const { side, lowest, tiers: atSide } of atSides) {
       if (tier.level >= lowest) at[side] = atSide[i]
     }
     if (Object.keys(at).length === 0) return tier
-    // A corner next to a side with its own measures is a ramp from one side to the other (transitionCorner.ts).
-    for (const [corner, [first, second]] of Object.entries(CORNER_SIDES) as [Corner, readonly [Side, Side]][]) {
-      if (!at[first] && !at[second]) continue
-      const transition = { from: at[first] ?? tier, to: at[second] ?? tier }
-      // The canonical tier: rows = the bigger side; its steps are even and end at the higher side's top,
-      // so everything that reads its back edge and top (facade, stairs, masts) is never below the ramp.
-      const rows = transitionRows(transition)
-      const top = Math.max(tierTopHeight(transition.from), tierTopHeight(transition.to))
-      const riser = rows > 1 ? Math.max(0, (top - transition.from.baseHeight) / (rows - 1)) : transition.from.riserHeight
-      at[corner] = { ...transition.from, rows, rake: 'constant', riserHeight: riser, topRiserHeight: riser, transition }
+    // A corner next to a side with its own measures copies one of its sides whole (cornerSources).
+    for (const [corner, side] of sources) {
+      const own = at[side]
+      if (own) at[corner] = own
     }
     return { ...tier, at }
   })
+}
+
+/** The two sides a corner is between, in the order of its plan path (see standGeometry cornerTransform). */
+export const CORNER_SIDES: Record<Corner, readonly [Side, Side]> = {
+  ne: ['east', 'north'],
+  nw: ['north', 'west'],
+  sw: ['west', 'south'],
+  se: ['south', 'east'],
+}
+
+/**
+ * Phase 26, step 6: the side each corner next to a different side copies, the same for every tier
+ * of the stack (so the tiers of the corner stand on each other). Like in real stadiums, the corner
+ * is never a mix of the two sides (that made its rows climb and bend): it goes on with one side,
+ * rows level and as deep as there, and where it meets the other side the stand simply ends (the
+ * end caps of both sections close it). The dominant side is:
+ *   1. the one built in more tiers (a "D": the tall sides go round the corner, not the low one);
+ *   2. then the one whose stand ends farther back, in the lowest tier where the two differ;
+ *   3. then the first of the corner's path.
+ */
+function cornerSources(
+  tiers: readonly Tier[],
+  resolved: readonly ResolvedTier[],
+  sides: readonly PlacementKey[],
+  versionAt: (side: Side, i: number) => ResolvedTier,
+): [Corner, Side][] {
+  const built = (side: Side) =>
+    tiers.filter((tier) => tier.sections.some((section) => section.enabled && sideKey(section.placement) === side)).length
+  const sources: [Corner, Side][] = []
+  for (const [corner, [first, second]] of Object.entries(CORNER_SIDES) as [Corner, readonly [Side, Side]][]) {
+    if (!sides.includes(first) && !sides.includes(second)) continue
+    let side: Side = first
+    if (built(first) !== built(second)) {
+      side = built(first) > built(second) ? first : second
+    } else {
+      const i = resolved.findIndex((_, k) => versionAt(first, k) !== versionAt(second, k))
+      if (i >= 0 && tierBackEdge(versionAt(second, i)) > tierBackEdge(versionAt(first, i)) + 1e-9) side = second
+    }
+    sources.push([corner, side])
+  }
+  return sources
 }
 
 /** resolveTiers without the sides (the stack of tiers, phase 4). */

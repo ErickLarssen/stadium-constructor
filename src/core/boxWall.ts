@@ -18,7 +18,7 @@
 
 import { addBoxBand, boxCountAlong, type BoxBuilders, type BoxParts } from './boxGeometry'
 import { type MeshData, pathCaps, pathSurface, type PlanPath, TriangleBuilder } from './meshBuilder'
-import { isSectionBuilt, type PlanLayout, tierSectionPlan } from './sectionPlan'
+import { isSectionBuilt, type PlanLayout, sectionPlan } from './sectionPlan'
 import type { PlacementKey, Section, SectionBoxWall, SectionPlacement, StadiumShape, StadiumSpec, Tier } from './spec'
 import { BOX_CLEAR_HEIGHT, BOX_DEPTH, BOX_MIN_GAP, type BoxBand, type ResolvedTier, tierAt, tierBackEdge, tierTopHeight } from './tierLayout'
 
@@ -114,7 +114,7 @@ export function stadiumBoxWalls(tiers: readonly ResolvedTier[], layout: PlanLayo
         tierId: tier.id,
         placement: section.placement,
         wall: boxWallShape(here, section.boxWall),
-        path: tierSectionPlan(section.placement, here, layout, field).path,
+        path: sectionPlan(section.placement, layout, field).path,
       })
     }
   }

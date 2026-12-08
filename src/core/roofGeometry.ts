@@ -27,7 +27,6 @@ import {
 import { isSectionBuilt, type PlanLayout, ROUNDED_LAYOUT, sectionPlan } from './sectionPlan'
 import { type Corner, placementKey, type Roof, type RoofStyle, type SectionPlacement, type Side, type StadiumShape, type StadiumSpec, type Tier } from './spec'
 import { tierBackEdge, tierTopHeight, tierAt, type ResolvedTier } from './tierLayout'
-import { type CornerTransition, transitionFrame } from './transitionCorner'
 import { placementBoxWall } from './boxWall'
 
 /** Free height between the top step and the roof, at the back. */
@@ -61,12 +60,6 @@ export interface RoofSpan {
   heightBack: number
   /** Height of the top step under the back of the roof (where the back wall starts). */
   standTop: number
-  /**
-   * Phase 26, a corner ramp between two different sides: the roof goes from the first side's span to
-   * the second's (built by buildRampRoofParts). The numbers above are then the extremes of the two
-   * (front-most front, back-most back, highest heights), for the things that read one span.
-   */
-  ramp?: { from: RoofSpan; to: RoofSpan; transition: CornerTransition }
 }
 
 function samePlacement(a: SectionPlacement, b: SectionPlacement): boolean {
@@ -103,22 +96,7 @@ export function roofSpan(
   if (coverage === 'none') return null
   // Phase 26: each tier as it is at this placement (a side can have its own rows, rake, setback).
   const here = tiers.map((tier) => tierAt(tier, placement))
-  const ramp = here.find((tier) => (tier as ResolvedTier).transition)
-  const transition = ramp && (ramp as ResolvedTier).transition
-  if (!transition) return roofSpanOf(here, placement, coverage, shape, reach)
-  // A corner ramp: one span with the tiers as they are at each end.
-  const end = (side: 'from' | 'to') => here.map((tier) => (tier as ResolvedTier).transition?.[side] ?? tier) as Tier[]
-  const from = roofSpanOf(end('from'), placement, coverage, shape, reach)
-  const to = roofSpanOf(end('to'), placement, coverage, shape, reach)
-  if (!from || !to) return from ?? to
-  return {
-    dFront: Math.min(from.dFront, to.dFront),
-    dBack: Math.max(from.dBack, to.dBack),
-    heightFront: Math.max(from.heightFront, to.heightFront),
-    heightBack: Math.max(from.heightBack, to.heightBack),
-    standTop: Math.max(from.standTop, to.standTop),
-    ramp: { from, to, transition },
-  }
+  return roofSpanOf(here, placement, coverage, shape, reach)
 }
 
 /** roofSpan for tiers already as they are at the placement. */
@@ -369,7 +347,6 @@ export function buildSectionRoofParts(
 ): RoofParts {
   // The roof follows the same plan as the stands under it.
   const path = sectionPlan(placement, layout, field).path
-  if (span.ramp) return buildRampRoofParts(span.ramp, path, style)
   const slab = new TriangleBuilder()
   const frame = new TriangleBuilder()
   const backWall = new TriangleBuilder()
@@ -429,102 +406,3 @@ export function stadiumRoofSpans(
   })
 }
 
-/** A span between two spans (w = 0: a, w = 1: b). */
-function lerpSpan(a: RoofSpan, b: RoofSpan, w: number): RoofSpan {
-  const mix = (x: number, y: number) => x + (y - x) * w
-  return {
-    dFront: mix(a.dFront, b.dFront),
-    dBack: mix(a.dBack, b.dBack),
-    heightFront: mix(a.heightFront, b.heightFront),
-    heightBack: mix(a.heightBack, b.heightBack),
-    standTop: mix(a.standTop, b.standTop),
-  }
-}
-
-/**
- * The roof of a corner ramp (phase 26): at every point of the corner the span is a mix of the two
- * sides' spans, with the same weights as the steps under it, so it meets both side roofs exactly.
- * Every piece is a profile that changes along the path (sweepRampProfile). The steel structure and the
- * retractable roof still use one span (the extremes): see RoofSpan.ramp.
- */
-function buildRampRoofParts(ramp: NonNullable<RoofSpan['ramp']>, path: PlanPath, style: RoofStyle): RoofParts {
-  const frame = transitionFrame(ramp.transition, path)
-  const n = frame.weights.length
-  const spans = frame.weights.map((w) => lerpSpan(ramp.from, ramp.to, w))
-  const slab = new TriangleBuilder()
-  const frameOut = new TriangleBuilder()
-  const backWall = new TriangleBuilder()
-  const at = (i: number, [d, y]: ProfilePoint): Vec3 => {
-    const [x, z] = frame.point(d, i)
-    return [x, y, z]
-  }
-  /** A closed profile (one per point of the path) swept from point to point, with both ends closed. */
-  const sweep = (out: TriangleBuilder, profileOf: (span: RoofSpan) => ProfilePoint[]) => {
-    const profiles = spans.map(profileOf)
-    const m = profiles[0].length
-    const centroid = (i: number) => {
-      const c = profiles[i].reduce((sum, q) => [sum[0] + q[0] / m, sum[1] + q[1] / m], [0, 0])
-      return at(i, [c[0], c[1]])
-    }
-    for (let i = 0; i < n - 1; i++) {
-      const center = centroid(i)
-      for (let k = 0; k < m; k++) {
-        const a = profiles[i][k]
-        const b = profiles[i][(k + 1) % m]
-        const a1 = profiles[i + 1][k]
-        const b1 = profiles[i + 1][(k + 1) % m]
-        const quad = [at(i, a), at(i + 1, a1), at(i + 1, b1), at(i, b)]
-        let normal = cross(sub(quad[2], quad[0]), sub(quad[3], quad[1]))
-        const size = Math.hypot(...normal)
-        if (size < 1e-12) continue
-        const middle = sub(quad[0], center)
-        if (normal[0] * middle[0] + normal[1] * middle[1] + normal[2] * middle[2] < 0) normal = [-normal[0], -normal[1], -normal[2]]
-        out.quad(quad[0], quad[1], quad[2], quad[3], [normal[0] / size, normal[1] / size, normal[2] / size])
-      }
-    }
-    // End caps (the profiles are convex), facing back along the path at the start and forward at the end.
-    for (const [i, j] of [[0, 1], [n - 1, n - 2]] as const) {
-      // Away from the next point inward: back along the path at the start, forward at the end.
-      const c = centroid(i)
-      const o = centroid(j)
-      const outward: Vec3 = [c[0] - o[0], 0, c[2] - o[2]]
-      const points = profiles[i].map((q) => at(i, q))
-      for (let k = 1; k < points.length - 1; k++) out.triangle(points[0], points[k], points[k + 1], outward)
-    }
-  }
-  sweep(backWall, (span) => roofProfiles(span).backWall)
-  if (style === 'membrane') {
-    // Plain (unscalloped) fabric and ribs follow the ramp spans: a band like the flat roof.
-    sweep(slab, (span) => roofProfiles(span).slab)
-  } else {
-    const thickness = ROOF_STYLE_THICKNESS[style]
-    const segments = roofUnderside(spans[0], style).length - 1
-    for (let k = 0; k < segments; k++) {
-      sweep(slab, (span) => {
-        const line = roofUnderside(span, style)
-        const [a, b] = [line[k], line[k + 1]]
-        return [a, b, [b[0], b[1] + thickness], [a[0], a[1] + thickness]]
-      })
-    }
-    if (style === 'metal') {
-      sweep(slab, (span) => [
-        [span.dFront, span.heightFront - FASCIA_DEPTH],
-        [span.dFront + 0.25, span.heightFront - FASCIA_DEPTH],
-        [span.dFront + 0.25, span.heightFront],
-        [span.dFront, span.heightFront],
-      ])
-    }
-  }
-  const built = slab.build()
-  const front = frame.weights.map((_, i) => frame.point(spans[i].dFront, i))
-  const slabUVs = style === 'metal' ? alongEdgeUVs(built.positions, front) : undefined
-  return { slab: built, backWall: backWall.build(), frame: frameOut.build(), ...(slabUVs ? { slabUVs } : {}) }
-}
-
-function sub(a: Vec3, b: Vec3): Vec3 {
-  return [a[0] - b[0], a[1] - b[1], a[2] - b[2]]
-}
-
-function cross(a: Vec3, b: Vec3): Vec3 {
-  return [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]]
-}

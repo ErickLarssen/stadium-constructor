@@ -217,8 +217,9 @@ describe('stand parts (each gets its own color)', () => {
   })
 
   it('side: the back wall stands behind the last row, from the ground to the top step', () => {
+    // With the end caps (phase 26, step 6), which reach from the front row to the back wall.
     const { min, max } = meshBounds(buildSideStandParts(tier, 105).backWall)
-    expect(min[2]).toBeCloseTo(28)
+    expect(min[2]).toBeCloseTo(tier.setback)
     expect(max[2]).toBeCloseTo(28)
     expect(min[1]).toBeCloseTo(0)
     expect(max[1]).toBeCloseTo(10.6)

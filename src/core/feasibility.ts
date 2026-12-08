@@ -12,7 +12,7 @@
 
 import { computeCapacity } from './capacity'
 import { AISLE_WIDTH } from './constants'
-import { isSectionBuilt, legLength, resolvePlanLayout, tierSectionPlan } from './sectionPlan'
+import { isSectionBuilt, legLength, resolvePlanLayout, sectionPlan } from './sectionPlan'
 import { legPointAt } from './rowLayout'
 import type { SectionPlacement, StadiumSpec, Tier } from './spec'
 import { applyTransform, sectionTransform } from './standGeometry'
@@ -86,8 +86,6 @@ export function checkSlope(tiers: readonly (RakeTier & Pick<Tier, 'id'> & Pick<R
     let angle = stepAngleDegrees(steepestRiser(tier), tier.rowDepth)
     let placement: SectionPlacement | undefined
     for (const [key, own] of Object.entries(tier.at ?? {})) {
-      // Corner ramps: their steps are the two sides' (already checked).
-      if (own.transition) continue
       const ownAngle = stepAngleDegrees(steepestRiser(own), own.rowDepth)
       if (ownAngle > angle + EPSILON) {
         angle = ownAngle
@@ -169,7 +167,7 @@ export function farthestSeat(
     const d = here.setback + (lastRow + 0.5) * here.rowDepth
     const y = here.baseHeight + rowRise(here, lastRow)
     const transform = sectionTransform(section.placement, spec.field)
-    for (const leg of tierSectionPlan(section.placement, here, layout, spec.field).seatLegs(d)) {
+    for (const leg of sectionPlan(section.placement, layout, spec.field).seatLegs(d)) {
       const length = legLength(leg)
       for (let k = 0; k <= LEG_SAMPLES; k++) {
         const local = legPointAt(leg, (length * k) / LEG_SAMPLES)

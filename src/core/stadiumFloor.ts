@@ -5,7 +5,7 @@
 // Pure functions: no React, no three.js.
 
 import { NO_ENVIRONMENT } from './surroundings'
-import { isCornerAvailable, resolvePlanLayout, sectionsLayout, tierSectionPlan } from './sectionPlan'
+import { isCornerAvailable, resolvePlanLayout, sectionPlan, sectionsLayout } from './sectionPlan'
 import type { StadiumSpec } from './spec'
 import { applyTransform, sectionTransform } from './standGeometry'
 import { resolveTiers, tierAt } from './tierLayout'
@@ -29,7 +29,7 @@ export function stadiumFloorOutline(spec: Pick<StadiumSpec, 'tiers' | 'field' | 
     if (!isCornerAvailable(section.placement, available)) continue
     const transform = sectionTransform(section.placement, spec.field)
     const own = tierAt(lower, section.placement)
-    for (const [x, z] of tierSectionPlan(section.placement, own, plan, spec.field).path(own.setback)) {
+    for (const [x, z] of sectionPlan(section.placement, plan, spec.field).path(own.setback)) {
       const [wx, , wz] = applyTransform(transform, [x, 0, z])
       points.push([wx, wz])
     }

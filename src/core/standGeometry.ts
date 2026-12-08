@@ -13,19 +13,15 @@
 
 import {
   arcPath,
-  cross,
-  dot,
   type MeshData,
   mergeMeshData,
   pathCaps,
   pathSurface,
   type PlanPath,
-  type PlanPoint,
   polylineLength,
   subPath,
   type ProfilePoint,
   straightPath,
-  subtract,
   TriangleBuilder,
   type Vec3,
 } from './meshBuilder'
@@ -34,7 +30,6 @@ import { CORNER_SEGMENTS, type PlanLayout, ROUNDED_LAYOUT, sectionPlan } from '.
 export { CORNER_SEGMENTS }
 import type { Corner, SectionPlacement, Side, StadiumSpec, Tier } from './spec'
 import { OVERHANG_THICKNESS, rowRise, type BoxBand } from './tierLayout'
-import { type CornerTransition, sliceColumns, transitionFrame } from './transitionCorner'
 
 /** One step of the stand, seen from the side. */
 export interface Step {
@@ -50,8 +45,6 @@ export type StepTier = Pick<Tier, 'rows' | 'rowDepth' | 'riserHeight' | 'rake' |
   supportFrom?: number
   /** Boxes under this tier: between `from` and `to` the concrete stops at `ceiling` (the box room is below). */
   boxBand?: Pick<BoxBand, 'from' | 'to' | 'ceiling'>
-  /** Phase 26: a corner between two sides with different measures (a ramp, see transitionCorner.ts). */
-  transition?: CornerTransition
 }
 
 /** The stair profile: one step per row, starting at (setback, baseHeight). Step heights follow the rake (rowRise). */
@@ -141,7 +134,7 @@ function cutBoxBand(columns: StandColumn[], band: Pick<BoxBand, 'from' | 'to' | 
 
 /**
  * The concrete of a stand swept along a plan path (see sectionPlan.ts): front wall,
- * treads, risers, back wall, end caps and, for hanging rows, their underside.
+ * treads, risers, back wall, end caps (in the back wall part) and, for hanging rows, their underside.
  * Straight sides, arcs and square corners only differ in the path.
  */
 export function buildStandPartsAlongPath(tier: StepTier, path: PlanPath, cut?: StandCut | readonly StandCut[]): StandParts {
@@ -219,9 +212,10 @@ function sweepColumns(columns: StandColumn[], path: PlanPath, out: TriangleBuild
     surface(out, [column.dStart, column.top], [column.dEnd, column.top], [0, 1])
     // Underside of a hanging row (seen from the tier below).
     if (column.bottom > 0) surface(out, [column.dStart, column.bottom], [column.dEnd, column.bottom], [0, -1])
-    // End caps: the column's outline at both ends of the path.
+    // End caps: the column's outline at both ends of the path. With the back wall (club color): where a
+    // stand ends next to a smaller one (phase 26, step 6) they are the end wall seen from outside.
     if (column.top > column.bottom) {
-      pathCaps(out, path, [
+      pathCaps(back, path, [
         [column.dStart, column.bottom],
         [column.dEnd, column.bottom],
         [column.dEnd, column.top],
@@ -348,71 +342,6 @@ export function buildSectionStandParts(
   cut?: StandCut | readonly StandCut[],
 ): StandParts {
   const path = sectionPlan(placement, layout, field).path
-  if (tier.transition) return buildTransitionStandParts(tier.transition, tier.rowDepth, path)
   return buildStandPartsAlongPath(tier, path, cut)
 }
 
-/**
- * The concrete of a transition corner (phase 26): like sweepColumns, but the columns change from
- * one point of the path to the next (the ramp between two sides, see transitionCorner.ts). Every
- * point has the same number of columns, so each face is a band of quads from point to point.
- */
-export function buildTransitionStandParts(transition: CornerTransition, rowDepth: number, path: PlanPath): StandParts {
-  const out = new TriangleBuilder()
-  const front = new TriangleBuilder()
-  const back = new TriangleBuilder()
-  const { slices, point } = transitionFrame(transition, path)
-  const columns = slices.map((slice) => sliceColumns(slice, rowDepth))
-  const n = columns.length
-  if (n < 2 || columns[0].length === 0) return buildParts(out, front, back)
-  const at = (i: number, [d, y]: ProfilePoint): Vec3 => {
-    const [x, z] = point(d, i)
-    return [x, y, z]
-  }
-  // Direction of the path at point i (for the hint of which way a face looks).
-  const along = (i: number, d: number): PlanPoint => {
-    const a = point(d, Math.max(0, i - 1))
-    const b = point(d, Math.min(n - 1, i + 1))
-    const length = Math.hypot(b[0] - a[0], b[1] - a[1])
-    return length > 1e-9 ? [(b[0] - a[0]) / length, (b[1] - a[1]) / length] : [1, 0]
-  }
-  /** A face between profile points a(i) and b(i), from each point of the path to the next. */
-  const band = (target: TriangleBuilder, face: (cols: StandColumn[]) => [ProfilePoint, ProfilePoint], normal: ProfilePoint) => {
-    for (let i = 0; i < n - 1; i++) {
-      const [a0, b0] = face(columns[i])
-      const [a1, b1] = face(columns[i + 1])
-      const p = [at(i, a0), at(i + 1, a1), at(i + 1, b1), at(i, b0)]
-      const [tx, tz] = along(i, (a0[0] + b0[0]) / 2)
-      const hint: Vec3 = [-tz * normal[0], normal[1], tx * normal[0]]
-      // The real normal of the (maybe tilted) face, turned to the side the hint says.
-      let real = cross(subtract(p[2], p[0]), subtract(p[3], p[1]))
-      const size = Math.hypot(...real)
-      if (size < 1e-12) continue
-      if (dot(real, hint) < 0) real = [-real[0], -real[1], -real[2]]
-      real = [real[0] / size, real[1] / size, real[2] / size]
-      target.quad(p[0], p[1], p[2], p[3], real)
-    }
-  }
-  const count = columns[0].length
-  band(front, (c) => [[c[0].dStart, c[0].bottom], [c[0].dStart, c[0].top]], [-1, 0])
-  for (let j = 0; j < count; j++) {
-    band(out, (c) => [[c[j].dStart, c[j].top], [c[j].dEnd, c[j].top]], [0, 1])
-    band(out, (c) => [[c[j].dStart, c[j].bottom], [c[j].dEnd, c[j].bottom]], [0, -1])
-    if (j === count - 1) continue
-    band(out, (c) => [[c[j].dEnd, c[j].top], [c[j].dEnd, Math.max(c[j].top, c[j + 1].top)]], [-1, 0])
-    band(out, (c) => [[c[j].dEnd, c[j].bottom], [c[j].dEnd, Math.max(c[j].bottom, c[j + 1].bottom)]], [1, 0])
-    band(out, (c) => [[c[j].dEnd, Math.min(c[j].bottom, c[j + 1].bottom)], [c[j].dEnd, c[j].bottom]], [-1, 0])
-  }
-  band(back, (c) => [[c[count - 1].dEnd, c[count - 1].bottom], [c[count - 1].dEnd, c[count - 1].top]], [1, 0])
-  // End caps: each column's outline at both ends (they meet the caps of the sides).
-  for (const [i, sign] of [[0, -1], [n - 1, 1]] as const) {
-    for (const c of columns[i]) {
-      if (c.top <= c.bottom || c.dEnd - c.dStart < 1e-9) continue
-      const [tx, tz] = along(i, (c.dStart + c.dEnd) / 2)
-      const normal: Vec3 = [tx * sign, 0, tz * sign]
-      const corners = [at(i, [c.dStart, c.bottom]), at(i, [c.dEnd, c.bottom]), at(i, [c.dEnd, c.top]), at(i, [c.dStart, c.top])]
-      out.quad(corners[0], corners[1], corners[2], corners[3], normal)
-    }
-  }
-  return buildParts(out, front, back)
-}

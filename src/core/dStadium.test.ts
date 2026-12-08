@@ -5,12 +5,11 @@ import { computeCapacity } from './capacity'
 import { checkFeasibility } from './feasibility'
 import { stadiumRoofSpans } from './roofGeometry'
 import { MATRIX_SIZE, sectionSeatMatrices } from './seatLayout'
-import { isSectionBuilt, resolvePlanLayout, sectionPlan, tierSectionPlan } from './sectionPlan'
-import { placementKey, type Corner, type SectionPlacement } from './spec'
-import { applyTransform, sectionTransform } from './standGeometry'
+import { isSectionBuilt, resolvePlanLayout, sectionPlan } from './sectionPlan'
+import { placementKey, type SectionPlacement } from './spec'
+import { applyTransform, buildStepProfile, sectionTransform } from './standGeometry'
 import { createFromTemplate } from './templates'
-import { resolveTiers, tierAt, tierBackEdge } from './tierLayout'
-import { CORNER_SIDES } from './transitionCorner'
+import { resolveTiers, tierAt } from './tierLayout'
 
 const spec = createFromTemplate('d-stand')
 const layout = resolvePlanLayout(spec)
@@ -44,31 +43,26 @@ describe('the "D" stadium (phase 26 done)', () => {
     expect(drawn).toBe(computeCapacity(spec))
   })
 
-  it('every corner ramp, in every tier, meets the sides next to it', () => {
-    let ramps = 0
+  it('the corners next to the flat side go on with the tall sides, in every tier (step 6)', () => {
     for (const tier of tiers) {
-      for (const corner of ['ne', 'nw', 'sw', 'se'] as Corner[]) {
-        const placement = { kind: 'corner', corner } as const
-        const own = tierAt(tier, placement)
-        if (!own.transition) continue
-        ramps++
-        const path = tierSectionPlan(placement, own, layout, spec.field).path
-        for (const [side, end] of [
-          [CORNER_SIDES[corner][0], own.transition.from],
-          [CORNER_SIDES[corner][1], own.transition.to],
-        ] as const) {
-          const sidePlacement = { kind: 'side', side } as const
-          for (const [canonical, real] of [
-            [own.setback, end.setback],
-            [tierBackEdge(own), tierBackEdge(end)],
-          ]) {
-            expect(endGap(placement, path(canonical), sidePlacement, sectionPlan(sidePlacement, layout, spec.field).path(real))).toBeLessThan(0.01)
-          }
+      expect(tierAt(tier, { kind: 'corner', corner: 'ne' })).toBe(tierAt(tier, { kind: 'side', side: 'north' }))
+      expect(tierAt(tier, { kind: 'corner', corner: 'se' })).toBe(tierAt(tier, { kind: 'side', side: 'south' }))
+    }
+  })
+
+  it('every row is level: all its seats at the height of its step', () => {
+    for (const tier of tiers) {
+      for (const section of tier.sections) {
+        if (!isSectionBuilt(section, layout)) continue
+        const own = tierAt(tier, section.placement)
+        const heights = buildStepProfile(own).map((step) => step.y)
+        const matrices = sectionSeatMatrices(section.placement, own, spec.field, layout)
+        for (let k = 0; k < matrices.length / MATRIX_SIZE; k++) {
+          const y = matrices[k * MATRIX_SIZE + 13]
+          expect(Math.min(...heights.map((h) => Math.abs(h - y)))).toBeLessThan(1e-3)
         }
       }
     }
-    // The corners next to the flat side, in all three tiers.
-    expect(ramps).toBe(6)
   })
 
   it('the wall ends on the lines where the flat side meets its corners', () => {

@@ -205,3 +205,19 @@ export function checkFeasibility(spec: StadiumSpec): FeasibilityResult[] {
   ]
   return results.sort((a, b) => LEVEL_ORDER[a.level] - LEVEL_ORDER[b.level])
 }
+
+/** Color of the traffic light: red if anything blocks, yellow if there is a warning, green otherwise (info is fine). */
+export type FeasibilityLight = 'green' | 'yellow' | 'red'
+
+export function feasibilityLight(results: readonly Pick<FeasibilityResult, 'level'>[]): FeasibilityLight {
+  if (results.some((r) => r.level === 'block')) return 'red'
+  if (results.some((r) => r.level === 'warning')) return 'yellow'
+  return 'green'
+}
+
+/** A text that names one result (rule + where), stable while the stadium is edited. Used to remember the highlighted one. */
+export function feasibilityKey(result: Pick<FeasibilityResult, 'id' | 'target'>): string {
+  const placement = result.target?.placement
+  const where = placement ? (placement.kind === 'side' ? placement.side : placement.corner) : ''
+  return `${result.id}|${result.target?.tierId ?? ''}|${where}`
+}

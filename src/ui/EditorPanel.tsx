@@ -19,6 +19,7 @@ import { UNNAMED_STADIUM } from './labels'
 import BroadcastControls from './BroadcastControls'
 import CirculationControls from './CirculationControls'
 import FacadeControls from './FacadeControls'
+import FeasibilityPanel from './FeasibilityPanel'
 import LightingControls from './LightingControls'
 import QualityControls from './QualityControls'
 import ScreenControls from './ScreenControls'
@@ -109,6 +110,7 @@ export default function EditorPanel() {
         </div>
         <ShareControls />
         <CapacityBadge />
+        <FeasibilityPanel />
         <div className="editor-panel__history">
           <button type="button" className="button" onClick={undo} disabled={!canUndo} title="Desfazer (Ctrl+Z)">
             ↶ Desfazer

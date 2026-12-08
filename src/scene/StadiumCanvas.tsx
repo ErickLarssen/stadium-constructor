@@ -25,6 +25,7 @@ import ExitStairs from './ExitStairs'
 import Benches from './Benches'
 import Decorations from './Decorations'
 import Facade from './Facade'
+import FeasibilityHighlight from './FeasibilityHighlight'
 import CornerFlags from './CornerFlags'
 import Field from './Field'
 import Landscape from './Landscape'
@@ -120,6 +121,7 @@ export default function StadiumCanvas() {
       <AdBoards />
       <Track />
       <Stands />
+      <FeasibilityHighlight />
       <ExitStairs />
       <Roof />
       <RetractableRoof />

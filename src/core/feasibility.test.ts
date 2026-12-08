@@ -7,6 +7,8 @@ import {
   checkSlope,
   checkViewingDistance,
   FEASIBILITY,
+  feasibilityKey,
+  feasibilityLight,
   farthestSeat,
   steepestRiser,
 } from './feasibility'
@@ -141,5 +143,32 @@ describe('checkFeasibility', () => {
 
   it('never blocks the large test stadium', () => {
     expect(checkFeasibility(createLargeStadiumSpec()).filter((r) => r.level === 'block')).toEqual([])
+  })
+})
+
+describe('feasibilityLight', () => {
+  it('is green with nothing or only information', () => {
+    expect(feasibilityLight([])).toBe('green')
+    expect(feasibilityLight([{ level: 'info' }])).toBe('green')
+  })
+
+  it('is yellow with a warning', () => {
+    expect(feasibilityLight([{ level: 'info' }, { level: 'warning' }])).toBe('yellow')
+  })
+
+  it('is red with a block', () => {
+    expect(feasibilityLight([{ level: 'warning' }, { level: 'block' }])).toBe('red')
+  })
+})
+
+describe('feasibilityKey', () => {
+  it('tells apart the same rule in different tiers and sections', () => {
+    const keys = new Set([
+      feasibilityKey({ id: 'slope', target: { tierId: 'a' } }),
+      feasibilityKey({ id: 'slope', target: { tierId: 'b' } }),
+      feasibilityKey({ id: 'slope', target: { tierId: 'a', placement: { kind: 'corner', corner: 'ne' } } }),
+      feasibilityKey({ id: 'runoff' }),
+    ])
+    expect(keys.size).toBe(4)
   })
 })

@@ -251,10 +251,10 @@ Origem: `docs/PLANO-V2.md` (proposta) e `docs/REFERENCIAS.md` (números com font
 
 **Pronto quando:** o corte gerado bate com a fórmula nos testes e os mapas rodam no estádio grande acima de 50 fps.
 
-## Fase 25 — Planta por superelipse
+## Fase 25 — Planta por superelipse ✅ (concluída em 2026-12-08)
 - [x] **Etapa 1 — Geometria:** o oval ganhou o expoente opcional `ovalExponent` (superelipse, 2 = elipse de antes, até 6), em vez de um formato novo (decisão de 2026-12-08); mesmo corte em 8 setores
 - [x] **Etapa 2 — Slider "do oval ao retângulo"** (0% a 100%; em 0% o oval volta a ser o de antes)
-- [ ] **Etapa 3 — Fechamento**
+- [x] **Etapa 3 — Fechamento:** estádio grande em oval: 0% 93 fps, 100% 85, 100% com pista 83, 100% com mapa da visão 85, fundo reto a 100% 91, sentado a 100% 87; arrastando "Cantos" 41 fps no ritmo normal e 30 no rápido (abaixo da meta só no arrasto rápido, igual a "Fileiras"; registrado em ARQUITETURA › Desempenho e em "Outras ideias")
 
 **Pronto quando:** cadeiras desenhadas = capacidade em toda a faixa do slider e o oval atual continua idêntico.
 

@@ -280,6 +280,7 @@ Aprovado em 2026-12-06 (Fase 7):
 - Regerar geometria só quando o trecho do spec daquele setor mudar.
 - Liberar geometrias antigas com `geometry.dispose()`.
 - Sem sombras no MVP. Iluminação: ambiente + uma luz direcional.
+- **Ponto fraco conhecido (medido na Fase 25):** arrastar rápido (um passo a cada 0,1 s) um slider que muda a planta ou as fileiras do oval grande (65–79 mil lugares) reconstrói todos os degraus e cadeiras a cada passo e fica perto de 30 fps ("Cantos" 29–30, "Fileiras" 27); no ritmo normal (um passo a cada 0,2 s) fica em ~40 fps, e parado acima de 80. Decisão de 2026-12-08: fechar a fase assim e deixar a otimização (refazer só o que mudou, ou as cadeiras só ao soltar o slider) como ideia no ROADMAP.
 
 ## Painel de edição
 

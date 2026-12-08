@@ -293,7 +293,15 @@ export const stadiumSpecSchema = z.object({
    * Without it, the plain neutral ground of before.
    */
   surroundings: z
-    .object({ environment: z.enum(['city', 'park', 'countryside', 'desert', 'mountains', 'coast']) })
+    .object({
+      environment: z.enum(['city', 'park', 'countryside', 'desert', 'mountains', 'coast']),
+      // Elements around the stadium (step 3; core/surroundingElements.ts). Without it, none.
+      elements: z
+        .array(z.enum(['plaza', 'parking', 'streets', 'trees']))
+        .max(4)
+        .refine((list) => new Set(list).size === list.length, { message: 'Elemento do entorno repetido.' })
+        .optional(),
+    })
     .optional(),
 }).superRefine((spec, ctx) => {
   // Tier levels must be 0, 1, 2… in sequence, without repeats or gaps,

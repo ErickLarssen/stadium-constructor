@@ -3,62 +3,19 @@
 // the ground), so thousands of pieces cost a handful of draw calls. It only draws.
 
 import { useFrame } from '@react-three/fiber'
-import { useEffect, useLayoutEffect, useMemo, useRef } from 'react'
-import {
-  BoxGeometry,
-  type BufferGeometry,
-  Color,
-  ConeGeometry,
-  CylinderGeometry,
-  type InstancedMesh,
-  type Material,
-  Matrix4,
-  MeshLambertMaterial,
-  Quaternion,
-  SphereGeometry,
-  Vector3,
-} from 'three'
-import { buildLandscape, type LandscapePiece, LOW_QUALITY_AMOUNT } from '../core/landscape'
+import { useEffect, useMemo, useRef } from 'react'
+import type { MeshLambertMaterial } from 'three'
+import { buildLandscape, LOW_QUALITY_AMOUNT } from '../core/landscape'
 import { useStadiumStore } from '../store/useStadiumStore'
 import { useViewStore } from '../store/useViewStore'
-import { createBuildingMaterial } from './buildingMaterial'
+import { createBuildingMaterial, setBuildingNight } from './buildingMaterial'
+import { Pieces } from './InstancedPieces'
+import { BOX, DOME, PEAK, PINE_CROWN, PLAIN, ROUND_CROWN, TRUNK } from './instancedShapes'
 import { nightAmount } from './nightAmount'
-
-// Unit shapes, 1 x 1 x 1, with the base at y = 0.
-const BOX = new BoxGeometry(1, 1, 1).translate(0, 0.5, 0)
-const PEAK = new ConeGeometry(0.5, 1, 7).translate(0, 0.5, 0)
-const DOME = new SphereGeometry(0.5, 16, 6, 0, Math.PI * 2, 0, Math.PI / 2).scale(1, 2, 1)
-const TRUNK = new CylinderGeometry(0.5, 0.5, 1, 6).translate(0, 0.5, 0)
-const ROUND_CROWN = new SphereGeometry(0.5, 8, 6).translate(0, 0.5, 0)
-const PINE_CROWN = new ConeGeometry(0.5, 1, 8).translate(0, 0.5, 0)
-
-const PLAIN = new MeshLambertMaterial({ color: '#ffffff' })
 
 /** The sea (coast): from its start to the edge of the ground (Field.tsx, 12 km wide). */
 const SEA_EDGE = 6000
 const SEA_Y = 0.01
-
-function Pieces({ pieces, geometry, material }: { pieces: readonly LandscapePiece[]; geometry: BufferGeometry; material: Material }) {
-  const ref = useRef<InstancedMesh>(null)
-  useLayoutEffect(() => {
-    const mesh = ref.current
-    if (!mesh) return
-    const matrix = new Matrix4()
-    const turn = new Quaternion()
-    const up = new Vector3(0, 1, 0)
-    const color = new Color()
-    pieces.forEach((p, i) => {
-      matrix.compose(new Vector3(p.x, p.y, p.z), turn.setFromAxisAngle(up, p.angle), new Vector3(p.width, p.height, p.depth))
-      mesh.setMatrixAt(i, matrix)
-      mesh.setColorAt(i, color.set(p.color))
-    })
-    mesh.instanceMatrix.needsUpdate = true
-    if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true
-    mesh.computeBoundingSphere()
-  }, [pieces])
-  if (pieces.length === 0) return null
-  return <instancedMesh key={pieces.length} ref={ref} args={[geometry, material, pieces.length]} />
-}
 
 export default function Landscape() {
   const environment = useStadiumStore((state) => state.spec.surroundings?.environment)
@@ -66,17 +23,22 @@ export default function Landscape() {
   // Rebuilt only when the environment or the quality change.
   const landscape = useMemo(() => buildLandscape(environment, low ? LOW_QUALITY_AMOUNT : 1), [environment, low])
   const buildings = useMemo(() => createBuildingMaterial(), [])
-  useEffect(() => () => buildings.material.dispose(), [buildings])
+  useEffect(() => () => buildings.dispose(), [buildings])
+  // Read through a ref inside useFrame (like LedFacade), not changed during render.
+  const buildingsRef = useRef<MeshLambertMaterial | null>(null)
+  useEffect(() => {
+    buildingsRef.current = buildings
+  }, [buildings])
 
   useFrame(() => {
-    buildings.night.value = nightAmount.current
+    if (buildingsRef.current) setBuildingNight(buildingsRef.current, nightAmount.current)
   })
 
   if (!environment) return null
   const seaLength = landscape.seaStart === null ? 0 : SEA_EDGE - landscape.seaStart
   return (
     <group>
-      <Pieces pieces={landscape.buildings} geometry={BOX} material={buildings.material} />
+      <Pieces pieces={landscape.buildings} geometry={BOX} material={buildings} />
       <Pieces pieces={landscape.blocks} geometry={BOX} material={PLAIN} />
       <Pieces pieces={landscape.peaks} geometry={PEAK} material={PLAIN} />
       <Pieces pieces={landscape.domes} geometry={DOME} material={PLAIN} />

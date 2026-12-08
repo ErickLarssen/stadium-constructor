@@ -1,6 +1,7 @@
 // Surroundings (phase 20): the environment around the stadium (ground and sky).
 // It only reads and changes the StadiumSpec through the store.
 
+import type { SurroundingElement } from '../core/surroundingElements'
 import type { EnvironmentChoice } from '../core/surroundings'
 import { useStadiumStore } from '../store/useStadiumStore'
 
@@ -12,6 +13,13 @@ const OPTIONS: { value: EnvironmentChoice; label: string }[] = [
   { value: 'desert', label: 'Deserto' },
   { value: 'mountains', label: 'Montanhas' },
   { value: 'coast', label: 'Litoral' },
+]
+
+const ELEMENTS: { value: SurroundingElement; label: string }[] = [
+  { value: 'plaza', label: 'Praça de acesso' },
+  { value: 'parking', label: 'Estacionamento' },
+  { value: 'streets', label: 'Ruas' },
+  { value: 'trees', label: 'Árvores' },
 ]
 
 const HINTS: Record<EnvironmentChoice, string> = {
@@ -27,6 +35,10 @@ const HINTS: Record<EnvironmentChoice, string> = {
 export default function SurroundingsControls() {
   const environment: EnvironmentChoice = useStadiumStore((state) => state.spec.surroundings?.environment ?? 'none')
   const setEnvironment = useStadiumStore((state) => state.setEnvironment)
+  // The list itself (a new empty array here would change on every read).
+  const chosen = useStadiumStore((state) => state.spec.surroundings?.elements)
+  const elements = chosen ?? []
+  const setSurroundingElement = useStadiumStore((state) => state.setSurroundingElement)
 
   return (
     <section className="panel-section">
@@ -44,6 +56,25 @@ export default function SurroundingsControls() {
         </label>
       </div>
       <p className="slider-control__hint">{HINTS[environment]}</p>
+      {environment !== 'none' && (
+        <>
+          <div className="choice-rows">
+            {ELEMENTS.map((element) => (
+              <label key={element.value} className="choice-rows__check">
+                <input
+                  type="checkbox"
+                  checked={elements.includes(element.value)}
+                  onChange={(event) => setSurroundingElement(element.value, event.target.checked)}
+                />
+                {element.label}
+              </label>
+            ))}
+          </div>
+          <p className="slider-control__hint">
+            Ao trocar de ambiente, os elementos que combinam com ele vêm ligados. Tudo fica fora do estádio, das saídas e das torres.
+          </p>
+        </>
+      )}
     </section>
   )
 }

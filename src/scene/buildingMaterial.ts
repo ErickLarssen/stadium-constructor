@@ -5,13 +5,12 @@
 
 import { MeshLambertMaterial } from 'three'
 
-export interface BuildingMaterial {
-  material: MeshLambertMaterial
-  /** 0 = day, 1 = night: set every frame. */
-  night: { value: number }
+/** How far into the night the windows are (0 = day, 1 = night): set every frame. */
+export function setBuildingNight(material: MeshLambertMaterial, amount: number) {
+  ;(material.userData.night as { value: number }).value = amount
 }
 
-export function createBuildingMaterial(): BuildingMaterial {
+export function createBuildingMaterial(): MeshLambertMaterial {
   const night = { value: 0 }
   const material = new MeshLambertMaterial({ color: '#ffffff' })
   material.onBeforeCompile = (shader) => {
@@ -49,5 +48,6 @@ export function createBuildingMaterial(): BuildingMaterial {
       )
   }
   material.customProgramCacheKey = () => 'building-windows'
-  return { material, night }
+  material.userData.night = night
+  return material
 }

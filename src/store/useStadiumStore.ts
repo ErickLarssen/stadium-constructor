@@ -6,6 +6,7 @@
 
 import { type BoardKind, DEFAULT_BOARDS, MAX_BOARD_TEXT_LENGTH, MAX_BOARD_TEXTS } from '../core/adBoards'
 import type { EnvironmentChoice } from '../core/surroundings'
+import { DEFAULT_ELEMENTS, SURROUNDING_ELEMENTS, type SurroundingElement } from '../core/surroundingElements'
 import { floodlightTowersBlocker, lightBarsBlocker } from '../core/floodlights'
 import { create } from 'zustand'
 import { createHistory, recordChange, redo, undo, type History } from '../core/history'
@@ -57,6 +58,8 @@ interface StadiumState {
   setExits: (exits: ExitKind) => void
   /** Surroundings (phase 20): the environment around the stadium; 'none' takes the surroundings out. */
   setEnvironment: (environment: EnvironmentChoice) => void
+  /** Turns one element around the stadium (plaza, parking, streets, trees) on or off. */
+  setSurroundingElement: (element: SurroundingElement, on: boolean) => void
   setFloodlights: (floodlights: FloodlightKind) => void
   setFacadePattern: (pattern: FacadePattern) => void
   setFacadeStyle: (style: FacadeStyle) => void
@@ -290,8 +293,20 @@ export const useStadiumStore = create<StadiumState>()((set, get) => {
     setEnvironment: (environment) => {
       const { spec } = get()
       if ((spec.surroundings?.environment ?? 'none') === environment) return
-      const { surroundings: old, ...rest } = spec
-      commit(environment === 'none' ? rest : { ...rest, surroundings: { ...old, environment } }, null)
+      const { surroundings: _old, ...rest } = spec
+      // A new environment comes with the elements that suit it.
+      commit(environment === 'none' ? rest : { ...rest, surroundings: { environment, elements: [...DEFAULT_ELEMENTS[environment]] } }, null)
+    },
+
+    setSurroundingElement: (element, on) => {
+      const { spec } = get()
+      const surroundings = spec.surroundings
+      if (!surroundings) return
+      const now = surroundings.elements ?? []
+      if (now.includes(element) === on) return
+      // Kept in the order of the panel.
+      const elements = SURROUNDING_ELEMENTS.filter((e) => (e === element ? on : now.includes(e)))
+      commit({ ...spec, surroundings: { ...surroundings, elements } }, null)
     },
 
     setFloodlights: (floodlights) => {

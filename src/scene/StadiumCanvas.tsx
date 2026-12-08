@@ -23,6 +23,7 @@ import Facade from './Facade'
 import CornerFlags from './CornerFlags'
 import Field from './Field'
 import Landscape from './Landscape'
+import SurroundingElements from './SurroundingElements'
 import GoalEndCrests from './GoalEndCrests'
 import StadiumSign from './StadiumSign'
 import StructureTowers from './StructureTowers'
@@ -105,6 +106,7 @@ export default function StadiumCanvas() {
 
       <Field />
       <Landscape />
+      <SurroundingElements />
       <GoalEndCrests />
       <CornerFlags />
       <RoofCrest />

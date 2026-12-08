@@ -5,6 +5,8 @@
 // and old geometry is freed with dispose().
 
 import { memo, useEffect, useLayoutEffect, useMemo, useRef } from 'react'
+import { usePhotoStore } from '../store/usePhotoStore'
+import Crowd from './Crowd'
 import { BoxGeometry, type BufferGeometry, InstancedBufferAttribute, type InstancedMesh } from 'three'
 import { QUALITY } from '../core/quality'
 import { useCrestImageStore } from '../store/useCrestImageStore'
@@ -166,6 +168,8 @@ function Stand({
 }: StandProps) {
   const transform = useMemo(() => sectionTransform(placement, field), [placement, field])
   const mosaic = useMosaic(tier, placement)
+  // The crowd only exists in photo mode (phase 22).
+  const crowd = usePhotoStore((state) => (state.active ? state.crowd : 'empty'))
 
   // Steps and walls: number arrays from core -> three.js geometries.
   // Colors are not dependencies: changing a color only repaints, it does not rebuild.
@@ -248,6 +252,9 @@ function Stand({
       {seatGroups.map((group) => (
         <SeatInstances key={group.model} model={group.model} matrices={group.matrices} tags={group.tags} paint={paint} mosaic={mosaic} />
       ))}
+      {crowd !== 'empty' && (
+        <Crowd groups={seatGroups} level={crowd} seed={sectionId} primary={primaryColor} secondary={secondaryColor} />
+      )}
     </group>
   )
 }

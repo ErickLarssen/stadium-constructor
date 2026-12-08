@@ -220,7 +220,7 @@ Pedido do dono ao aprovar a fase: nada de torres de refletores fincadas no chão
 ## Fase 22 — Modo foto
 - [x] **Etapa 1 — Entrar e sair:** botão 📷 nos botões da câmera; esconde o painel, os avisos e o contador de fps; barra embaixo com "Salvar foto" (PNG com o nome do estádio e a data) e "Sair" (ou Esc)
 - [x] **Etapa 2 — Hora do dia:** Dia, Pôr do sol (novo: sol baixo e laranja, céu em degradê, refletores e LED acesos de leve) e Noite
-- [ ] **Etapa 3 — Estádio lotado:** Vazio, Meia casa ou Lotado; torcedores simples nas cores do clube, só no modo foto
+- [x] **Etapa 3 — Estádio lotado:** Vazio, Meia casa ou Lotado; torcedores simples nas cores do clube, só no modo foto (estádio grande lotado: 61 fps)
 - [ ] **Etapa 4 — Sombras:** uma luz com sombra, só no modo foto, de dia e no pôr do sol
 - [ ] **Etapa 5 — Fechamento:** fps no estádio grande lotado, com sombra e pôr do sol
 

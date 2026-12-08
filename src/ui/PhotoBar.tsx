@@ -1,7 +1,8 @@
 // The bar of photo mode (phase 22), at the bottom of the scene: time of day, save the photo or leave.
-// Esc leaves too. The options of the next steps (crowd, shadows) go here.
+// Esc leaves too. Options: time of day and crowd (shadows come in the next step).
 
 import { useEffect } from 'react'
+import type { CrowdLevel } from '../core/crowd'
 import type { TimeOfDay } from '../core/dayNight'
 import { usePhotoStore } from '../store/usePhotoStore'
 import { useViewStore } from '../store/useViewStore'
@@ -12,6 +13,32 @@ const TIMES: { value: TimeOfDay; label: string }[] = [
   { value: 'night', label: 'Noite' },
 ]
 
+const CROWDS: { value: CrowdLevel; label: string }[] = [
+  { value: 'empty', label: 'Vazio' },
+  { value: 'half', label: 'Meia casa' },
+  { value: 'full', label: 'Lotado' },
+]
+
+/** A row of buttons where one is chosen. */
+function Choices<T extends string>({ label, options, value, onChoose }: { label: string; options: { value: T; label: string }[]; value: T; onChoose: (value: T) => void }) {
+  return (
+    <div className="photo-bar__choices" role="radiogroup" aria-label={label}>
+      {options.map((option) => (
+        <button
+          key={option.value}
+          type="button"
+          role="radio"
+          aria-checked={value === option.value}
+          className={`photo-bar__choice${value === option.value ? ' photo-bar__choice--on' : ''}`}
+          onClick={() => onChoose(option.value)}
+        >
+          {option.label}
+        </button>
+      ))}
+    </div>
+  )
+}
+
 export default function PhotoBar() {
   const active = usePhotoStore((state) => state.active)
   const exit = usePhotoStore((state) => state.exit)
@@ -21,6 +48,8 @@ export default function PhotoBar() {
   const night = useViewStore((state) => state.night)
   const setNight = useViewStore((state) => state.setNight)
   const time: TimeOfDay = sunset ? 'sunset' : night ? 'night' : 'day'
+  const crowd = usePhotoStore((state) => state.crowd)
+  const setCrowd = usePhotoStore((state) => state.setCrowd)
 
   function chooseTime(value: TimeOfDay) {
     setSunset(value === 'sunset')
@@ -42,20 +71,8 @@ export default function PhotoBar() {
     <div className="photo-bar" role="toolbar" aria-label="Modo foto">
       <span className="photo-bar__title">📷 Modo foto</span>
       <span className="photo-bar__hint">Arraste para escolher o ângulo.</span>
-      <div className="photo-bar__choices" role="radiogroup" aria-label="Hora do dia">
-        {TIMES.map((option) => (
-          <button
-            key={option.value}
-            type="button"
-            role="radio"
-            aria-checked={time === option.value}
-            className={`photo-bar__choice${time === option.value ? ' photo-bar__choice--on' : ''}`}
-            onClick={() => chooseTime(option.value)}
-          >
-            {option.label}
-          </button>
-        ))}
-      </div>
+      <Choices label="Hora do dia" options={TIMES} value={time} onChoose={chooseTime} />
+      <Choices label="Torcida" options={CROWDS} value={crowd} onChoose={setCrowd} />
       <button type="button" className="button button--primary" onClick={requestCapture}>
         Salvar foto
       </button>

@@ -13,7 +13,14 @@ export type SpecProblem =
   /** Readable, but not a valid stadium (missing fields, impossible values, unknown version). */
   | 'invalid'
 
-export type SpecResult = { ok: true; spec: StadiumSpec } | { ok: false; problem: SpecProblem }
+export type SpecResult =
+  | {
+      ok: true
+      spec: StadiumSpec
+      /** The benches broke a rule of this version and were taken out (why, for the panel). */
+      benchesNotice?: string
+    }
+  | { ok: false; problem: SpecProblem }
 
 export function specToJson(spec: StadiumSpec): string {
   return JSON.stringify(spec)
@@ -26,6 +33,20 @@ export function specFromJson(json: string): SpecResult {
   } catch {
     return { ok: false, problem: 'corrupted' }
   }
-  const parsed = stadiumSpecSchema.safeParse(migrateSpec(data))
-  return parsed.success ? { ok: true, spec: parsed.data } : { ok: false, problem: 'invalid' }
+  const migrated = migrateSpec(data)
+  const parsed = stadiumSpecSchema.safeParse(migrated)
+  if (parsed.success) return { ok: true, spec: parsed.data }
+  // Benches that no longer fit (the rules changed, e.g. more room by the touchline since
+  // 2026-12-07): open the stadium without them instead of refusing it, and say why.
+  const issues = parsed.error.issues
+  if (isObject(migrated) && 'benches' in migrated && issues.every((issue) => issue.path[0] === 'benches')) {
+    const { benches: _dropped, ...rest } = migrated
+    const again = stadiumSpecSchema.safeParse(rest)
+    if (again.success) return { ok: true, spec: again.data, benchesNotice: `Os bancos de reservas saíram: ${issues[0].message}` }
+  }
+  return { ok: false, problem: 'invalid' }
+}
+
+function isObject(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
 }

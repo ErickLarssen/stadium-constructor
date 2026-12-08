@@ -833,7 +833,7 @@ describe('substitutes benches', () => {
     store().updateTier(lower.id, { setback: 2 })
     expect(store().spec.tiers.find((tier) => tier.id === lower.id)!.setback).toBe(2)
     expect(store().spec.benches).toBeUndefined()
-    expect(store().benchesNotice).toContain('4,8 m')
+    expect(store().benchesNotice).toContain('7,3 m')
     store().undo()
     expect(store().spec.benches).toBeDefined()
     expect(store().benchesNotice).toBeNull()

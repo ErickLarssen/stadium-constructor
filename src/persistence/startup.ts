@@ -27,6 +27,8 @@ export interface StartupChoice {
   notice: StartupNotice | null
   /** Stadium to keep as a backup before the link replaces it (null = no backup needed). */
   backup: StadiumSpec | null
+  /** The opened stadium lost its benches (they broke a newer rule): why, for the panel. */
+  benchesNotice?: string
 }
 
 /**
@@ -35,9 +37,10 @@ export interface StartupChoice {
  */
 export function chooseStartSpec(linkData: string | null, saved: SpecResult | null): StartupChoice {
   const savedSpec = saved?.ok ? saved.spec : null
+  const savedNotice = saved?.ok ? saved.benchesNotice : undefined
   const fallback = (notice: StartupNotice | null): StartupChoice =>
     savedSpec
-      ? { spec: savedSpec, source: 'saved', notice, backup: null }
+      ? { spec: savedSpec, source: 'saved', notice, backup: null, benchesNotice: savedNotice }
       : { spec: createDefaultSpec(), source: 'default', notice: notice ?? (saved ? 'save-invalid' : null), backup: null }
 
   if (linkData === null) return fallback(null)
@@ -47,7 +50,7 @@ export function chooseStartSpec(linkData: string | null, saved: SpecResult | nul
 
   // Opening your own link (same stadium you already have): nothing to warn about.
   if (savedSpec && specToJson(savedSpec) === specToJson(fromLink.spec)) {
-    return { spec: fromLink.spec, source: 'link', notice: null, backup: null }
+    return { spec: fromLink.spec, source: 'link', notice: null, backup: null, benchesNotice: fromLink.benchesNotice }
   }
-  return { spec: fromLink.spec, source: 'link', notice: savedSpec ? 'shared-loaded' : null, backup: savedSpec }
+  return { spec: fromLink.spec, source: 'link', notice: savedSpec ? 'shared-loaded' : null, backup: savedSpec, benchesNotice: fromLink.benchesNotice }
 }

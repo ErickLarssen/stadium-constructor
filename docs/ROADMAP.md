@@ -197,7 +197,7 @@ Etapas aprovadas pelo dono em 2026-12-06:
 **Correções pedidas pelo dono em 2026-12-07 (antes da Fase 20):**
 - [x] **Etapa A — Túnel em fosso:** o túnel de vestiário (fixo e retrátil) vira uma vala cortada nas primeiras fileiras, como os vomitórios, sem nada saliente; as fileiras ao lado só perdem as cadeiras da vala e ficam alinhadas (corrige as fileiras "quebradas")
 - [x] **Etapa B — Túnel na diagonal:** um túnel no canto sudoeste, no lugar da opção "atrás do gol" (estádios e links antigos com o túnel atrás do gol abrem com ele na lateral)
-- [ ] **Etapa C — Bancos com medidas reais:** frente dos bancos a 5 m da linha lateral (recomendação da FIFA: 5 a 8 m)
+- [x] **Etapa C — Bancos com medidas reais:** frente dos bancos a 5 m da linha lateral (recomendação da FIFA: 5 a 8 m); a primeira fileira precisa de 7,3 m (antes 4,8 m); estádios antigos sem esse espaço abrem sem os bancos, com aviso
 
 ## Fase 20 — Cenário do entorno
 - [ ] Ambientes: cidade, parque, campo aberto, deserto, montanhas, litoral

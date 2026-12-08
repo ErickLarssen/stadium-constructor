@@ -70,6 +70,7 @@ function openFromAddress(storage: StorageLike | null, firstOpen: boolean) {
   const apply = (spec: StadiumSpec) =>
     firstOpen ? useStadiumStore.getState().setSpec(spec) : useStadiumStore.getState().loadSpec(spec)
   if (firstOpen || choice.source === 'link') apply(choice.spec)
+  if (choice.benchesNotice) useStadiumStore.setState({ benchesNotice: choice.benchesNotice })
 
   // Save right away what was opened (a link becomes "your" current stadium).
   writeSaved(storage, choice.spec)

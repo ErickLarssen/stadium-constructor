@@ -159,7 +159,7 @@ describe('kept valid', () => {
     tight.tiers = tight.tiers.map((tier) => (tier.level === 0 ? { ...tier, setback: 2 } : tier))
     const result = withFittedBenches(tight)
     expect(result.spec.benches).toBeUndefined()
-    expect(result.dropped).toContain('4,8 m')
+    expect(result.dropped).toContain('7,3 m')
   })
 })
 
@@ -283,7 +283,7 @@ describe('sunken needs room too', () => {
   it('refused with the stand too close, with its own message', () => {
     const spec = withBenches({ style: 'sunken' })
     spec.tiers = spec.tiers.map((tier) => (tier.level === 0 ? { ...tier, setback: 2 } : tier))
-    expect(benchIssues(spec)).toEqual(['Os bancos afundados precisam de 4,8 m entre a linha lateral e a primeira fileira: afaste o anel inferior do campo.'])
+    expect(benchIssues(spec)).toEqual(['Os bancos afundados precisam de 7,3 m entre a linha lateral e a primeira fileira: afaste o anel inferior do campo.'])
   })
 })
 

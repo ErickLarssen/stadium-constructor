@@ -40,8 +40,14 @@ export const AREA_TOUCHLINE_GAP = 1
 export const MIN_AREA_GAP = 1
 /** The technical area ends at least this far from the goal line (away from the corner flag). */
 export const CORNER_CLEARANCE = 10
-/** Pitch-level bench: standing room in front of it, its depth (seats and cover) and a gap behind. */
-export const BENCH_FRONT_SPACE = 1.5
+/**
+ * Pitch-level bench: the front of its floor is BENCH_TOUCHLINE from the touchline (FIFA Football
+ * Stadiums Guidelines 5.3.4: benches between 5 and 8 m from the field of play; changed from 2.5 m
+ * on 2026-12-07, so the dashed sides of the technical area are about 4 m long), so this much room
+ * in front of it inside the area; then its depth (seats and cover) and a gap behind.
+ */
+export const BENCH_TOUCHLINE = 5
+export const BENCH_FRONT_SPACE = BENCH_TOUCHLINE - AREA_TOUCHLINE_GAP
 export const BENCH_DEPTH = 2
 export const BENCH_BACK_CLEARANCE = 0.3
 /** Room a pitch-level or sunken bench needs between the touchline and the first row of the stand. */

@@ -160,7 +160,7 @@ describe('rules', () => {
       const room = standFront(tight, 6, 6 + areaLength(14))
       if (room < PITCH_BENCH_ROOM) {
         expect(messages(withBenches({ style: 'pitch' }, tight))).toContain(
-          'Os bancos no nível do campo precisam de 4,8 m entre a linha lateral e a primeira fileira: afaste o anel inferior do campo.',
+          'Os bancos no nível do campo precisam de 7,3 m entre a linha lateral e a primeira fileira: afaste o anel inferior do campo.',
         )
       }
       // In the stand there is no room rule (the bench is in the rows).

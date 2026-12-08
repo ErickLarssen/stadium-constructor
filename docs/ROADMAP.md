@@ -199,12 +199,13 @@ Etapas aprovadas pelo dono em 2026-12-06:
 - [x] **Etapa B — Túnel na diagonal:** um túnel no canto sudoeste, no lugar da opção "atrás do gol" (estádios e links antigos com o túnel atrás do gol abrem com ele na lateral)
 - [x] **Etapa C — Bancos com medidas reais:** frente dos bancos a 5 m da linha lateral (recomendação da FIFA: 5 a 8 m); a primeira fileira precisa de 7,3 m (antes 4,8 m); estádios antigos sem esse espaço abrem sem os bancos, com aviso
 
-## Fase 20 — Cenário do entorno
-- [ ] Ambientes: cidade, parque, campo aberto, deserto, montanhas, litoral
+## Fase 20 — Cenário do entorno ✅ (concluída em 2026-12-07)
+- [x] Ambientes: cidade, parque, campo aberto, deserto, montanhas, litoral
   - [x] **Etapa 1 — Ambiente e chão:** seção "Entorno" no painel; cada ambiente muda a cor e o tipo do chão (grama, areia, terra, calçamento) e o tom do céu
   - [x] **Etapa 2 — Paisagem ao longe:** anel de cenário no horizonte (prédios, serras, dunas, mar, árvores); janelas acesas à noite e névoa ao longe
-- [ ] Elementos ao redor: praça de acesso, estacionamento, árvores, ruas
+- [x] Elementos ao redor: praça de acesso, estacionamento, árvores, ruas
   - [x] **Etapa 3 — Elementos ao redor:** praça, estacionamento, ruas e árvores, ligados conforme o ambiente
+- [x] **Etapa 4 — Fechamento:** no estádio grande com todos os elementos ligados, os seis ambientes ficaram entre 96 e 105 fps de dia e de noite; com torres de refletores acesas, 120 fps; na qualidade Baixa, 120 fps
 
 ## Fase 21 — Modelos prontos
 - [ ] Modelos para começar, combinando as opções acima (ex.: "caldeirão oval", "arena compacta", "clássico com colunas"), com nomes fictícios

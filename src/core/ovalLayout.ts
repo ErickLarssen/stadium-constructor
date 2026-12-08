@@ -12,8 +12,13 @@
 // outside every "keep-out" point (the corner of the runoff strip, plus a margin).
 // A long oval (more space behind the goals) can come closer along the touchlines.
 // With the athletics track on, the outside of the track is a keep-out area too.
+//
+// Phase 25: the rings can be superellipses (|x/a|^n + |z/b|^n = 1, see superellipse.ts); n = 2
+// is the ellipse. A squarer ring (bigger n) reaches the field corner sooner, so the same
+// keep-out rule uses n too.
 
 import type { StadiumSpec } from './spec'
+import { nthRoot, OVAL_EXPONENT } from './superellipse'
 import { trackKeepOut } from './track'
 
 /** Margin between the corner of the runoff strip and the first row. */
@@ -42,12 +47,17 @@ export function runoffKeepOut(field: StadiumSpec['field']): KeepOutPoint {
  * \`firstRow\` meters from the field line: below it, the touchline side would have to move
  * more than OVAL_MAX_SIDE_EXTRA away to go around the keep-out points.
  */
-export function minOvalEndSpace(field: StadiumSpec['field'], firstRow: number, keepOut: readonly KeepOutPoint[]): number {
+export function minOvalEndSpace(
+  field: StadiumSpec['field'],
+  firstRow: number,
+  keepOut: readonly KeepOutPoint[],
+  exponent: number = OVAL_EXPONENT.ellipse,
+): number {
   const maxB = field.width / 2 + firstRow + OVAL_MAX_SIDE_EXTRA
   let minA = field.length / 2 + firstRow
   for (const [px, pz] of keepOut) {
     const ratio = Math.min(pz / maxB, 0.999)
-    minA = Math.max(minA, px / Math.sqrt(1 - ratio * ratio))
+    minA = Math.max(minA, px / nthRoot(1 - (exponent === 2 ? ratio * ratio : ratio ** exponent), exponent))
   }
   // Whole meters, rounded up (the slider moves 1 m at a time).
   return Math.max(0, Math.ceil(minA - field.length / 2 - firstRow - 1e-9))
@@ -62,12 +72,13 @@ export function ovalOffset(
   firstRow: number,
   endSpace: number,
   keepOut: readonly KeepOutPoint[] = [runoffKeepOut(field)],
+  exponent: number = OVAL_EXPONENT.ellipse,
 ): OvalOffset {
-  const x = Math.max(endSpace, minOvalEndSpace(field, firstRow, keepOut))
+  const x = Math.max(endSpace, minOvalEndSpace(field, firstRow, keepOut, exponent))
   const a = field.length / 2 + firstRow + x
   let b = field.width / 2 + firstRow
   for (const [px, pz] of keepOut) {
-    b = Math.max(b, pz / Math.sqrt(1 - (px / a) ** 2))
+    b = Math.max(b, pz / nthRoot(1 - (px / a) ** exponent, exponent))
   }
   return { x, z: b - field.width / 2 - firstRow }
 }
@@ -80,6 +91,11 @@ export function firstRowDistance(spec: Pick<StadiumSpec, 'tiers' | 'field'>): nu
 /** Every point the first row must go around: the runoff corner and, with the track on, the track. */
 export function ovalKeepOut(spec: Pick<StadiumSpec, 'field' | 'layout'>): KeepOutPoint[] {
   return spec.layout.track.enabled ? [runoffKeepOut(spec.field), ...trackKeepOut()] : [runoffKeepOut(spec.field)]
+}
+
+/** The exponent of the oval rings: 2 (ellipse) unless the stadium has its own (phase 25). */
+export function ovalExponent(spec: Pick<StadiumSpec, 'layout'>): number {
+  return spec.layout.ovalExponent ?? OVAL_EXPONENT.ellipse
 }
 
 /** Whether the athletics track is drawn: only in oval stadiums, when turned on. */

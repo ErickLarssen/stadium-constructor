@@ -13,7 +13,9 @@
 //   square      = sides straight, corners closed at a right angle (an "L" around the field corner)
 //   oval        = every row is one ellipse around the field (see ovalLayout.ts), cut into the
 //                 same 8 sections at the lines x = ±length/2 and z = ±width/2, so sides and
-//                 corners still join exactly and can still be turned on and off
+//                 corners still join exactly and can still be turned on and off. Since phase 25
+//                 the ellipse can be a superellipse (layout.ovalExponent, see superellipse.ts):
+//                 n = 2 is the same ellipse as before, a bigger n gives squarer corners
 //
 // Ends (layout.ends, step 8): each end (north, south) can have its own style on top of the shape:
 //   same   = follows the shape
@@ -24,7 +26,8 @@
 
 import { SEAT_WIDTH } from './constants'
 import { arcPath, type PlanPath, type PlanPoint, straightPath } from './meshBuilder'
-import { firstRowDistance, hasTrack, type OvalOffset, ovalKeepOut, ovalOffset } from './ovalLayout'
+import { firstRowDistance, hasTrack, type OvalOffset, ovalExponent, ovalKeepOut, ovalOffset } from './ovalLayout'
+import { OVAL_EXPONENT, superellipseAngleAtX, superellipseAngleAtZ, superellipsePoint, superellipseZAtX } from './superellipse'
 import type { Corner, EndStyle, Section, SectionPlacement, Side, StadiumEnd, StadiumShape, StadiumSpec } from './spec'
 import { TRACK_OUTER_RADIUS, TRACK_STANDS_MARGIN, TRACK_STRAIGHT } from './track'
 import { sectionTransform } from './standGeometry'
@@ -40,6 +43,8 @@ export interface PlanLayout {
   ends: Record<StadiumEnd, EndStyle>
   /** Oval with track: extra distance of a straight end, so it stays outside the track bend. */
   endOffset: number
+  /** Oval: exponent n of the rings (2 = ellipse; phase 25). */
+  exponent: number
 }
 
 const SAME_ENDS: Record<StadiumEnd, EndStyle> = { north: 'same', south: 'same' }
@@ -50,8 +55,9 @@ export function shapeLayout(
   oval: OvalOffset = { x: 0, z: 0 },
   ends: Record<StadiumEnd, EndStyle> = SAME_ENDS,
   endOffset = 0,
+  exponent: number = OVAL_EXPONENT.ellipse,
 ): PlanLayout {
-  return { shape, oval, ends, endOffset }
+  return { shape, oval, ends, endOffset, exponent }
 }
 
 /** The layout the default (rounded) stadium uses. */
@@ -62,11 +68,12 @@ export function resolvePlanLayout(spec: Pick<StadiumSpec, 'layout' | 'tiers' | '
   const ends = spec.layout.ends ?? SAME_ENDS
   if (spec.layout.shape !== 'oval') return shapeLayout(spec.layout.shape, undefined, ends)
   const firstRow = firstRowDistance(spec)
-  const oval = ovalOffset(spec.field, firstRow, spec.layout.ovalEndSpace, ovalKeepOut(spec))
+  const exponent = ovalExponent(spec)
+  const oval = ovalOffset(spec.field, firstRow, spec.layout.ovalEndSpace, ovalKeepOut(spec), exponent)
   // A straight end must stay outside the track bend (plus the margin).
   const trackEnd = TRACK_STRAIGHT / 2 + TRACK_OUTER_RADIUS + TRACK_STANDS_MARGIN
   const endOffset = hasTrack(spec) ? Math.max(0, trackEnd - spec.field.length / 2 - firstRow) : 0
-  return shapeLayout('oval', oval, ends, endOffset)
+  return shapeLayout('oval', oval, ends, endOffset, exponent)
 }
 
 /** The end (behind a goal) a side or corner belongs to, or null for the touchline sides. */
@@ -124,7 +131,7 @@ export function legLength(leg: SeatLeg): number {
 }
 
 /**
- * Ellipse angles (point = (a·cos t, b·sin t), world frame) where each section starts and ends.
+ * Ring angles (point = superellipsePoint(a, b, n, t), world frame) where each section starts and ends.
  * Paths go the way t DECREASES, so "outward" is on the left (see meshBuilder PlanPath).
  * t1: where the ellipse crosses x = length/2; t2: where it crosses z = width/2.
  */
@@ -154,26 +161,28 @@ function ovalSectionAngles(placement: SectionPlacement, t1: number, t2: number):
   }
 }
 
-/** The plan of one section of an oval stadium: a piece of ellipse, in the section's local frame. */
-function ovalPlan(placement: SectionPlacement, field: StadiumSpec['field'], oval: OvalOffset): SectionPlan {
+/** The plan of one section of an oval stadium: a piece of the ring (superellipse), in the section's local frame. */
+function ovalPlan(placement: SectionPlacement, field: StadiumSpec['field'], oval: OvalOffset, exponent: number): SectionPlan {
   const transform = sectionTransform(placement, field)
   const cos = Math.cos(transform.rotationY)
   const sin = Math.sin(transform.rotationY)
-  const segments = placement.kind === 'side' ? OVAL_SIDE_SEGMENTS : OVAL_CORNER_SEGMENTS
+  // Squarer rings bend more sharply in the corners: more pieces (the ellipse keeps its count).
+  const segments = (placement.kind === 'side' ? OVAL_SIDE_SEGMENTS : OVAL_CORNER_SEGMENTS) * Math.ceil(exponent / 2)
   const halfLength = field.length / 2
   const halfWidth = field.width / 2
   const path: PlanPath = (d) => {
     const a = halfLength + d + oval.x
     const b = halfWidth + d + oval.z
-    const t1 = Math.acos(Math.min(1, halfLength / a))
-    const t2 = Math.asin(Math.min(1, halfWidth / b))
+    const t1 = superellipseAngleAtX(a, exponent, halfLength)
+    const t2 = superellipseAngleAtZ(b, exponent, halfWidth)
     const [from, to] = ovalSectionAngles(placement, t1, t2)
     const points: PlanPoint[] = []
     for (let k = 0; k <= segments; k++) {
       const t = from + ((to - from) * k) / segments
       // World point -> section local frame (undo the move, then the turn; see applyTransform).
-      const x = a * Math.cos(t) - transform.position[0]
-      const z = b * Math.sin(t) - transform.position[2]
+      const [px, pz] = superellipsePoint(a, b, exponent, t)
+      const x = px - transform.position[0]
+      const z = pz - transform.position[2]
       points.push([x * cos - z * sin, x * sin + z * cos])
     }
     return points
@@ -235,12 +244,12 @@ export function sectionPlan(placement: SectionPlacement, layout: PlanLayout, fie
       if (shape !== 'oval') return d
       const a = field.length / 2 + d + layout.oval.x
       const b = field.width / 2 + d + layout.oval.z
-      return b * Math.sqrt(Math.max(0, 1 - (field.length / 2 / a) ** 2)) - field.width / 2
+      return superellipseZAtX(a, b, layout.exponent, field.length / 2) - field.width / 2
     }
     return STARTS_AT_TOUCHLINE[placement.corner] ? lCornerPlan(sideOut, endOut) : lCornerPlan(endOut, sideOut)
   }
 
-  if (shape === 'oval') return ovalPlan(placement, field, layout.oval)
+  if (shape === 'oval') return ovalPlan(placement, field, layout.oval, layout.exponent)
   if (placement.kind === 'side') return straightPlan(sideLength(placement.side, field))
   if (shape === 'square') return lCornerPlan((d) => d, (d) => d)
   return {

@@ -60,10 +60,10 @@ function Stands() {
   const resolved = useMemo(() => resolveTiers(tiers), [tiers])
   // Shape and, for an oval, where its ellipses go (depends on the lower tier and the field).
   // Only the numbers are dependencies: moving an upper tier slider does not rebuild every stand.
-  const { oval, ends, endOffset } = resolvePlanLayout({ layout: layoutSpec, tiers, field })
+  const { oval, ends, endOffset, exponent } = resolvePlanLayout({ layout: layoutSpec, tiers, field })
   const layout = useMemo(
-    () => shapeLayout(shape, { x: oval.x, z: oval.z }, { north: ends.north, south: ends.south }, endOffset),
-    [shape, oval.x, oval.z, ends.north, ends.south, endOffset],
+    () => shapeLayout(shape, { x: oval.x, z: oval.z }, { north: ends.north, south: ends.south }, endOffset, exponent),
+    [shape, oval.x, oval.z, ends.north, ends.south, endOffset, exponent],
   )
 
   // Boxes (camarotes): which sections get them. The others get their tier WITHOUT the box band,

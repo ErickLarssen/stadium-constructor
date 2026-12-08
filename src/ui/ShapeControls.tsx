@@ -1,7 +1,7 @@
 // The "Formato do estádio" section of the editor panel: the shape of the whole
 // stadium seen from above (the same for every tier). Only changes the spec through the store.
 
-import { firstRowDistance, minOvalEndSpace, OVAL_MAX_END_SPACE, ovalKeepOut } from '../core/ovalLayout'
+import { firstRowDistance, minOvalEndSpace, OVAL_MAX_END_SPACE, ovalExponent, ovalKeepOut } from '../core/ovalLayout'
 import { resolvePlanLayout } from '../core/sectionPlan'
 import type { EndStyle, StadiumEnd, StadiumShape } from '../core/spec'
 import { useStadiumStore } from '../store/useStadiumStore'
@@ -48,7 +48,7 @@ export default function ShapeControls() {
   // Oval: the slider shows the real distance from the goal line to the first row
   // (first row distance + extra end space); the touchline distance follows automatically.
   const firstRow = firstRowDistance(spec)
-  const minEndSpace = minOvalEndSpace(spec.field, firstRow, ovalKeepOut(spec))
+  const minEndSpace = minOvalEndSpace(spec.field, firstRow, ovalKeepOut(spec), ovalExponent(spec))
   const { oval } = resolvePlanLayout(spec)
 
   return (

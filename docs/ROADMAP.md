@@ -252,7 +252,7 @@ Origem: `docs/PLANO-V2.md` (proposta) e `docs/REFERENCIAS.md` (números com font
 **Pronto quando:** o corte gerado bate com a fórmula nos testes e os mapas rodam no estádio grande acima de 50 fps.
 
 ## Fase 25 — Planta por superelipse
-- [ ] **Etapa 1 — Geometria:** novo formato `superellipse` que generaliza o oval (mesmo corte em 8 setores)
+- [x] **Etapa 1 — Geometria:** o oval ganhou o expoente opcional `ovalExponent` (superelipse, 2 = elipse de antes, até 6), em vez de um formato novo (decisão de 2026-12-08); mesmo corte em 8 setores
 - [ ] **Etapa 2 — Slider "do oval ao retângulo"**
 - [ ] **Etapa 3 — Fechamento**
 

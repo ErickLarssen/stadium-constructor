@@ -6,6 +6,7 @@
 //   north = +X end, south = -X end   (behind the goals)
 //   east  = +Z side, west = -Z side  (along the touchlines)
 
+import { OVAL_EXPONENT } from './superellipse'
 import { z } from 'zod'
 import { benchIssues, MAX_BENCH_SEATS, MIN_BENCH_SEATS } from './benches'
 import { FIELD_LENGTH, FIELD_RUNOFF, FIELD_WIDTH } from './constants'
@@ -164,6 +165,12 @@ export const layoutSchema = z.object({
   shape: z.enum(['rounded', 'rectangular', 'square', 'oval']),
   /** Oval only: extra distance behind the goals, in meters (a minimum is applied so the ellipse clears the field). */
   ovalEndSpace: z.number().min(0).max(100),
+  /**
+   * Oval only (phase 25): the exponent n of the rings, |x/a|^n + |z/b|^n = 1. 2 = ellipse (the
+   * oval of before); up to 6, squarer corners. Optional: without it, 2. Limits: OVAL_EXPONENT in
+   * core/superellipse.ts (a project decision, not a REFERENCIAS.md number).
+   */
+  ovalExponent: z.number().min(OVAL_EXPONENT.ellipse).max(OVAL_EXPONENT.max).optional(),
   /** Oval only: athletics track between the stands and the field. */
   track: z.object({ enabled: z.boolean(), color: hexColor }),
   /**

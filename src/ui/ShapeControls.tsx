@@ -3,6 +3,7 @@
 
 import { firstRowDistance, minOvalEndSpace, OVAL_MAX_END_SPACE, ovalExponent, ovalKeepOut } from '../core/ovalLayout'
 import { resolvePlanLayout } from '../core/sectionPlan'
+import { exponentFromPercent, percentFromExponent } from '../core/superellipse'
 import type { EndStyle, StadiumEnd, StadiumShape } from '../core/spec'
 import { useStadiumStore } from '../store/useStadiumStore'
 import { formatMeters } from './format'
@@ -38,6 +39,7 @@ export default function ShapeControls() {
   const spec = useStadiumStore((state) => state.spec)
   const setStadiumShape = useStadiumStore((state) => state.setStadiumShape)
   const setOvalEndSpace = useStadiumStore((state) => state.setOvalEndSpace)
+  const setOvalExponent = useStadiumStore((state) => state.setOvalExponent)
   const setTrackEnabled = useStadiumStore((state) => state.setTrackEnabled)
   const setTrackColor = useStadiumStore((state) => state.setTrackColor)
   const track = spec.layout.track
@@ -76,6 +78,17 @@ export default function ShapeControls() {
           format={(extra) => formatMeters(firstRow + extra)}
           hint={`Da linha do gol até a 1ª fileira. Nas laterais, a elipse fica a ${formatMeters(firstRow + oval.z)} do campo (automático, para contornar as bandeirinhas).`}
           onChange={setOvalEndSpace}
+        />
+      )}
+      {shape === 'oval' && (
+        // Phase 25: the rings go from the ellipse (0%) to almost a rectangle with rounded corners (100%).
+        <SliderControl
+          label="Cantos: do oval ao retângulo"
+          value={Math.round(percentFromExponent(ovalExponent(spec)))}
+          range={{ min: 0, max: 100, step: 5 }}
+          format={(percent) => (percent === 0 ? 'Oval' : `${percent}%`)}
+          hint="0% é a elipse; 100% é quase um retângulo de cantos arredondados. Cantos mais cheios, mais lugares."
+          onChange={(percent) => setOvalExponent(exponentFromPercent(percent))}
         />
       )}
       <details className="tier-card__more">

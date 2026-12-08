@@ -311,6 +311,42 @@ describe('oval end space', () => {
   })
 })
 
+describe('oval corners (phase 25)', () => {
+  beforeEach(() => {
+    now = 5_000_000
+    vi.spyOn(Date, 'now').mockImplementation(() => now)
+    store().setSpec(createDefaultSpec())
+    store().setStadiumShape('oval')
+    tick()
+  })
+  afterEach(() => vi.restoreAllMocks())
+
+  it('dragging the slider is one undo step, and the stadium stays valid', () => {
+    for (const exponent of [2.5, 3, 4.5]) {
+      store().setOvalExponent(exponent)
+      tick(16)
+    }
+    expect(store().spec.layout.ovalExponent).toBe(4.5)
+    expect(stadiumSpecSchema.safeParse(store().spec).success).toBe(true)
+    store().undo()
+    expect(store().spec.layout.ovalExponent).toBeUndefined()
+  })
+
+  it('keeps the exponent between 2 and 6', () => {
+    store().setOvalExponent(9)
+    expect(store().spec.layout.ovalExponent).toBe(6)
+  })
+
+  it('back to 2 removes the field: exactly the oval of before', () => {
+    const before = store().spec.layout
+    store().setOvalExponent(4)
+    tick()
+    store().setOvalExponent(1)
+    expect('ovalExponent' in store().spec.layout).toBe(false)
+    expect(store().spec.layout).toEqual(before)
+  })
+})
+
 describe('athletics track', () => {
   beforeEach(() => store().setSpec(createDefaultSpec()))
 

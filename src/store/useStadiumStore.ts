@@ -4,6 +4,7 @@
 // Every action creates new objects instead of editing the old ones
 // (immutable updates), so React knows exactly what changed.
 
+import { OVAL_EXPONENT } from '../core/superellipse'
 import { type BoardKind, DEFAULT_BOARDS, MAX_BOARD_TEXT_LENGTH, MAX_BOARD_TEXTS } from '../core/adBoards'
 import type { EnvironmentChoice } from '../core/surroundings'
 import { DEFAULT_ELEMENTS, SURROUNDING_ELEMENTS, type SurroundingElement } from '../core/surroundingElements'
@@ -96,6 +97,8 @@ interface StadiumState {
   setStadiumShape: (shape: StadiumShape) => void
   /** Oval only: extra meters behind the goals ("Espaço atrás dos gols"). Dragging the slider is one undo step. */
   setOvalEndSpace: (meters: number) => void
+  /** Oval only (phase 25): exponent of the rings, 2 (ellipse) to 6; at 2 the field is removed (the oval of before). */
+  setOvalExponent: (exponent: number) => void
   /** Style of one end (behind a goal): same as the stadium, straight with closed corners, or straight with open corners. */
   setEndStyle: (end: StadiumEnd, style: EndStyle) => void
   /** Oval only: athletics track on or off. */
@@ -482,6 +485,15 @@ export const useStadiumStore = create<StadiumState>()((set, get) => {
       const { spec } = get()
       const ovalEndSpace = Math.min(100, Math.max(0, meters))
       commit({ ...spec, layout: { ...spec.layout, ovalEndSpace } }, 'layout:ovalEndSpace')
+    },
+
+    setOvalExponent: (exponent) => {
+      const { spec } = get()
+      const n = Math.min(OVAL_EXPONENT.max, Math.max(OVAL_EXPONENT.ellipse, exponent))
+      const { ovalExponent: _old, ...layout } = spec.layout
+      // At 2 the field is left out: the stadium is exactly the oval of before (and the link is shorter).
+      const next = n === OVAL_EXPONENT.ellipse ? layout : { ...layout, ovalExponent: n }
+      commit({ ...spec, layout: next }, 'layout:ovalExponent')
     },
 
     setEndStyle: (end, style) => {

@@ -8,7 +8,9 @@ import { createDefaultSpec, type SectionPlacement, type StadiumSpec } from './sp
 import { applyTransform, sectionTransform } from './standGeometry'
 import {
   nthRoot,
+  exponentFromPercent,
   OVAL_EXPONENT,
+  percentFromExponent,
   superellipseAngleAtX,
   superellipseAngleAtZ,
   superellipsePoint,
@@ -145,6 +147,38 @@ describe('superellipse oval stadium (phase 25)', () => {
           const scale = onCurve(p[0], p[2], a, b, n) ** (-1 / n)
           expect(Math.hypot(p[0], p[2]) * Math.abs(scale - 1)).toBeLessThan(0.05)
         }
+      }
+    }
+  })
+})
+
+describe('"Cantos: do oval ao retângulo" slider (phase 25, step 2)', () => {
+  it('0% is the ellipse and 100% the squarest ring', () => {
+    expect(exponentFromPercent(0)).toBe(OVAL_EXPONENT.ellipse)
+    expect(exponentFromPercent(100)).toBe(OVAL_EXPONENT.max)
+    expect(exponentFromPercent(-10)).toBe(OVAL_EXPONENT.ellipse)
+    expect(exponentFromPercent(150)).toBe(OVAL_EXPONENT.max)
+  })
+
+  it('going to the exponent and back gives the same slider position', () => {
+    for (let percent = 0; percent <= 100; percent += 5) {
+      expect(Math.round(percentFromExponent(exponentFromPercent(percent)))).toBe(percent)
+    }
+  })
+
+  it('seats drawn = capacity in the whole range of the slider, with and without the track', () => {
+    for (let percent = 0; percent <= 100; percent += 5) {
+      for (const track of [false, true]) {
+        const spec = ovalSpec(createLargeStadiumSpec(), exponentFromPercent(percent), track)
+        const layout = resolvePlanLayout(spec)
+        let drawn = 0
+        for (const tier of resolveTiers(spec.tiers)) {
+          for (const section of tier.sections) {
+            if (!isSectionBuilt(section, layout)) continue
+            drawn += sectionSeatMatrices(section.placement, tier, spec.field, layout).length / MATRIX_SIZE
+          }
+        }
+        expect(drawn).toBe(computeCapacity(spec))
       }
     }
   })

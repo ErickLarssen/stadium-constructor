@@ -44,3 +44,22 @@ export function superellipseAngleAtZ(b: number, n: number, h: number): number {
 export function superellipseZAtX(a: number, b: number, n: number, x: number): number {
   return b * nthRoot(Math.max(0, 1 - (x / a) ** n), n)
 }
+
+/**
+ * The "Cantos: do oval ao retângulo" slider (phase 25, step 2) goes from 0% to 100%:
+ * n = 2 · 3^(% / 100), so 0% is the ellipse (2) and 100% is OVAL_EXPONENT.max (6). The curve changes
+ * a lot from 2 to 3 and little from 5 to 6, so this spacing makes every step change the drawing
+ * about the same. The exponent is kept with 2 decimals.
+ */
+export function exponentFromPercent(percent: number): number {
+  const p = Math.min(100, Math.max(0, percent)) / 100
+  const ratio = OVAL_EXPONENT.max / OVAL_EXPONENT.ellipse
+  return Math.round(OVAL_EXPONENT.ellipse * ratio ** p * 100) / 100
+}
+
+/** Where an exponent sits on the slider, in % (the inverse of exponentFromPercent, 0 to 100). */
+export function percentFromExponent(exponent: number): number {
+  const ratio = OVAL_EXPONENT.max / OVAL_EXPONENT.ellipse
+  const n = Math.min(OVAL_EXPONENT.max, Math.max(OVAL_EXPONENT.ellipse, exponent))
+  return (Math.log(n / OVAL_EXPONENT.ellipse) / Math.log(ratio)) * 100
+}

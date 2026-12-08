@@ -166,8 +166,9 @@ function ovalPlan(placement: SectionPlacement, field: StadiumSpec['field'], oval
   const transform = sectionTransform(placement, field)
   const cos = Math.cos(transform.rotationY)
   const sin = Math.sin(transform.rotationY)
-  // Squarer rings bend more sharply in the corners: more pieces (the ellipse keeps its count).
-  const segments = (placement.kind === 'side' ? OVAL_SIDE_SEGMENTS : OVAL_CORNER_SEGMENTS) * Math.ceil(exponent / 2)
+  // Squarer rings bend more sharply in the corners: twice the pieces keeps the drawing within 5 cm of
+  // the real curve up to n = 6 (tested); the ellipse keeps its count.
+  const segments = (placement.kind === 'side' ? OVAL_SIDE_SEGMENTS : OVAL_CORNER_SEGMENTS) * (exponent === 2 ? 1 : 2)
   const halfLength = field.length / 2
   const halfWidth = field.width / 2
   const path: PlanPath = (d) => {

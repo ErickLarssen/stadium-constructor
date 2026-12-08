@@ -253,7 +253,7 @@ Origem: `docs/PLANO-V2.md` (proposta) e `docs/REFERENCIAS.md` (números com font
 
 ## Fase 25 — Planta por superelipse
 - [x] **Etapa 1 — Geometria:** o oval ganhou o expoente opcional `ovalExponent` (superelipse, 2 = elipse de antes, até 6), em vez de um formato novo (decisão de 2026-12-08); mesmo corte em 8 setores
-- [ ] **Etapa 2 — Slider "do oval ao retângulo"**
+- [x] **Etapa 2 — Slider "do oval ao retângulo"** (0% a 100%; em 0% o oval volta a ser o de antes)
 - [ ] **Etapa 3 — Fechamento**
 
 **Pronto quando:** cadeiras desenhadas = capacidade em toda a faixa do slider e o oval atual continua idêntico.
@@ -333,6 +333,7 @@ Origem: `docs/PLANO-V2.md` (proposta) e `docs/REFERENCIAS.md` (números com font
 **Pronto quando:** uma foto do estádio grande termina no notebook em tempo aceitável (meta definida no teste curto).
 
 ## Outras ideias
+- Desempenho: arrastar rápido um slider que reconstrói a geometria do oval grande (Fileiras, Cantos) fica perto de 30 fps; reconstruir só os setores que mudaram, ou esperar o arrasto terminar para refazer as cadeiras
 - Aviso de chuva no quadro de viabilidade (ex.: "40% das cadeiras com pouca proteção")
 - Câmera sentada: andar de cadeira em cadeira com as setas do teclado
 - Mapa da visão: conferir se a borda do anel de baixo esconde parte do campo para o anel de cima

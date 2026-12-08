@@ -25,7 +25,7 @@ import { createDefaultSpec, type StadiumSpec, type Tier } from './spec'
 import { createFromTemplate, STADIUM_TEMPLATES } from './templates'
 import { createLargeStadiumSpec } from './testStadiums'
 import { TIER_LIMITS } from './tierLimits'
-import { resolveTiers } from './tierLayout'
+import { resolveTiers, rowRise } from './tierLayout'
 
 function tierWith(changes: Partial<Tier>): Tier {
   return { ...createDefaultSpec().tiers[0], ...changes }
@@ -297,5 +297,15 @@ describe('stadiumFigures', () => {
     const figures = stadiumFigures(createFromTemplate(id))
     expect(figures.uefaCategory).toBe(4)
     expect(figures.exitMinutes).toBeGreaterThan(0)
+  })
+})
+
+describe('slope with the C value rake (phase 24)', () => {
+  it('looks at every step of the resolved tier, so a C value stand is checked where it really is', () => {
+    const spec = specWithTier({ rake: 'cvalue', cValue: 120, rows: 60 })
+    const [tier] = resolveTiers(spec.tiers)
+    const risers = Array.from({ length: 59 }, (_, row) => rowRise(tier, row + 1) - rowRise(tier, row))
+    expect(steepestRiser(tier)).toBeCloseTo(Math.max(...risers))
+    expect(steepestRiser(tier)).toBeGreaterThan(risers[0])
   })
 })

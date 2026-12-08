@@ -11,7 +11,8 @@
 import { hexToLinear } from './seatPattern'
 import type { SeatTags } from './seatLayout'
 import { isSectionBuilt, resolvePlanLayout } from './sectionPlan'
-import type { StadiumSpec, Tier } from './spec'
+import type { StadiumSpec } from './spec'
+import { type RakeTier, resolveTiers, rowRise } from './tierLayout'
 
 /** Rows left out at the front and at the back. */
 export const MOSAIC_ROW_MARGIN = 1
@@ -28,12 +29,13 @@ export interface MosaicFrame {
 }
 
 /** Where the crest goes in a tier, or null when the tier is too shallow. */
-export function mosaicFrame(tier: Pick<Tier, 'rows' | 'rowDepth' | 'riserHeight' | 'topRiserHeight' | 'rake'>): MosaicFrame | null {
+export function mosaicFrame(tier: RakeTier): MosaicFrame | null {
   const firstRow = MOSAIC_ROW_MARGIN
   const lastRow = tier.rows - 1 - MOSAIC_ROW_MARGIN
   const tall = lastRow - firstRow + 1
   if (tall < MOSAIC_MIN_ROWS) return null
-  const riser = tier.rake === 'progressive' ? (tier.riserHeight + tier.topRiserHeight) / 2 : tier.riserHeight
+  // Average step height (the same for every rake: constant, progressive or C value). The tier must be resolved.
+  const riser = tier.rows > 1 ? rowRise(tier, tier.rows - 1) / (tier.rows - 1) : tier.riserHeight
   return { firstRow, lastRow, width: tall * Math.hypot(tier.rowDepth, riser) }
 }
 
@@ -88,7 +90,7 @@ export type MosaicSide = 'east' | 'north' | 'south'
 /** The tier levels that can have the mosaic on a side: built there and deep enough. */
 export function mosaicTiers(spec: Pick<StadiumSpec, 'tiers' | 'layout' | 'field'>, side: MosaicSide): (0 | 1 | 2)[] {
   const layout = resolvePlanLayout(spec)
-  return spec.tiers
+  return resolveTiers(spec.tiers)
     .filter(
       (tier) =>
         mosaicFrame(tier) !== null &&

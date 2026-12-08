@@ -15,12 +15,63 @@ export function tierBackEdge(tier: Pick<Tier, 'setback' | 'rows' | 'rowDepth'>):
   return tier.setback + tier.rows * tier.rowDepth
 }
 
-/** The fields that decide how steep a tier is. */
-export type RakeTier = Pick<Tier, 'rows' | 'riserHeight' | 'rake' | 'topRiserHeight'>
+/**
+ * The fields that decide how steep a tier is. The C value rake also needs where the tier is
+ * (setback, baseHeight: ABSOLUTE values, from resolveTiers) and how deep each row is.
+ */
+export type RakeTier = Pick<Tier, 'rows' | 'riserHeight' | 'rake' | 'topRiserHeight' | 'cValue' | 'setback' | 'baseHeight' | 'rowDepth'>
+
+/** REFERENCIAS.md §1 "Valor C": 90 mm preferred [Norma] (FIFA 2.3). Used when a cvalue tier has no cValue. */
+export const DEFAULT_C_VALUE = 90
+/** REFERENCIAS.md §1 "Altura do olho de quem está sentado": 1,2 m above the step [Secundária] (Skill-Lync; NRICH). */
+export const SEATED_EYE_HEIGHT = 1.2
+/**
+ * Tallest step the C value rake may make: the same as the tallest step the panel allows
+ * (TIER_LIMITS.topRiserHeight.max). Only reached in odd cases, e.g. a first row right on the field line.
+ */
+export const MAX_STEP_RISER = 0.8
+
+/**
+ * Height of each step of a C value rake (phase 24): risers[n] = how much row n+1 is above row n.
+ * Green Guide 12.3 (REFERENCIAS.md §1, "Como o valor C funciona"): N = (R + C)(D + T) / D − R, where
+ *   D = horizontal distance from the eye to the point of focus (the field line, REFERENCIAS.md §1 [Norma]),
+ *   R = height of the eye above it (the grass), T = row depth, C = the C value.
+ * The eye is above the middle of the row (where the seats are), SEATED_EYE_HEIGHT above the step.
+ * So the person behind sees the field line passing exactly C above the eye in front. Steps grow
+ * toward the back (steeper at the top). The tier must be resolved (absolute setback and baseHeight).
+ */
+export function cValueRisers(tier: RakeTier): number[] {
+  const c = (tier.cValue ?? DEFAULT_C_VALUE) / 1000
+  const risers: number[] = []
+  let rise = 0
+  for (let row = 0; row < tier.rows - 1; row++) {
+    const d = tier.setback + (row + 0.5) * tier.rowDepth
+    const r = tier.baseHeight + rise + SEATED_EYE_HEIGHT
+    const n = d > 0 ? ((r + c) * (d + tier.rowDepth)) / d - r : MAX_STEP_RISER
+    const riser = Math.min(n, MAX_STEP_RISER)
+    risers.push(riser)
+    rise += riser
+  }
+  return risers
+}
+
+/** Height of every row above the first, for C value tiers (computed once per tier object). */
+const cValueRiseCache = new WeakMap<RakeTier, number[]>()
+
+function cValueRises(tier: RakeTier): number[] {
+  let rises = cValueRiseCache.get(tier)
+  if (!rises) {
+    rises = [0]
+    for (const riser of cValueRisers(tier)) rises.push(rises[rises.length - 1] + riser)
+    cValueRiseCache.set(tier, rises)
+  }
+  return rises
+}
 
 /**
  * How much higher row number `row` (0 = first row) is than the first row.
  * - constant rake: every step rises riserHeight.
+ * - cvalue rake: each step from the C value (cValueRisers).
  * - progressive rake: the step between row 0 and row 1 rises riserHeight, and each next
  *   step a bit more, growing evenly up to topRiserHeight for the last step
  *   (steeper at the top, so the people in the back see over the heads in front).
@@ -29,6 +80,7 @@ export type RakeTier = Pick<Tier, 'rows' | 'riserHeight' | 'rake' | 'topRiserHei
  * than the one below; the last row ends 11.4 m up instead of 9.6 m.
  */
 export function rowRise(tier: RakeTier, row: number): number {
+  if (tier.rake === 'cvalue') return cValueRises(tier)[Math.max(0, Math.min(row, tier.rows - 1))]
   const constant = row * tier.riserHeight
   if (tier.rake !== 'progressive' || tier.rows <= 2) return constant
   const growthPerStep = (tier.topRiserHeight - tier.riserHeight) / (tier.rows - 2)

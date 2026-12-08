@@ -243,7 +243,7 @@ Origem: `docs/PLANO-V2.md` (proposta) e `docs/REFERENCIAS.md` (números com font
 **Pronto quando:** os 6 modelos prontos abrem sem bloqueio, cada regra tem teste e mexer num controle não derruba o fps.
 
 ## Fase 24 — Visão e chuva por cadeira
-- [ ] **Etapa 1 — Inclinação "por valor C":** o usuário escolhe 60, 90 ou 120 mm e o código calcula a altura de cada degrau (corte parabólico), pela mesma `rowRise()`
+- [x] **Etapa 1 — Inclinação "por valor C":** o usuário escolhe 60, 90 ou 120 mm e o código calcula a altura de cada degrau (corte parabólico), pela mesma `rowRise()`
 - [ ] **Etapa 2 — Mapa de calor da visão:** cor de cada cadeira pelo valor C e pela distância
 - [ ] **Etapa 3 — Mapa "quem se molha":** ângulo até a borda da cobertura (15° e 30°)
 - [ ] **Etapa 4 — Câmera sentada:** clicar numa cadeira (botão 💺 ou no mapa) e ver dali, na altura dos olhos, olhando em volta; "Voltar à vista geral" ou Esc; funciona com o modo foto

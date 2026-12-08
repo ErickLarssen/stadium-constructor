@@ -16,7 +16,7 @@ import { sectionPlan, isSectionBuilt, legLength, resolvePlanLayout } from './sec
 import { legPointAt } from './rowLayout'
 import type { SectionPlacement, StadiumSpec, Tier } from './spec'
 import { applyTransform, sectionTransform } from './standGeometry'
-import { resolveTiers, rowRise, type ResolvedTier } from './tierLayout'
+import { type RakeTier, resolveTiers, rowRise, type ResolvedTier } from './tierLayout'
 import { type Range, stepAngleDegrees, TIER_LIMITS } from './tierLimits'
 
 export type FeasibilityLevel = 'block' | 'warning' | 'info'
@@ -68,14 +68,19 @@ function formatNumber(value: number, digits = 2): string {
   return value.toLocaleString('pt-BR', { maximumFractionDigits: digits })
 }
 
-/** The tallest step of a tier: the last one in a progressive rake (same rule as rowRise). */
-export function steepestRiser(tier: Pick<Tier, 'rows' | 'riserHeight' | 'rake' | 'topRiserHeight'>): number {
-  if (tier.rake !== 'progressive' || tier.rows <= 2) return tier.riserHeight
-  return rowRise(tier, tier.rows - 1) - rowRise(tier, tier.rows - 2)
+/**
+ * The tallest step of a tier, looking at every row (same rule as rowRise: the last one in a progressive
+ * rake, any of them in a C value rake). The tier must be resolved (a C value rake depends on where it is).
+ */
+export function steepestRiser(tier: RakeTier): number {
+  if (tier.rows < 2) return tier.riserHeight
+  let tallest = 0
+  for (let row = 1; row < tier.rows; row++) tallest = Math.max(tallest, rowRise(tier, row) - rowRise(tier, row - 1))
+  return tallest
 }
 
-/** Slope: the steepest step of each tier, up to ~34°. */
-export function checkSlope(tiers: readonly Tier[]): FeasibilityResult[] {
+/** Slope: the steepest step of each tier, up to ~34°. Pass resolved tiers (resolveTiers). */
+export function checkSlope(tiers: readonly (RakeTier & Pick<Tier, 'id'>)[]): FeasibilityResult[] {
   return tiers.flatMap((tier) => {
     const angle = stepAngleDegrees(steepestRiser(tier), tier.rowDepth)
     if (angle <= FEASIBILITY.maxSlopeDegrees + EPSILON) return []
@@ -206,7 +211,7 @@ export function checkRunoff(field: StadiumSpec['field']): FeasibilityResult[] {
 /** Every rule, most serious first (block, then warning, then info; same level keeps rule order). */
 export function checkFeasibility(spec: StadiumSpec): FeasibilityResult[] {
   const results = [
-    ...checkSlope(spec.tiers),
+    ...checkSlope(resolveTiers(spec.tiers)),
     ...checkRowDepth(spec.tiers),
     ...checkAisles(spec.tiers),
     ...checkViewingDistance(spec),

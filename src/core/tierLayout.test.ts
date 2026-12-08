@@ -1,11 +1,15 @@
 import { describe, expect, it } from 'vitest'
 import { createDefaultSpec, type Tier } from './spec'
+import { createUpperTier, TIER_LIMITS } from './tierLimits'
 import {
+  cValueRisers,
   maxOverhang,
+  MAX_STEP_RISER,
   OVERHANG_MIN_GAP,
   OVERHANG_THICKNESS,
   resolveTiers,
   rowRise,
+  SEATED_EYE_HEIGHT,
   tierBackEdge,
   tierTopHeight,
 } from './tierLayout'
@@ -71,7 +75,7 @@ describe('resolveTiers', () => {
 })
 
 describe('rowRise (rake)', () => {
-  const constant = { rows: 25, riserHeight: 0.4, rake: 'constant' as const, topRiserHeight: 0.55 }
+  const constant = { rows: 25, riserHeight: 0.4, rake: 'constant' as const, topRiserHeight: 0.55, rowDepth: 0.8, setback: 6, baseHeight: 1 }
   const progressive = { ...constant, rake: 'progressive' as const }
   const stepAt = (tier: typeof constant | typeof progressive, row: number) => rowRise(tier, row) - rowRise(tier, row - 1)
 
@@ -136,5 +140,60 @@ describe('resolveTiers with overhang', () => {
     const [, resolved] = resolveTiers([lower, upper({ setback: -6, baseHeight: 1 })])
     expect(resolved.baseHeight).toBeCloseTo(tierTopHeight(lower) + OVERHANG_MIN_GAP)
     expect(OVERHANG_MIN_GAP - OVERHANG_THICKNESS).toBe(3)
+  })
+})
+
+describe('C value rake (phase 24)', () => {
+  // A usual lower tier: first row 6 m from the field line, 1 m above the grass.
+  const base = { rows: 30, riserHeight: 0.4, topRiserHeight: 0.55, rowDepth: 0.8, setback: 6, baseHeight: 1 }
+  const tierWith = (cValue: number) => ({ ...base, rake: 'cvalue' as const, cValue })
+
+  /** Green Guide 12.3 backwards: the C value that row n+1 gets over row n, from the steps drawn. */
+  function measuredC(tier: ReturnType<typeof tierWith>, row: number): number {
+    const d = tier.setback + (row + 0.5) * tier.rowDepth
+    const r = tier.baseHeight + rowRise(tier, row) + SEATED_EYE_HEIGHT
+    const n = rowRise(tier, row + 1) - rowRise(tier, row)
+    return (d * (n + r)) / (d + tier.rowDepth) - r
+  }
+
+  it.each([60, 90, 120])('every row gets exactly C = %i mm (the formula, backwards)', (c) => {
+    const tier = tierWith(c)
+    for (let row = 0; row < tier.rows - 1; row++) expect(measuredC(tier, row) * 1000).toBeCloseTo(c, 6)
+  })
+
+  it('steps grow toward the back (steeper at the top)', () => {
+    const risers = cValueRisers(tierWith(90))
+    expect(risers).toHaveLength(29)
+    for (let i = 1; i < risers.length; i++) expect(risers[i]).toBeGreaterThan(risers[i - 1])
+  })
+
+  it('a better view (bigger C) makes a steeper stand', () => {
+    expect(tierTopHeight(tierWith(120))).toBeGreaterThan(tierTopHeight(tierWith(90)))
+    expect(tierTopHeight(tierWith(90))).toBeGreaterThan(tierTopHeight(tierWith(60)))
+  })
+
+  it('uses 90 mm when the tier has no cValue', () => {
+    const { cValue: _, ...noC } = tierWith(90)
+    expect(rowRise(noC, 29)).toBeCloseTo(rowRise(tierWith(90), 29))
+  })
+
+  it('never makes a step taller than MAX_STEP_RISER (a first row on the field line)', () => {
+    const risers = cValueRisers({ ...tierWith(120), setback: 0, baseHeight: 0 })
+    expect(Math.max(...risers)).toBeLessThanOrEqual(MAX_STEP_RISER)
+    expect(risers[0]).toBe(MAX_STEP_RISER)
+  })
+
+  it('an upper tier uses its absolute position (farther and higher: gentler first steps)', () => {
+    const spec = createDefaultSpec()
+    const lower = spec.tiers[0]
+    const upper = { ...createUpperTier(lower, 'tier-1'), rake: 'cvalue' as const, cValue: 90 }
+    const [, resolved] = resolveTiers([lower, upper])
+    const first = cValueRisers(resolved)[0]
+    expect(first).toBeGreaterThan(0)
+    expect(measuredC({ ...resolved, rake: 'cvalue', cValue: 90 } as ReturnType<typeof tierWith>, 0) * 1000).toBeCloseTo(90, 6)
+  })
+
+  it('MAX_STEP_RISER is the tallest step the panel allows', () => {
+    expect(MAX_STEP_RISER).toBe(TIER_LIMITS.topRiserHeight.max)
   })
 })

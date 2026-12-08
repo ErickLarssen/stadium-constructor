@@ -21,6 +21,8 @@ Os estádios citados são **referência de engenharia e de ideia**. O projeto co
 | Espaço livre de passagem na fileira | **mín. 0,40 m** | [Norma] | FIFA 5.2 |
 | Cadeiras entre dois corredores | **até ~28**; **até ~14** se a fileira tem corredor só de um lado | [Norma] | FIFA 5.2 |
 | Valor C (linha de visão) | **mín. 60 mm**, preferível **90 mm**, ótimo **120 mm** | [Norma] | FIFA 2.3 |
+| Ponto de foco do valor C | a **linha lateral mais próxima**, no nível do gramado | [Norma] | Green Guide 12.3 |
+| Altura do olho de quem está sentado | **1,2 m** acima do degrau (nenhuma norma pública dá o número; é o valor dos exemplos de cálculo) | [Secundária] | Skill-Lync (exemplo sobre o Green Guide); NRICH "Stadium Sightline" |
 | Distância de visão | ótima: até **150 m** do canto oposto do campo; máxima: **190 m** | [Norma] | FIFA 2.3 |
 | Linha da bola alta | ver a bola a **15 m** acima do centro do campo e **5 m** acima do gol/lateral oposto | [Norma] | FIFA 2.3 |
 | Inclinação máxima da arquibancada | ~**34°** (a FIFA deixa para a norma de cada país) | [Secundária] | Archgyan; BMO Stadium (34°, a mais íngreme da MLS) |
@@ -29,7 +31,7 @@ Os estádios citados são **referência de engenharia e de ideia**. O projeto co
 | Lugar para cadeirante | **1,4 × 1,4 m** mínimo, acompanhante ao lado com 0,50 m | [Norma] | FIFA 2.3 |
 | Faixa plana ao redor do campo | **mín. 2 m**, inclinação depois disso **no máximo 5°** | [Norma] | FIFA 2.3 / 5.3 |
 
-**Como o valor C funciona (para o código):** se a inclinação é calculada para manter o valor C constante, o corte da arquibancada vira uma **curva (parábola)**: mais íngreme perto do campo e mais suave no alto. As fileiras de baixo são as mais sensíveis. Isso permite calcular a altura de cada degrau a partir de um valor C escolhido pelo usuário, em vez de ele digitar alturas. (Wikipedia, "Sightline (architecture)")
+**Como o valor C funciona (para o código):** se a inclinação é calculada para manter o valor C constante, o corte da arquibancada vira uma **curva (parábola)**: os degraus **crescem para trás** (mais suave perto do campo, mais íngreme no alto; num exemplo de 30 fileiras com C = 90, de 260 a 380 mm, ou 18° a 25°). As fileiras de baixo são as mais sensíveis. Fórmula do Green Guide 12.3, para o degrau seguinte: **N = (R + C) × (D + T) ÷ D − R** (D = distância horizontal do olho ao ponto de foco, R = altura do olho acima dele, T = profundidade do degrau). *Corrigido em 2026-12-08: a versão anterior dizia "mais íngreme perto do campo", o contrário do que a fórmula dá.* Isso permite calcular a altura de cada degrau a partir de um valor C escolhido pelo usuário, em vez de ele digitar alturas. (Wikipedia, "Sightline (architecture)")
 
 ## 2. Campo e área ao redor
 
@@ -138,6 +140,8 @@ Recomendação: path tracing como "Foto realista" (fiel) e IA, se um dia entrar,
 - SGSA, setores em pé: https://sgsa.org.uk/physical-factors/spectator-accommodation/standing/
 - SGSA, exemplo de cálculo (8 min): https://sgsa.org.uk/wp-content/uploads/2024/02/Worked-Example-B-Cricket.pdf
 - Linha de visão e valor C: https://en.wikipedia.org/wiki/Sightline_(architecture)
+- Green Guide 12.3 (fórmula do valor C e ponto de foco na linha lateral): https://ficheiros.parlamento.pt/DILP/Dossiers_informacao/Violencia_Desporto/green-guide.pdf
+- Exemplo de cálculo do valor C, olho a 1,2 m do degrau: https://skill-lync.com/tools/stadium-seating-sightline-calculator e https://nrich.maths.org/problems/stadium-sightline
 - Inclinação de 34°: https://archgyan.com/how-to-design-a-stadium/ e https://sightlinecommercial.com/articles/bolstering-fan-engagement-through-structural-enhancements
 - La Bombonera (forma de D): https://www.elimparcial.com/deporte/2024/09/22/por-que-el-estadio-de-boca-tiene-la-forma-de-la-letra-d e https://trivela.com.br/america-do-sul/argentina/as-imagens-antigas-da-bombonera-a-caixa-de-bombons-que-alimenta-sonhos-e-pesadelos-ha-80-anos/
 - Mané Garrincha (colunas e cobertura): https://bmcnews.com.br/?p=388853 e https://jornaldebrasilia.com.br/brasilia/cobertura-do-estadio-nacional-de-brasilia-segue-em-ritmo-acelerado/

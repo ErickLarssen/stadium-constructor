@@ -5,6 +5,8 @@ import {
   upperSetbackChanges,
   upperSetbackRange,
   rakeChanges,
+  C_VALUE_OPTIONS,
+  stepRange,
   riserHeightChanges,
   topRiserRange,
   createLowerTier,
@@ -114,6 +116,17 @@ describe('rake helpers', () => {
     expect(rakeChanges(tier, 'constant')).toEqual({ rake: 'constant' })
   })
 
+  it('going to the C value rake starts at 90 mm, or keeps the C value chosen before', () => {
+    expect(rakeChanges(tier, 'cvalue')).toEqual({ rake: 'cvalue', cValue: 90 })
+    expect(rakeChanges({ ...tier, cValue: 120 }, 'cvalue')).toEqual({ rake: 'cvalue', cValue: 120 })
+  })
+
+  it('offers the C values of the norm, all accepted by the schema', () => {
+    expect([...C_VALUE_OPTIONS]).toEqual([60, 90, 120])
+    for (const cValue of C_VALUE_OPTIONS) expect(isValidWith(0, { rake: 'cvalue', cValue })).toBe(true)
+    expect(isValidWith(0, { rake: 'cvalue', cValue: 59 })).toBe(false)
+  })
+
   it('every result is a valid stadium', () => {
     const spec = createDefaultSpec()
     spec.tiers[0] = { ...spec.tiers[0], ...rakeChanges(spec.tiers[0], 'progressive') }
@@ -141,5 +154,21 @@ describe('overhang limits', () => {
   it('the schema refuses a negative setback on the lower tier', () => {
     expect(isValidWith(0, { setback: -1 })).toBe(false)
     expect(isValidWith(1, { setback: -10, baseHeight: 4 })).toBe(true)
+  })
+})
+
+describe('stepRange', () => {
+  it('is the same step twice in a constant rake', () => {
+    const range = stepRange(createDefaultSpec().tiers[0])
+    expect(range.low).toBeCloseTo(0.4)
+    expect(range.high).toBeCloseTo(0.4)
+    expect(range.lowAngle).toBeCloseTo(stepAngleDegrees(0.4, 0.8))
+  })
+
+  it('goes from the first to the last step in a C value rake (steps grow toward the back)', () => {
+    const tier = { ...createDefaultSpec().tiers[0], rake: 'cvalue' as const, cValue: 90 }
+    const range = stepRange(tier)
+    expect(range.high).toBeGreaterThan(range.low)
+    expect(range.highAngle).toBeGreaterThan(range.lowAngle)
   })
 })

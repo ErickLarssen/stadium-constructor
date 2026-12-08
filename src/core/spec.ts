@@ -55,10 +55,16 @@ export const tierSchema = z.object({
   rowDepth: z.number().positive().max(3),
   /** Riser of the first row (and of every row when rake = constant). */
   riserHeight: z.number().positive().max(2),
-  /** constant = every step the same; progressive = steps grow taller up to topRiserHeight (phase 10). */
-  rake: z.enum(['constant', 'progressive']),
+  /**
+   * constant = every step the same; progressive = steps grow taller up to topRiserHeight (phase 10);
+   * cvalue = each step computed from the sightline quality cValue (phase 24, see tierLayout.ts cValueRisers).
+   * riserHeight and topRiserHeight are kept (ignored) in cvalue, so switching back restores them.
+   */
+  rake: z.enum(['constant', 'progressive', 'cvalue']),
   /** Riser of the last row when rake = progressive (ignored when constant). */
   topRiserHeight: z.number().positive().max(2),
+  /** rake = cvalue: the C value in millimeters (REFERENCIAS.md §1: 60 minimum, 90 preferred, 120 optimal). Default 90. */
+  cValue: z.number().int().min(60).max(120).optional(),
   // Level 0: height of the first row above the grass.
   // Levels 1-2: vertical gap above the last step of the tier below (see tierLayout.ts).
   baseHeight: z.number().min(0).max(100),

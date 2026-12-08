@@ -3,7 +3,7 @@
 // guarantees the panel can never produce an invalid stadium.
 
 import { createDefaultSpec, createTierSections, type Tier } from './spec'
-import { MAX_OVERHANG, maxOverhang, OVERHANG_MIN_GAP } from './tierLayout'
+import { DEFAULT_C_VALUE, MAX_OVERHANG, maxOverhang, OVERHANG_MIN_GAP, type RakeTier, rowRise } from './tierLayout'
 
 export interface Range {
   min: number
@@ -63,10 +63,12 @@ const PROGRESSIVE_START_EXTRA = 0.12
 
 /**
  * Changes for switching the rake. Going progressive makes the top step visibly taller
- * (+12 cm) if it was not already, so the change shows right away.
+ * (+12 cm) if it was not already, so the change shows right away. Going to the C value rake sets cValue.
  */
-export function rakeChanges(tier: Pick<Tier, 'riserHeight' | 'topRiserHeight'>, rake: Tier['rake']) {
+export function rakeChanges(tier: Pick<Tier, 'riserHeight' | 'topRiserHeight' | 'cValue'>, rake: Tier['rake']) {
   if (rake === 'constant') return { rake }
+  // C value (phase 24): keep the one chosen before, or start at the preferred 90 mm.
+  if (rake === 'cvalue') return { rake, cValue: tier.cValue ?? DEFAULT_C_VALUE }
   const wanted = Math.max(tier.topRiserHeight, tier.riserHeight + PROGRESSIVE_START_EXTRA)
   return { rake, topRiserHeight: Math.min(TIER_LIMITS.topRiserHeight.max, Math.round(wanted * 100) / 100) }
 }
@@ -91,6 +93,12 @@ export function upperBaseHeightRange(setback: number, hasBoxes = false): Range {
 export function upperSetbackChanges(tier: Pick<Tier, 'baseHeight'>, setback: number) {
   return { setback, baseHeight: setback < 0 ? Math.max(tier.baseHeight, OVERHANG_MIN_GAP) : tier.baseHeight }
 }
+
+/**
+ * The C values offered in the panel (phase 24). REFERENCIAS.md §1 "Valor C": mín. 60 mm,
+ * preferível 90 mm, ótimo 120 mm [Norma] (FIFA 2.3).
+ */
+export const C_VALUE_OPTIONS = [60, 90, 120] as const
 
 /** First free id of the form "tier-N". */
 export function nextTierId(tiers: readonly Pick<Tier, 'id'>[]): string {
@@ -133,4 +141,16 @@ export function createUpperTier(below: Tier, id: string): Tier {
     aisleEvery: 20,
     sections,
   }
+}
+
+/**
+ * Lowest and tallest step of a tier, with their angles: what the panel shows for the C value rake
+ * (phase 24), where the steps are computed and there is no slider. The tier must be resolved.
+ */
+export function stepRange(tier: RakeTier): { low: number; high: number; lowAngle: number; highAngle: number } {
+  const risers: number[] = []
+  for (let row = 1; row < tier.rows; row++) risers.push(rowRise(tier, row) - rowRise(tier, row - 1))
+  const low = risers.length ? Math.min(...risers) : tier.riserHeight
+  const high = risers.length ? Math.max(...risers) : tier.riserHeight
+  return { low, high, lowAngle: stepAngleDegrees(low, tier.rowDepth), highAngle: stepAngleDegrees(high, tier.rowDepth) }
 }

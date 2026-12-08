@@ -2,12 +2,16 @@
 // sides/corners map and the "Mais opções" (advanced) area.
 // It only changes the spec through the store actions.
 
+import { useMemo } from 'react'
 import type { Tier } from '../core/spec'
+import { resolveTiers } from '../core/tierLayout'
 import {
+  C_VALUE_OPTIONS,
   lowerSetbackRange,
   rakeChanges,
   riserHeightChanges,
   stepAngleDegrees,
+  stepRange,
   TIER_LIMITS,
   topRiserRange,
   upperBaseHeightRange,
@@ -30,7 +34,11 @@ import SliderControl from './SliderControl'
 const RAKE_OPTIONS: { value: Tier['rake']; label: string }[] = [
   { value: 'constant', label: 'Constante' },
   { value: 'progressive', label: 'Progressiva' },
+  { value: 'cvalue', label: 'Pela visão' },
 ]
+
+/** Names of the C values (REFERENCIAS.md §1: 60 mínimo, 90 preferível, 120 ótimo). */
+const C_VALUE_NAMES: Record<(typeof C_VALUE_OPTIONS)[number], string> = { 60: 'Mínima', 90: 'Boa', 120: 'Ótima' }
 
 interface TierControlsProps {
   /** The tier as stored in the spec (upper tiers: relative setback/baseHeight). */
@@ -71,6 +79,14 @@ export default function TierControls({
   const angle = Math.round(stepAngleDegrees(tier.riserHeight, tier.rowDepth))
   const topAngle = Math.round(stepAngleDegrees(tier.topRiserHeight, tier.rowDepth))
   const progressive = tier.rake === 'progressive'
+  const byView = tier.rake === 'cvalue'
+  // C value rake: the steps depend on where the tier really is (resolved), so show the range they got.
+  const allTiers = useStadiumStore((state) => state.spec.tiers)
+  const steps = useMemo(() => {
+    if (!byView) return null
+    const resolved = resolveTiers(allTiers).find((t) => t.id === tier.id)
+    return resolved ? stepRange(resolved) : null
+  }, [byView, allTiers, tier.id])
   const panelId = `tier-panel-${tier.id}`
 
   return (
@@ -129,18 +145,45 @@ export default function TierControls({
               ))}
             </div>
           </div>
-          <SliderControl
-            label={progressive ? "Altura do degrau embaixo" : "Altura do degrau"}
-            value={tier.riserHeight}
-            range={TIER_LIMITS.riserHeight}
-            format={(v) => `${formatCentimeters(v)} (${angle}°)`}
-            hint={
-              progressive
-                ? "Primeira fileira. Os degraus crescem aos poucos até a última."
-                : "Quanto mais alto o degrau, mais inclinada a arquibancada."
-            }
-            onChange={(riserHeight) => updateTier(tier.id, riserHeightChanges(tier, riserHeight))}
-          />
+          {byView && (
+            <div className="tier-card__group">
+              <span className="tier-card__label">Qualidade da visão (valor C)</span>
+              <div className="segmented" role="group" aria-label="Qualidade da visão">
+                {C_VALUE_OPTIONS.map((cValue) => (
+                  <button
+                    key={cValue}
+                    type="button"
+                    className="segmented__button"
+                    aria-pressed={(tier.cValue ?? 90) === cValue}
+                    title={`${cValue} mm`}
+                    onClick={() => updateTier(tier.id, { cValue })}
+                  >
+                    {C_VALUE_NAMES[cValue]}
+                  </button>
+                ))}
+              </div>
+              <p className="slider-control__hint">
+                Cada degrau é calculado para quem está atrás ver a linha do campo {tier.cValue ?? 90} mm acima dos olhos
+                de quem está na frente (FIFA 2.3, Green Guide 12.3).
+                {steps &&
+                  ` Degraus de ${formatCentimeters(steps.low)} a ${formatCentimeters(steps.high)} (${Math.round(steps.lowAngle)}° a ${Math.round(steps.highAngle)}°).`}
+              </p>
+            </div>
+          )}
+          {!byView && (
+            <SliderControl
+              label={progressive ? "Altura do degrau embaixo" : "Altura do degrau"}
+              value={tier.riserHeight}
+              range={TIER_LIMITS.riserHeight}
+              format={(v) => `${formatCentimeters(v)} (${angle}°)`}
+              hint={
+                progressive
+                  ? "Primeira fileira. Os degraus crescem aos poucos até a última."
+                  : "Quanto mais alto o degrau, mais inclinada a arquibancada."
+              }
+              onChange={(riserHeight) => updateTier(tier.id, riserHeightChanges(tier, riserHeight))}
+            />
+          )}
           {progressive && (
             <SliderControl
               label="Altura do degrau no alto"

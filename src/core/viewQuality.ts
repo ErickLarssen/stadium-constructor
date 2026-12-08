@@ -13,6 +13,7 @@
 //   - an upper tier does not check whether the edge of the tier below hides part of the field.
 
 import { FEASIBILITY } from './feasibility'
+import type { CornerTransition } from './transitionCorner'
 import { hexToLinear } from './seatPattern'
 import type { SeatTags } from './seatLayout'
 import { MATRIX_SIZE } from './seatLayout'
@@ -40,7 +41,9 @@ const EPSILON = 1e-6
  * C = D(N + R) / (D + T) − R, with D and R the eye of the person in FRONT (row n − 1) and N the step
  * up to row n. The first row has nobody in front: Infinity. The tier must be resolved (absolute values).
  */
-export function rowCValues(tier: RakeTier): number[] {
+export function rowCValues(tier: RakeTier & { transition?: CornerTransition }): number[] {
+  // Phase 26, a corner ramp: each row gets the worse of the two sides (rows only one side has: that side's).
+  if (tier.transition) return worstPerRow(tier.rows, rowCValues(tier.transition.from), rowCValues(tier.transition.to))
   const values: number[] = [Number.POSITIVE_INFINITY]
   for (let row = 1; row < tier.rows; row++) {
     const d = tier.setback + (row - 0.5) * tier.rowDepth
@@ -49,6 +52,11 @@ export function rowCValues(tier: RakeTier): number[] {
     values.push(d > 0 ? ((d * (n + r)) / (d + tier.rowDepth) - r) * 1000 : 0)
   }
   return values
+}
+
+/** Row by row, the smaller of two lists (a row missing from one list takes the other's value). */
+export function worstPerRow(rows: number, a: readonly number[], b: readonly number[]): number[] {
+  return Array.from({ length: rows }, (_, k) => Math.min(a[k] ?? Number.POSITIVE_INFINITY, b[k] ?? Number.POSITIVE_INFINITY))
 }
 
 /** The class of a seat from the C value of its row (mm) and its distance to the far corner of the field (m). */

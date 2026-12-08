@@ -9,7 +9,7 @@ import { BufferAttribute, BufferGeometry, BoxGeometry, CanvasTexture, type Insta
 import { BOARD_HEIGHT, boardSlots, LED_INTERVAL, type BoardSlot } from '../core/adBoards'
 import { benchOpenings } from '../core/benches'
 import { boxSectionIds } from '../core/boxGeometry'
-import { isSectionBuilt, resolvePlanLayout, sectionPlan } from '../core/sectionPlan'
+import { isSectionBuilt, resolvePlanLayout, tierSectionPlan } from '../core/sectionPlan'
 import { applyTransform, sectionTransform } from '../core/standGeometry'
 import { resolveTiers, tierAt } from '../core/tierLayout'
 import { buildStripPanels, hasTierStrip, type StripPanel } from '../core/tierStrips'
@@ -37,7 +37,7 @@ function stripGeometries(spec: Pick<StadiumSpec, 'tiers' | 'field' | 'layout'>, 
       // Same concrete as the stand draws (boxes change the front wall).
       const own = tierAt(tier, section.placement)
       const stepTier = boxIds.has(section.id) ? own : { ...own, boxBand: undefined }
-      const panels: StripPanel[] = buildStripPanels(stepTier, sectionPlan(section.placement, layout, spec.field).path)
+      const panels: StripPanel[] = buildStripPanels(stepTier, tierSectionPlan(section.placement, own, layout, spec.field).path)
       const transform = sectionTransform(section.placement, spec.field)
       const turn = (x: number, z: number): [number, number] => {
         const p = applyTransform({ ...transform, position: [0, 0, 0] }, [x, 0, z])

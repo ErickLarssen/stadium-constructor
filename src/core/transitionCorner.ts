@@ -79,8 +79,8 @@ export function densePath(path: PlanPath, minSegments = TRANSITION_SEGMENTS): Pl
 }
 
 /**
- * Point i of the path at any distance d, from samples every SAMPLE_STEP meters (the path is
- * recomputed only at the samples). Exact for arcs and "L" corners (straight in d); within
+ * Point i of the path at any distance d, from samples every SAMPLE_STEP meters between dMin and dMax
+ * (the path is recomputed only at the samples; outside them it goes on in a straight line). Exact for arcs and "L" corners (straight in d); within
  * millimeters for the oval.
  */
 export function pathSampler(path: PlanPath, dMin: number, dMax: number): (d: number, i: number) => PlanPoint {
@@ -88,11 +88,12 @@ export function pathSampler(path: PlanPath, dMin: number, dMax: number): (d: num
   const count = Math.max(1, Math.ceil((dMax - start) / SAMPLE_STEP))
   const samples = Array.from({ length: count + 1 }, (_, k) => path(start + k * SAMPLE_STEP))
   return (d, i) => {
-    const at = Math.min(count - 1e-9, Math.max(0, (d - start) / SAMPLE_STEP))
-    const k = Math.floor(at)
+    // Outside the samples, the first or last piece goes on in a straight line (roof edges, walls).
+    const at = (d - start) / SAMPLE_STEP
+    const k = Math.min(count - 1, Math.max(0, Math.floor(at)))
     const t = at - k
     const a = samples[k][i]
-    const b = samples[Math.min(count, k + 1)][i]
+    const b = samples[k + 1][i]
     return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]
   }
 }
@@ -214,16 +215,40 @@ export function transitionFrame(transition: CornerTransition, path: PlanPath): T
 }
 
 /**
- * The plan of a transition corner (see the header): path = the plan path (for the parts around the
- * stand, which still use one distance), seatLegs(d) = row k of the ramp, k from the canonical
- * distance d. Each row is a polyline with the height of its floor at every point, only where the row
- * is there in full depth.
+ * The canonical distance d at point i of the ramp: the canonical front row goes to the ramp's front,
+ * the canonical back edge to the ramp's back edge, in between in proportion; in front and behind,
+ * the same distance from that edge (a wall 2 m behind the stand stays 2 m behind it).
  */
-export function transitionPlan(transition: CornerTransition, canonical: Pick<StepTier, 'setback' | 'rowDepth'>, path: PlanPath): SectionPlan {
+export function warpDistance(slice: TransitionSlice, canonical: Pick<StepTier, 'setback' | 'rowDepth' | 'rows'>, rowDepth: number, d: number): number {
+  const front = canonical.setback
+  const back = canonical.setback + canonical.rows * canonical.rowDepth
+  const rampBack = slice.setback + slice.rows * rowDepth
+  if (d <= front) return d + (slice.setback - front)
+  if (d >= back) return d + (rampBack - back)
+  return slice.setback + ((d - front) * (rampBack - slice.setback)) / (back - front)
+}
+
+/** The path of a transition corner at canonical distances (see warpDistance). */
+export function warpedPath(frame: TransitionFrame, canonical: Pick<StepTier, 'setback' | 'rowDepth' | 'rows'>): PlanPath {
+  return (d) => frame.slices.map((slice, i) => frame.point(warpDistance(slice, canonical, canonical.rowDepth, d), i))
+}
+
+/**
+ * The plan of a transition corner (see the header).
+ * path(d): the canonical distance d moved onto the ramp at every point (warpedPath), so the parts
+ * around the stand (facade, stairs, boxes, LED strips) follow it with the canonical tier's numbers.
+ * seatLegs(d): row k of the ramp, k from the canonical distance d. Each row is a polyline with the
+ * height of its floor at every point, only where the row is there in full depth.
+ */
+export function transitionPlan(
+  transition: CornerTransition,
+  canonical: Pick<StepTier, 'setback' | 'rowDepth' | 'rows'>,
+  path: PlanPath,
+): SectionPlan {
   const frame = transitionFrame(transition, path)
   const { slices, point } = frame
   return {
-    path,
+    path: warpedPath(frame, canonical),
     seatLegs: (d) => {
       const k = Math.round((d - canonical.setback) / canonical.rowDepth - 0.5)
       if (k < 0 || k >= (slices[0]?.tops.length ?? 0)) return []

@@ -350,7 +350,7 @@ function Stand({
         <meshLambertMaterial color={primaryColor} />
       </mesh>
       {tier.boxBand && (
-        <Boxes placement={placement} band={tier.boxBand} field={field} layout={layout} parapetColor={secondaryColor} />
+        <Boxes placement={placement} band={tier.boxBand} field={field} layout={layout} parapetColor={secondaryColor} tier={tier} />
       )}
       {isTunnelSection(tier, placement) && (
         <Tunnel placement={placement} tier={tier} field={field} layout={layout} tubeColor={primaryColor} />

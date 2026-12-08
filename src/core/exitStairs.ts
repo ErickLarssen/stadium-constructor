@@ -15,7 +15,7 @@
 // diagonal of the stadium (or in the empty corner of a stadium without corner sections). Every
 // piece is a box: one instance matrix each, drawn with InstancedMesh (unit box).
 
-import { isSectionBuilt, resolvePlanLayout, sectionPlan } from './sectionPlan'
+import { isSectionBuilt, resolvePlanLayout, tierSectionPlan } from './sectionPlan'
 import type { StadiumSpec } from './spec'
 import { applyTransform, sectionTransform } from './standGeometry'
 import { resolveTiers, tierBackEdge, tierTopHeight, tierAt } from './tierLayout'
@@ -87,7 +87,7 @@ export function exitAnchors(spec: Pick<StadiumSpec, 'tiers' | 'field' | 'layout'
         const tier = tierAt(resolvedTier, section.placement)
         const height = tierTopHeight(tier)
         const transform = sectionTransform(section.placement, field)
-        const points = sectionPlan(section.placement, layout, field)
+        const points = tierSectionPlan(section.placement, tier, layout, field)
           .path(tierBackEdge(tier))
           .map(([px, pz]) => applyTransform(transform, [px, 0, pz]))
           .filter(([x, , z]) => x * sx > 1e-6 && z * sz > 1e-6)

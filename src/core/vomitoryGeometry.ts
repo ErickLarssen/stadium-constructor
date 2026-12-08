@@ -57,6 +57,8 @@ export function vomitoryRows(tier: VomitoryTier): { first: number; count: number
 
 /** The vomitory rows as distances from the field line (for rowPieces). */
 export function vomitoryBand(tier: VomitoryTier): VomitoryBand | undefined {
+  // Phase 26: a corner ramp has no vomitories (the openings are cut in straight steps).
+  if (tier.transition) return undefined
   const rows = vomitoryRows(tier)
   if (!rows) return undefined
   return { from: tier.setback + rows.first * tier.rowDepth, to: tier.setback + (rows.first + rows.count) * tier.rowDepth }

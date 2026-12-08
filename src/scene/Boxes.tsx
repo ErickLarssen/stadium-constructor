@@ -8,6 +8,7 @@ import { buildSectionBoxParts } from '../core/boxGeometry'
 import type { PlanLayout } from '../core/sectionPlan'
 import type { SectionPlacement, StadiumSpec } from '../core/spec'
 import type { BoxBand } from '../core/tierLayout'
+import type { StepTier } from '../core/standGeometry'
 import { toBufferGeometry } from './toBufferGeometry'
 
 const ROOM_COLOR = '#8f8a82'
@@ -20,17 +21,19 @@ interface BoxesProps {
   layout: PlanLayout
   /** Club secondary color: the balcony parapet (like the front wall of the stands). */
   parapetColor: string
+  /** The tier as it is at this section (a corner ramp moves the boxes onto it, phase 26). */
+  tier?: StepTier
 }
 
-export default function Boxes({ placement, band, field, layout, parapetColor }: BoxesProps) {
+export default function Boxes({ placement, band, field, layout, parapetColor, tier }: BoxesProps) {
   const parts = useMemo(() => {
-    const data = buildSectionBoxParts(placement, band, field, layout)
+    const data = buildSectionBoxParts(placement, band, field, layout, tier)
     return {
       room: toBufferGeometry(data.room),
       glass: toBufferGeometry(data.glass),
       parapet: data.parapet.positions.length > 0 ? toBufferGeometry(data.parapet) : null,
     }
-  }, [placement, band, field, layout])
+  }, [placement, band, field, layout, tier])
   useEffect(
     () => () => {
       parts.room.dispose()

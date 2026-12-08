@@ -153,7 +153,8 @@ export type ResolvedTier = Tier & {
 
 /** A tier and its own versions at each side (phase 26): for maxima over the whole stadium. */
 export function tierVersions(tier: ResolvedTier): ResolvedTier[] {
-  return tier.at ? [tier, ...Object.values(tier.at)] : [tier]
+  // Transition corners are left out: the sides around them already reach every extreme.
+  return tier.at ? [tier, ...Object.values(tier.at).filter((own) => !own.transition)] : [tier]
 }
 
 /** A tier as it is at one placement: the side's own version (phase 26) or the tier itself. */
@@ -191,7 +192,12 @@ export function resolveTiers(tiers: readonly Tier[]): ResolvedTier[] {
     for (const [corner, [first, second]] of Object.entries(CORNER_SIDES) as [Corner, readonly [Side, Side]][]) {
       if (!at[first] && !at[second]) continue
       const transition = { from: at[first] ?? tier, to: at[second] ?? tier }
-      at[corner] = { ...transition.from, rows: transitionRows(transition), transition }
+      // The canonical tier: rows = the bigger side; its steps are even and end at the higher side's top,
+      // so everything that reads its back edge and top (facade, stairs, masts) is never below the ramp.
+      const rows = transitionRows(transition)
+      const top = Math.max(tierTopHeight(transition.from), tierTopHeight(transition.to))
+      const riser = rows > 1 ? Math.max(0, (top - transition.from.baseHeight) / (rows - 1)) : transition.from.riserHeight
+      at[corner] = { ...transition.from, rows, rake: 'constant', riserHeight: riser, topRiserHeight: riser, transition }
     }
     return { ...tier, at }
   })

@@ -267,7 +267,7 @@ export function sectionPlan(placement: SectionPlacement, layout: PlanLayout, fie
  */
 export function tierSectionPlan(
   placement: SectionPlacement,
-  tier: Pick<StepTier, 'setback' | 'rowDepth' | 'transition'>,
+  tier: Pick<StepTier, 'setback' | 'rowDepth' | 'rows' | 'transition'>,
   layout: PlanLayout,
   field: StadiumSpec['field'],
 ): SectionPlan {

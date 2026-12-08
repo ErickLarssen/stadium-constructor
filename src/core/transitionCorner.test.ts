@@ -5,7 +5,11 @@ import { isSectionBuilt, resolvePlanLayout, sectionPlan, tierSectionPlan } from 
 import { placementKey, type Corner, type SectionOverride, type StadiumShape, type StadiumSpec } from './spec'
 import { applyTransform, buildSectionStandParts, buildStepProfile, sectionTransform } from './standGeometry'
 import { createLargeStadiumSpec } from './testStadiums'
-import { resolveTiers, tierAt, type ResolvedTier } from './tierLayout'
+import { resolveTiers, tierAt, tierBackEdge, tierTopHeight, type ResolvedTier } from './tierLayout'
+import { buildSectionRoofParts, stadiumRoofSpans } from './roofGeometry'
+import { rowCValues } from './viewQuality'
+import { vomitoryBand } from './vomitoryGeometry'
+import { isTunnelSection } from './tunnelGeometry'
 import { CORNER_SIDES, densePath, sliceColumns, transitionFrame, transitionWeights } from './transitionCorner'
 
 const SHAPES: StadiumShape[] = ['rounded', 'square', 'oval']
@@ -142,5 +146,70 @@ describe('transition corners (phase 26, step 2)', () => {
     for (let i = 1; i < weights.length; i++) expect(weights[i]).toBeGreaterThanOrEqual(weights[i - 1])
     // Eased: the first step is smaller than a straight share would be.
     expect(weights[1]).toBeLessThan(1 / (weights.length - 1))
+  })
+
+  describe('around the ramp (step 2b)', () => {
+    it.each(SHAPES)('the canonical back edge is moved onto the ramp: it meets both sides (%s)', (shape) => {
+      const { spec, top } = rampStadium(shape)
+      const layout = resolvePlanLayout(spec)
+      for (const corner of CORNERS) {
+        const placement = { kind: 'corner', corner } as const
+        const own = tierAt(top, placement)
+        if (!own.transition) continue
+        const path = tierSectionPlan(placement, own, layout, spec.field).path
+        for (const [index, side, tier] of [
+          [0, CORNER_SIDES[corner][0], own.transition.from],
+          [-1, CORNER_SIDES[corner][1], own.transition.to],
+        ] as const) {
+          for (const [canonical, real] of [
+            [own.setback, tier.setback],
+            [tierBackEdge(own), tierBackEdge(tier)],
+            [tierBackEdge(own) + 2, tierBackEdge(tier) + 2],
+          ]) {
+            const points = path(canonical)
+            const [x, , z] = world(spec, placement, points[index < 0 ? points.length - 1 : index])
+            const sidePlacement = { kind: 'side', side } as const
+            const ends = sectionPlan(sidePlacement, layout, spec.field).path(real)
+            const gap = Math.min(...[ends[0], ends[ends.length - 1]].map((p) => world(spec, sidePlacement, p)).map(([sx, , sz]) => Math.hypot(sx - x, sz - z)))
+            expect(gap).toBeLessThan(0.01)
+          }
+        }
+      }
+    })
+
+    it('the canonical tier reaches the higher side top, so walls and stairs are never below the ramp', () => {
+      const { top } = rampStadium('rounded')
+      const own = tierAt(top, { kind: 'corner', corner: 'se' })
+      expect(tierTopHeight(own)).toBeCloseTo(Math.max(tierTopHeight(own.transition!.from), tierTopHeight(own.transition!.to)), 9)
+    })
+
+    it.each(['flat', 'metal', 'arch', 'membrane'] as const)('the roof of a ramp goes from one side roof to the other (%s)', (style) => {
+      const { spec: base } = rampStadium('rounded')
+      const spec = { ...base, roof: { ...base.roof, coverage: 'full' as const, style } }
+      const layout = resolvePlanLayout(spec)
+      const spans = stadiumRoofSpans(resolveTiers(spec.tiers), spec.roof, layout)
+      const spanAt = (key: string) => spans.find((s) => placementKey(s.placement) === key)!.span
+      const ne = spanAt('ne')
+      expect(ne.ramp).toBeDefined()
+      const strip = ({ ramp: _r, ...rest }: typeof ne) => rest
+      expect(strip(ne.ramp!.from)).toEqual(strip(spanAt('east')))
+      expect(strip(ne.ramp!.to)).toEqual(strip(spanAt('north')))
+      const parts = buildSectionRoofParts({ kind: 'corner', corner: 'ne' }, ne, spec.field, layout, style)
+      expect(parts.slab.positions.length).toBeGreaterThan(0)
+      expect(parts.backWall.positions.length).toBeGreaterThan(0)
+      expect([...parts.slab.positions, ...parts.backWall.positions].every(Number.isFinite)).toBe(true)
+    })
+
+    it('no vomitories and no corner tunnel in a ramp; the view map takes the worse side', () => {
+      const { top } = rampStadium('rounded')
+      const own = tierAt(top, { kind: 'corner', corner: 'ne' })
+      expect(vomitoryBand({ ...own, vomitories: true })).toBeUndefined()
+      expect(isTunnelSection({ ...own, level: 0, tunnel: { kind: 'fixed', position: 'corner' } }, { kind: 'corner', corner: 'sw' })).toBe(false)
+      const values = rowCValues(own)
+      const a = rowCValues(own.transition!.from)
+      const b = rowCValues(own.transition!.to)
+      expect(values).toHaveLength(own.rows)
+      values.forEach((v, k) => expect(v).toBe(Math.min(a[k] ?? Infinity, b[k] ?? Infinity)))
+    })
   })
 })

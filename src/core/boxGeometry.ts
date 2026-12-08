@@ -27,8 +27,9 @@ import {
   TriangleBuilder,
   type Vec3,
 } from './meshBuilder'
-import { type PlanLayout, ROUNDED_LAYOUT, isSectionBuilt, sectionPlan } from './sectionPlan'
+import { type PlanLayout, ROUNDED_LAYOUT, isSectionBuilt, sectionPlan, tierSectionPlan } from './sectionPlan'
 import type { SectionPlacement, StadiumSpec, Tier, TierBoxes } from './spec'
+import type { StepTier } from './standGeometry'
 import { type BoxBand, type ResolvedTier, resolveTiers, tierAt } from './tierLayout'
 
 /** Width of one box along the band (a typical stadium box for about 12 people). */
@@ -144,8 +145,10 @@ export function buildSectionBoxParts(
   band: BoxBand,
   field: StadiumSpec['field'],
   layout: PlanLayout = ROUNDED_LAYOUT,
+  /** The tier as it is at this section: a corner ramp (phase 26) moves the boxes onto it. */
+  tier?: StepTier,
 ): BoxParts {
-  return buildBoxParts(band, sectionPlan(placement, layout, field).path)
+  return buildBoxParts(band, (tier ? tierSectionPlan(placement, tier, layout, field) : sectionPlan(placement, layout, field)).path)
 }
 
 /**
@@ -176,7 +179,7 @@ export function tierBoxCounts(spec: Pick<StadiumSpec, 'tiers' | 'field' | 'layou
     if (!tier.boxBand) continue
     for (const section of tier.sections) {
       if (!ids.has(section.id)) continue
-      const path = sectionPlan(section.placement, layout, spec.field).path
+      const path = tierSectionPlan(section.placement, tierAt(tier, section.placement), layout, spec.field).path
       const band = tierAt(tier, section.placement).boxBand
       if (band) counts[tier.id] = (counts[tier.id] ?? 0) + boxCountAlong(band, path)
     }

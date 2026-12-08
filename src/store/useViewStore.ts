@@ -18,6 +18,7 @@ function storedQuality(): Quality {
 interface ViewState {
   night: boolean
   toggleNight: () => void
+  setNight: (night: boolean) => void
   quality: Quality
   setQuality: (quality: Quality) => void
 }
@@ -25,6 +26,7 @@ interface ViewState {
 export const useViewStore = create<ViewState>()((set) => ({
   night: false,
   toggleNight: () => set((state) => ({ night: !state.night })),
+  setNight: (night) => set({ night }),
   quality: storedQuality(),
   setQuality: (quality) => {
     try {

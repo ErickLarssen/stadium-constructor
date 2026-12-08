@@ -749,3 +749,34 @@
   color: #9aa3b2;
   font-size: 13px;
 }
+
+.photo-bar__choices {
+  display: flex;
+  border: 1px solid #3a4250;
+  border-radius: 6px;
+  overflow: hidden;
+}
+
+.photo-bar__choice {
+  padding: 6px 10px;
+  border: none;
+  border-right: 1px solid #3a4250;
+  background: transparent;
+  color: #c9ced8;
+  font: inherit;
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.photo-bar__choice:last-child {
+  border-right: none;
+}
+
+.photo-bar__choice:hover {
+  background: #2f3642;
+}
+
+.photo-bar__choice--on {
+  background: #2d5ea8;
+  color: #ffffff;
+}

@@ -49,7 +49,7 @@ export default function SectionOverrideControls({ tier, below, layout }: Props) 
       <span className="tier-card__label">Lados com medidas próprias</span>
       <p className="slider-control__hint">
         Um lado pode ter fileiras, inclinação e distância diferentes do resto do anel. Os cantos ao lado dele viram
-        uma rampa de um lado para o outro.
+        uma rampa de um lado para o outro (sem vomitórios nem túnel nesses cantos).
       </p>
       <div className="choice-rows">
         {sides.map((section) => (

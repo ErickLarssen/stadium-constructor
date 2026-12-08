@@ -5,8 +5,8 @@
 // resolveTiers (tierLayout.ts) resolves the tiers again for each side that has an active override
 // and keeps the result in `tier.at[side]`; tierAt() gives the tier as it is at a placement.
 //
-// Temporary rule of step 1 (lifted in step 3 of phase 26): an override only counts on the TOP tier
-// of its side (nothing rests on it). The corners next to a different side are ramps (transitionCorner.ts).
+// An override counts on any tier: the tiers above it at that side stand on the changed tier (step 3).
+// The corners next to a different side are ramps (transitionCorner.ts).
 
 // Only TYPES from spec.ts: spec.ts uses benches.ts, which uses tierLayout.ts, which uses this file.
 import type { PlacementKey, SectionPlacement, SectionOverride, Tier } from './spec'
@@ -26,24 +26,15 @@ function sectionAt(tier: Pick<Tier, 'sections'>, key: PlacementKey) {
   return tier.sections.find((section) => sideKey(section.placement) === key)
 }
 
-/**
- * Whether a tier is the top one at a side: no tier above it has that side turned on.
- * Rule of step 1: only there an override counts.
- */
-export function isTopAtSide(tiers: readonly Pick<Tier, 'level' | 'sections'>[], tier: Pick<Tier, 'level'>, key: PlacementKey): boolean {
-  return !tiers.some((other) => other.level > tier.level && sectionAt(other, key)?.enabled === true)
-}
-
-/** The override that counts for a tier at a side, or undefined (none, side off, or not the top tier there). */
+/** The override that counts for a tier at a side, or undefined (none, side off, or nothing different). */
 export function activeOverride(
-  tiers: readonly Pick<Tier, 'level' | 'sections'>[],
-  tier: Pick<Tier, 'level' | 'sections'> & Partial<Pick<Tier, (typeof OVERRIDE_FIELDS)[number]>>,
+  tier: Pick<Tier, 'sections'> & Partial<Pick<Tier, (typeof OVERRIDE_FIELDS)[number]>>,
   key: PlacementKey,
 ): SectionOverride | undefined {
   if (!OVERRIDE_SIDES.includes(key)) return undefined
   const section = sectionAt(tier, key)
   if (!section?.enabled || !section.override || !hasChanges(section.override, tier)) return undefined
-  return isTopAtSide(tiers, tier, key) ? section.override : undefined
+  return section.override
 }
 
 /**
@@ -79,5 +70,5 @@ export function applyOverride<T extends Tier>(tier: T, override: SectionOverride
 
 /** The sides where some tier has an active override. */
 export function sidesWithOverrides(tiers: readonly Tier[]): PlacementKey[] {
-  return OVERRIDE_SIDES.filter((key) => tiers.some((tier) => activeOverride(tiers, tier, key) !== undefined))
+  return OVERRIDE_SIDES.filter((key) => tiers.some((tier) => activeOverride(tier, key) !== undefined))
 }

@@ -3,7 +3,7 @@ import { computeCapacity, sectionCapacity } from './capacity'
 import { checkFeasibility } from './feasibility'
 import { stadiumRoofSpans } from './roofGeometry'
 import { MATRIX_SIZE, sectionSeatMatrices } from './seatLayout'
-import { activeOverride, applyOverride, isTopAtSide, sidesWithOverrides } from './sectionOverride'
+import { activeOverride, applyOverride, sidesWithOverrides } from './sectionOverride'
 import { isSectionBuilt, resolvePlanLayout } from './sectionPlan'
 import { createDefaultSpec, placementKey, stadiumSpecSchema, type SectionOverride, type StadiumSpec } from './spec'
 import { createFromTemplate, STADIUM_TEMPLATES } from './templates'
@@ -96,23 +96,13 @@ describe('section override (phase 26, step 1)', () => {
     expect(drawnSeats(spec)).toBe(computeCapacity(spec))
   })
 
-  it('rule 1: an override only counts on the top tier at that side', () => {
+  it('an override counts on any tier, also with tiers above it (step 3)', () => {
     const base = createLargeStadiumSpec()
     const lower = base.tiers.find((t) => t.level === 0)!
     const spec = withOverride(base, lower.id, 'east', { rows: 5 })
-    const tiers = spec.tiers
-    const tier = tiers.find((t) => t.id === lower.id)!
-    expect(isTopAtSide(tiers, tier, 'east')).toBe(false)
-    expect(activeOverride(tiers, tier, 'east')).toBeUndefined()
-    expect(computeCapacity(spec)).toBe(computeCapacity(base))
-    // With the tiers above turned off at the east side, it counts.
-    const alone = {
-      ...spec,
-      tiers: spec.tiers.map((t) =>
-        t.level === 0 ? t : { ...t, sections: t.sections.map((s) => (placementKey(s.placement) === 'east' ? { ...s, enabled: false } : s)) },
-      ),
-    }
-    expect(activeOverride(alone.tiers, alone.tiers.find((t) => t.id === lower.id)!, 'east')).toEqual({ rows: 5 })
+    expect(activeOverride(spec.tiers.find((t) => t.id === lower.id)!, 'east')).toEqual({ rows: 5 })
+    expect(computeCapacity(spec)).toBeLessThan(computeCapacity(base))
+    expect(drawnSeats(spec)).toBe(computeCapacity(spec))
   })
 
   it('the corners next to a different side become ramps (only in that tier)', () => {

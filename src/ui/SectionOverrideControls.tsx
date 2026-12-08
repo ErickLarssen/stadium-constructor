@@ -2,7 +2,6 @@
 // rake and setback. It only changes the spec through the store actions.
 
 import { isSectionBuilt, type PlanLayout } from '../core/sectionPlan'
-import { isTopAtSide } from '../core/sectionOverride'
 import { placementKey, type Section, type SectionOverride, type Tier } from '../core/spec'
 import {
   C_VALUE_OPTIONS,
@@ -37,7 +36,6 @@ interface Props {
 }
 
 export default function SectionOverrideControls({ tier, below, layout }: Props) {
-  const allTiers = useStadiumStore((state) => state.spec.tiers)
   const runoff = useStadiumStore((state) => state.spec.field.runoff)
   const setOn = useStadiumStore((state) => state.setSectionOverrideOn)
   const setOverride = useStadiumStore((state) => state.setSectionOverride)
@@ -59,7 +57,6 @@ export default function SectionOverrideControls({ tier, below, layout }: Props) 
             below={below}
             section={section}
             runoff={runoff}
-            onlyTop={!isTopAtSide(allTiers, tier, placementKey(section.placement))}
             onToggle={(on) => setOn(tier.id, section.id, on)}
             onChange={(changes) => setOverride(tier.id, section.id, changes)}
           />
@@ -74,7 +71,6 @@ function SideOverride({
   below,
   section,
   runoff,
-  onlyTop,
   onToggle,
   onChange,
 }: {
@@ -82,8 +78,6 @@ function SideOverride({
   below?: Tier
   section: Section
   runoff: number
-  /** A tier above stands on this side: the override does not count yet. */
-  onlyTop: boolean
   onToggle: (on: boolean) => void
   onChange: (changes: Partial<SectionOverride>) => void
 }) {
@@ -101,12 +95,6 @@ function SideOverride({
         <input type="checkbox" checked={own !== undefined} onChange={(event) => onToggle(event.target.checked)} />
         {sectionName(section.placement)} diferente
       </label>
-      {own && onlyTop && (
-        <p className="slider-control__hint">
-          Por enquanto, só vale no anel mais alto deste lado: há um anel em cima dele. Desligue esse lado no anel de cima
-          para usar.
-        </p>
-      )}
       {own && (
         <div className="choice-rows__sub" data-side={key}>
           <SliderControl

@@ -29,6 +29,14 @@ export const CORNER_SIDES: Record<Corner, readonly [Side, Side]> = {
 
 /** At least this many pieces along a transition corner, so the ramp is smooth (an "L" has only 2). */
 export const TRANSITION_SEGMENTS = 24
+/**
+ * Distance from the field line where the share of the corner length is measured, for the weights.
+ * The same for every tier, so ramps stacked in one corner mix their sides at the same rate and stay
+ * on each other (on an oval the share changes a little with the distance). Not a real-world measure
+ * (nothing in REFERENCIAS.md): any distance inside the stands works; 30 m is about the middle of a
+ * big stadium.
+ */
+export const WEIGHT_REFERENCE_D = 30
 /** Distances between two samples of the path when reading a point at any distance (see pathSampler). */
 const SAMPLE_STEP = 1
 
@@ -210,7 +218,7 @@ export function transitionFrame(transition: CornerTransition, path: PlanPath): T
   const { from, to } = transition
   const dMin = Math.min(from.setback, to.setback)
   const dMax = Math.max(from.setback + from.rows * from.rowDepth, to.setback + to.rows * to.rowDepth)
-  const weights = transitionWeights(dense, (dMin + dMax) / 2)
+  const weights = transitionWeights(dense, WEIGHT_REFERENCE_D)
   return { weights, slices: transitionSlices(transition, weights), point: pathSampler(dense, dMin, dMax + SAMPLE_STEP) }
 }
 

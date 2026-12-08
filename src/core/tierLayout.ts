@@ -178,9 +178,9 @@ export function resolveTiers(tiers: readonly Tier[]): ResolvedTier[] {
   // Phase 26: each side with its own measures gets its own resolved version of the tiers: the tier
   // with the override and every tier above it (they stand on it). The others stay the same object.
   const atSides = sides.map((side) => {
-    const changed = tiers.filter((tier) => activeOverride(tiers, tier, side) !== undefined)
+    const changed = tiers.filter((tier) => activeOverride(tier, side) !== undefined)
     const lowest = Math.min(...changed.map((tier) => tier.level))
-    return { side, lowest, tiers: resolveStack(tiers.map((tier) => applyOverride(tier, activeOverride(tiers, tier, side)))) }
+    return { side, lowest, tiers: resolveStack(tiers.map((tier) => applyOverride(tier, activeOverride(tier, side)))) }
   })
   return resolved.map((tier, i) => {
     const at: NonNullable<ResolvedTier['at']> = {}

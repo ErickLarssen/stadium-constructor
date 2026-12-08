@@ -201,7 +201,10 @@ Etapas aprovadas pelo dono em 2026-12-06:
 
 ## Fase 20 — Cenário do entorno
 - [ ] Ambientes: cidade, parque, campo aberto, deserto, montanhas, litoral
+  - [x] **Etapa 1 — Ambiente e chão:** seção "Entorno" no painel; cada ambiente muda a cor e o tipo do chão (grama, areia, terra, calçamento) e o tom do céu
+  - [ ] **Etapa 2 — Paisagem ao longe:** anel de cenário no horizonte (prédios, serras, dunas, mar, árvores)
 - [ ] Elementos ao redor: praça de acesso, estacionamento, árvores, ruas
+  - [ ] **Etapa 3 — Elementos ao redor:** praça, estacionamento, ruas e árvores, ligados conforme o ambiente
 
 ## Fase 21 — Modelos prontos
 - [ ] Modelos para começar, combinando as opções acima (ex.: "caldeirão oval", "arena compacta", "clássico com colunas"), com nomes fictícios

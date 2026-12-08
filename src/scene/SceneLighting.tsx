@@ -7,6 +7,7 @@ import { useFrame } from '@react-three/fiber'
 import { useRef } from 'react'
 import { type AmbientLight, Color, type DirectionalLight, type Group } from 'three'
 import { sceneLight, stepAmount, SUN_POSITION } from '../core/dayNight'
+import { environmentLook } from '../core/surroundings'
 import { useStadiumStore } from '../store/useStadiumStore'
 import { useViewStore } from '../store/useViewStore'
 import { nightAmount } from './nightAmount'
@@ -14,6 +15,9 @@ import { nightAmount } from './nightAmount'
 export default function SceneLighting() {
   const night = useViewStore((state) => state.night)
   const floodlit = useStadiumStore((state) => state.spec.lighting?.floodlights !== undefined)
+  // The tone of the day sky comes from the environment (phase 20).
+  const surroundings = useStadiumStore((state) => state.spec.surroundings)
+  const skyLook = environmentLook({ surroundings }).sky
   const ambient = useRef<AmbientLight>(null)
   const sun = useRef<DirectionalLight>(null)
   const sky = useRef<Group>(null)
@@ -48,7 +52,13 @@ export default function SceneLighting() {
   return (
     <>
       <group ref={sky}>
-        <Sky sunPosition={SUN_POSITION} distance={10000} />
+        <Sky
+          sunPosition={SUN_POSITION}
+          distance={10000}
+          turbidity={skyLook.turbidity}
+          rayleigh={skyLook.rayleigh}
+          mieCoefficient={skyLook.mieCoefficient}
+        />
       </group>
       <group ref={stars} visible={false}>
         <Stars radius={3000} depth={500} count={4000} factor={120} saturation={0} fade speed={0} />

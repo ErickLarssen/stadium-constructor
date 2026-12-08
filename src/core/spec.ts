@@ -288,6 +288,13 @@ export const stadiumSpecSchema = z.object({
     .optional(),
   /** Outside exits (phase 14): stair towers or helical ramps at the four outer corners. Without it, none. */
   exits: z.enum(['stairs', 'ramps']).optional(),
+  /**
+   * Surroundings (phase 20): the environment around the stadium (ground and sky; core/surroundings.ts).
+   * Without it, the plain neutral ground of before.
+   */
+  surroundings: z
+    .object({ environment: z.enum(['city', 'park', 'countryside', 'desert', 'mountains', 'coast']) })
+    .optional(),
 }).superRefine((spec, ctx) => {
   // Tier levels must be 0, 1, 2… in sequence, without repeats or gaps,
   // because each upper tier starts where the one below ends.

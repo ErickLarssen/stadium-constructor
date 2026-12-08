@@ -3,11 +3,12 @@
 // The field size comes from the StadiumSpec (spec.field), read from the store.
 
 import { useEffect, useMemo } from 'react'
-import { Color, DataTexture, LinearMipmapLinearFilter, Path, Shape, ShapeGeometry, SRGBColorSpace } from 'three'
+import { Color, DataTexture, LinearMipmapLinearFilter, Path, RepeatWrapping, Shape, ShapeGeometry, SRGBColorSpace } from 'three'
 import { pitHoles } from '../core/benchGeometry'
 import type { GroundRect } from '../core/benches'
 import { grassPatternImage } from '../core/grassPattern'
 import { computeFieldLines, type FieldLine } from '../core/fieldLines'
+import { environmentLook, GROUND_TILE, groundShade, type GroundKind } from '../core/surroundings'
 import { useStadiumStore } from '../store/useStadiumStore'
 
 // Flat things are stacked a few centimeters apart so they do not flicker
@@ -54,6 +55,36 @@ function Line({ line }: { line: FieldLine }) {
   }
 }
 
+/** Pixels of one ground tile (GROUND_TILE meters). */
+const GROUND_TILE_PIXELS = 128
+
+/** The ground texture of an environment (phase 20): a white-ish tile, tinted by the material color. */
+function groundTexture(kind: GroundKind): DataTexture | null {
+  if (kind === 'plain') return null
+  const shade = groundShade(kind, GROUND_TILE_PIXELS)
+  const rgba = new Uint8Array(shade.length * 4)
+  shade.forEach((value, i) => {
+    // 200 = the color itself, so there is room to be lighter.
+    const level = Math.max(0, Math.min(255, Math.round(200 * value)))
+    rgba.set([level, level, level, 255], i * 4)
+  })
+  const texture = new DataTexture(rgba, GROUND_TILE_PIXELS, GROUND_TILE_PIXELS)
+  texture.wrapS = RepeatWrapping
+  texture.wrapT = RepeatWrapping
+  texture.repeat.set(GROUND_SIZE / GROUND_TILE, GROUND_SIZE / GROUND_TILE)
+  texture.minFilter = LinearMipmapLinearFilter
+  texture.generateMipmaps = true
+  texture.anisotropy = 4
+  texture.needsUpdate = true
+  return texture
+}
+
+/** The texture is 200/255 of white where the shade is 1: the color is raised to match. */
+function groundTint(color: string, textured: boolean): Color {
+  const tint = new Color(color)
+  return textured ? tint.multiplyScalar(255 / 200) : tint
+}
+
 /**
  * A flat rectangle (width along x, depth along z, centered) with rectangular holes, for the ground
  * around the pits of sunken benches (phase 18). Built in the plane's own frame: with the FLAT turn,
@@ -81,7 +112,11 @@ function holedPlane(width: number, depth: number, holes: readonly GroundRect[]):
     path.closePath()
     shape.holes.push(path)
   }
-  return new ShapeGeometry(shape)
+  const geometry = new ShapeGeometry(shape)
+  // UVs 0..1 across the rectangle, like a plain plane (ShapeGeometry gives them in meters).
+  const uv = geometry.attributes.uv
+  for (let i = 0; i < uv.count; i++) uv.setXY(i, (uv.getX(i) + width / 2) / width, (uv.getY(i) + depth / 2) / depth)
+  return geometry
 }
 
 export default function Field() {
@@ -149,12 +184,19 @@ export default function Field() {
     [holed],
   )
 
+  // The ground around the stadium: its color and kind come from the environment (phase 20).
+  const surroundings = useStadiumStore((state) => state.spec.surroundings)
+  const look = environmentLook({ surroundings })
+  const ground = useMemo(() => groundTexture(look.groundKind), [look.groundKind])
+  useEffect(() => () => ground?.dispose(), [ground])
+  const tint = useMemo(() => groundTint(look.groundColor, ground !== null), [look.groundColor, ground])
+
   return (
     <group>
-      {/* Large neutral ground, so the field does not look like it is floating. */}
+      {/* Large ground, so the field does not look like it is floating. */}
       <mesh position={[0, GROUND_Y, 0]} rotation={FLAT} geometry={holed?.ground}>
         {!holed && <planeGeometry args={[GROUND_SIZE, GROUND_SIZE]} />}
-        <meshLambertMaterial color="#7d7768" />
+        <meshLambertMaterial key={ground ? look.groundKind : 'plain'} color={tint} map={ground} />
       </mesh>
 
       {/* Runoff strip around the pitch (darker green). */}

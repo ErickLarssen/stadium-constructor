@@ -26,6 +26,7 @@ import PitchControls from './PitchControls'
 import RoofControls from './RoofControls'
 import ShapeControls from './ShapeControls'
 import ShareControls from './ShareControls'
+import SurroundingsControls from './SurroundingsControls'
 import TierControls from './TierControls'
 
 /** Undo/redo with the keyboard, except while typing in a text box. */
@@ -156,6 +157,7 @@ export default function EditorPanel() {
         <CirculationControls />
         <LightingControls />
         <FacadeControls />
+        <SurroundingsControls />
         <QualityControls />
       </div>
     </aside>

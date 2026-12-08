@@ -916,3 +916,19 @@ describe('club crest seat mosaic', () => {
     expect(store().spec.crest?.seats).toEqual({ side: 'east', tier: 0 })
   })
 })
+
+describe('surroundings', () => {
+  beforeEach(() => useStadiumStore.getState().setSpec(createDefaultSpec()))
+
+  it('choose an environment, change it, take it out; undo brings it back', () => {
+    const store = () => useStadiumStore.getState()
+    store().setEnvironment('desert')
+    expect(store().spec.surroundings).toEqual({ environment: 'desert' })
+    store().setEnvironment('coast')
+    expect(store().spec.surroundings).toEqual({ environment: 'coast' })
+    store().setEnvironment('none')
+    expect('surroundings' in store().spec).toBe(false)
+    store().undo()
+    expect(store().spec.surroundings).toEqual({ environment: 'coast' })
+  })
+})

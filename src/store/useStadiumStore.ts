@@ -5,6 +5,7 @@
 // (immutable updates), so React knows exactly what changed.
 
 import { type BoardKind, DEFAULT_BOARDS, MAX_BOARD_TEXT_LENGTH, MAX_BOARD_TEXTS } from '../core/adBoards'
+import type { EnvironmentChoice } from '../core/surroundings'
 import { floodlightTowersBlocker, lightBarsBlocker } from '../core/floodlights'
 import { create } from 'zustand'
 import { createHistory, recordChange, redo, undo, type History } from '../core/history'
@@ -54,6 +55,8 @@ interface StadiumState {
   setScreenContent: (content: ScreenContent) => void
   /** Outside exits at the four corners: none or stair towers. */
   setExits: (exits: ExitKind) => void
+  /** Surroundings (phase 20): the environment around the stadium; 'none' takes the surroundings out. */
+  setEnvironment: (environment: EnvironmentChoice) => void
   setFloodlights: (floodlights: FloodlightKind) => void
   setFacadePattern: (pattern: FacadePattern) => void
   setFacadeStyle: (style: FacadeStyle) => void
@@ -282,6 +285,13 @@ export const useStadiumStore = create<StadiumState>()((set, get) => {
       if ((spec.exits ?? 'none') === exits) return
       const { exits: _old, ...rest } = spec
       commit(exits === 'none' ? rest : { ...rest, exits }, null)
+    },
+
+    setEnvironment: (environment) => {
+      const { spec } = get()
+      if ((spec.surroundings?.environment ?? 'none') === environment) return
+      const { surroundings: old, ...rest } = spec
+      commit(environment === 'none' ? rest : { ...rest, surroundings: { ...old, environment } }, null)
     },
 
     setFloodlights: (floodlights) => {

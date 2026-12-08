@@ -207,6 +207,8 @@ Etapas aprovadas pelo dono em 2026-12-06:
   - [x] **Etapa 3 — Elementos ao redor:** praça, estacionamento, ruas e árvores, ligados conforme o ambiente
 - [x] **Etapa 4 — Fechamento:** no estádio grande com todos os elementos ligados, os seis ambientes ficaram entre 96 e 105 fps de dia e de noite; com torres de refletores acesas, 120 fps; na qualidade Baixa, 120 fps
 
+Correções de 2026-12-07 (pedidos do dono): o chão de dentro do estádio fica neutro, separado do entorno; as torres de refletores no chão viraram mastros presos ao alto da arquibancada ("Mastros sobre a arquibancada").
+
 ## Fase 21 — Modelos prontos
 - [ ] Modelos para começar, combinando as opções acima (ex.: "caldeirão oval", "arena compacta", "clássico com colunas"), com nomes fictícios
 

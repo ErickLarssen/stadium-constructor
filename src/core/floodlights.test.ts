@@ -1,20 +1,19 @@
 import { describe, expect, it } from 'vitest'
-import { exitAnchors, towerFootprint, TOWER_GAP } from './exitStairs'
-import { rampCenter, RAMP_OUTER_RADIUS } from './exitRamps'
+import { exitAnchors } from './exitStairs'
+import { stadiumBounds } from './cameraFraming'
+import { insideOutline } from './stadiumFloor'
 import {
   buildFloodlights,
   floodlightBlocker,
   ROOF_LAMP_SPACING,
   ROOF_MAX_SPREAD,
-  FIELD_CLEARANCE,
-  FLOODLIGHT_CLEARANCE,
+  HEAD_HEIGHT,
   LAMP_COLUMNS,
   LAMP_ROWS,
-  MAST_OVER_STADIUM,
-  MIN_MAST_HEIGHT,
+  MAST_RISE,
+  mastFeet,
   SPREAD_MARGIN,
   stadiumTop,
-  towerFeet,
   floodlightTowersBlocker,
   BAR_LIFT,
   BAR_SHARE,
@@ -93,39 +92,40 @@ describe('spec', () => {
 })
 
 for (const shape of ['rounded', 'oval', 'square', 'rectangular'] as StadiumShape[]) {
-  describe(`${shape}: towers`, () => {
+  describe(`${shape}: masts on the structure`, () => {
     const spec = withTowers(shape)
     const lights = buildFloodlights(spec)
+    const feet = mastFeet(spec)
+    const tiers = resolveTiers(spec.tiers)
 
-    it('four towers, one per corner, outside the stand and past the exit stairs and ramps', () => {
+    it('four masts, one per quarter, standing on top of the stands (never on the ground outside)', () => {
       expect(lights.sources).toHaveLength(4)
-      const anchors = exitAnchors(spec, 0)
-      for (const tower of lights.sources) {
-        const anchor = anchors.find((a) => Math.sign(a.x) === Math.sign(tower.head[0]) && Math.sign(a.z) === Math.sign(tower.head[2]))!
-        expect(anchor).toBeDefined()
-        // On the diagonal, FLOODLIGHT_CLEARANCE out.
-        expect(Math.hypot(tower.head[0] - anchor.x, tower.head[2] - anchor.z)).toBeCloseTo(FLOODLIGHT_CLEARANCE)
-        // Beyond the ramp (its outer circle) and the stair tower, with room to spare.
-        const [cx, cz] = rampCenter(anchor)
-        expect(Math.hypot(tower.head[0] - cx, tower.head[2] - cz)).toBeGreaterThan(RAMP_OUTER_RADIUS + 3)
-        expect(FLOODLIGHT_CLEARANCE).toBeGreaterThan(TOWER_GAP + towerFootprint().depth + 3)
+      expect(feet).toHaveLength(4)
+      const bounds = stadiumBounds(spec)
+      const quarters = new Set(feet.map((f) => `${Math.sign(f.x)},${Math.sign(f.z)}`))
+      expect(quarters.size).toBe(4)
+      const top = Math.max(...tiers.map((t) => t.baseHeight))
+      for (const foot of feet) {
+        // Inside the outline of the stadium, past the field and its runoff.
+        expect(Math.abs(foot.x)).toBeLessThan(bounds.halfLength)
+        expect(Math.abs(foot.z)).toBeLessThan(bounds.halfWidth)
+        expect(Math.abs(foot.x) > spec.field.length / 2 + spec.field.runoff || Math.abs(foot.z) > spec.field.width / 2 + spec.field.runoff).toBe(true)
+        // Up on the stand, not on the ground.
+        expect(foot.y).toBeGreaterThan(top)
       }
     })
 
-    it('taller than the stadium, lamps facing the field', () => {
-      const top = stadiumTop(spec)
-      for (const tower of lights.sources) {
-        expect(tower.head[1]).toBeCloseTo(Math.max(MIN_MAST_HEIGHT, top + MAST_OVER_STADIUM))
-        // The aim points from the head to the center of the field.
+    it('a mast MAST_RISE tall, its head on top, lamps facing the field', () => {
+      lights.sources.forEach((tower, i) => {
+        expect(tower.head[1]).toBeCloseTo(feet[i].y + MAST_RISE + HEAD_HEIGHT / 2)
         const toCenter = [-tower.head[0], -tower.head[1], -tower.head[2]]
         const length = Math.hypot(...toCenter)
-        const dot = tower.aim.reduce((sum, v, i) => sum + v * toCenter[i], 0) / length
+        const dot = tower.aim.reduce((sum, v, k) => sum + v * toCenter[k], 0) / length
         expect(dot).toBeCloseTo(1)
-      }
+      })
       expect(lights.lamps.length / 16).toBe(4 * LAMP_ROWS * LAMP_COLUMNS)
       expect(lights.glows.length / 3).toBe(4 * LAMP_ROWS * LAMP_COLUMNS)
       expect(lights.steel.length / 16).toBe(8)
-      // Every lamp is in front of its head (toward the field).
       for (let i = 0; i < lights.glows.length / 3; i++) {
         const tower = lights.sources[Math.floor(i / (LAMP_ROWS * LAMP_COLUMNS))]
         const offset = [0, 1, 2].map((k) => lights.glows[i * 3 + k] - tower.head[k])
@@ -135,38 +135,49 @@ for (const shape of ['rounded', 'oval', 'square', 'rectangular'] as StadiumShape
   })
 }
 
-describe('without stands', () => {
-  it('the towers stand beyond the corners of the field', () => {
+describe('masts and the roof', () => {
+  it('rectangular with a roof on the sides: the mast stands on the roof, not through it', () => {
+    const spec = withTowers('rectangular')
+    spec.roof = { ...spec.roof, coverage: 'full' }
+    const spans = stadiumRoofSpans(resolveTiers(spec.tiers), spec.roof, resolvePlanLayout(spec))
+    expect(spans.length).toBeGreaterThan(0)
+    const roofTop = Math.max(...spans.map((s) => roofTopHeight(s.span, spec.roof.style)))
+    for (const foot of mastFeet(spec)) expect(foot.y).toBeCloseTo(roofTop)
+  })
+
+  it('without stands: no masts', () => {
     const base = createDefaultSpec()
     const spec = { ...base, layout: { ...base.layout, shape: 'rectangular' as const }, tiers: [], lighting: { floodlights: 'towers' as const } }
-    const feet = towerFeet(spec)
-    expect(feet).toHaveLength(4)
-    for (const [x, z] of feet) {
-      const corner = [(Math.sign(x) * spec.field.length) / 2, (Math.sign(z) * spec.field.width) / 2]
-      expect(Math.hypot(x - corner[0], z - corner[1])).toBeCloseTo(FIELD_CLEARANCE)
-    }
-    expect(buildFloodlights(spec).sources[0].head[1]).toBe(MIN_MAST_HEIGHT)
+    expect(mastFeet(spec)).toEqual([])
+    expect(buildFloodlights(spec).sources).toEqual([])
+  })
+
+  it('the old towers of a saved stadium or link now open as masts on the structure', () => {
+    const spec = withTowers('rectangular')
+    expect(stadiumSpecSchema.safeParse(spec).success).toBe(true)
+    expect(buildFloodlights(spec).sources.every((s) => insideOutline([[-500, -500], [500, -500], [500, 500], [-500, 500]], s.head[0], s.head[2]))).toBe(true)
   })
 })
 
 describe('cone of light', () => {
-  it('reaches the corners of the field and of the stands, and not far beyond', () => {
+  it('a mast reaches the corners of the field and the stands of the other quarters, and not far beyond', () => {
     const spec = withTowers()
     const lights = buildFloodlights(spec)
     expect(lights.sources).toHaveLength(4)
     const anchors = exitAnchors(spec, 0)
-    const points = [
-      [spec.field.length / 2, 0, spec.field.width / 2],
-      [-spec.field.length / 2, 0, -spec.field.width / 2],
-      ...anchors.map((a) => [a.x, 0, a.z]),
-    ]
     for (const tower of lights.sources) {
+      const others = anchors.filter((a) => !(Math.sign(a.x) === Math.sign(tower.head[0]) && Math.sign(a.z) === Math.sign(tower.head[2])))
+      const points = [
+        ...[1, -1].flatMap((sx) => [1, -1].map((sz) => [(sx * spec.field.length) / 2, 0, (sz * spec.field.width) / 2])),
+        ...others.map((a) => [a.x, 0, a.z]),
+      ]
       for (const p of points) {
         const v = [p[0] - tower.head[0], p[1] - tower.head[1], p[2] - tower.head[2]]
         const angle = Math.acos(v.reduce((sum, x, i) => sum + x * tower.aim[i], 0) / Math.hypot(...v))
         expect(angle).toBeLessThanOrEqual(tower.spread - SPREAD_MARGIN + 1e-9)
       }
-      expect(tower.spread).toBeLessThan(Math.PI / 3)
+      // Wide (it is close to the stands at the other end of its side), but under the largest cone.
+      expect(tower.spread).toBeLessThan(Math.PI / 2.2)
     }
   })
 })

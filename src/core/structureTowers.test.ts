@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { exitAnchors, TOWER_GAP, towerFootprint } from './exitStairs'
 import { RAMP_INNER_RADIUS, rampCenter } from './exitRamps'
-import { buildFloodlights, HEAD_ON_TOWER, HEAD_HEIGHT, towerFeet } from './floodlights'
+import { buildFloodlights, HEAD_ON_TOWER, HEAD_HEIGHT, mastFeet } from './floodlights'
 import { createDefaultSpec, stadiumSpecSchema, type StadiumShape, type StadiumSpec } from './spec'
 import { buildStructureTowers, stadiumTop, structureTowers, TOWER_OVER_STADIUM, TOWER_RADIUS, towersBlocker } from './structureTowers'
 import { createLargeStadiumSpec } from './testStadiums'
@@ -106,9 +106,9 @@ describe('floodlight towers', () => {
       expect(source.head[2]).toBeCloseTo(towers[i].z)
       expect(source.head[1]).toBeCloseTo(towers[i].height + HEAD_ON_TOWER + HEAD_HEIGHT / 2)
     })
-    // Without them, the masts stand where they always did.
+    // Without them, the masts stand on the stands.
     const { towers: _none, ...noTowers } = spec
     const plain = buildFloodlights(noTowers)
-    plain.sources.forEach((source, i) => expect(source.head[0]).toBeCloseTo(towerFeet(noTowers)[i][0]))
+    plain.sources.forEach((source, i) => expect(source.head[0]).toBeCloseTo(mastFeet(noTowers)[i].x))
   })
 })

@@ -12,7 +12,8 @@
 // Positions come from fixed calculations (no Math.random): a link shows the same scene.
 
 import { stadiumBounds } from './cameraFraming'
-import { towerFeet } from './floodlights'
+import { RAMP_OUTER_RADIUS } from './exitRamps'
+import { exitAnchors, TOWER_GAP } from './exitStairs'
 import { LANDSCAPE_INNER, type LandscapePiece, randomSequence } from './landscape'
 import type { StadiumSpec } from './spec'
 import type { Environment } from './surroundings'
@@ -87,10 +88,21 @@ export interface SurroundingLayout {
 
 type ElementsSpec = Pick<StadiumSpec, 'tiers' | 'field' | 'layout' | 'roof' | 'surroundings'>
 
-/** The reserved box: the stadium and its towers, plus CLEARANCE. */
+/** How far the widest outside exit (a helical ramp) reaches out from its corner of the stand. */
+export const EXIT_REACH = TOWER_GAP + 2 * RAMP_OUTER_RADIUS
+
+/** The farthest points the outside exits could reach, one per corner (world x, z). */
+export function exitReach(spec: Pick<StadiumSpec, 'tiers' | 'field' | 'layout'>): [number, number][] {
+  return exitAnchors(spec, 0).map((a) => [a.x + a.ux * EXIT_REACH, a.z + a.uz * EXIT_REACH])
+}
+
+/**
+ * The reserved box: the stadium (stands, roof, masts) and the room of its outside exits, plus
+ * CLEARANCE. The floodlight masts stand on the stands (core/floodlights.ts): inside the stadium.
+ */
 export function reservedBox(spec: Omit<ElementsSpec, 'surroundings'>): { halfLength: number; halfWidth: number } {
   const bounds = stadiumBounds(spec as StadiumSpec)
-  const feet = towerFeet(spec)
+  const feet = exitReach(spec)
   const farX = Math.max(bounds.halfLength, ...feet.map(([x]) => Math.abs(x)))
   const farZ = Math.max(bounds.halfWidth, ...feet.map(([, z]) => Math.abs(z)))
   return { halfLength: farX + CLEARANCE, halfWidth: farZ + CLEARANCE }

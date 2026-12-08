@@ -1,22 +1,23 @@
-// Floodlights (phase 16, steps 2 and 3): four tall towers outside the corners of the stadium, each
-// with a head full of lamps aimed at the field; or fixtures along the front edge of the roof; or a
-// light ring (a glowing strip) under that edge. One style at a time. Pure functions: no React, no three.js.
+// Floodlights (phase 16, steps 2 and 3): four masts on the structure of the stadium, each with a
+// head full of lamps aimed at the field; or fixtures along the front edge of the roof; or a light
+// ring (a glowing strip) under that edge; or light bars over the sides (oval without a roof).
+// One style at a time. Pure functions: no React, no three.js.
 //
-//   seen from above (one corner)                 seen from the side
-//                                                      ┌──┐ <- head, lamps on the face
-//        stand ╲                                       │  │    that looks at the field
-//               ╲  exit stairs / ramp                  └┬─┘
-//                ●    ...    ▣ <- floodlight tower      │   <- mast (taller than the stadium)
-//                <-- FLOODLIGHT_CLEARANCE -->           │
+//   seen from the side (one corner)
+//                    ┌──┐ <- head, lamps on the face that looks at the field
+//                    └┬─┘
+//                     │  <- mast, MAST_RISE tall
+//        ____________ ▣ <- foot: on top of the stand, MAST_INSET in from its back edge
+//       /  stand        (or on the roof, where the roof covers that point)
 //
-// The tower stands on the diagonal of the corner, FLOODLIGHT_CLEARANCE beyond the outer edge of
-// the stand: past the exit stairs and ramps of phase 14 (they never touch). Without stands in a
-// corner, it stands FIELD_CLEARANCE beyond the corner of the field.
+// Until 2026-12-07 these were tall towers standing on the ground outside the stadium; the owner
+// asked for lights that come from the structure of the stadium, as in stadiums of today. Each
+// quarter of the stadium gets one mast, at the point of its stands farthest along the diagonal:
+// on the corner stand where there is one, else at the end of a side stand.
 
-import { exitAnchors, TOWER_GAP } from './exitStairs'
-import { RAMP_OUTER_RADIUS } from './exitRamps'
+import { exitAnchors } from './exitStairs'
 import { cross, type MeshData, type PlanPoint, pointAtFraction, TriangleBuilder, type Vec3 } from './meshBuilder'
-import { roofTopAt, roofUnderside, stadiumRoofSpans } from './roofGeometry'
+import { roofTopAt, roofTopHeight, roofUnderside, stadiumRoofSpans } from './roofGeometry'
 import { profileAt, samePlacement } from './screens'
 import { stadiumTop, structureTowers } from './structureTowers'
 import { isCornerAvailable, isSectionBuilt, resolvePlanLayout, sectionPlan, sectionsLayout } from './sectionPlan'
@@ -24,16 +25,13 @@ import { applyTransform, sectionTransform } from './standGeometry'
 import type { StadiumSpec } from './spec'
 import { resolveTiers, tierBackEdge, tierTopHeight } from './tierLayout'
 
-/** Distance from the outer edge of the stand to the tower: beyond the widest exit (the ramp). */
-export const FLOODLIGHT_CLEARANCE = TOWER_GAP + 2 * RAMP_OUTER_RADIUS + 4.5
-/** Distance from the corner of the field to the tower when there is no stand in that corner. */
-export const FIELD_CLEARANCE = 15
-/** The mast is at least this tall, and this much taller than the top of the stadium. */
-export const MIN_MAST_HEIGHT = 40
-export const MAST_OVER_STADIUM = 15
+/** The foot of a mast: this far in from the back edge of the stand (and from the end of a side stand). */
+export const MAST_INSET = 1.5
+/** How tall a mast is, from its foot to the bottom of its head. */
+export const MAST_RISE = 15
 /** Size of the head (the panel of lamps) and of the mast. */
-export const HEAD_WIDTH = 14
-export const HEAD_HEIGHT = 7
+export const HEAD_WIDTH = 10
+export const HEAD_HEIGHT = 5
 const HEAD_DEPTH = 0.8
 const MAST = 1.4
 /** On a structural tower, the head stands this far above its top (on a short post). */
@@ -76,25 +74,63 @@ export interface Floodlights {
   strip: MeshData
 }
 
-/** Where the four towers stand (world x, z), in the order ne, se, sw, nw. */
-export function towerFeet(spec: Pick<StadiumSpec, 'tiers' | 'field' | 'layout'>): [number, number][] {
-  const anchors = exitAnchors(spec, 0)
-  const { length, width } = spec.field
-  const size = Math.hypot(length, width)
-  return (
-    [
-      [1, 1],
-      [-1, 1],
-      [-1, -1],
-      [1, -1],
-    ] as const
-  ).map(([sx, sz]) => {
-    const anchor = anchors.find((a) => Math.sign(a.x) === sx && Math.sign(a.z) === sz)
-    if (anchor) return [anchor.x + anchor.ux * FLOODLIGHT_CLEARANCE, anchor.z + anchor.uz * FLOODLIGHT_CLEARANCE]
-    const ux = (sx * length) / size
-    const uz = (sz * width) / size
-    return [(sx * length) / 2 + ux * FIELD_CLEARANCE, (sz * width) / 2 + uz * FIELD_CLEARANCE]
-  })
+/** The foot of a mast: world position, on top of the stand (or of the roof over it). */
+export interface MastFoot {
+  x: number
+  y: number
+  z: number
+}
+
+/**
+ * Where the four masts stand, in the order ne, se, sw, nw (a quarter without stands has none).
+ * In each quarter, the back of every built section (MAST_INSET in) is searched for the point
+ * farthest along the diagonal, on a corner stand if the quarter has one. At the end of a side
+ * stand the foot moves MAST_INSET in along it too. The foot stands on the top of that tier, or
+ * on the roof where the roof covers the section.
+ */
+export function mastFeet(spec: Pick<StadiumSpec, 'tiers' | 'field' | 'layout' | 'roof'>): MastFoot[] {
+  const layout = resolvePlanLayout(spec)
+  const { field } = spec
+  const tiers = resolveTiers(spec.tiers)
+  const spans = stadiumRoofSpans(tiers, spec.roof, layout)
+  const size = Math.hypot(field.length, field.width)
+  const feet: MastFoot[] = []
+  for (const [sx, sz] of [
+    [1, 1],
+    [-1, 1],
+    [-1, -1],
+    [1, -1],
+  ] as const) {
+    const diag = [(sx * field.length) / size, (sz * field.width) / size]
+    let best: { foot: MastFoot; dot: number; corner: boolean } | undefined
+    for (const tier of tiers) {
+      const back = tierBackEdge(tier) - MAST_INSET
+      if (back <= tier.setback) continue
+      for (const section of tier.sections) {
+        if (!isSectionBuilt(section, layout)) continue
+        const corner = section.placement.kind === 'corner'
+        const transform = sectionTransform(section.placement, field)
+        const path = sectionPlan(section.placement, layout, field).path(back)
+        const length = path.slice(1).reduce((sum, p, i) => sum + Math.hypot(p[0] - path[i][0], p[1] - path[i][1]), 0)
+        if (length <= 2 * MAST_INSET) continue
+        // The ends of a side stand: MAST_INSET in along it.
+        const inset = corner ? 0 : MAST_INSET / length
+        const span = spans.find((s) => samePlacement(s.placement, section.placement))
+        const y = Math.max(tierTopHeight(tier), span ? roofTopHeight(span.span, spec.roof.style) : 0)
+        for (let k = 0; k <= 32; k++) {
+          const [px, pz] = pointAtFraction(path, inset + ((1 - 2 * inset) * k) / 32).point
+          const [x, , z] = applyTransform(transform, [px, 0, pz])
+          if (x * sx <= 1e-6 || z * sz <= 1e-6) continue
+          const dot = x * diag[0] + z * diag[1]
+          const better =
+            !best || (corner && !best.corner) || (corner === best.corner && (dot > best.dot + 1e-6 || (Math.abs(dot - best.dot) <= 1e-6 && y > best.foot.y)))
+          if (better) best = { foot: { x, y, z }, dot, corner }
+        }
+      }
+    }
+    if (best) feet.push(best.foot)
+  }
+  return feet
 }
 
 const normalize = (v: Vec3): Vec3 => {
@@ -260,14 +296,15 @@ export function buildFloodlights(spec: LightingSpec): Floodlights {
     return done()
   }
   if (kind === 'towers') {
-    const height = Math.max(MIN_MAST_HEIGHT, stadiumTop(spec) + MAST_OVER_STADIUM)
-    for (const [x, z] of towerFeet(spec)) {
-      const head: Vec3 = [x, height, z]
+    for (const { x, y, z } of mastFeet(spec)) {
+      const head: Vec3 = [x, y + MAST_RISE + HEAD_HEIGHT / 2, z]
       // The lamps look at the center of the field.
-      const aim = normalize([-x, -height, -z])
-      sources.push({ head, aim, spread: coneSpread(head, aim, targets) })
-      // Mast up to the bottom of the head, then the head with its lamps.
-      writeBox(steel, [x, (height - HEAD_HEIGHT / 2) / 2, z], [1, 0, 0], [0, 1, 0], [0, 0, 1], MAST, height - HEAD_HEIGHT / 2, MAST)
+      const aim = normalize([-x, -head[1], -z])
+      // Up on the stand, the mast lights the field and the other stands, not the corner under it.
+      const ahead = targets.filter((p) => !(Math.sign(p[0]) === Math.sign(x) && Math.sign(p[2]) === Math.sign(z) && Math.hypot(p[0], p[2]) > Math.hypot(x, z) - 1))
+      sources.push({ head, aim, spread: coneSpread(head, aim, ahead) })
+      // Mast from the top of the stand up to the bottom of the head, then the head with its lamps.
+      writeBox(steel, [x, y + MAST_RISE / 2, z], [1, 0, 0], [0, 1, 0], [0, 0, 1], MAST, MAST_RISE, MAST)
       writeHead(steel, lamps, glows, head, aim, { width: HEAD_WIDTH, height: HEAD_HEIGHT, depth: HEAD_DEPTH, rows: LAMP_ROWS, columns: LAMP_COLUMNS, lamp: LAMP_SIZE })
     }
     return done()

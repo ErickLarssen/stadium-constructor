@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest'
 import { stadiumBounds } from './cameraFraming'
-import { towerFeet } from './floodlights'
 import { LANDSCAPE_INNER } from './landscape'
 import { createDefaultSpec, type StadiumSpec, stadiumSpecSchema } from './spec'
 import {
@@ -9,6 +8,7 @@ import {
   DEFAULT_ELEMENTS,
   PLAZA_WIDTH,
   type Rect,
+  exitReach,
   reservedBox,
   ROAD_WIDTH,
   type SurroundingElement,
@@ -33,13 +33,13 @@ describe('elements around the stadium', () => {
     ['default', createDefaultSpec],
     ['large', createLargeStadiumSpec],
   ] as const) {
-    it(`${name} stadium: the reserved box holds the stadium and its towers; everything else is out of it and before the landscape`, () => {
+    it(`${name} stadium: the reserved box holds the stadium and the room of its exits; everything else is out of it and before the landscape`, () => {
       const spec = withElements(make(), ALL)
       const box = reservedBox(spec)
       const bounds = stadiumBounds(spec)
       expect(box.halfLength).toBeGreaterThan(bounds.halfLength)
       expect(box.halfWidth).toBeGreaterThan(bounds.halfWidth)
-      for (const [x, z] of towerFeet(spec)) expect(Math.abs(x) < box.halfLength && Math.abs(z) < box.halfWidth).toBe(true)
+      for (const [x, z] of exitReach(spec)) expect(Math.abs(x) < box.halfLength && Math.abs(z) < box.halfWidth).toBe(true)
       const layout = buildSurroundingElements(spec)
       const reserved: Rect = { x0: -box.halfLength, x1: box.halfLength, z0: -box.halfWidth, z1: box.halfWidth }
       expect(layout.plaza).toEqual({ halfLength: box.halfLength + PLAZA_WIDTH, halfWidth: box.halfWidth + PLAZA_WIDTH, corner: 30 })

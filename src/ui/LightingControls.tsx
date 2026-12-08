@@ -8,7 +8,7 @@ import { useViewStore } from '../store/useViewStore'
 
 const FLOODLIGHT_OPTIONS: { value: FloodlightKind; label: string }[] = [
   { value: 'none', label: 'Nenhum' },
-  { value: 'towers', label: 'Torres nos cantos' },
+  { value: 'towers', label: 'Mastros sobre a arquibancada' },
   { value: 'roof-edge', label: 'Linha na borda da cobertura' },
   { value: 'ring', label: 'Anel de luz sob a cobertura' },
   { value: 'bars', label: 'Barras de luz sobre as laterais' },
@@ -25,7 +25,7 @@ const FACADE_OPTIONS: { value: FacadePattern; label: string }[] = [
 
 const HINTS: Record<FloodlightKind, string> = {
   none: 'Refletores para os jogos à noite.',
-  towers: 'Quatro torres altas por fora das quinas, depois das saídas, com as lâmpadas viradas para o campo.',
+  towers: 'Quatro mastros presos ao alto da arquibancada (ou da cobertura), um em cada canto, com as lâmpadas viradas para o campo.',
   'roof-edge': 'Uma fileira de refletores em cima da borda da cobertura, virados para o campo.',
   ring: 'Uma faixa contínua de luz embaixo da borda da cobertura, em volta do campo.',
   bars: 'Duas barras longas de refletores sobre pilares no alto das arquibancadas oeste e leste, quase de ponta a ponta.',
@@ -73,11 +73,11 @@ export default function LightingControls() {
           (floodlights === 'roof-edge' || floodlights === 'ring'
             ? ' Sem cobertura não há onde prendê-los: escolha uma cobertura ou as torres.'
             : ' A linha e o anel precisam de cobertura.')}
-        {floodlights === 'towers' && towersBlocked !== null && ' Neste estádio as torres não são mostradas.'}
+        {floodlights === 'towers' && towersBlocked !== null && ' Neste estádio os mastros não são mostrados.'}
         {towersBlocked === 'shape' &&
-          ' As torres nos cantos só existem com os quatro cantos abertos (formato Retangular, ou os dois fundos "abertos") ou no estádio oval sem cobertura: com os cantos fechados, a luz vem da cobertura.'}
+          ' Os mastros sobre a arquibancada só existem com os quatro cantos abertos (formato Retangular, ou os dois fundos "abertos") ou no estádio oval sem cobertura: com os cantos fechados, a luz vem da cobertura.'}
         {towersBlocked === 'roof' &&
-          ' No oval, as torres nos cantos e as barras de luz sobre as laterais só existem sem cobertura: com cobertura, a luz vem dela.'}
+          ' No oval, os mastros e as barras de luz sobre as laterais só existem sem cobertura: com cobertura, a luz vem dela.'}
         {floodlights === 'bars' && barsBlocked !== null && ' As barras de luz só existem no estádio oval sem cobertura: neste estádio elas não são mostradas.'}
         {floodlights !== 'none' && !night && ' Use o botão ☾ no canto da cena para ver acesos.'}
       </p>

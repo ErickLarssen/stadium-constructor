@@ -507,6 +507,7 @@
   margin-top: 18px;
   display: flex;
   justify-content: flex-end;
+  gap: 8px;
 }
 
 .welcome__start {
@@ -649,5 +650,75 @@
   font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.04em;
+  color: #9aa3b2;
+}
+
+/* "Novo estádio": blank or a ready-made template */
+.templates {
+  width: min(560px, 100%);
+  max-height: calc(100vh - 32px);
+  overflow-y: auto;
+}
+
+.templates__list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.templates__choice {
+  width: 100%;
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  padding: 10px 12px;
+  border-radius: 8px;
+  border: 1px solid #3a4250;
+  background: #232833;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.templates__choice:hover,
+.templates__choice:focus-visible {
+  border-color: #6c8ebf;
+  background: #2a3140;
+}
+
+.templates__swatch {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  width: 22px;
+  height: 36px;
+  border-radius: 4px;
+  overflow: hidden;
+  border: 1px solid #4a5262;
+}
+
+.templates__swatch span {
+  flex: 1;
+}
+
+.templates__text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 14px;
+  color: #c9ced8;
+}
+
+.templates__text strong {
+  color: #e9ecf1;
+  font-size: 15px;
+}
+
+.templates__seats {
+  font-size: 13px;
   color: #9aa3b2;
 }

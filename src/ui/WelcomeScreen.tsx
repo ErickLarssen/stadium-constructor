@@ -4,6 +4,7 @@
 import { useEffect, useRef } from 'react'
 import { getBrowserStorage } from '../persistence/localSave'
 import { markWelcomeSeen } from '../persistence/welcome'
+import { useTemplatePickerStore } from '../store/useTemplatePickerStore'
 import { useWelcomeStore } from '../store/useWelcomeStore'
 
 export default function WelcomeScreen() {
@@ -11,6 +12,7 @@ export default function WelcomeScreen() {
   const variant = useWelcomeStore((state) => state.variant)
   const closeStore = useWelcomeStore((state) => state.close)
   const startButton = useRef<HTMLButtonElement>(null)
+  const openTemplates = useTemplatePickerStore((state) => state.show)
 
   function close() {
     markWelcomeSeen(getBrowserStorage())
@@ -57,6 +59,16 @@ export default function WelcomeScreen() {
           </li>
         </ol>
         <div className="welcome__actions">
+          <button
+            type="button"
+            className="button"
+            onClick={() => {
+              close()
+              openTemplates()
+            }}
+          >
+            Começar de um modelo
+          </button>
           <button ref={startButton} type="button" className="button button--primary welcome__start" onClick={close}>
             Começar
           </button>

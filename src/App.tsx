@@ -3,6 +3,7 @@ import StadiumCanvas from './scene/StadiumCanvas'
 import CameraButtons from './ui/CameraButtons'
 import EditorPanel from './ui/EditorPanel'
 import Notice from './ui/Notice'
+import TemplatePicker from './ui/TemplatePicker'
 import WelcomeScreen from './ui/WelcomeScreen'
 
 function App() {
@@ -13,6 +14,7 @@ function App() {
         <CameraButtons />
         <Notice />
         <WelcomeScreen />
+        <TemplatePicker />
       </main>
       <EditorPanel />
     </div>

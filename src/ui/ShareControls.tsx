@@ -3,6 +3,7 @@
 import { buildShareUrl } from '../persistence/shareLink'
 import { useNoticeStore } from '../store/useNoticeStore'
 import { useStadiumStore } from '../store/useStadiumStore'
+import { useTemplatePickerStore } from '../store/useTemplatePickerStore'
 
 /** How long to wait for the browser to copy before showing the link to copy by hand. */
 const COPY_TIMEOUT_MS = 1500
@@ -17,10 +18,8 @@ function copyText(text: string): Promise<void> {
 }
 
 export default function ShareControls() {
-  const resetSpec = useStadiumStore((state) => state.resetSpec)
-  const undo = useStadiumStore((state) => state.undo)
   const show = useNoticeStore((state) => state.show)
-  const dismiss = useNoticeStore((state) => state.dismiss)
+  const openTemplates = useTemplatePickerStore((state) => state.show)
 
   async function copyLink() {
     const url = buildShareUrl(useStadiumStore.getState().spec, window.location.href)
@@ -33,28 +32,12 @@ export default function ShareControls() {
     }
   }
 
-  function newStadium() {
-    resetSpec()
-    show({
-      tone: 'info',
-      message: 'Novo estádio criado.',
-      action: {
-        label: 'Desfazer',
-        run: () => {
-          undo()
-          dismiss()
-        },
-      },
-      autoHideMs: 6000,
-    })
-  }
-
   return (
     <div className="editor-panel__share">
       <button type="button" className="button button--primary" onClick={copyLink}>
         🔗 Copiar link
       </button>
-      <button type="button" className="button" onClick={newStadium}>
+      <button type="button" className="button" onClick={openTemplates}>
         ＋ Novo estádio
       </button>
     </div>

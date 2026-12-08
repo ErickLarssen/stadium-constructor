@@ -15,12 +15,18 @@ function storedQuality(): Quality {
   }
 }
 
+/** What the seats show (phase 24): their normal colors, or a map (the view quality; the rain map comes next). */
+export type SeatMap = 'off' | 'view'
+
 interface ViewState {
   night: boolean
   toggleNight: () => void
   setNight: (night: boolean) => void
   quality: Quality
   setQuality: (quality: Quality) => void
+  /** Map painted on the seats; starts off and is not remembered. */
+  seatMap: SeatMap
+  setSeatMap: (seatMap: SeatMap) => void
 }
 
 export const useViewStore = create<ViewState>()((set) => ({
@@ -28,6 +34,8 @@ export const useViewStore = create<ViewState>()((set) => ({
   toggleNight: () => set((state) => ({ night: !state.night })),
   setNight: (night) => set({ night }),
   quality: storedQuality(),
+  seatMap: 'off',
+  setSeatMap: (seatMap) => set({ seatMap }),
   setQuality: (quality) => {
     try {
       localStorage.setItem(QUALITY_KEY, quality)

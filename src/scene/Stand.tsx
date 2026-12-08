@@ -21,7 +21,8 @@ import { buildSeatModel, SEAT_MODELS } from '../core/seatModels'
 import { type PlanLayout, sectionPlan } from '../core/sectionPlan'
 import type { SectionSeating } from '../core/seating'
 import type { SeatModel, SeatPattern, SectionPlacement, StadiumSpec } from '../core/spec'
-import { buildSectionStandParts, sectionTransform, type StandCut } from '../core/standGeometry'
+import { buildSectionStandParts, type PlacementTransform, sectionTransform, type StandCut } from '../core/standGeometry'
+import { rowCValues, viewQualityColors } from '../core/viewQuality'
 import type { ResolvedTier } from '../core/tierLayout'
 import { isBroadcastSide } from '../core/broadcastGeometry'
 import BroadcastBooths from './BroadcastBooths'
@@ -52,6 +53,15 @@ interface SeatInstancesProps {
   paint: SeatPaint
   /** The club crest made of seats (phase 19), when this section has it. */
   mosaic?: Mosaic
+  /** "Mapa de calor da visão" (phase 24): when set, each seat shows its view quality instead of its color. */
+  viewMap?: ViewMap | null
+}
+
+/** What the view map needs to color the seats of a section (core/viewQuality.ts). */
+interface ViewMap {
+  rowC: number[]
+  transform: PlacementTransform
+  field: StadiumSpec['field']
 }
 
 interface Mosaic {
@@ -90,16 +100,18 @@ function useMosaic(tier: ResolvedTier, placement: SectionPlacement): Mosaic | un
  * Each seat has its own color ("instanceColor"), so patterns cost nothing extra to draw.
  * Changing a color only recomputes the colors, never the positions.
  */
-function SeatInstances({ model, matrices, tags, paint, mosaic }: SeatInstancesProps) {
+function SeatInstances({ model, matrices, tags, paint, mosaic, viewMap }: SeatInstancesProps) {
   // Low graphics quality: every seat is a plain box (far fewer triangles).
   const simple = useViewStore((state) => QUALITY[state.quality].simpleSeats)
   const seatCount = matrices.length / MATRIX_SIZE
   const ref = useRef<InstancedMesh>(null)
   const colors = useMemo(() => {
+    // The view map replaces the club colors (and the crest mosaic) while it is on.
+    if (viewMap) return viewQualityColors(matrices, tags, viewMap.rowC, viewMap.transform, viewMap.field)
     const result = seatColors(tags, paint)
     if (mosaic) paintCrestMosaic(result, matrices, tags, mosaic.frame, mosaic.picture)
     return result
-  }, [tags, paint, matrices, mosaic])
+  }, [tags, paint, matrices, mosaic, viewMap])
   useLayoutEffect(() => {
     const mesh = ref.current
     if (!mesh) return
@@ -176,6 +188,13 @@ function Stand({
   const mosaic = useMosaic(tier, placement)
   // The crowd only exists in photo mode (phase 22).
   const crowd = usePhotoStore((state) => (state.active ? state.crowd : 'empty'))
+  // "Mapa de calor da visão" (phase 24): never in photo mode.
+  const photo = usePhotoStore((state) => state.active)
+  const seatMap = useViewStore((state) => state.seatMap)
+  const viewMap = useMemo<ViewMap | null>(
+    () => (seatMap === 'view' && !photo ? { rowC: rowCValues(tier), transform, field } : null),
+    [seatMap, photo, tier, transform, field],
+  )
 
   // Steps and walls: number arrays from core -> three.js geometries.
   // Colors are not dependencies: changing a color only repaints, it does not rebuild.
@@ -256,7 +275,15 @@ function Stand({
       <AisleStairs placement={placement} tier={tier} field={field} layout={layout} seating={seating} />
       {tier.vomitories && <Vomitories placement={placement} tier={tier} field={field} layout={layout} seating={seating} />}
       {seatGroups.map((group) => (
-        <SeatInstances key={group.model} model={group.model} matrices={group.matrices} tags={group.tags} paint={paint} mosaic={mosaic} />
+        <SeatInstances
+          key={group.model}
+          model={group.model}
+          matrices={group.matrices}
+          tags={group.tags}
+          paint={paint}
+          mosaic={mosaic}
+          viewMap={viewMap}
+        />
       ))}
       {crowd !== 'empty' && (
         <Crowd groups={seatGroups} level={crowd} seed={sectionId} primary={primaryColor} secondary={secondaryColor} />

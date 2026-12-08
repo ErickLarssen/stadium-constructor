@@ -4,6 +4,7 @@ import CameraButtons from './ui/CameraButtons'
 import EditorPanel from './ui/EditorPanel'
 import Notice from './ui/Notice'
 import PhotoBar from './ui/PhotoBar'
+import SeatMapLegend from './ui/SeatMapLegend'
 import TemplatePicker from './ui/TemplatePicker'
 import WelcomeScreen from './ui/WelcomeScreen'
 import { usePhotoStore } from './store/usePhotoStore'
@@ -17,6 +18,7 @@ function App() {
         <StadiumCanvas />
         {!photo && <CameraButtons />}
         {!photo && <Notice />}
+        {!photo && <SeatMapLegend />}
         <PhotoBar />
         <WelcomeScreen />
         <TemplatePicker />

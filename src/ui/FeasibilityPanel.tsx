@@ -15,6 +15,7 @@ import {
 } from '../core/feasibility'
 import { useFeasibilityStore } from '../store/useFeasibilityStore'
 import { useStadiumStore } from '../store/useStadiumStore'
+import { type SeatMap, useViewStore } from '../store/useViewStore'
 import { formatInteger } from './format'
 import { sectionName, tierName } from './labels'
 
@@ -23,6 +24,12 @@ const LIGHT_LABEL: Record<FeasibilityLight, string> = {
   yellow: 'Fora da norma em algum ponto',
   red: 'Algo impossível de construir',
 }
+
+/** Choices of the seat map (phase 24). */
+const SEAT_MAP_OPTIONS: { value: SeatMap; label: string }[] = [
+  { value: 'off', label: 'Desligado' },
+  { value: 'view', label: 'Visão' },
+]
 
 const LEVEL_ICON: Record<FeasibilityLevel, string> = { block: '⛔', warning: '⚠️', info: 'ℹ️' }
 const LEVEL_NAME: Record<FeasibilityLevel, string> = { block: 'Bloqueio', warning: 'Aviso', info: 'Informação' }
@@ -51,6 +58,8 @@ export default function FeasibilityPanel() {
   const clear = useFeasibilityStore((state) => state.clear)
   const followNorms = useFeasibilityStore((state) => state.followNorms)
   const setFollowNorms = useFeasibilityStore((state) => state.setFollowNorms)
+  const seatMap = useViewStore((state) => state.seatMap)
+  const setSeatMap = useViewStore((state) => state.setSeatMap)
   const [open, setOpen] = useState(false)
 
   // The highlighted message went away (the stadium was fixed): turn the highlight off.
@@ -101,6 +110,22 @@ export default function FeasibilityPanel() {
         <input type="checkbox" checked={followNorms} onChange={(event) => setFollowNorms(event.target.checked)} />
         Seguir normas FIFA/UEFA
       </label>
+      <div className="feasibility__map">
+        <span className="feasibility__map-label">Mapa nas cadeiras</span>
+        <div className="segmented" role="group" aria-label="Mapa nas cadeiras">
+          {SEAT_MAP_OPTIONS.map((option) => (
+            <button
+              key={option.value}
+              type="button"
+              className="segmented__button"
+              aria-pressed={seatMap === option.value}
+              onClick={() => setSeatMap(option.value)}
+            >
+              {option.label}
+            </button>
+          ))}
+        </div>
+      </div>
       {open && (
         <dl className="feasibility__figures" aria-label="Números do estádio">
           <div>

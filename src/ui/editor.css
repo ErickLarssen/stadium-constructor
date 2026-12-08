@@ -965,3 +965,75 @@
   font-weight: 400;
   color: #9aa3b2;
 }
+
+/* Seat map (phase 24): choice in the feasibility box and legend over the scene. */
+.feasibility__map {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.feasibility__map-label {
+  font-size: 13px;
+  color: #c9d0db;
+}
+
+.seat-map-legend {
+  position: absolute;
+  bottom: 16px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(420px, calc(100% - 140px));
+  padding: 10px 12px;
+  border: 1px solid #3a4250;
+  border-radius: 8px;
+  background: rgba(27, 31, 39, 0.94);
+  color: #e9ecf1;
+  font-size: 13px;
+}
+
+.seat-map-legend__top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 6px;
+}
+
+.seat-map-legend__close {
+  border: none;
+  background: none;
+  color: #9aa3b2;
+  font: inherit;
+  cursor: pointer;
+}
+
+.seat-map-legend__list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 3px;
+}
+
+.seat-map-legend__list li {
+  display: grid;
+  grid-template-columns: 14px 100px 1fr;
+  align-items: center;
+  gap: 8px;
+}
+
+.seat-map-legend__swatch {
+  width: 14px;
+  height: 14px;
+  border-radius: 3px;
+}
+
+.seat-map-legend__rule,
+.seat-map-legend__note {
+  color: #9aa3b2;
+  font-size: 12px;
+}
+
+.seat-map-legend__note {
+  margin: 6px 0 0;
+}

@@ -261,7 +261,7 @@ Origem: `docs/PLANO-V2.md` (proposta) e `docs/REFERENCIAS.md` (números com font
 ## Fase 26 — Lados independentes (assimetria)
 - [x] **Etapa 1 — Sobrescrever por lado:** fileiras, inclinação e recuo (`section.override`, opcional). Travas provisórias: só no anel mais alto do lado, e os cantos vizinhos ficam abertos. Estádio grande com o leste diferente: 93 fps parado, 50 arrastando rápido as fileiras do lado
 - [x] **Etapa 2 — Cantos de transição** entre dois lados diferentes, sem frestas: canto em rampa (mistura gradual dos dois lados), com cobertura, fachada, escadas, camarotes, placas e mapas acompanhando. Estádio grande com os 4 lados diferentes do anel de cima: 88 fps parado, 49 arrastando no ritmo normal e 39 no rápido; emendas do telhado a 0,1 mm
-- [ ] **Etapa 3 — Anéis de cima** apoiados lado a lado (`resolveTiers` por setor)
+- [x] **Etapa 3 — Anéis de cima** apoiados lado a lado (`resolveTiers` por setor): o ajuste vale em qualquer anel e os de cima se apoiam nele. Estádio grande com o anel de baixo diferente no leste e no oeste: 87 fps parado; arrastando as fileiras do anel de baixo, 20 a 31 fps (sem lados diferentes já dava 20 a 31: cada mudança no anel de baixo refaz os de cima, uns 320 ms contra 245 ms antes)
 - [ ] **Etapa 4 — "Paredão de camarotes":** lado reto e alto de camarotes empilhados
 - [ ] **Etapa 5 — Fechamento**
 

@@ -1,6 +1,8 @@
 // The 3D scene: canvas, camera, orbit controls, lights and sky.
-// Rules from CLAUDE.md: dpr limited to 1.5 and no shadows (performance). The graphics quality
-// (useViewStore, core/quality.ts) can lower the dpr further.
+// Rules from CLAUDE.md: dpr limited to 1.5 and no shadows (performance), except the sun's shadow in
+// photo mode (phase 22). The shadow map is enabled on the renderer, but no light casts a shadow
+// outside photo mode, so it costs nothing there. The graphics quality (useViewStore,
+// core/quality.ts) can lower the dpr further.
 
 import { OrbitControls, Stats } from '@react-three/drei'
 import { Canvas } from '@react-three/fiber'
@@ -14,6 +16,7 @@ import { useStadiumStore } from '../store/useStadiumStore'
 import { useViewStore } from '../store/useViewStore'
 import FpsWatch from './FpsWatch'
 import PhotoCapture from './PhotoCapture'
+import PhotoShadows from './PhotoShadows'
 import { usePhotoStore } from '../store/usePhotoStore'
 import CameraFraming from './CameraFraming'
 import CameraZoom from './CameraZoom'
@@ -101,7 +104,7 @@ export default function StadiumCanvas() {
   return (
     <Canvas
       dpr={QUALITY[quality].dpr}
-      shadows={false}
+      shadows="percentage"
       camera={{ position: [90, 70, 110], fov: 50, near: 0.5, far: 20000 }}
     >
       {/* Sky, sun or moon and stars: day or night (SceneLighting). */}
@@ -130,6 +133,7 @@ export default function StadiumCanvas() {
       <LedFacade />
       <FpsWatch />
       <PhotoCapture />
+      <PhotoShadows />
 
       <OrbitControls
         target={[0, 0, 0]}

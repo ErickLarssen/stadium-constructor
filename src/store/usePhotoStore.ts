@@ -3,6 +3,8 @@
 
 import { create } from 'zustand'
 import type { CrowdLevel } from '../core/crowd'
+import { defaultShadows } from '../core/photoShadow'
+import { useViewStore } from './useViewStore'
 
 interface PhotoState {
   active: boolean
@@ -12,6 +14,9 @@ interface PhotoState {
   /** The crowd (step 3): only drawn in photo mode. Starts full; kept while the page is open. */
   crowd: CrowdLevel
   setCrowd: (crowd: CrowdLevel) => void
+  /** Shadows of the sun (step 4): on when entering, except at the low graphics quality. */
+  shadows: boolean
+  setShadows: (shadows: boolean) => void
   enter: () => void
   exit: () => void
   /** Goes up by one at each "Salvar foto"; the scene (PhotoCapture) takes the picture. */
@@ -21,12 +26,14 @@ interface PhotoState {
 
 export const usePhotoStore = create<PhotoState>()((set) => ({
   active: false,
-  enter: () => set({ active: true }),
+  enter: () => set({ active: true, shadows: defaultShadows(useViewStore.getState().quality) }),
   exit: () => set({ active: false, sunset: false }),
   sunset: false,
   setSunset: (sunset) => set({ sunset }),
   crowd: 'full',
   setCrowd: (crowd) => set({ crowd }),
+  shadows: false,
+  setShadows: (shadows) => set({ shadows }),
   captureRequest: 0,
   requestCapture: () => set((state) => ({ captureRequest: state.captureRequest + 1 })),
 }))

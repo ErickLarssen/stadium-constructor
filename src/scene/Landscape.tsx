@@ -37,7 +37,8 @@ export default function Landscape() {
   if (!environment) return null
   const seaLength = landscape.seaStart === null ? 0 : SEA_EDGE - landscape.seaStart
   return (
-    <group>
+    // No shadows far away: the sun's shadow only covers the stadium (photo mode).
+    <group userData={{ noShadow: true }}>
       <Pieces pieces={landscape.buildings} geometry={BOX} material={buildings} />
       <Pieces pieces={landscape.blocks} geometry={BOX} material={PLAIN} />
       <Pieces pieces={landscape.peaks} geometry={PEAK} material={PLAIN} />

@@ -17,11 +17,14 @@ import {
   SUNSET_SKY,
   timeOfDayTargets,
 } from '../core/dayNight'
+import { stadiumBounds } from '../core/cameraFraming'
+import { SHADOW_MAP_SIZE, shadowFrame, sunCastsShadows } from '../core/photoShadow'
 import { environmentLook, FOG_FAR, FOG_NEAR } from '../core/surroundings'
 import { usePhotoStore } from '../store/usePhotoStore'
 import { useStadiumStore } from '../store/useStadiumStore'
 import { useViewStore } from '../store/useViewStore'
 import { nightAmount } from './nightAmount'
+import { sunShadowState } from './sunShadowState'
 import { createSunsetSkyMaterial, setSunsetSky, SUNSET_DOME_RADIUS } from './sunsetSkyMaterial'
 
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t
@@ -30,6 +33,12 @@ export default function SceneLighting() {
   const night = useViewStore((state) => state.night)
   // Sunset only exists in photo mode.
   const sunset = usePhotoStore((state) => state.active && state.sunset)
+  // Shadows of the sun (step 4): only in photo mode, fitted to the stadium.
+  const photo = usePhotoStore((state) => state.active)
+  const shadowsChosen = usePhotoStore((state) => state.shadows)
+  const quality = useViewStore((state) => state.quality)
+  const spec = useStadiumStore((state) => state.spec)
+  const bounds = useMemo(() => stadiumBounds(spec), [spec])
   const floodlit = useStadiumStore((state) => state.spec.lighting?.floodlights !== undefined)
   // The tone of the day sky comes from the environment (phase 20).
   const surroundings = useStadiumStore((state) => state.spec.surroundings)
@@ -73,6 +82,35 @@ export default function SceneLighting() {
       scene.fog.color.set(mixColor(mixColor(fog, SUNSET_FOG, w), NIGHT.background, dark))
     }
 
+    // The sun's shadow: on only in photo mode while the sun is up, its box fitted to the stadium.
+    const casting = sunCastsShadows(photo, shadowsChosen, nextAmount)
+    sunShadowState.casting = casting
+    if (skyMesh.current) skyMesh.current.userData.noShadow = true
+    if (sun.current) {
+      sun.current.castShadow = casting
+      if (casting) {
+        const frame = shadowFrame(bounds, sceneLight(nextAmount, floodlit, nextWarmth).sunPosition)
+        sun.current.position.set(...frame.position)
+        const shadow = sun.current.shadow
+        const size = SHADOW_MAP_SIZE[quality]
+        if (shadow.mapSize.x !== size) {
+          shadow.mapSize.set(size, size)
+          shadow.map?.dispose()
+          shadow.map = null
+        }
+        const camera = shadow.camera
+        if (camera.right !== frame.halfSize || camera.near !== frame.near || camera.far !== frame.far) {
+          camera.left = -frame.halfSize
+          camera.right = frame.halfSize
+          camera.top = frame.halfSize
+          camera.bottom = -frame.halfSize
+          camera.near = frame.near
+          camera.far = frame.far
+          camera.updateProjectionMatrix()
+        }
+      }
+    }
+
     if (!first && nextAmount === amount.current && nextWarmth === warmth.current) return
     amount.current = nextAmount
     warmth.current = nextWarmth
@@ -85,7 +123,8 @@ export default function SceneLighting() {
     if (sun.current) {
       sun.current.intensity = light.sunIntensity
       sun.current.color.set(light.sunColor)
-      sun.current.position.set(...light.sunPosition)
+      // With a shadow, the light stands farther along the same direction (set above).
+      if (!casting) sun.current.position.set(...light.sunPosition)
     }
     // The sun in the sky goes where the light comes from; the sunset sky shows with the warmth.
     if (uniforms) uniforms.sunPosition.value.set(...light.sunPosition)
@@ -110,7 +149,7 @@ export default function SceneLighting() {
         <Stars radius={3000} depth={500} count={4000} factor={120} saturation={0} fade speed={0} />
       </group>
       <ambientLight ref={ambient} intensity={0.6} />
-      <directionalLight ref={sun} position={SUN_POSITION} intensity={1.6} />
+      <directionalLight ref={sun} position={SUN_POSITION} intensity={1.6} shadow-bias={-0.0005} shadow-normalBias={0.4} />
     </>
   )
 }

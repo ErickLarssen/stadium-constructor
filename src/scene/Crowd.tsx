@@ -32,7 +32,8 @@ function Fans({ matrices, colors, geometry }: { matrices: Float32Array; colors: 
   }, [matrices, colors])
   return (
     // key: an InstancedMesh has a fixed size, so a new count needs a new mesh.
-    <instancedMesh key={count} ref={ref} args={[geometry, undefined, count]}>
+    // receiveOnly: fans get the shadow of the roof but cast none (PhotoShadows).
+    <instancedMesh key={count} ref={ref} args={[geometry, undefined, count]} userData={{ receiveOnly: true }}>
       <meshLambertMaterial color="#ffffff" />
     </instancedMesh>
   )

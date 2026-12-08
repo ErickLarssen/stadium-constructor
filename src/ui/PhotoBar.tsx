@@ -1,5 +1,5 @@
 // The bar of photo mode (phase 22), at the bottom of the scene: time of day, save the photo or leave.
-// Esc leaves too. Options: time of day and crowd (shadows come in the next step).
+// Esc leaves too. Options: time of day, crowd and the sun's shadows.
 
 import { useEffect } from 'react'
 import type { CrowdLevel } from '../core/crowd'
@@ -50,6 +50,8 @@ export default function PhotoBar() {
   const time: TimeOfDay = sunset ? 'sunset' : night ? 'night' : 'day'
   const crowd = usePhotoStore((state) => state.crowd)
   const setCrowd = usePhotoStore((state) => state.setCrowd)
+  const shadows = usePhotoStore((state) => state.shadows)
+  const setShadows = usePhotoStore((state) => state.setShadows)
 
   function chooseTime(value: TimeOfDay) {
     setSunset(value === 'sunset')
@@ -73,6 +75,10 @@ export default function PhotoBar() {
       <span className="photo-bar__hint">Arraste para escolher o ângulo.</span>
       <Choices label="Hora do dia" options={TIMES} value={time} onChoose={chooseTime} />
       <Choices label="Torcida" options={CROWDS} value={crowd} onChoose={setCrowd} />
+      <label className="photo-bar__toggle" title={time === 'night' ? 'À noite não há sombra do sol.' : 'Sombras do sol (podem deixar a cena mais lenta).'}>
+        <input type="checkbox" checked={shadows} disabled={time === 'night'} onChange={(event) => setShadows(event.target.checked)} />
+        Sombras
+      </label>
       <button type="button" className="button button--primary" onClick={requestCapture}>
         Salvar foto
       </button>

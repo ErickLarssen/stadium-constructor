@@ -120,7 +120,13 @@ function SeatInstances({ model, matrices, tags, paint, mosaic }: SeatInstancesPr
   return (
     // key: an InstancedMesh has a fixed size, so a new count needs a new mesh.
     // The material is white: each seat's own color (instanceColor) is the color drawn.
-    <instancedMesh key={`${seatCount}${simple}`} ref={ref} args={[simple ? SIMPLE_SEAT : SEAT_GEOMETRIES[model], undefined, seatCount]}>
+    // receiveOnly: in photo mode, seats get the shadows but cast none (scene/PhotoShadows.tsx).
+    <instancedMesh
+      key={`${seatCount}${simple}`}
+      ref={ref}
+      args={[simple ? SIMPLE_SEAT : SEAT_GEOMETRIES[model], undefined, seatCount]}
+      userData={{ receiveOnly: true }}
+    >
       <meshLambertMaterial color="#ffffff" />
     </instancedMesh>
   )

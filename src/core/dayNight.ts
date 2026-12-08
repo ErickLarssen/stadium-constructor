@@ -53,8 +53,8 @@ export const NIGHT: SceneLight = {
   stars: 1,
 }
 
-/** The sun at sunset: low on the horizon, on the side of the day sun (west of the main stand is -z). */
-export const SUNSET_SUN_POSITION: Vec3 = [420, 28, 170]
+/** The sun at sunset: low (about 10° above the horizon, so with shadows the stands do not darken the whole field), on the side of the day sun. */
+export const SUNSET_SUN_POSITION: Vec3 = [420, 80, 170]
 
 /** The light at full sunset (before the darkness of SUNSET_DARKNESS is added). */
 export const SUNSET: Omit<SceneLight, 'sky' | 'stars'> = {

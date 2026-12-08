@@ -780,3 +780,17 @@
   background: #2d5ea8;
   color: #ffffff;
 }
+
+.photo-bar__toggle {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 14px;
+  color: #c9ced8;
+  cursor: pointer;
+}
+
+.photo-bar__toggle:has(input:disabled) {
+  opacity: 0.5;
+  cursor: default;
+}

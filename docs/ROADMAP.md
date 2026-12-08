@@ -233,12 +233,12 @@ Origem: `docs/PLANO-V2.md` (proposta) e `docs/REFERENCIAS.md` (números com font
 - Textos da tela dizem "plausível", "fora da norma" ou "fora do que já foi construído", nunca "seguro".
 - Partes novas do spec entram como campos ou blocos **opcionais** (sem subir a `version`); se algum campo existente mudar de sentido, sobe a versão com passo em `migrateSpec.ts` e teste com link antigo de verdade.
 
-## Fase 23 — Motor de viabilidade
+## Fase 23 — Motor de viabilidade ✅ (concluída em 2026-12-08)
 - [x] **Etapa 1 — Regras:** `core/feasibility.ts`, cada regra devolve `{ id, nível, mensagem, fonte }`; primeiras regras: inclinação, profundidade do degrau, cadeiras entre corredores, distância de visão (190 m), faixa ao redor do campo
 - [x] **Etapa 2 — Painel "Viabilidade":** semáforo (verde, amarelo, vermelho) e lista; clicar numa mensagem destaca o setor na cena
 - [x] **Etapa 3 — Chave "Seguir normas FIFA/UEFA":** preferência da tela (não vai para o spec nem para o link); trava os controles nos números [Norma]
 - [x] **Etapa 4 — Informações:** tempo de saída, catracas necessárias, categoria UEFA estimada
-- [ ] **Etapa 5 — Fechamento:** fps, documentação, build/test/lint
+- [x] **Etapa 5 — Fechamento:** estádio grande: editor 101 fps, painel aberto 94, anel destacado 92, arrastando um slider 72 fps com "Seguir normas" ligada e 71 desligada; os 6 modelos abrem sem bloqueio (o olímpico mantém, de propósito, o aviso de 191 m: estádio com pista afasta o público)
 
 **Pronto quando:** os 6 modelos prontos abrem sem bloqueio, cada regra tem teste e mexer num controle não derruba o fps.
 
@@ -336,4 +336,5 @@ Origem: `docs/PLANO-V2.md` (proposta) e `docs/REFERENCIAS.md` (números com font
 - Pintura de cadeiras (letras e desenhos na arquibancada)
 - Galeria pública (exige backend)
 - Desafios opcionais
+- Corredor de 1,2 m: hoje o corredor desenhado tem 1,0 m (`AISLE_WIDTH`) e a norma pede no mínimo 1,2 m (`REFERENCIAS.md` §3, FIFA 2.3); mudar altera a capacidade de todos os estádios e links
 - Imagem artística por IA (exige backend, chave de API e custo por imagem; rotular como interpretação, não fiel ao estádio)

@@ -67,7 +67,7 @@ Registrado em 2026-12-05 (bancos de reservas acrescentados em 2026-12-06). Detal
 Pedido do dono: estádios super realistas, com medidas reais, e poder de criação ultra detalhado (um lado diferente dos outros, cobertura com formato próprio, arquiteturas futuristas, entorno funcionando, foto o mais realista possível). Fases 23 a 34 do `ROADMAP.md`; números em `docs/REFERENCIAS.md`; proposta original em `docs/PLANO-V2.md`.
 
 - **Liberdade com dados:** formas livres vêm de **pontos de controle e parâmetros** do `StadiumSpec` (superelipse, curva com pontos arrastáveis, lados com medidas próprias, envoltória separada), nunca de deformar a malha à mão.
-- **Bloquear só o impossível:** normas e recordes viram avisos; quem quiser realismo estrito liga "Seguir normas FIFA/UEFA".
+- **Bloquear só o impossível:** normas e recordes viram avisos; quem quiser realismo estrito liga "Seguir normas FIFA/UEFA". (feito na Fase 23: semáforo de viabilidade, avisos com fonte e números do estádio)
 - **"Plausível", não "aprovado":** o app não faz cálculo estrutural e nunca diz que um estádio é "seguro".
 - **O básico continua simples:** modelo pronto + poucas escolhas; o resto em "mais opções".
 - Depois da Fase 26, **pausa para testar com pessoas reais** antes de seguir.

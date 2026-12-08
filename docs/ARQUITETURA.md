@@ -29,6 +29,7 @@ src/
     seatLayout.ts      # gera matrizes de posição das cadeiras
     tierLayout.ts      # empilhamento dos anéis (posições relativas → absolutas)
     tierLimits.ts      # limites dos controles do painel + criação de anéis novos
+    feasibility.ts     # viabilidade: regras com fonte, "Seguir normas" e números do estádio (com testes)
     meshBuilder.ts     # ajudante de triângulos + varrer perfis ao longo de um caminho visto de cima
     sectionPlan.ts     # planta de cada lado/canto conforme o formato (caminho + pernas de cadeiras, com testes)
     ovalLayout.ts      # onde ficam as elipses do formato oval (com testes)
@@ -45,6 +46,7 @@ src/
     useNoticeStore.ts  # avisos na tela (fora do estádio: não vão para o link nem para o desfazer)
     useWelcomeStore.ts # tela inicial aberta ou fechada
     useCameraStore.ts  # pedidos dos botões de câmera para a cena (fora do estádio)
+    useFeasibilityStore.ts # destaque da viabilidade e chave "Seguir normas" (fora do estádio)
   scene/
     StadiumCanvas.tsx  # <Canvas>, câmera, luzes, controles
     CameraFraming.tsx  # enquadra o estádio quando um estádio inteiro chega (ou no botão ⌖)
@@ -52,12 +54,14 @@ src/
     Field.tsx
     Stand.tsx          # um setor de arquibancada (degraus, mureta, parede de trás + cadeiras instanciadas)
     Roof.tsx           # cobertura (laje + parede de fundo)
+    FeasibilityHighlight.tsx # setor ou anel destacado pelo painel de viabilidade
     toBufferGeometry.ts # converte os triângulos de core/ em geometria do three.js
   ui/
     EditorPanel.tsx
     TierControls.tsx
     ClubIdentity.tsx
     CapacityBadge.tsx
+    FeasibilityPanel.tsx # semáforo, números do estádio, avisos e chave "Seguir normas"
     SectionToggles.tsx # mapa 3x3 para ligar/desligar lados e cantos
     SliderControl.tsx  # controle deslizante reutilizável
     RoofControls.tsx   # seção "Cobertura" do painel
@@ -372,3 +376,15 @@ As Fases 10 a 21 do `ROADMAP.md` acrescentam muitas partes novas (formato dos an
 **Temas decorativos** (Etapa 3): bloco opcional `decoration: { theme: 'geometric' | 'tent' | 'dune' }` na raiz do spec (sem o bloco, nenhum; não sobe a `version`). `core/decorations.ts`, sobre a pele comum a `DECORATION_OFFSET` (0,9 m, por fora das peças dos estilos de fachada): **padrão geométrico**, uma tela vazada com estrelas de oito pontas em ladrilhos de 2 m. `geometricMaskAt(u, v)` diz onde a tela é cheia; a textura é desenhada a partir dela, com `alphaTest`, na cor secundária. **Coroa de tenda**, picos triangulares de 8 m de largura ao longo da borda de cima, alternando 6 m e 3,5 m de altura, inclinados 1,2 m para fora, nas cores primária e branca. **Ondas de duna**, faixa dos 5 m de cima até uma borda ondulada (`duneWaveAt`: até 3 m acima do topo, 14 ondas em volta, função só da direção a partir do centro, por isso sem degraus entre setores), em 4 camadas de tons de areia (cor por vértice). O LED (Fase 16) fica sempre por fora: `ledOffset` = `DECORATION_OFFSET` + 0,2 com tema; senão, por fora do estilo de fachada. Sem escolha de cor por enquanto. Medido no estádio grande: 95 a 97 fps.
 
 **Letreiro com o nome** (Etapa 4): bloco opcional `sign: { sides: 'main' | 'all' }` na raiz do spec (`'main'` = só a lateral oeste; `'all'` = as quatro laterais; sem o bloco, nenhum; não sobe a `version`). O texto é `meta.stadiumName` (vazio = nada). `core/stadiumSign.ts`: `signSize(aspect, comprimento da lateral, altura da parede)` dá letras de até `SIGN_HEIGHT` (4 m, no máximo 35% da parede), estreitadas para caber em `SIGN_MAX_WIDTH` (70%) da lateral; `buildStadiumSign(spec, aspect)` faz uma faixa curva sobre a pele, centrada na lateral, `SIGN_MARGIN` abaixo do topo e `SIGN_GAP` por fora do LED (`ledOffset`, logo por fora de estilo e tema), com u de 0 a 1 da esquerda para a direita vista de fora. A cena (`scene/StadiumSign.tsx`) desenha o texto num canvas com fonte do sistema (sem baixar fonte), em maiúsculas, na cor secundária com contorno escuro (legível sobre o LED claro; o contorno não brilha), redesenhado só quando o nome ou a cor mudam; à noite as letras acendem (`emissive` seguindo `nightAmount`). Medido no estádio grande: 98 fps de dia, 101 à noite.
+
+### Viabilidade (Fase 23)
+
+**Regras** (Etapa 1): `core/feasibility.ts` (funções puras, com testes). `checkFeasibility(spec)` devolve uma lista de `FeasibilityResult` (`id`, `level` = `'block' | 'warning' | 'info'`, `message` em português sem o nome do anel, `source`, `norm` = número oficial ou não, `excess` = quanto passou do limite, `target` = anel e, se houver, setor), do mais grave ao mais leve. Todos os números ficam em `FEASIBILITY`, cada um citando a seção do `REFERENCIAS.md`. Regras: inclinação do degrau mais íngreme acima de ~34° (aviso [Secundária], nunca trava); profundidade do degrau abaixo de 0,80 m; mais de 28 cadeiras entre corredores; distância de visão (informação acima de 150 m, aviso acima de 190 m); faixa ao redor do campo abaixo de 2 m. Nenhuma regra bloqueia hoje: o impossível já é impedido pelos limites dos controles. **A distância de visão é uma estimativa**: pontos ao longo do meio da última fileira de cada setor construído, na altura do degrau, até o canto mais longe do campo (não cadeira por cadeira). Ficou de fora a regra "até 14 cadeiras com corredor de um lado só": o desenho não sabe se a ponta da fileira dá numa parede ou numa passagem.
+
+**Painel e destaque** (Etapa 2): `ui/FeasibilityPanel.tsx`, abaixo da capacidade. Semáforo (`feasibilityLight`: vermelho com bloqueio, amarelo com aviso, verde com só informação ou nada) e lista; o nome do anel e do setor vem do `ui/labels.ts`. Clicar numa mensagem guarda o destaque em `store/useFeasibilityStore.ts` (estado da tela, fora do spec, do link e do desfazer; `feasibilityKey` identifica a mensagem). `scene/FeasibilityHighlight.tsx` desenha o setor ou o anel inteiro com a mesma geometria da arquibancada, em laranja translúcido pulsando, por cima de tudo (`depthTest` desligado, senão as cadeiras escondem o destaque). A geometria só existe enquanto há destaque e é descartada depois; o material é um só, criado uma vez. Esc, outro clique ou a mensagem sumir (estádio corrigido) tiram o destaque; no modo foto ele não aparece.
+
+**"Seguir normas FIFA/UEFA"** (Etapa 3): `followNorms` em `useFeasibilityStore`, preferência do navegador (`localStorage`, chave `construtor-estadios:seguir-normas`), começa desligada. Toda edição passa pelo `commit` de `useStadiumStore`: com a chave ligada, ele compara `checkFeasibility` antes e depois com `normBreaks` (avisos de norma [Norma] **novos ou com `excess` maior**) e, se houver algum, não muda nada e mostra um aviso sobre a cena. Nunca passam pela conferência: modelo pronto e estádio aberto de link (`loadSpec`), "Novo estádio" (`resetSpec`), `setSpec` e desfazer/refazer. Assim um estádio antigo fora da norma abre como está e pode melhorar, mas não piorar. Os sliders "Profundidade do degrau" e "Corredor a cada" mudam de faixa com a chave ligada (`rowDepthRange`, `aisleEveryRange`), começando no valor atual quando o estádio já está fora. Custo da conferência no estádio grande: 0,15 ms por chamada (duas por edição).
+
+**Números do estádio** (Etapa 4): `stadiumFigures(spec)`, mostrado num quadro no topo da lista aberta (fora do semáforo, porque aparece em todo estádio). Tempo de saída do anel mais lento (`tierExitMinutes`: cada corredor recebe "cadeiras entre corredores × fileiras" pessoas, metade das fileiras com vomitórios, a `AISLE_WIDTH` × 66 pessoas/m/min; referência de 8 min; estimativa, sem escadas, saguões e portões). Catracas (`turnstilesNeeded`: capacidade ÷ 660 pessoas por hora em 60 min). Categoria UEFA estimada (`capacityCategory` pela capacidade mínima sentada, limitada pelo tamanho do campo em `pitchCategoryLimit`; iluminação, área de TV e vagas VIP ainda não entram). Constantes em `FIGURES`, com citação do `REFERENCIAS.md`.
+
+**Medido no fechamento** (estádio grande, 65.324 lugares): editor parado 101 fps; painel aberto 94; anel destacado 92; arrastando "Corredor a cada" 72 fps com a chave ligada e 71 com ela desligada.

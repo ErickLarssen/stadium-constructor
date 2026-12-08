@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { buildFanBody, buildFanHead, CROWD_SHARE, crowdOnSeats, HEAD_TOP, PRIMARY_SHIRTS, SECONDARY_SHIRTS } from './crowd'
+import { buildFanBody, buildFanHead, CROWD_SHARE, crowdOnSeats, crowdWithoutSeat, HEAD_TOP, PRIMARY_SHIRTS, SECONDARY_SHIRTS } from './crowd'
 import { MATRIX_SIZE } from './seatLayout'
 
 /** n seat matrices in a row along x, each with its index in the x position. */
@@ -68,5 +68,21 @@ describe('fan shapes', () => {
     expect(Math.min(...ys(body))).toBeCloseTo(0.42)
     expect(Math.max(...ys(head))).toBeCloseTo(HEAD_TOP)
     expect(Math.min(...ys(head))).toBeGreaterThan(Math.max(...ys(body)))
+  })
+})
+
+describe('crowdWithoutSeat (phase 24)', () => {
+  const crowd = crowdOnSeats(seats(50), 'full', 'x', { primary: '#ff0000', secondary: '#ffffff' })
+  const first = Array.from(crowd.matrices.slice(12, 15)) as [number, number, number]
+
+  it('removes the fan sitting on the chosen seat, keeping the colors of the others in step', () => {
+    const left = crowdWithoutSeat(crowd, first)
+    expect(left.matrices.length).toBe(crowd.matrices.length - MATRIX_SIZE)
+    expect(left.shirts.length).toBe(crowd.shirts.length - 3)
+    expect(Array.from(left.shirts.slice(0, 3))).toEqual(Array.from(crowd.shirts.slice(3, 6)))
+  })
+
+  it('keeps everybody when nobody sits on that seat', () => {
+    expect(crowdWithoutSeat(crowd, [9999, 0, 0])).toBe(crowd)
   })
 })

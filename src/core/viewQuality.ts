@@ -60,6 +60,11 @@ export function viewClass(cValue: number, distance: number): ViewClass {
   return 1
 }
 
+/** Distance from a point (world) to the farthest corner of the field: the same measure as the feasibility rule. */
+export function farCornerDistance(point: readonly [number, number, number], field: Pick<StadiumSpec['field'], 'length' | 'width'>): number {
+  return Math.hypot(Math.abs(point[0]) + field.length / 2, point[1], Math.abs(point[2]) + field.width / 2)
+}
+
 /**
  * One color per seat (3 floats each, linear, ready for instanceColor). `matrices` are the seat matrices
  * of a section in its local frame (seatLayout.ts); `transform` turns them into the world; `rowC` is
@@ -75,12 +80,9 @@ export function viewQualityColors(
   const palette = VIEW_CLASS_COLORS.map(hexToLinear)
   const count = matrices.length / MATRIX_SIZE
   const colors = new Float32Array(count * 3)
-  const halfLength = field.length / 2
-  const halfWidth = field.width / 2
   for (let i = 0; i < count; i++) {
     const at = i * MATRIX_SIZE
-    const [x, y, z] = applyTransform(transform, [matrices[at + 12], matrices[at + 13], matrices[at + 14]])
-    const distance = Math.hypot(Math.abs(x) + halfLength, y, Math.abs(z) + halfWidth)
+    const distance = farCornerDistance(applyTransform(transform, [matrices[at + 12], matrices[at + 13], matrices[at + 14]]), field)
     const c = rowC[tags.row[i]] ?? Number.POSITIVE_INFINITY
     colors.set(palette[viewClass(c, distance)], i * 3)
   }

@@ -4,7 +4,7 @@
 
 import { memo, useLayoutEffect, useMemo, useRef } from 'react'
 import { InstancedBufferAttribute, type InstancedMesh } from 'three'
-import { buildFanBody, buildFanHead, type CrowdLevel, crowdOnSeats } from '../core/crowd'
+import { buildFanBody, buildFanHead, type CrowdLevel, crowdOnSeats, crowdWithoutSeat } from '../core/crowd'
 import { MATRIX_SIZE, type SeatGroup } from '../core/seatLayout'
 import { toBufferGeometry } from './toBufferGeometry'
 
@@ -17,6 +17,8 @@ interface CrowdProps {
   seed: string
   primary: string
   secondary: string
+  /** "Câmera sentada" (phase 24): the seat the camera sits on has no fan (local frame of the stand). */
+  hiddenSeat?: [number, number, number]
 }
 
 function Fans({ matrices, colors, geometry }: { matrices: Float32Array; colors: Float32Array; geometry: typeof BODY }) {
@@ -39,7 +41,7 @@ function Fans({ matrices, colors, geometry }: { matrices: Float32Array; colors: 
   )
 }
 
-function Crowd({ groups, level, seed, primary, secondary }: CrowdProps) {
+function Crowd({ groups, level, seed, primary, secondary, hiddenSeat }: CrowdProps) {
   const crowd = useMemo(() => {
     // Every seat of the stand together (all seat models), then the fans on them.
     const total = groups.reduce((sum, g) => sum + g.matrices.length, 0)
@@ -51,11 +53,12 @@ function Crowd({ groups, level, seed, primary, secondary }: CrowdProps) {
     }
     return crowdOnSeats(seats, level, seed, { primary, secondary })
   }, [groups, level, seed, primary, secondary])
-  if (crowd.matrices.length === 0) return null
+  const shown = useMemo(() => (hiddenSeat ? crowdWithoutSeat(crowd, hiddenSeat) : crowd), [crowd, hiddenSeat])
+  if (shown.matrices.length === 0) return null
   return (
     <>
-      <Fans matrices={crowd.matrices} colors={crowd.shirts} geometry={BODY} />
-      <Fans matrices={crowd.matrices} colors={crowd.skins} geometry={HEAD} />
+      <Fans matrices={shown.matrices} colors={shown.shirts} geometry={BODY} />
+      <Fans matrices={shown.matrices} colors={shown.skins} geometry={HEAD} />
     </>
   )
 }

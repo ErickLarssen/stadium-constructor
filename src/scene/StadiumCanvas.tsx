@@ -20,6 +20,8 @@ import PhotoShadows from './PhotoShadows'
 import { usePhotoStore } from '../store/usePhotoStore'
 import CameraFraming from './CameraFraming'
 import CameraZoom from './CameraZoom'
+import SeatCamera from './SeatCamera'
+import { useSeatViewStore } from '../store/useSeatViewStore'
 import AdBoards from './AdBoards'
 import ExitStairs from './ExitStairs'
 import Benches from './Benches'
@@ -102,6 +104,8 @@ function Stands() {
 export default function StadiumCanvas() {
   const quality = useViewStore((state) => state.quality)
   const photo = usePhotoStore((state) => state.active)
+  // "Câmera sentada" (phase 24): from a seat, dragging turns the head (no zoom, no panning).
+  const seated = useSeatViewStore((state) => state.seat !== null)
   return (
     <Canvas
       dpr={QUALITY[quality].dpr}
@@ -142,8 +146,15 @@ export default function StadiumCanvas() {
         makeDefault
         enableDamping
         // Never let the camera go below the horizon (under the ground).
-        maxPolarAngle={Math.PI / 2 - 0.05}
-        minDistance={MIN_ZOOM_DISTANCE}
+        // Seated, looking up and down is free (the camera stays at the eye).
+        maxPolarAngle={seated ? Math.PI - 0.05 : Math.PI / 2 - 0.05}
+        minPolarAngle={seated ? 0.05 : 0}
+        minDistance={seated ? 0 : MIN_ZOOM_DISTANCE}
+        enableZoom={!seated}
+        enablePan={!seated}
+        // Seated, the camera turns around a point just in front of the eye: a negative speed makes
+        // dragging feel like turning the head (the view follows the mouse).
+        rotateSpeed={seated ? -0.4 : 1}
         // The mouse wheel (or a pinch) zooms toward the point under the cursor, not only toward
         // the center: any goal, sector or roof can be seen up close. "Centralizar" brings the
         // camera back to the center of the field.
@@ -157,6 +168,7 @@ export default function StadiumCanvas() {
 
       <CameraFraming />
       <CameraZoom />
+      <SeatCamera />
 
       {/* FPS counter, only while developing (npm run dev). */}
       {import.meta.env.DEV && !photo && <Stats />}

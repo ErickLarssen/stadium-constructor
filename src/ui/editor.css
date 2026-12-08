@@ -1037,3 +1037,81 @@
 .seat-map-legend__note {
   margin: 6px 0 0;
 }
+
+/* "Câmera sentada" (phase 24): crosshair while choosing a seat, and the seat box. */
+.app__scene--picking canvas {
+  cursor: crosshair;
+}
+
+.camera-buttons__button:disabled {
+  color: #5d6676;
+  cursor: default;
+}
+
+.seat-view {
+  position: absolute;
+  top: 16px;
+  right: 16px;
+  width: min(340px, calc(100% - 32px));
+  padding: 10px 12px;
+  border: 1px solid #3a4250;
+  border-left: 4px solid #1e5aa8;
+  border-radius: 8px;
+  background: rgba(27, 31, 39, 0.94);
+  color: #e9ecf1;
+  font-size: 13px;
+}
+
+.seat-view__title {
+  margin: 0 0 6px;
+  font-weight: 600;
+}
+
+.seat-view__facts {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 3px 10px;
+  margin: 0;
+}
+
+.seat-view__facts dt {
+  color: #9aa3b2;
+}
+
+.seat-view__facts dd {
+  margin: 0;
+}
+
+.seat-view__dot {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  margin-right: 6px;
+  border-radius: 50%;
+}
+
+.seat-view__hint {
+  margin: 6px 0;
+  color: #9aa3b2;
+  font-size: 12px;
+}
+
+.seat-view__actions {
+  display: flex;
+  gap: 6px;
+}
+
+.seat-view__button {
+  padding: 6px 10px;
+  border: 1px solid #3a4250;
+  border-radius: 6px;
+  background: #262c36;
+  color: #e9ecf1;
+  font: inherit;
+  cursor: pointer;
+}
+
+.seat-view__button--main {
+  background: #1e5aa8;
+  border-color: #1e5aa8;
+}

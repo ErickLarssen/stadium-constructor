@@ -60,6 +60,30 @@ export function crowdOnSeats(seats: Float32Array, level: CrowdLevel, seed: strin
   return { matrices, shirts, skins }
 }
 
+/**
+ * The crowd without the fan on one seat (the "câmera sentada" sits there, phase 24): the fan whose
+ * matrix has the same position as `seat` (x, y, z in the same frame as the matrices) is removed.
+ */
+export function crowdWithoutSeat(crowd: Crowd, seat: readonly [number, number, number]): Crowd {
+  const count = crowd.matrices.length / MATRIX_SIZE
+  for (let k = 0; k < count; k++) {
+    const at = k * MATRIX_SIZE
+    const same =
+      Math.abs(crowd.matrices[at + 12] - seat[0]) < 1e-4 &&
+      Math.abs(crowd.matrices[at + 13] - seat[1]) < 1e-4 &&
+      Math.abs(crowd.matrices[at + 14] - seat[2]) < 1e-4
+    if (!same) continue
+    const cut = (values: Float32Array, size: number) => {
+      const out = new Float32Array(values.length - size)
+      out.set(values.subarray(0, k * size))
+      out.set(values.subarray((k + 1) * size), k * size)
+      return out
+    }
+    return { matrices: cut(crowd.matrices, MATRIX_SIZE), shirts: cut(crowd.shirts, 3), skins: cut(crowd.skins, 3) }
+  }
+  return crowd
+}
+
 /** A box without its bottom face (it sits on the seat or on the body): 10 triangles. */
 function box(out: TriangleBuilder, x0: number, x1: number, y0: number, y1: number, z0: number, z1: number) {
   block(out, [

@@ -24,6 +24,10 @@ import type { SeatModel, SeatPattern, SectionPlacement, StadiumSpec } from '../c
 import { buildSectionStandParts, type PlacementTransform, sectionTransform, type StandCut } from '../core/standGeometry'
 import { rowCValues, viewQualityColors } from '../core/viewQuality'
 import { rainColors, rainCover, rowRainAngles, sectionRainSpan } from '../core/rainCover'
+import { seatWorldPosition } from '../core/seatCamera'
+import { seatPosition } from '../core/seatLayout'
+import { useSeatViewStore } from '../store/useSeatViewStore'
+import type { ThreeEvent } from '@react-three/fiber'
 import type { ResolvedTier } from '../core/tierLayout'
 import { isBroadcastSide } from '../core/broadcastGeometry'
 import BroadcastBooths from './BroadcastBooths'
@@ -56,6 +60,8 @@ interface SeatInstancesProps {
   mosaic?: Mosaic
   /** Seat map (phase 24): when set, each seat shows the map (view or rain) instead of its color. */
   seatMap?: SeatMapPaint | null
+  /** "Câmera sentada" (phase 24): set only while waiting for a click on a seat. */
+  onPick?: (index: number) => void
 }
 
 /**
@@ -103,7 +109,10 @@ function useMosaic(tier: ResolvedTier, placement: SectionPlacement): Mosaic | un
  * Each seat has its own color ("instanceColor"), so patterns cost nothing extra to draw.
  * Changing a color only recomputes the colors, never the positions.
  */
-function SeatInstances({ model, matrices, tags, paint, mosaic, seatMap }: SeatInstancesProps) {
+/** Pointer-down handler that does nothing (see onClick below). */
+const IGNORE_POINTER = () => {}
+
+function SeatInstances({ model, matrices, tags, paint, mosaic, seatMap, onPick }: SeatInstancesProps) {
   // Low graphics quality: every seat is a plain box (far fewer triangles).
   const simple = useViewStore((state) => QUALITY[state.quality].simpleSeats)
   const seatCount = matrices.length / MATRIX_SIZE
@@ -142,6 +151,18 @@ function SeatInstances({ model, matrices, tags, paint, mosaic, seatMap }: SeatIn
       ref={ref}
       args={[simple ? SIMPLE_SEAT : SEAT_GEOMETRIES[model], undefined, seatCount]}
       userData={{ receiveOnly: true }}
+      // Only while picking a seat: otherwise there are no handlers, so no raycasting cost.
+      // The click needs a pointer-down handler too (react-three-fiber only remembers what was under
+      // the pointer when it went down for objects that listen to it).
+      onPointerDown={onPick ? IGNORE_POINTER : undefined}
+      onClick={
+        onPick
+          ? (event: ThreeEvent<MouseEvent>) => {
+              event.stopPropagation()
+              if (event.instanceId !== undefined) onPick(event.instanceId)
+            }
+          : undefined
+      }
     >
       <meshLambertMaterial color="#ffffff" />
     </instancedMesh>
@@ -267,6 +288,56 @@ function Stand({
     [placement, tier, field, layout, seatingType, seatModel, tribuneWidth, bench],
   )
 
+  // "Câmera sentada" (phase 24): clicking a seat sits there; the seat follows edits of this section.
+  const picking = useSeatViewStore((state) => state.picking)
+  const seatHere = useSeatViewStore((state) => (state.seat?.sectionId === sectionId ? state.seat : null))
+  const tierId = tier.id
+  const pickHandlers = useMemo(() => {
+    if (!picking) return null
+    return new Map(
+      seatGroups.map((group) => [
+        group.model,
+        (index: number) =>
+          useSeatViewStore.getState().sit({
+            sectionId,
+            tierId,
+            model: group.model,
+            index,
+            placement,
+            row: group.tags.row[index],
+            position: seatWorldPosition(seatPosition(group.matrices, index), transform),
+          }),
+      ]),
+    )
+  }, [picking, seatGroups, sectionId, tierId, placement, transform])
+  useEffect(() => {
+    const seat = useSeatViewStore.getState().seat
+    if (!seat || seat.sectionId !== sectionId) return
+    const group = seatGroups.find((g) => g.model === seat.model)
+    // The seat no longer exists (fewer rows, other seat model...): back to the general view.
+    if (!group || seat.index >= group.tags.row.length) {
+      useSeatViewStore.getState().standUp()
+      return
+    }
+    const position = seatWorldPosition(seatPosition(group.matrices, seat.index), transform)
+    const row = group.tags.row[seat.index]
+    const moved = position.some((value, i) => Math.abs(value - seat.position[i]) > 1e-6)
+    if (moved || row !== seat.row || tierId !== seat.tierId) useSeatViewStore.getState().sit({ ...seat, position, row, tierId })
+  }, [seatGroups, transform, sectionId, tierId])
+  // The section is turned off or removed while seated in it.
+  useEffect(
+    () => () => {
+      if (useSeatViewStore.getState().seat?.sectionId === sectionId) useSeatViewStore.getState().standUp()
+    },
+    [sectionId],
+  )
+  // The fan on the chosen seat is hidden (the camera is in their head), in the section's local frame.
+  const hiddenSeat = useMemo(() => {
+    if (!seatHere) return undefined
+    const group = seatGroups.find((g) => g.model === seatHere.model)
+    return group && seatHere.index < group.tags.row.length ? seatPosition(group.matrices, seatHere.index) : undefined
+  }, [seatHere, seatGroups])
+
   return (
     <group position={transform.position} rotation={[0, transform.rotationY, 0]}>
       <mesh geometry={parts.steps}>
@@ -298,10 +369,18 @@ function Stand({
           paint={paint}
           mosaic={mosaic}
           seatMap={seatMap}
+          onPick={pickHandlers?.get(group.model)}
         />
       ))}
       {crowd !== 'empty' && (
-        <Crowd groups={seatGroups} level={crowd} seed={sectionId} primary={primaryColor} secondary={secondaryColor} />
+        <Crowd
+          groups={seatGroups}
+          level={crowd}
+          seed={sectionId}
+          primary={primaryColor}
+          secondary={secondaryColor}
+          hiddenSeat={hiddenSeat}
+        />
       )}
     </group>
   )

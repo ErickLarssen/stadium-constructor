@@ -194,6 +194,11 @@ Etapas aprovadas pelo dono em 2026-12-06:
 - [x] Onde aplicar: fachada, cobertura, telões, grama atrás dos gols e bandeirinhas de escanteio, cadeiras formando o escudo na arquibancada
 - [ ] Opcional: enviar uma imagem própria. Imagens não cabem no link: só funcionam no navegador de quem enviou, ou com a galeria (backend). O app deixa claro que só se deve usar criação própria (sem escudos de clubes reais).
 
+**Correções pedidas pelo dono em 2026-12-07 (antes da Fase 20):**
+- [x] **Etapa A — Túnel em fosso:** o túnel de vestiário (fixo e retrátil) vira uma vala cortada nas primeiras fileiras, como os vomitórios, sem nada saliente; as fileiras ao lado só perdem as cadeiras da vala e ficam alinhadas (corrige as fileiras "quebradas")
+- [ ] **Etapa B — Túnel na diagonal:** um túnel no canto sudoeste, no lugar da opção "atrás do gol"
+- [ ] **Etapa C — Bancos com medidas reais:** frente dos bancos a 5 m da linha lateral (recomendação da FIFA: 5 a 8 m)
+
 ## Fase 20 — Cenário do entorno
 - [ ] Ambientes: cidade, parque, campo aberto, deserto, montanhas, litoral
 - [ ] Elementos ao redor: praça de acesso, estacionamento, árvores, ruas

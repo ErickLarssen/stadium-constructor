@@ -5,9 +5,9 @@
 import { Sky, Stars } from '@react-three/drei'
 import { useFrame } from '@react-three/fiber'
 import { useRef } from 'react'
-import { type AmbientLight, Color, type DirectionalLight, type Group } from 'three'
-import { sceneLight, stepAmount, SUN_POSITION } from '../core/dayNight'
-import { environmentLook } from '../core/surroundings'
+import { type AmbientLight, Color, type DirectionalLight, Fog, type Group } from 'three'
+import { mixColor, NIGHT, sceneLight, stepAmount, SUN_POSITION } from '../core/dayNight'
+import { environmentLook, FOG_FAR, FOG_NEAR } from '../core/surroundings'
 import { useStadiumStore } from '../store/useStadiumStore'
 import { useViewStore } from '../store/useViewStore'
 import { nightAmount } from './nightAmount'
@@ -17,7 +17,9 @@ export default function SceneLighting() {
   const floodlit = useStadiumStore((state) => state.spec.lighting?.floodlights !== undefined)
   // The tone of the day sky comes from the environment (phase 20).
   const surroundings = useStadiumStore((state) => state.spec.surroundings)
-  const skyLook = environmentLook({ surroundings }).sky
+  const look = environmentLook({ surroundings })
+  const skyLook = look.sky
+  const fog = look.fog
   const ambient = useRef<AmbientLight>(null)
   const sun = useRef<DirectionalLight>(null)
   const sky = useRef<Group>(null)
@@ -27,6 +29,12 @@ export default function SceneLighting() {
   const lit = useRef(floodlit)
 
   useFrame(({ scene }, delta) => {
+    // Haze far away (phase 20): only with surroundings; it goes dark with the night.
+    if (fog === null) scene.fog = null
+    else {
+      if (!(scene.fog instanceof Fog)) scene.fog = new Fog(fog, FOG_NEAR, FOG_FAR)
+      scene.fog.color.set(mixColor(fog, NIGHT.background, Math.max(0, amount.current)))
+    }
     const from = lit.current === floodlit ? amount.current : -1
     lit.current = floodlit
     const next = from < 0 ? (night ? 1 : 0) : stepAmount(from, night, delta)

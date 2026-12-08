@@ -24,27 +24,36 @@ export interface EnvironmentLook {
   groundColor: string
   groundKind: GroundKind
   sky: SkyLook
+  /**
+   * The haze far away by day (step 2): the distant landscape fades into this color, close to the
+   * sky at the horizon. Null = no haze (no surroundings).
+   */
+  fog: string | null
 }
+
+/** The haze starts and is complete at these distances from the camera (meters). */
+export const FOG_NEAR = 1500
+export const FOG_FAR = 7500
 
 /** The default drei sky, as before phase 20. */
 export const DEFAULT_SKY: SkyLook = { turbidity: 10, rayleigh: 0.5, mieCoefficient: 0.005 }
 
 /** No surroundings: the neutral ground of before. */
-export const NO_ENVIRONMENT: EnvironmentLook = { groundColor: '#7d7768', groundKind: 'plain', sky: DEFAULT_SKY }
+export const NO_ENVIRONMENT: EnvironmentLook = { groundColor: '#7d7768', groundKind: 'plain', sky: DEFAULT_SKY, fog: null }
 
 export const ENVIRONMENT_LOOKS: Record<Environment, EnvironmentLook> = {
   // Pavement, and a hazy sky over the city.
-  city: { groundColor: '#85837d', groundKind: 'pavement', sky: { turbidity: 14, rayleigh: 0.4, mieCoefficient: 0.008 } },
+  city: { groundColor: '#85837d', groundKind: 'pavement', sky: { turbidity: 14, rayleigh: 0.4, mieCoefficient: 0.008 }, fog: '#c4c9cc' },
   // Green lawn, clear sky.
-  park: { groundColor: '#4f8a3c', groundKind: 'grass', sky: { turbidity: 4, rayleigh: 0.8, mieCoefficient: 0.005 } },
+  park: { groundColor: '#4f8a3c', groundKind: 'grass', sky: { turbidity: 4, rayleigh: 0.8, mieCoefficient: 0.005 }, fog: '#c9d8e6' },
   // Drier, yellower grass.
-  countryside: { groundColor: '#7f9147', groundKind: 'grass', sky: { turbidity: 3, rayleigh: 0.9, mieCoefficient: 0.004 } },
+  countryside: { groundColor: '#7f9147', groundKind: 'grass', sky: { turbidity: 3, rayleigh: 0.9, mieCoefficient: 0.004 }, fog: '#ccdae6' },
   // Warm sand, dusty pale sky.
-  desert: { groundColor: '#d2b07a', groundKind: 'sand', sky: { turbidity: 18, rayleigh: 0.3, mieCoefficient: 0.01 } },
+  desert: { groundColor: '#d2b07a', groundKind: 'sand', sky: { turbidity: 18, rayleigh: 0.3, mieCoefficient: 0.01 }, fog: '#dcd3c2' },
   // Brown earth, deep blue sky of the heights.
-  mountains: { groundColor: '#77694e', groundKind: 'earth', sky: { turbidity: 2, rayleigh: 1, mieCoefficient: 0.003 } },
+  mountains: { groundColor: '#77694e', groundKind: 'earth', sky: { turbidity: 2, rayleigh: 1, mieCoefficient: 0.003 }, fog: '#c7d6e5' },
   // Light sand, bright sea sky.
-  coast: { groundColor: '#cdbf98', groundKind: 'sand', sky: { turbidity: 2.5, rayleigh: 1.1, mieCoefficient: 0.004 } },
+  coast: { groundColor: '#cdbf98', groundKind: 'sand', sky: { turbidity: 2.5, rayleigh: 1.1, mieCoefficient: 0.004 }, fog: '#cbdbe8' },
 }
 
 export function environmentLook(spec: Pick<StadiumSpec, 'surroundings'>): EnvironmentLook {

@@ -242,12 +242,12 @@ Origem: `docs/PLANO-V2.md` (proposta) e `docs/REFERENCIAS.md` (números com font
 
 **Pronto quando:** os 6 modelos prontos abrem sem bloqueio, cada regra tem teste e mexer num controle não derruba o fps.
 
-## Fase 24 — Visão e chuva por cadeira
+## Fase 24 — Visão e chuva por cadeira ✅ (concluída em 2026-12-08)
 - [x] **Etapa 1 — Inclinação "por valor C":** o usuário escolhe 60, 90 ou 120 mm e o código calcula a altura de cada degrau (corte parabólico), pela mesma `rowRise()`
 - [x] **Etapa 2 — Mapa de calor da visão:** cor de cada cadeira pelo valor C e pela distância
 - [x] **Etapa 3 — Mapa "quem se molha":** ângulo até a borda da cobertura (15° e 30°)
 - [x] **Etapa 4 — Câmera sentada:** clicar numa cadeira (botão 💺 ou no mapa) e ver dali, na altura dos olhos, olhando em volta; "Voltar à vista geral" ou Esc; funciona com o modo foto
-- [ ] **Etapa 5 — Fechamento**
+- [x] **Etapa 5 — Fechamento:** estádio grande: editor 101 fps, mapa da visão 98, mapa de chuva com cobertura total 98, arrastando "Fileiras" com o mapa ligado 60, sentado 103, sentado com mapa 102, sentado no modo foto com torcida lotada 53
 
 **Pronto quando:** o corte gerado bate com a fórmula nos testes e os mapas rodam no estádio grande acima de 50 fps.
 
@@ -333,6 +333,9 @@ Origem: `docs/PLANO-V2.md` (proposta) e `docs/REFERENCIAS.md` (números com font
 **Pronto quando:** uma foto do estádio grande termina no notebook em tempo aceitável (meta definida no teste curto).
 
 ## Outras ideias
+- Aviso de chuva no quadro de viabilidade (ex.: "40% das cadeiras com pouca proteção")
+- Câmera sentada: andar de cadeira em cadeira com as setas do teclado
+- Mapa da visão: conferir se a borda do anel de baixo esconde parte do campo para o anel de cima
 - Pintura de cadeiras (letras e desenhos na arquibancada)
 - Galeria pública (exige backend)
 - Desafios opcionais

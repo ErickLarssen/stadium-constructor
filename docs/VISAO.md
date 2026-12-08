@@ -57,7 +57,7 @@ Registrado em 2026-12-05 (bancos de reservas acrescentados em 2026-12-06). Detal
 
 - Pintar cadeiras para formar letras e desenhos na arquibancada
 - Modo foto: pôr do sol, estádio lotado, refletores acesos
-- Câmera "sentado na arquibancada", para admirar o estádio de dentro (agendada: Fase 24)
+- Câmera "sentado na arquibancada", para admirar o estádio de dentro (feita na Fase 24)
 - Galeria pública de estádios (aí sim exige servidor e banco de dados)
 - Desafios opcionais (ex.: "30 mil lugares só com anel inferior")
 - Todas as opções da seção "O que deve ser personalizável" acima (Fases 10 a 21 do `ROADMAP.md`)

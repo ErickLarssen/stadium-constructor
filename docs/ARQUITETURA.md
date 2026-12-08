@@ -30,6 +30,9 @@ src/
     tierLayout.ts      # empilhamento dos anéis (posições relativas → absolutas)
     tierLimits.ts      # limites dos controles do painel + criação de anéis novos
     feasibility.ts     # viabilidade: regras com fonte, "Seguir normas" e números do estádio (com testes)
+    viewQuality.ts     # valor C de cada fileira e classe da visão de cada cadeira (com testes)
+    rainCover.ts       # ângulo até a borda da cobertura e quem se molha (com testes)
+    seatCamera.ts      # olhos de quem senta numa cadeira e o resumo da cadeira (com testes)
     meshBuilder.ts     # ajudante de triângulos + varrer perfis ao longo de um caminho visto de cima
     sectionPlan.ts     # planta de cada lado/canto conforme o formato (caminho + pernas de cadeiras, com testes)
     ovalLayout.ts      # onde ficam as elipses do formato oval (com testes)
@@ -47,6 +50,7 @@ src/
     useWelcomeStore.ts # tela inicial aberta ou fechada
     useCameraStore.ts  # pedidos dos botões de câmera para a cena (fora do estádio)
     useFeasibilityStore.ts # destaque da viabilidade e chave "Seguir normas" (fora do estádio)
+    useSeatViewStore.ts # cadeira escolhida para a câmera sentada (fora do estádio)
   scene/
     StadiumCanvas.tsx  # <Canvas>, câmera, luzes, controles
     CameraFraming.tsx  # enquadra o estádio quando um estádio inteiro chega (ou no botão ⌖)
@@ -55,6 +59,7 @@ src/
     Stand.tsx          # um setor de arquibancada (degraus, mureta, parede de trás + cadeiras instanciadas)
     Roof.tsx           # cobertura (laje + parede de fundo)
     FeasibilityHighlight.tsx # setor ou anel destacado pelo painel de viabilidade
+    SeatCamera.tsx     # põe a câmera nos olhos da cadeira escolhida
     toBufferGeometry.ts # converte os triângulos de core/ em geometria do three.js
   ui/
     EditorPanel.tsx
@@ -114,7 +119,8 @@ interface Tier {                // um "anel"
   rows: number;                 // fileiras (ex.: 5 a 60)
   rowDepth: number;             // profundidade de cada degrau em metros (padrão 0.8)
   riserHeight: number;          // altura do degrau em metros (padrão 0.4) — define a inclinação; na progressiva, é a da 1ª fileira
-  rake: 'constant' | 'progressive';  // inclinação constante ou progressiva (mais íngreme no alto) — v2
+  rake: 'constant' | 'progressive' | 'cvalue';  // constante, progressiva (mais íngreme no alto) — v2; 'cvalue' = "Pela visão" (Fase 24)
+  cValue?: number;              // só com rake = 'cvalue': valor C escolhido, 60 a 120 mm (padrão 90) — Fase 24, opcional
   topRiserHeight: number;       // altura do degrau da última fileira quando rake = 'progressive' — v2
   baseHeight: number;           // nível 0: altura da primeira fileira em relação ao gramado
                                 // níveis 1-2: vão vertical acima do último degrau do anel de baixo
@@ -309,6 +315,7 @@ As Fases 10 a 21 do `ROADMAP.md` acrescentam muitas partes novas (formato dos an
 - **Enquadramento automático:** quando um estádio inteiro chega (abrir o site, abrir um link, "Novo estádio", "Voltar ao meu estádio"), a câmera se afasta ou se aproxima para o estádio caber na tela (`core/cameraFraming.ts`). A store sinaliza isso com `framingRequest`.
 - Edições pequenas (sliders, cores, desfazer) **não** movem a câmera, para não atrapalhar quem está editando.
 - O zoom máximo cresce para estádios muito grandes (mínimo 400 m).
+- **Câmera sentada** (Fase 24): o botão 💺 espera um clique numa cadeira; a câmera vai para os olhos de quem senta ali (1,2 m acima do degrau) e gira em volta de um ponto 10 cm à frente dos olhos (`SEAT_PIVOT_DISTANCE`), o que parece virar a cabeça; zoom e arrasto lateral ficam desligados. Ver "Visão, chuva e câmera sentada (Fase 24)".
 - **Botões na tela** (canto inferior esquerdo), pedidos no teste do dono do projeto com touchpad em 2026-12-06: + e − aproximam/afastam ~20% por clique com movimento suave; ⌖ enquadra o estádio inteiro. Os botões ficam fora do canvas e mandam pedidos pelo `useCameraStore`; a cena move a câmera.
 
 ## Persistência
@@ -388,3 +395,20 @@ As Fases 10 a 21 do `ROADMAP.md` acrescentam muitas partes novas (formato dos an
 **Números do estádio** (Etapa 4): `stadiumFigures(spec)`, mostrado num quadro no topo da lista aberta (fora do semáforo, porque aparece em todo estádio). Tempo de saída do anel mais lento (`tierExitMinutes`: cada corredor recebe "cadeiras entre corredores × fileiras" pessoas, metade das fileiras com vomitórios, a `AISLE_WIDTH` × 66 pessoas/m/min; referência de 8 min; estimativa, sem escadas, saguões e portões). Catracas (`turnstilesNeeded`: capacidade ÷ 660 pessoas por hora em 60 min). Categoria UEFA estimada (`capacityCategory` pela capacidade mínima sentada, limitada pelo tamanho do campo em `pitchCategoryLimit`; iluminação, área de TV e vagas VIP ainda não entram). Constantes em `FIGURES`, com citação do `REFERENCIAS.md`.
 
 **Medido no fechamento** (estádio grande, 65.324 lugares): editor parado 101 fps; painel aberto 94; anel destacado 92; arrastando "Corredor a cada" 72 fps com a chave ligada e 71 com ela desligada.
+
+### Visão, chuva e câmera sentada (Fase 24)
+
+**Inclinação "Pela visão"** (Etapa 1): `rake: 'cvalue'` com `cValue` (60, 90 ou 120 mm). `cValueRisers` (`core/tierLayout.ts`) calcula cada degrau pela fórmula do Green Guide 12.3, N = (R + C)(D + T) ÷ D − R, com o olho a 1,2 m acima do degrau (`SEATED_EYE_HEIGHT`) e o ponto de foco na linha do campo, no nível da grama. Os degraus crescem para trás (corte em parábola). Cada degrau tem no máximo 0,8 m (`MAX_STEP_RISER`, o mesmo teto do slider). A mesma `rowRise()` atende as três inclinações, então degraus, cadeiras, coberturas e regras não precisaram mudar. Precisa do anel resolvido (valores absolutos); o resultado fica guardado por objeto de anel (`WeakMap`).
+
+**Mapas nas cadeiras** (Etapas 2 e 3): `seatMap` em `useViewStore` (`'off' | 'view' | 'rain'`, estado da tela, começa desligado). Com um mapa ligado, `Stand.tsx` troca só as cores das cadeiras (`instanceColor`), sem reconstruir geometria; o mosaico do escudo fica escondido; no modo foto o mapa não aparece. Legenda em `ui/SeatMapLegend.tsx`.
+- **Visão** (`core/viewQuality.ts`): `rowCValues` usa a mesma fórmula ao contrário, com os degraus reais, e por isso mede qualquer inclinação. A distância vai da cadeira ao canto mais longe do campo (`farCornerDistance`, a mesma medida da viabilidade). Quatro classes (REFERENCIAS §1, FIFA 2.3): ótima (C ≥ 120 mm e até 150 m), boa (C ≥ 90 mm e até 150 m), aceitável (C ≥ 60 mm e até 190 m) e fora da norma.
+- **Chuva** (`core/rainCover.ts`): ângulo, medido a partir da vertical, entre o olho e a borda da frente da cobertura daquele setor (`roofSpan`, a mesma borda desenhada). Três classes (REFERENCIAS §5, FIFA 2.5): bem protegido (mais de 30°), moderada (15° a 30°) e pouca proteção (menos de 15° ou sem cobertura). Com a cobertura retrátil fechada (e existindo de fato, com cobertura nas duas laterais), todos ficam protegidos. O material translúcido conta como telhado.
+
+**Simplificações (de propósito):**
+- a primeira fileira de cada anel não tem ninguém na frente: conta só a distância;
+- não se confere se a borda do anel de baixo esconde parte do campo para quem está no anel de cima;
+- a chuva é calculada por fileira (o corte é igual ao longo do setor), sem vento nem orientação do setor.
+
+**Câmera sentada** (Etapa 4): `useSeatViewStore` (`picking`, `seat`; fora do spec, do link e do desfazer). As cadeiras só escutam o mouse **enquanto se escolhe** (sem custo de raycast no resto do tempo); o clique precisa também de um `onPointerDown`, porque o react-three-fiber só guarda o que estava embaixo do ponteiro, ao apertar o botão, para objetos que escutam esse evento. A cadeira guarda setor, modelo e índice: quando o setor muda, `Stand.tsx` acompanha a nova posição; se a cadeira some (menos fileiras, setor desligado, estádio novo), a câmera volta à vista geral. `core/seatCamera.ts` dá os olhos, o ponto de giro e o resumo da cadeira (`seatReport`, com os mesmos números dos dois mapas), mostrado em `ui/SeatViewBar.tsx`. No modo foto, o torcedor da cadeira escolhida some (`crowdWithoutSeat`); o primeiro Esc sai do modo foto e o segundo sai da cadeira.
+
+**Medido no fechamento** (estádio grande, 65.324 lugares): editor parado 101 fps; mapa da visão 98; mapa de chuva com cobertura total 98; arrastando "Fileiras" do anel inferior com o mapa ligado 60; sentado 103; sentado com mapa 102; sentado no modo foto com torcida lotada e sombras 53. Pintar as cadeiras: 6 ms (visão) e 3 ms (chuva).

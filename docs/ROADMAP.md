@@ -209,8 +209,13 @@ Etapas aprovadas pelo dono em 2026-12-06:
 
 Correções de 2026-12-07 (pedidos do dono): o chão de dentro do estádio fica neutro, separado do entorno; as torres de refletores no chão viraram mastros presos ao alto da arquibancada ("Mastros sobre a arquibancada").
 
-## Fase 21 — Modelos prontos
-- [ ] Modelos para começar, combinando as opções acima (ex.: "caldeirão oval", "arena compacta", "clássico com colunas"), com nomes fictícios
+## Fase 21 — Modelos prontos ✅ (concluída em 2026-12-07)
+- [x] Modelos para começar, combinando as opções acima, com nomes fictícios
+- [x] **Etapa 1 — Modelos no código:** `core/templates.ts` com seis modelos (Caldeirão Oval, Arena Compacta, Clássico de Colunas, Arena Moderna, Estádio Olímpico, Estádio do Deserto) e testes (validação, link, nenhuma regra automática tira algo, público na faixa e abaixo de 70 mil)
+- [x] **Etapa 2 — Escolha no painel:** "＋ Novo estádio" abre a lista ("Em branco" e os modelos, com cores e público); a tela de boas-vindas ganhou "Começar de um modelo"; dá para desfazer
+- [x] **Etapa 3 — Fechamento:** fps de cada modelo (de dia, qualidade Alta): Caldeirão Oval 107, Arena Compacta 121, Clássico de Colunas 121, Arena Moderna 82, Estádio Olímpico 97, Estádio do Deserto 121
+
+Pedido do dono ao aprovar a fase: nada de torres de refletores fincadas no chão; os refletores "em torre" passaram a ser mastros presos ao alto da arquibancada (vale para o projeto todo).
 
 ## Outras ideias
 - Pintura de cadeiras (letras e desenhos na arquibancada)

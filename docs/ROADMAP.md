@@ -224,8 +224,116 @@ Pedido do dono ao aprovar a fase: nada de torres de refletores fincadas no chão
 - [x] **Etapa 4 — Sombras:** uma luz com sombra, só no modo foto, de dia e no pôr do sol; pode ser desligada e começa desligada na qualidade Baixa (estádio grande lotado com sombra: 50 fps)
 - [x] **Etapa 5 — Fechamento:** fps no estádio grande lotado, com sombra e pôr do sol: 51 fps de longe e 46 de perto (editor: 99); a foto salva sai sem a barra, com o nome do estádio e a data
 
+# Versão 2 — realismo e liberdade (aprovada em 2026-12-08)
+
+Origem: `docs/PLANO-V2.md` (proposta) e `docs/REFERENCIAS.md` (números com fonte). Regras da versão 2:
+- Todo número de limite ou padrão no código cita a seção do `REFERENCIAS.md` num comentário (ex.: `// REFERENCIAS.md §1: valor C mín. 60 mm`).
+- Viabilidade em três níveis: **bloqueio** só para o impossível; **aviso** para fora da norma ou acima de recordes reais; **informação**. A chave "Seguir normas" transforma em bloqueio só os números **[Norma]**; os **[Secundária]** continuam aviso.
+- Bloqueios valem para edições novas: um estádio salvo ou link antigo **sempre abre** (no máximo com o semáforo vermelho).
+- Textos da tela dizem "plausível", "fora da norma" ou "fora do que já foi construído", nunca "seguro".
+- Partes novas do spec entram como campos ou blocos **opcionais** (sem subir a `version`); se algum campo existente mudar de sentido, sobe a versão com passo em `migrateSpec.ts` e teste com link antigo de verdade.
+
+## Fase 23 — Motor de viabilidade
+- [ ] **Etapa 1 — Regras:** `core/feasibility.ts`, cada regra devolve `{ id, nível, mensagem, fonte }`; primeiras regras: inclinação, profundidade do degrau, cadeiras entre corredores, distância de visão (190 m), faixa ao redor do campo
+- [ ] **Etapa 2 — Painel "Viabilidade":** semáforo (verde, amarelo, vermelho) e lista; clicar numa mensagem destaca o setor na cena
+- [ ] **Etapa 3 — Chave "Seguir normas FIFA/UEFA":** preferência da tela (não vai para o spec nem para o link); trava os controles nos números [Norma]
+- [ ] **Etapa 4 — Informações:** tempo de saída, catracas necessárias, categoria UEFA estimada
+- [ ] **Etapa 5 — Fechamento:** fps, documentação, build/test/lint
+
+**Pronto quando:** os 6 modelos prontos abrem sem bloqueio, cada regra tem teste e mexer num controle não derruba o fps.
+
+## Fase 24 — Visão e chuva por cadeira
+- [ ] **Etapa 1 — Inclinação "por valor C":** o usuário escolhe 60, 90 ou 120 mm e o código calcula a altura de cada degrau (corte parabólico), pela mesma `rowRise()`
+- [ ] **Etapa 2 — Mapa de calor da visão:** cor de cada cadeira pelo valor C e pela distância
+- [ ] **Etapa 3 — Mapa "quem se molha":** ângulo até a borda da cobertura (15° e 30°)
+- [ ] **Etapa 4 — Câmera sentada:** clicar numa cadeira (botão 💺 ou no mapa) e ver dali, na altura dos olhos, olhando em volta; "Voltar à vista geral" ou Esc; funciona com o modo foto
+- [ ] **Etapa 5 — Fechamento**
+
+**Pronto quando:** o corte gerado bate com a fórmula nos testes e os mapas rodam no estádio grande acima de 50 fps.
+
+## Fase 25 — Planta por superelipse
+- [ ] **Etapa 1 — Geometria:** novo formato `superellipse` que generaliza o oval (mesmo corte em 8 setores)
+- [ ] **Etapa 2 — Slider "do oval ao retângulo"**
+- [ ] **Etapa 3 — Fechamento**
+
+**Pronto quando:** cadeiras desenhadas = capacidade em toda a faixa do slider e o oval atual continua idêntico.
+
+## Fase 26 — Lados independentes (assimetria)
+- [ ] **Etapa 1 — Sobrescrever por lado:** fileiras, inclinação e recuo (`section.override`, opcional)
+- [ ] **Etapa 2 — Cantos de transição** entre dois lados diferentes, sem frestas
+- [ ] **Etapa 3 — Anéis de cima** apoiados lado a lado (`resolveTiers` por setor)
+- [ ] **Etapa 4 — "Paredão de camarotes":** lado reto e alto de camarotes empilhados
+- [ ] **Etapa 5 — Fechamento**
+
+**Pronto quando:** um estádio em "D" monta sem frestas de nenhum ângulo de câmera e a capacidade bate.
+
+## Pausa — teste com pessoas reais
+- [ ] Publicar e testar seguindo `docs/TESTE_COM_USUARIOS.md`; ajustar o plano das próximas fases com o que aparecer
+
+## Fase 27 — Planta livre (pontos de controle)
+- [ ] **Etapa 1 — Curva fechada** e as distâncias a partir dela; bloqueio de curvas fechadas demais (as fileiras de trás se cruzariam)
+- [ ] **Etapa 2 — Arrastar pontos** na vista de cima
+- [ ] **Etapa 3 — Simetria** (espelhar em X, em Z, nos dois ou livre)
+- [ ] **Etapa 4 — Trava no limite** com o motivo
+- [ ] **Etapa 5 — Fechamento**
+
+**Pronto quando:** dá para chegar a um oval, a um quase retângulo e a uma forma livre sem bloqueios falsos, e a capacidade bate.
+
+## Fase 28 — Envoltória separada
+- [ ] **Etapa 1 — Formato da envoltória** (círculo, oval, superelipse) e a regra "contém a arquibancada + circulação"
+- [ ] **Etapa 2 — Colunata**
+- [ ] **Etapa 3 — Vaso** (fachada que segue o corte da arquibancada)
+- [ ] **Etapa 4 — Pódio** de acesso
+- [ ] **Etapa 5 — Fechamento**
+
+**Pronto quando:** um campo retangular dentro de uma colunata circular funciona com fachada e cobertura coerentes.
+
+## Fase 29 — Sistemas estruturais de cobertura
+- [ ] **Etapa 1 — Vão máximo plausível por sistema** (`REFERENCIAS.md` §5)
+- [ ] **Etapa 2 — Roda de bicicleta** (anéis de compressão e tração com cabos)
+- [ ] **Etapa 3 — Arco único**
+- [ ] **Etapa 4 — Cobertura independente**
+- [ ] **Etapa 5 — Retrátil tipo íris**
+- [ ] **Etapa 6 — Fechamento**
+
+**Pronto quando:** cada sistema tem o seu limite testado e um modelo pronto que o usa.
+
+## Fase 30 — Terreno e implantação
+- [ ] **Etapa 1 — Lote** com limite; o estádio precisa caber
+- [ ] **Etapa 2 — Balanço sobre a rua**, com aviso
+- [ ] **Etapa 3 — Estádio rebaixado:** o gramado fica em y = 0 e o nível da rua sobe
+- [ ] **Etapa 4 — Fechamento**
+
+**Pronto quando:** o lote bloqueia o que não cabe e o estádio rebaixado tem entrada pelo meio da arquibancada.
+
+## Fase 31 — Entorno operacional
+- [ ] **Etapa 1 — Grade e catracas** calculadas (`REFERENCIAS.md` §3 e §4)
+- [ ] **Etapa 2 — Portões** de torcida e saídas
+- [ ] **Etapa 3 — Ônibus dos times** e zona mista
+- [ ] **Etapa 4 — Área de TV e vagas VIP**
+- [ ] **Etapa 5 — Transporte** (ponto de ônibus, estação)
+- [ ] **Etapa 6 — Fechamento**
+
+**Pronto quando:** cada elemento aparece na cena e entra no relatório de viabilidade (ex.: "faltam 12 catracas").
+
+## Fase 32 — Cidade ao redor
+- [ ] Orçamento de fps definido antes de começar; quadras, ruas, prédios, praças e árvores instanciados, com menos detalhe de longe
+
+**Pronto quando:** cidade densa ao redor do estádio grande sem cair abaixo de 45 fps na qualidade Alta.
+
+## Fase 33 — Materiais realistas (só no modo foto)
+- [ ] Texturas geradas por código, ambiente gerado por código (sem baixar céu de servidor externo), oclusão de ambiente e brilho; qualquer dependência nova só com aprovação
+
+**Pronto quando:** o editor mantém o fps atual e o modo foto fica visivelmente melhor.
+
+## Fase 34 — Foto realista (path tracing)
+- [ ] **Etapa 1 — Teste curto:** memória e tempo no notebook com cadeiras simplificadas; decidir com o dono se a fase segue e aprovar a dependência (`three-gpu-pathtracer`)
+- [ ] Etapas seguintes definidas depois do teste (barra de progresso, botão de parar)
+
+**Pronto quando:** uma foto do estádio grande termina no notebook em tempo aceitável (meta definida no teste curto).
+
 ## Outras ideias
 - Pintura de cadeiras (letras e desenhos na arquibancada)
-- Câmera sentada na arquibancada
 - Galeria pública (exige backend)
 - Desafios opcionais
+- Imagem artística por IA (exige backend, chave de API e custo por imagem; rotular como interpretação, não fiel ao estádio)

@@ -1,0 +1,149 @@
+# Referências reais para a versão 2
+
+Pesquisa feita em 2026-12-08 para dar mais realismo e liberdade ao construtor.
+Este documento é **fonte de números**: o agente deve usar estes valores ao criar limites, padrões e avisos, e citar a linha deste arquivo no código (comentário) quando usar um deles.
+
+**Como ler a confiança de cada número:**
+- **[Norma]**: tirado de documento oficial (FIFA, UEFA ou SGSA/Green Guide, pelas páginas públicas)
+- **[Caso real]**: medida de um estádio construído, publicada pelo clube, pelo arquiteto, pelo engenheiro ou pela imprensa especializada
+- **[Secundária]**: fonte não oficial; usar como padrão, nunca como bloqueio
+
+Os estádios citados são **referência de engenharia e de ideia**. O projeto continua só com estádios fictícios: nada de nomes, escudos ou cópias fiéis de estádios reais nos modelos prontos (regra do `VISAO.md`).
+
+---
+
+## 1. Arquibancada e visibilidade
+
+| Item | Valor | Confiança | Fonte |
+|---|---|---|---|
+| Profundidade do degrau (público geral) | **mín. 0,80 m** | [Norma] | FIFA 5.2 |
+| Largura por cadeira (entre centros) | **mín. 0,50 m** | [Norma] | FIFA 5.2 |
+| Espaço livre de passagem na fileira | **mín. 0,40 m** | [Norma] | FIFA 5.2 |
+| Cadeiras entre dois corredores | **até ~28**; **até ~14** se a fileira tem corredor só de um lado | [Norma] | FIFA 5.2 |
+| Valor C (linha de visão) | **mín. 60 mm**, preferível **90 mm**, ótimo **120 mm** | [Norma] | FIFA 2.3 |
+| Distância de visão | ótima: até **150 m** do canto oposto do campo; máxima: **190 m** | [Norma] | FIFA 2.3 |
+| Linha da bola alta | ver a bola a **15 m** acima do centro do campo e **5 m** acima do gol/lateral oposto | [Norma] | FIFA 2.3 |
+| Inclinação máxima da arquibancada | ~**34°** (a FIFA deixa para a norma de cada país) | [Secundária] | Archgyan; BMO Stadium (34°, a mais íngreme da MLS) |
+| Inclinação máxima de setor em pé | **25°** | [Norma] | SGSA |
+| Cadeira de acesso fácil | 0,50 m entre centros, 0,65 m livre à frente, no máximo 3 degraus do corredor | [Norma] | FIFA 5.2 |
+| Lugar para cadeirante | **1,4 × 1,4 m** mínimo, acompanhante ao lado com 0,50 m | [Norma] | FIFA 2.3 |
+| Faixa plana ao redor do campo | **mín. 2 m**, inclinação depois disso **no máximo 5°** | [Norma] | FIFA 2.3 / 5.3 |
+
+**Como o valor C funciona (para o código):** se a inclinação é calculada para manter o valor C constante, o corte da arquibancada vira uma **curva (parábola)**: mais íngreme perto do campo e mais suave no alto. As fileiras de baixo são as mais sensíveis. Isso permite calcular a altura de cada degrau a partir de um valor C escolhido pelo usuário, em vez de ele digitar alturas. (Wikipedia, "Sightline (architecture)")
+
+## 2. Campo e área ao redor
+
+| Item | Valor | Confiança | Fonte |
+|---|---|---|---|
+| Campo recomendado | **105 × 68 m** | [Norma] | FIFA 5.3; UEFA categorias 2 a 4 |
+| Campo aceito (categoria 1 UEFA) | 100–105 × 64–68 m | [Norma] | UEFA |
+| Espaço até as placas (estádio grande) | **5 m** atrás de cada gol, **4 m** além de cada lateral | [Norma] | FIFA 5.3 |
+| Espaço até as placas (estádio pequeno) | **4 m** atrás do gol, **3 m** na lateral | [Norma] | FIFA 5.3 |
+| Áreas de aquecimento | normalmente atrás de cada gol | [Norma] | FIFA 5.3 |
+
+## 3. Circulação, entrada e saída
+
+| Item | Valor | Confiança | Fonte |
+|---|---|---|---|
+| Tempo de saída da arquibancada até o sistema de saída | **8 min** (pode ser menor, até ~2,5 min, conforme risco de incêndio) | [Norma] | SGSA, exemplos de cálculo |
+| Vazão máxima de saída | **66 pessoas/metro/min** em degraus; **82** em piso plano | [Norma] | SGSA, página de saída |
+| Tempo de entrada (para calcular catracas) | **60 min** | [Norma] | FIFA 5.1 |
+| Corredor mínimo | **1,2 m**; **1,8 m** onde dois cadeirantes precisam se cruzar | [Norma] | FIFA 2.3 |
+| Altura livre mínima | **2,4 m** | [Norma] | FIFA 2.3 |
+| Escada | mudar de direção depois de no máximo **36 degraus** | [Norma] | FIFA 2.3 |
+| Grade do perímetro externo | **mín. 2,5 m** de altura | [Norma] | FIFA 5.1 |
+| Portão acessível | **mín. 1,0 m** de largura | [Norma] | FIFA 5.1 |
+
+Observação: uma fonte secundária (Archgyan) cita 109 e 73 pessoas/m/min. **Vale o número da SGSA** (66 e 82).
+
+## 4. Entorno e operação (o que fica fora da arquibancada)
+
+- **Dois perímetros** [Norma, FIFA 5.1]: o externo (grade, revista de veículos e pessoas) e o interno (catracas e validação do ingresso). Catracas **não servem de saída**: as saídas são portões próprios, sem obstáculos.
+- **Estacionamento** [Norma, FIFA 5.1]: o público estaciona **fora** do perímetro externo. Dentro dele só ficam vagas marcadas para jogadores e arbitragem, autoridades, caminhões de TV, equipamentos e emergência. Os caminhos de carros e de pedestres devem ser separados.
+- **Ônibus dos times** [Norma, FIFA]: área própria de embarque e desembarque dos ônibus, ligada aos vestiários. Entre os vestiários e essa área fica a **zona mista**, onde a imprensa entrevista os jogadores.
+- **Vestiários** [Norma, FIFA 6.1]: dois conjuntos, idealmente em lados opostos do túnel dos jogadores e perto da arquibancada principal.
+- **Área de transmissão** [Norma, UEFA art. 36]: pátio para os caminhões de TV. Mínimo de **300 m²** (categoria 1), **400** (2), **600** (3) e **1.000 m²** (categoria 4).
+- **Vagas VIP** [Norma, UEFA]: 20 / 50 / 100 / **150** por categoria (1 a 4).
+- **Capacidade mínima sentada** [Norma, UEFA]: 200 / 1.500 / 4.500 / **8.000** (categorias 1 a 4).
+- **Iluminação para TV, categoria 4 UEFA** [Norma, regulamento de 2025]: **1.400 lux** no plano horizontal e **1.000 lux** no vertical.
+
+## 5. Cobertura
+
+### Proteção contra chuva [Norma, FIFA 2.5]
+Medida pelo ângulo entre o assento e a borda da cobertura (linha de gotejamento):
+- mais de **30°**: bem protegido
+- de **15° a 30°**: proteção moderada, depende do vento
+- menos de **15°**: pouca proteção
+
+Isso pode virar um **mapa de calor "quem se molha"** e um aviso no relatório de viabilidade.
+
+### Sistemas estruturais e tamanhos reais
+
+| Sistema | Como funciona | Maior exemplo encontrado | Confiança |
+|---|---|---|---|
+| Treliça em balanço | vigas que avançam a partir do fundo da arquibancada | **73 m** de balanço (Estádio de Xangai) | [Caso real] |
+| Balanço horizontal | idem, em concreto ou aço | **54 m** (Estádio Olímpico de Guangdong) | [Caso real] |
+| Mastros com cabos | mastros sustentam a cobertura por cabos | 24 mastros, **58 m** de balanço, diâmetro de **246 m** (King Fahd, Riad) | [Caso real] |
+| "Roda de bicicleta" (anel de compressão + anel de tração + cabos) | um anel externo comprimido e um interno tracionado, ligados por cabos, sem pilares no meio | **307 m** de diâmetro (Lusail, Catar); Mané Garrincha com 48 pontos de fixação dos cabos no anel | [Caso real] |
+| Arco único | um arco sustenta a cobertura | **315 m** de vão (arco de Wembley) | [Caso real] |
+| Retrátil tipo íris | 8 "pétalas" triangulares andando em linha reta em trilhos, parecendo girar | abertura oval de **104 m**; pétalas de ~67 m; abre em ~8 min (Mercedes-Benz Stadium) | [Caso real] |
+| Cobertura independente | grande cobertura separada do estádio, apoiada no chão em poucos pontos | toca o chão em **4 pontos** e cobre também uma praça (SoFi Stadium) | [Caso real] |
+
+**Uso no projeto:** cada sistema ganha um **vão máximo plausível**. Acima do maior exemplo real, o relatório avisa "nunca construído"; muito acima, bloqueia.
+
+### Materiais de cobertura e fachada
+- **Membrana de PTFE** (fibra de vidro revestida), translúcida e autolimpante: Mané Garrincha. [Caso real]
+- **ETFE** (filme plástico translúcido em painéis ou almofadas infladas), muito mais leve que vidro: SoFi (cerca de 300 painéis triangulares), Mercedes-Benz (pétalas do teto). [Caso real]
+- **Almofadas de ETFE iluminadas por LED** na fachada, em milhões de cores: Allianz Arena, com cerca de 2.800 almofadas em forma de losango (as fontes variam entre 2.760 e 2.874). [Caso real]
+- **Fachada em "vaso"** de painéis triangulares planos sobre estrutura de aço, com aberturas que deixam a luz entrar: Lusail. [Caso real]
+
+## 6. Casos que mostram a liberdade que o editor precisa ter
+
+| Estádio | O que ele ensina | O que o editor precisa permitir |
+|---|---|---|
+| **La Bombonera** | Forma de "D": três lados com arquibancadas íngremes e um quarto lado mais plano, só de camarotes, porque o terreno não permitia mais. As bandejas superiores avançam por cima da rua. | **Cada lado com parâmetros próprios** (assimetria); um tipo de lado **"paredão de camarotes"**; **limite de terreno** com **balanço sobre a rua** |
+| **Mané Garrincha** | Uma colunata circular de **288 colunas de 36 m** e uma cobertura circular com anel de compressão, ao redor de uma arquibancada que acompanha o campo retangular. | **Envoltória separada da arquibancada**: o formato da fachada/cobertura não precisa ser igual ao formato dos anéis |
+| **Mercedes-Benz Stadium** | Teto retrátil de pétalas e telão-halo de ~17 m de altura e ~335 m de volta, preso na borda da abertura. | Teto retrátil tipo íris; telão ligado à abertura do teto (o halo já existe na Fase 15) |
+| **SoFi Stadium** | Gramado **30 m abaixo do nível da rua** (restrição de altura por causa do aeroporto); cobertura de ETFE que não toca as paredes do estádio; telão oval de dupla face a **37 m** do campo, maior que o próprio campo. | **Estádio rebaixado** no terreno; **cobertura independente**; telão de dupla face |
+| **Lusail** | Arquibancada vista de fora como um "vaso" dourado; entradas sob a curva da fachada; estádio sobre um **pódio** largo. | Fachada que segue o corte da arquibancada; **pódio/plataforma** de acesso |
+| **Maracanã** | Cobertura de cabos com um anel de compressão sobre **60 pilares** e três anéis de tração. | Mesma "roda de bicicleta" com pilares visíveis por fora |
+
+## 7. Foto realista: o que é possível
+
+| Caminho | O que entrega | Limite | Confiança |
+|---|---|---|---|
+| **Melhorar o tempo real** (texturas PBR, céu HDRI, oclusão de ambiente, brilho) | O editor fica bem mais bonito, sem esperar | Não chega a parecer foto | [Provável] |
+| **Path tracing no navegador** (`three-gpu-pathtracer`, feito para three.js) | Luz fisicamente correta, fiel ao modelo; a imagem melhora aos poucos | Lento em GPU integrada: uma foto pode levar minutos; só serve para foto parada | [Provável] |
+| **IA a partir do 3D** (mapa de profundidade + contornos → modelo de difusão com ControlNet) | Pode parecer uma foto de verdade, com texturas, gente e céu | Precisa de servidor e API paga; **inventa detalhes**: a imagem não é fiel ao estádio | [Provável] |
+
+Recomendação: path tracing como "Foto realista" (fiel) e IA, se um dia entrar, como **"Imagem artística por IA"**, com aviso claro de que é uma interpretação.
+
+---
+
+## Fontes
+
+- FIFA Football Stadiums Guidelines, seção 2.3 Stadium Bowl: https://publications.fifa.com/fr/football-stadiums-guidelines/general-process-guidelines/design/stadium-bowl/
+- FIFA, 5.2 Seating and Standing Areas: https://publications.fifa.com/fr/football-stadiums-guidelines/technical-guideline/stadium-guidelines/seating-and-standing-areas
+- FIFA, 5.3 Pitch Dimensions and Surrounding Areas: https://publications.fifa.com/fr/football-stadiums-guidelines/technical-guideline/stadium-guidelines/pitch-dimensions-and-surrounding-areas
+- FIFA, 5.1 Precinct and Perimeter: https://publications.fifa.com/fr/football-stadiums-guidelines/technical-guideline/stadium-guidelines/precinct-and-perimeter/
+- FIFA, 2.5 Roof: https://publications.fifa.com/de/football-stadiums-guidelines/general-process-guidelines/design/roof/
+- FIFA, 6.1 Players and Officials: https://publications.fifa.com/de/football-stadiums-guidelines/technical-guideline/main-user-groups/players-and-officials/
+- FIFA Stadium Safety and Security Regulations (zona mista e ônibus dos times): https://digitalhub.fifa.com/m/682f5864d03a756b/original/xycg4m3h1r1zudk7rn
+- UEFA Stadium Infrastructure Regulations, art. 16 (iluminação): https://documents.uefa.com/r/PxVtjcYr9Ntgwd0wYgq2xw/P1QRtOar3QJL_XQWZllUsg
+- UEFA, art. 36 (área de transmissão): https://documents.uefa.com/r/PxVtjcYr9Ntgwd0wYgq2xw/PHTPDdalQIIISrmHzV_tZQ
+- Categorias UEFA (resumo): https://en.wikipedia.org/wiki/UEFA_stadium_categories
+- SGSA, saída (vazões): https://sgsa.org.uk/physical-factors/circulation/egress/
+- SGSA, setores em pé: https://sgsa.org.uk/physical-factors/spectator-accommodation/standing/
+- SGSA, exemplo de cálculo (8 min): https://sgsa.org.uk/wp-content/uploads/2024/02/Worked-Example-B-Cricket.pdf
+- Linha de visão e valor C: https://en.wikipedia.org/wiki/Sightline_(architecture)
+- Inclinação de 34°: https://archgyan.com/how-to-design-a-stadium/ e https://sightlinecommercial.com/articles/bolstering-fan-engagement-through-structural-enhancements
+- La Bombonera (forma de D): https://www.elimparcial.com/deporte/2024/09/22/por-que-el-estadio-de-boca-tiene-la-forma-de-la-letra-d e https://trivela.com.br/america-do-sul/argentina/as-imagens-antigas-da-bombonera-a-caixa-de-bombons-que-alimenta-sonhos-e-pesadelos-ha-80-anos/
+- Mané Garrincha (colunas e cobertura): https://bmcnews.com.br/?p=388853 e https://jornaldebrasilia.com.br/brasilia/cobertura-do-estadio-nacional-de-brasilia-segue-em-ritmo-acelerado/
+- Mercedes-Benz Stadium: https://www.guinnessworldrecords.com/world-records/553692-largest-aperture-style-retractable-stadium-roof , https://hok.com/projects/view/mercedes-benz-stadium e https://www.aisc.org/modernsteel/news/2017/september/time-lapse-video-captures-mercedes-benz-stadium-construction/
+- SoFi Stadium: https://www.architecturalrecord.com/articles/15494-sofi-stadium-and-hollywood-park-by-hks-with-studio-mla , https://www.dezeen.com/?p=2342937 e https://issuu.com/iaks/docs/sb_2-2022_en_gesamt_upload/s/15596780
+- Lusail: https://www.dezeen.com/?p=1844284 e https://www.bdonline.co.uk/briefing/world-cup-qatar-2022-lusail-stadium-by-foster--partners/5120258.article
+- Allianz Arena: https://britannica.com/topic/Allianz-Arena e https://en.wikipedia.org/wiki/Allianz_Arena
+- Coberturas (recordes): https://www.thorntontomasetti.com/project/shanghai-stadium , https://www.guinnessworldrecords.com/world-records/114027-largest-stadium-tensile-roof , https://www.guinnessworldrecords.com/world-records/81251-longest-single-span-roof-structure , https://structurae.net/en/structures/guangdong-olympic-stadium
+- Maracanã (anéis da cobertura): https://www.uai.com.br/?p=191599
+- Path tracing para three.js: https://github.com/gkjohnson/three-gpu-pathtracer
+- Renderização por IA a partir do 3D: https://www.studiomatrx.org/students/ai-assisted-design-workflows/diffusion-on-the-viewport e https://docs.comfy.org/tutorials/controlnet/depth-controlnet.md

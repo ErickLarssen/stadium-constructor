@@ -57,10 +57,20 @@ Registrado em 2026-12-05 (bancos de reservas acrescentados em 2026-12-06). Detal
 
 - Pintar cadeiras para formar letras e desenhos na arquibancada
 - Modo foto: pôr do sol, estádio lotado, refletores acesos
-- Câmera "sentado na arquibancada", para admirar o estádio de dentro
+- Câmera "sentado na arquibancada", para admirar o estádio de dentro (agendada: Fase 24)
 - Galeria pública de estádios (aí sim exige servidor e banco de dados)
 - Desafios opcionais (ex.: "30 mil lugares só com anel inferior")
 - Todas as opções da seção "O que deve ser personalizável" acima (Fases 10 a 21 do `ROADMAP.md`)
+
+## Versão 2: realismo e liberdade (aprovada em 2026-12-08)
+
+Pedido do dono: estádios super realistas, com medidas reais, e poder de criação ultra detalhado (um lado diferente dos outros, cobertura com formato próprio, arquiteturas futuristas, entorno funcionando, foto o mais realista possível). Fases 23 a 34 do `ROADMAP.md`; números em `docs/REFERENCIAS.md`; proposta original em `docs/PLANO-V2.md`.
+
+- **Liberdade com dados:** formas livres vêm de **pontos de controle e parâmetros** do `StadiumSpec` (superelipse, curva com pontos arrastáveis, lados com medidas próprias, envoltória separada), nunca de deformar a malha à mão.
+- **Bloquear só o impossível:** normas e recordes viram avisos; quem quiser realismo estrito liga "Seguir normas FIFA/UEFA".
+- **"Plausível", não "aprovado":** o app não faz cálculo estrutural e nunca diz que um estádio é "seguro".
+- **O básico continua simples:** modelo pronto + poucas escolhas; o resto em "mais opções".
+- Depois da Fase 26, **pausa para testar com pessoas reais** antes de seguir.
 
 ## Fora do projeto (decisão tomada)
 

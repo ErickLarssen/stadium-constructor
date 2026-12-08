@@ -236,7 +236,7 @@ Origem: `docs/PLANO-V2.md` (proposta) e `docs/REFERENCIAS.md` (números com font
 ## Fase 23 — Motor de viabilidade
 - [x] **Etapa 1 — Regras:** `core/feasibility.ts`, cada regra devolve `{ id, nível, mensagem, fonte }`; primeiras regras: inclinação, profundidade do degrau, cadeiras entre corredores, distância de visão (190 m), faixa ao redor do campo
 - [x] **Etapa 2 — Painel "Viabilidade":** semáforo (verde, amarelo, vermelho) e lista; clicar numa mensagem destaca o setor na cena
-- [ ] **Etapa 3 — Chave "Seguir normas FIFA/UEFA":** preferência da tela (não vai para o spec nem para o link); trava os controles nos números [Norma]
+- [x] **Etapa 3 — Chave "Seguir normas FIFA/UEFA":** preferência da tela (não vai para o spec nem para o link); trava os controles nos números [Norma]
 - [ ] **Etapa 4 — Informações:** tempo de saída, catracas necessárias, categoria UEFA estimada
 - [ ] **Etapa 5 — Fechamento:** fps, documentação, build/test/lint
 

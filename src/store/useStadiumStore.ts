@@ -9,6 +9,9 @@ import type { EnvironmentChoice } from '../core/surroundings'
 import { DEFAULT_ELEMENTS, SURROUNDING_ELEMENTS, type SurroundingElement } from '../core/surroundingElements'
 import { floodlightTowersBlocker, lightBarsBlocker } from '../core/floodlights'
 import { create } from 'zustand'
+import { checkFeasibility, normBreaks } from '../core/feasibility'
+import { useFeasibilityStore } from './useFeasibilityStore'
+import { useNoticeStore } from './useNoticeStore'
 import { createHistory, recordChange, redo, undo, type History } from '../core/history'
 import { createDefaultSpec, type EndStyle, type PlacementKey, type Roof, type SeatModel, type SeatPattern, type TierBoxes, type RoofCoverage, type RoofStyle, type Section, type StadiumEnd, type StadiumShape, type StadiumSpec, type Tier, DEFAULT_GOALS, type GoalNetStyle, type Goals, type GrassPattern, type ExitKind, type FloodlightKind, type FacadePattern, type FacadeStyle, type TowerStyle, type DecorationChoice, type SignChoice, isFullRoof } from '../core/spec'
 import { type Benches, type BenchStyle, benchesToTurnOn, withFittedBenches } from '../core/benches'
@@ -203,14 +206,30 @@ function topTier(spec: StadiumSpec): Tier | undefined {
   return spec.tiers.reduce<Tier | undefined>((top, tier) => (!top || tier.level > top.level ? tier : top), undefined)
 }
 
+/** How long the "Seguir normas" refusal stays on screen. */
+const NORM_NOTICE_MS = 6000
+
 export const useStadiumStore = create<StadiumState>()((set, get) => {
   /**
    * Applies a new spec and records the old one in the history.
    * `key` groups quick repeated changes of the same control into one undo step (null = never group).
+   * With "Seguir normas" on (phase 23), an edit that creates or worsens a norm warning is refused and
+   * explained in a notice; `free` skips that check (templates, a new stadium: they always open).
    */
-  function commit(next: StadiumSpec, key: string | null) {
+  function commit(next: StadiumSpec, key: string | null, free = false) {
     const { spec, history } = get()
     const { spec: fixed, dropped } = withFittedBenches(withoutBrokenFloodlights(withoutBrokenHalo(next)))
+    if (!free && useFeasibilityStore.getState().followNorms) {
+      const [broken] = normBreaks(checkFeasibility(spec), checkFeasibility(fixed))
+      if (broken) {
+        useNoticeStore.getState().show({
+          message: `Seguindo as normas, essa mudança não foi feita. ${broken.message} Desligue "Seguir normas" para passar do limite.`,
+          tone: 'warning',
+          autoHideMs: NORM_NOTICE_MS,
+        })
+        return
+      }
+    }
     set({ spec: fixed, history: recordChange(history, spec, key, Date.now()), benchesNotice: dropped })
   }
 
@@ -223,12 +242,12 @@ export const useStadiumStore = create<StadiumState>()((set, get) => {
     setSpec: (spec) => set((state) => ({ spec, history: createHistory(), framingRequest: state.framingRequest + 1, benchesNotice: null })),
 
     resetSpec: () => {
-      commit(createDefaultSpec(), null)
+      commit(createDefaultSpec(), null, true)
       set((state) => ({ framingRequest: state.framingRequest + 1 }))
     },
 
     loadSpec: (spec) => {
-      commit(spec, null)
+      commit(spec, null, true)
       set((state) => ({ framingRequest: state.framingRequest + 1 }))
     },
 

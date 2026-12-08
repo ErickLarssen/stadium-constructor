@@ -15,7 +15,7 @@ import { legPointAt } from './rowLayout'
 import type { SectionPlacement, StadiumSpec, Tier } from './spec'
 import { applyTransform, sectionTransform } from './standGeometry'
 import { resolveTiers, rowRise, type ResolvedTier } from './tierLayout'
-import { stepAngleDegrees } from './tierLimits'
+import { type Range, stepAngleDegrees, TIER_LIMITS } from './tierLimits'
 
 export type FeasibilityLevel = 'block' | 'warning' | 'info'
 
@@ -35,6 +35,8 @@ export interface FeasibilityResult {
   source: string
   /** True when the number is an official norm ([Norma]); false for [Secundária]. */
   norm: boolean
+  /** How far beyond the limit, in the rule unit (degrees, meters, seats). Used to tell "worse" from "same". */
+  excess: number
   target?: FeasibilityTarget
 }
 
@@ -82,6 +84,7 @@ export function checkSlope(tiers: readonly Tier[]): FeasibilityResult[] {
         message: `Inclinação de ${formatNumber(angle, 0)}° no degrau mais íngreme: acima de ~${FEASIBILITY.maxSlopeDegrees}°, o mais íngreme que se costuma construir.`,
         source: 'Archgyan; BMO Stadium',
         norm: false,
+        excess: angle - FEASIBILITY.maxSlopeDegrees,
         target: { tierId: tier.id },
       },
     ]
@@ -99,6 +102,7 @@ export function checkRowDepth(tiers: readonly Tier[]): FeasibilityResult[] {
         message: `Degrau com ${formatNumber(tier.rowDepth)} m de profundidade: a norma pede no mínimo ${formatNumber(FEASIBILITY.minRowDepth)} m.`,
         source: 'FIFA 5.2',
         norm: true,
+        excess: FEASIBILITY.minRowDepth - tier.rowDepth,
         target: { tierId: tier.id },
       },
     ]
@@ -116,6 +120,7 @@ export function checkAisles(tiers: readonly Tier[]): FeasibilityResult[] {
         message: `${tier.aisleEvery} cadeiras entre dois corredores: a norma pede no máximo ~${FEASIBILITY.maxSeatsBetweenAisles}.`,
         source: 'FIFA 5.2',
         norm: true,
+        excess: tier.aisleEvery - FEASIBILITY.maxSeatsBetweenAisles,
         target: { tierId: tier.id },
       },
     ]
@@ -174,6 +179,7 @@ export function checkViewingDistance(spec: Pick<StadiumSpec, 'field' | 'layout' 
           : `Cadeira mais distante a ${meters} m do canto oposto do campo: a visão ótima vai até ${FEASIBILITY.optimalViewingDistance} m (o máximo é ${FEASIBILITY.maxViewingDistance} m).`,
         source: 'FIFA 2.3',
         norm: true,
+        excess: far.distance - (tooFar ? FEASIBILITY.maxViewingDistance : FEASIBILITY.optimalViewingDistance),
         target: { tierId: tier.id, placement: far.placement },
       },
     ]
@@ -190,6 +196,7 @@ export function checkRunoff(field: StadiumSpec['field']): FeasibilityResult[] {
       message: `Faixa ao redor do campo com ${formatNumber(field.runoff)} m: a norma pede no mínimo ${formatNumber(FEASIBILITY.minRunoff)} m.`,
       source: 'FIFA 2.3 / 5.3',
       norm: true,
+      excess: FEASIBILITY.minRunoff - field.runoff,
     },
   ]
 }
@@ -220,4 +227,41 @@ export function feasibilityKey(result: Pick<FeasibilityResult, 'id' | 'target'>)
   const placement = result.target?.placement
   const where = placement ? (placement.kind === 'side' ? placement.side : placement.corner) : ''
   return `${result.id}|${result.target?.tierId ?? ''}|${where}`
+}
+
+/**
+ * The norm warnings that a change would CREATE or make WORSE (phase 23, step 3: "Seguir normas").
+ * Only official norms ([Norma]) at warning level count: secondary numbers and information never lock.
+ * A warning that was already there and did not grow is allowed, so an old stadium can still be edited.
+ */
+export function normBreaks(before: readonly FeasibilityResult[], after: readonly FeasibilityResult[]): FeasibilityResult[] {
+  const locks = (r: FeasibilityResult) => r.norm && r.level === 'warning'
+  const previous = new Map(before.filter(locks).map((r) => [feasibilityKey(r), r.excess]))
+  return after.filter((r) => {
+    if (!locks(r)) return false
+    const was = previous.get(feasibilityKey(r))
+    return was === undefined || r.excess > was + EPSILON
+  })
+}
+
+/**
+ * "Profundidade do degrau" slider with "Seguir normas" on: at least 0.80 m (FEASIBILITY.minRowDepth,
+ * REFERENCIAS.md §1, FIFA 5.2). A stadium already below it keeps its value as the minimum (old stadiums
+ * still open and the slider does not jump), so it can only get better.
+ */
+export function rowDepthRange(current: number, followNorms: boolean): Range {
+  if (!followNorms) return TIER_LIMITS.rowDepth
+  return { ...TIER_LIMITS.rowDepth, min: Math.max(TIER_LIMITS.rowDepth.min, Math.min(FEASIBILITY.minRowDepth, current)) }
+}
+
+/**
+ * "Corredor a cada" slider with "Seguir normas" on: at most 28 seats (FEASIBILITY.maxSeatsBetweenAisles,
+ * REFERENCIAS.md §1, FIFA 5.2). A stadium already above it keeps its value as the maximum.
+ */
+export function aisleEveryRange(current: number, followNorms: boolean): Range {
+  if (!followNorms) return TIER_LIMITS.aisleEvery
+  return {
+    ...TIER_LIMITS.aisleEvery,
+    max: Math.min(TIER_LIMITS.aisleEvery.max, Math.max(FEASIBILITY.maxSeatsBetweenAisles, current)),
+  }
 }

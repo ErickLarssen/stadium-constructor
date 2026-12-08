@@ -9,12 +9,16 @@ import {
   FEASIBILITY,
   feasibilityKey,
   feasibilityLight,
+  normBreaks,
+  rowDepthRange,
+  aisleEveryRange,
   farthestSeat,
   steepestRiser,
 } from './feasibility'
 import { createDefaultSpec, type StadiumSpec, type Tier } from './spec'
 import { createFromTemplate, STADIUM_TEMPLATES } from './templates'
 import { createLargeStadiumSpec } from './testStadiums'
+import { TIER_LIMITS } from './tierLimits'
 import { resolveTiers } from './tierLayout'
 
 function tierWith(changes: Partial<Tier>): Tier {
@@ -170,5 +174,58 @@ describe('feasibilityKey', () => {
       feasibilityKey({ id: 'runoff' }),
     ])
     expect(keys.size).toBe(4)
+  })
+})
+
+describe('normBreaks', () => {
+  const base = createDefaultSpec()
+  const shallow = specWithTier({ rowDepth: 0.75 })
+
+  it('finds a norm warning the change creates', () => {
+    expect(normBreaks(checkFeasibility(base), checkFeasibility(shallow))).toMatchObject([{ id: 'row-depth' }])
+  })
+
+  it('finds a norm warning the change makes worse', () => {
+    const worse = specWithTier({ rowDepth: 0.7 })
+    expect(normBreaks(checkFeasibility(shallow), checkFeasibility(worse))).toMatchObject([{ id: 'row-depth' }])
+  })
+
+  it('allows an old warning that stays the same or gets better', () => {
+    const better = specWithTier({ rowDepth: 0.78 })
+    expect(normBreaks(checkFeasibility(shallow), checkFeasibility(shallow))).toEqual([])
+    expect(normBreaks(checkFeasibility(shallow), checkFeasibility(better))).toEqual([])
+  })
+
+  it('never locks a secondary number (slope)', () => {
+    const steep = specWithTier({ riserHeight: 0.7, rowDepth: 0.8, rake: 'constant' })
+    expect(checkFeasibility(steep).some((r) => r.id === 'slope')).toBe(true)
+    expect(normBreaks(checkFeasibility(base), checkFeasibility(steep))).toEqual([])
+  })
+
+  it('never locks information (viewing distance between 150 and 190 m)', () => {
+    expect(normBreaks(checkFeasibility(base), checkFeasibility(specWithTier({ setback: 22 })))).toEqual([])
+  })
+
+  it('locks viewing distance beyond 190 m', () => {
+    expect(normBreaks(checkFeasibility(base), checkFeasibility(specWithTier({ setback: 60 })))).toMatchObject([
+      { id: 'viewing-distance' },
+    ])
+  })
+})
+
+describe('slider ranges with "Seguir normas"', () => {
+  it('are the usual ranges when the switch is off', () => {
+    expect(rowDepthRange(0.75, false)).toEqual(TIER_LIMITS.rowDepth)
+    expect(aisleEveryRange(35, false)).toEqual(TIER_LIMITS.aisleEvery)
+  })
+
+  it('stop at the norm when the switch is on', () => {
+    expect(rowDepthRange(0.9, true).min).toBeCloseTo(FEASIBILITY.minRowDepth)
+    expect(aisleEveryRange(20, true).max).toBe(FEASIBILITY.maxSeatsBetweenAisles)
+  })
+
+  it('start at the current value of a stadium already outside the norm', () => {
+    expect(rowDepthRange(0.75, true).min).toBeCloseTo(0.75)
+    expect(aisleEveryRange(35, true).max).toBe(35)
   })
 })

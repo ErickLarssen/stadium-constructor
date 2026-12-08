@@ -44,6 +44,8 @@ export default function FeasibilityPanel() {
   const highlight = useFeasibilityStore((state) => state.highlight)
   const toggle = useFeasibilityStore((state) => state.toggle)
   const clear = useFeasibilityStore((state) => state.clear)
+  const followNorms = useFeasibilityStore((state) => state.followNorms)
+  const setFollowNorms = useFeasibilityStore((state) => state.setFollowNorms)
   const [open, setOpen] = useState(false)
 
   // The highlighted message went away (the stadium was fixed): turn the highlight off.
@@ -87,6 +89,13 @@ export default function FeasibilityPanel() {
           {open ? '▴' : '▾'}
         </span>
       </button>
+      <label
+        className="feasibility__norms"
+        title="Ligada, o editor não deixa criar nem piorar um problema de norma oficial. Estádios abertos de um link ficam como estão."
+      >
+        <input type="checkbox" checked={followNorms} onChange={(event) => setFollowNorms(event.target.checked)} />
+        Seguir normas FIFA/UEFA
+      </label>
       {open && (
         <ul className="feasibility__list">
           {results.length === 0 && <li className="feasibility__empty">Nada fora das referências usadas.</li>}

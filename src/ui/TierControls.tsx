@@ -15,6 +15,8 @@ import {
   upperSetbackRange,
 } from '../core/tierLimits'
 import { sectionsLayout } from '../core/sectionPlan'
+import { aisleEveryRange, rowDepthRange } from '../core/feasibility'
+import { useFeasibilityStore } from '../store/useFeasibilityStore'
 import { useStadiumStore } from '../store/useStadiumStore'
 import { formatCentimeters, formatInteger, formatMeters, formatMetersPrecise } from './format'
 import { tierName } from './labels'
@@ -56,6 +58,8 @@ export default function TierControls({
   onToggleExpanded,
 }: TierControlsProps) {
   const runoff = useStadiumStore((state) => state.spec.field.runoff)
+  // "Seguir normas" (phase 23): the step depth and aisle sliders stop at the norm.
+  const followNorms = useFeasibilityStore((state) => state.followNorms)
   const layoutSpec = useStadiumStore((state) => state.spec.layout)
   const layout = sectionsLayout(layoutSpec)
   const updateTier = useStadiumStore((state) => state.updateTier)
@@ -209,7 +213,7 @@ export default function TierControls({
             <SliderControl
               label="Profundidade do degrau"
               value={tier.rowDepth}
-              range={TIER_LIMITS.rowDepth}
+              range={rowDepthRange(tier.rowDepth, followNorms)}
               format={formatMetersPrecise}
               hint="Espaço para as pernas entre uma fileira e outra."
               onChange={(rowDepth) => updateTier(tier.id, { rowDepth })}
@@ -217,7 +221,7 @@ export default function TierControls({
             <SliderControl
               label="Corredor a cada"
               value={tier.aisleEvery}
-              range={TIER_LIMITS.aisleEvery}
+              range={aisleEveryRange(tier.aisleEvery, followNorms)}
               format={(v) => `${formatInteger(v)} cadeiras`}
               onChange={(aisleEvery) => updateTier(tier.id, { aisleEvery })}
             />

@@ -923,3 +923,12 @@
   font-size: 11px;
   color: #9aa3b2;
 }
+
+.feasibility__norms {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  color: #c9d0db;
+  cursor: pointer;
+}

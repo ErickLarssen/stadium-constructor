@@ -3,6 +3,9 @@ import { computeCapacity } from '../core/capacity'
 import { MERGE_WINDOW_MS } from '../core/history'
 import { createDefaultSpec, stadiumSpecSchema } from '../core/spec'
 import { MAX_NAME_LENGTH, useStadiumStore } from './useStadiumStore'
+import { createFromTemplate } from '../core/templates'
+import { useFeasibilityStore } from './useFeasibilityStore'
+import { useNoticeStore } from './useNoticeStore'
 
 const store = () => useStadiumStore.getState()
 const capacity = () => computeCapacity(store().spec)
@@ -944,5 +947,52 @@ describe('surroundings', () => {
     expect(store().spec.surroundings!.elements).toEqual(['parking', 'streets'])
     store().undo()
     expect(store().spec.surroundings!.elements).toEqual(['parking', 'streets', 'trees'])
+  })
+})
+
+describe('"Seguir normas" (phase 23)', () => {
+  beforeEach(() => {
+    store().setSpec(createDefaultSpec())
+    useNoticeStore.getState().dismiss()
+  })
+  afterEach(() => useFeasibilityStore.setState({ followNorms: false }))
+
+  it('with the switch off, an edit out of the norm goes through', () => {
+    store().updateTier('tier-0', { rowDepth: 0.7 })
+    expect(store().spec.tiers[0].rowDepth).toBe(0.7)
+  })
+
+  it('with the switch on, an edit that creates a norm warning is refused and explained', () => {
+    useFeasibilityStore.setState({ followNorms: true })
+    const before = store().spec
+    store().updateTier('tier-0', { rowDepth: 0.7 })
+    expect(store().spec).toBe(before)
+    expect(store().history.past).toHaveLength(0)
+    expect(useNoticeStore.getState().current?.message).toContain('Seguindo as normas')
+  })
+
+  it('with the switch on, an edit inside the norm goes through', () => {
+    useFeasibilityStore.setState({ followNorms: true })
+    store().updateTier('tier-0', { rowDepth: 0.9 })
+    expect(store().spec.tiers[0].rowDepth).toBe(0.9)
+  })
+
+  it('with the switch on, an old stadium out of the norm can get better but not worse', () => {
+    store().updateTier('tier-0', { aisleEvery: 35 })
+    useFeasibilityStore.setState({ followNorms: true })
+    store().updateTier('tier-0', { aisleEvery: 40 })
+    expect(store().spec.tiers[0].aisleEvery).toBe(35)
+    store().updateTier('tier-0', { aisleEvery: 30 })
+    expect(store().spec.tiers[0].aisleEvery).toBe(30)
+  })
+
+  it('never refuses a template or a new stadium', () => {
+    useFeasibilityStore.setState({ followNorms: true })
+    const olympic = createFromTemplate('olympic')
+    store().loadSpec(olympic)
+    expect(store().spec.tiers).toEqual(olympic.tiers)
+    store().updateTier('tier-0', { rowDepth: 0.7 })
+    store().resetSpec()
+    expect(store().spec.tiers).toEqual(createDefaultSpec().tiers)
   })
 })

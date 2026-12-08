@@ -2,6 +2,7 @@
 // "see the whole stadium", and day/night (useViewStore). They only send requests (useCameraStore); the scene moves the camera.
 
 import { useCameraStore } from '../store/useCameraStore'
+import { usePhotoStore } from '../store/usePhotoStore'
 import { useViewStore } from '../store/useViewStore'
 
 export default function CameraButtons() {
@@ -9,6 +10,7 @@ export default function CameraButtons() {
   const frameStadium = useCameraStore((state) => state.frameStadium)
   const night = useViewStore((state) => state.night)
   const toggleNight = useViewStore((state) => state.toggleNight)
+  const enterPhoto = usePhotoStore((state) => state.enter)
 
   return (
     <div className="camera-buttons" role="group" aria-label="Câmera">
@@ -48,6 +50,15 @@ export default function CameraButtons() {
         onClick={toggleNight}
       >
         {night ? '☀' : '☾'}
+      </button>
+      <button
+        type="button"
+        className="camera-buttons__button"
+        title="Modo foto: esconde o painel para tirar uma foto do estádio"
+        aria-label="Modo foto"
+        onClick={enterPhoto}
+      >
+        📷
       </button>
     </div>
   )

@@ -217,9 +217,15 @@ Correções de 2026-12-07 (pedidos do dono): o chão de dentro do estádio fica 
 
 Pedido do dono ao aprovar a fase: nada de torres de refletores fincadas no chão; os refletores "em torre" passaram a ser mastros presos ao alto da arquibancada (vale para o projeto todo).
 
+## Fase 22 — Modo foto
+- [x] **Etapa 1 — Entrar e sair:** botão 📷 nos botões da câmera; esconde o painel, os avisos e o contador de fps; barra embaixo com "Salvar foto" (PNG com o nome do estádio e a data) e "Sair" (ou Esc)
+- [ ] **Etapa 2 — Hora do dia:** Dia, Pôr do sol (novo) e Noite
+- [ ] **Etapa 3 — Estádio lotado:** Vazio, Meia casa ou Lotado; torcedores simples nas cores do clube, só no modo foto
+- [ ] **Etapa 4 — Sombras:** uma luz com sombra, só no modo foto, de dia e no pôr do sol
+- [ ] **Etapa 5 — Fechamento:** fps no estádio grande lotado, com sombra e pôr do sol
+
 ## Outras ideias
 - Pintura de cadeiras (letras e desenhos na arquibancada)
-- Modo foto (pôr do sol, refletores, estádio lotado)
 - Câmera sentada na arquibancada
 - Galeria pública (exige backend)
 - Desafios opcionais

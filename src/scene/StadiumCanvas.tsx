@@ -13,6 +13,8 @@ import { QUALITY } from '../core/quality'
 import { useStadiumStore } from '../store/useStadiumStore'
 import { useViewStore } from '../store/useViewStore'
 import FpsWatch from './FpsWatch'
+import PhotoCapture from './PhotoCapture'
+import { usePhotoStore } from '../store/usePhotoStore'
 import CameraFraming from './CameraFraming'
 import CameraZoom from './CameraZoom'
 import AdBoards from './AdBoards'
@@ -95,6 +97,7 @@ function Stands() {
 
 export default function StadiumCanvas() {
   const quality = useViewStore((state) => state.quality)
+  const photo = usePhotoStore((state) => state.active)
   return (
     <Canvas
       dpr={QUALITY[quality].dpr}
@@ -126,6 +129,7 @@ export default function StadiumCanvas() {
       <StadiumSign />
       <LedFacade />
       <FpsWatch />
+      <PhotoCapture />
 
       <OrbitControls
         target={[0, 0, 0]}
@@ -149,7 +153,7 @@ export default function StadiumCanvas() {
       <CameraZoom />
 
       {/* FPS counter, only while developing (npm run dev). */}
-      {import.meta.env.DEV && <Stats />}
+      {import.meta.env.DEV && !photo && <Stats />}
     </Canvas>
   )
 }

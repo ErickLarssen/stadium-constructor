@@ -3,20 +3,25 @@ import StadiumCanvas from './scene/StadiumCanvas'
 import CameraButtons from './ui/CameraButtons'
 import EditorPanel from './ui/EditorPanel'
 import Notice from './ui/Notice'
+import PhotoBar from './ui/PhotoBar'
 import TemplatePicker from './ui/TemplatePicker'
 import WelcomeScreen from './ui/WelcomeScreen'
+import { usePhotoStore } from './store/usePhotoStore'
 
 function App() {
+  // Photo mode (phase 22): only the scene and the photo bar; the editor comes back on leaving.
+  const photo = usePhotoStore((state) => state.active)
   return (
     <div className="app">
       <main className="app__scene">
         <StadiumCanvas />
-        <CameraButtons />
-        <Notice />
+        {!photo && <CameraButtons />}
+        {!photo && <Notice />}
+        <PhotoBar />
         <WelcomeScreen />
         <TemplatePicker />
       </main>
-      <EditorPanel />
+      {!photo && <EditorPanel />}
     </div>
   )
 }

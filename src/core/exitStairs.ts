@@ -18,7 +18,7 @@
 import { isSectionBuilt, resolvePlanLayout, sectionPlan } from './sectionPlan'
 import type { StadiumSpec } from './spec'
 import { applyTransform, sectionTransform } from './standGeometry'
-import { resolveTiers, tierBackEdge, tierTopHeight } from './tierLayout'
+import { resolveTiers, tierBackEdge, tierTopHeight, tierAt } from './tierLayout'
 
 /** Steps per flight, their going (depth) and the tallest step allowed. */
 export const FLIGHT_STEPS = 12
@@ -81,10 +81,11 @@ export function exitAnchors(spec: Pick<StadiumSpec, 'tiers' | 'field' | 'layout'
     let maxZ = 0
     let boxHeight = 0
     let corner = false
-    for (const tier of resolveTiers(spec.tiers)) {
-      const height = tierTopHeight(tier)
-      for (const section of tier.sections) {
+    for (const resolvedTier of resolveTiers(spec.tiers)) {
+      for (const section of resolvedTier.sections) {
         if (!isSectionBuilt(section, layout)) continue
+        const tier = tierAt(resolvedTier, section.placement)
+        const height = tierTopHeight(tier)
         const transform = sectionTransform(section.placement, field)
         const points = sectionPlan(section.placement, layout, field)
           .path(tierBackEdge(tier))

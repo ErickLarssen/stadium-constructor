@@ -16,7 +16,7 @@ import { samePlacement } from './screens'
 import { isSectionBuilt, resolvePlanLayout, sectionPlan } from './sectionPlan'
 import type { SectionPlacement, StadiumSpec } from './spec'
 import { applyTransform, sectionTransform } from './standGeometry'
-import { resolveTiers, tierBackEdge, tierTopHeight } from './tierLayout'
+import { resolveTiers, tierBackEdge, tierTopHeight, tierAt } from './tierLayout'
 
 /** The skin starts this high (a dark plinth under it). */
 export const SKIN_BOTTOM = 0.3
@@ -42,7 +42,7 @@ export function facadeSkin(spec: SkinSpec, offset: number): SkinSection[] {
   const spans = stadiumRoofSpans(tiers, spec.roof, layout)
   const sections: SkinSection[] = []
   for (const placement of ALL_PLACEMENTS) {
-    const built = tiers.filter((tier) => tier.sections.some((s) => isSectionBuilt(s, layout) && samePlacement(s.placement, placement)))
+    const built = tiers.filter((tier) => tier.sections.some((s) => isSectionBuilt(s, layout) && samePlacement(s.placement, placement))).map((tier) => tierAt(tier, placement))
     if (built.length === 0) continue
     const outer = built.reduce((a, b) => (tierBackEdge(b) > tierBackEdge(a) ? b : a))
     let d = tierBackEdge(outer)

@@ -22,7 +22,7 @@ import { TRACK_INNER_RADIUS } from './track'
 import { isSectionBuilt, resolvePlanLayout, sectionPlan } from './sectionPlan'
 import type { StadiumSpec } from './spec'
 import { applyTransform, sectionTransform } from './standGeometry'
-import { resolveTiers } from './tierLayout'
+import { resolveTiers, tierAt } from './tierLayout'
 
 export type Benches = NonNullable<StadiumSpec['benches']>
 export type BenchStyle = Benches['style']
@@ -192,7 +192,7 @@ export function standFront(spec: BenchSpec, from: number, to: number): number {
   const placement = { kind: 'side', side: 'west' } as const
   const transform = sectionTransform(placement, spec.field)
   const path = sectionPlan(placement, resolvePlanLayout(spec), spec.field)
-    .path(tier.setback)
+    .path(tierAt(tier, placement).setback)
     .map((p: PlanPoint) => applyTransform(transform, [p[0], 0, p[1]]))
   // The first row as z(x), sampled over both halves (the side may not be symmetric in every shape).
   const zAt = (x: number): number => {

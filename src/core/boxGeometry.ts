@@ -29,7 +29,7 @@ import {
 } from './meshBuilder'
 import { type PlanLayout, ROUNDED_LAYOUT, isSectionBuilt, sectionPlan } from './sectionPlan'
 import type { SectionPlacement, StadiumSpec, Tier, TierBoxes } from './spec'
-import { type BoxBand, type ResolvedTier, resolveTiers } from './tierLayout'
+import { type BoxBand, type ResolvedTier, resolveTiers, tierAt } from './tierLayout'
 
 /** Width of one box along the band (a typical stadium box for about 12 people). */
 export const BOX_WIDTH = 4
@@ -177,7 +177,8 @@ export function tierBoxCounts(spec: Pick<StadiumSpec, 'tiers' | 'field' | 'layou
     for (const section of tier.sections) {
       if (!ids.has(section.id)) continue
       const path = sectionPlan(section.placement, layout, spec.field).path
-      counts[tier.id] = (counts[tier.id] ?? 0) + boxCountAlong(tier.boxBand, path)
+      const band = tierAt(tier, section.placement).boxBand
+      if (band) counts[tier.id] = (counts[tier.id] ?? 0) + boxCountAlong(band, path)
     }
   }
   return counts

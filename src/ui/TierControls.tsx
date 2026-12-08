@@ -27,6 +27,7 @@ import { tierName } from './labels'
 import BoxControls from './BoxControls'
 import SectionSeatColors from './SectionSeatColors'
 import TierSeatColors from './TierSeatColors'
+import SectionOverrideControls from './SectionOverrideControls'
 import SectionSeatingControls from './SectionSeatingControls'
 import SectionToggles from './SectionToggles'
 import SliderControl from './SliderControl'
@@ -246,6 +247,8 @@ export default function TierControls({
               onToggle={(sectionId, enabled) => setSectionEnabled(tier.id, sectionId, enabled)}
             />
           </div>
+
+          <SectionOverrideControls tier={tier} below={below} layout={layout} />
 
           <SectionSeatingControls tier={tier} layout={layout} />
 

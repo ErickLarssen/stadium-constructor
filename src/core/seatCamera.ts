@@ -8,7 +8,7 @@
 import { rainAngle, rainClass, type RainClass, rainCover, sectionRainSpan } from './rainCover'
 import type { SeatModel, SectionPlacement, StadiumSpec } from './spec'
 import { applyTransform, type PlacementTransform } from './standGeometry'
-import { resolveTiers, SEATED_EYE_HEIGHT } from './tierLayout'
+import { resolveTiers, SEATED_EYE_HEIGHT, tierAt } from './tierLayout'
 import { farCornerDistance, rowCValues, viewClass, type ViewClass } from './viewQuality'
 
 type Vec3 = [number, number, number]
@@ -73,7 +73,8 @@ export interface SeatReport {
 /** The report of a seat, or null when its tier no longer exists. */
 export function seatReport(spec: Pick<StadiumSpec, 'tiers' | 'roof' | 'layout' | 'field'>, seat: ChosenSeat): SeatReport | null {
   const tiers = resolveTiers(spec.tiers)
-  const tier = tiers.find((t) => t.id === seat.tierId)
+  const found = tiers.find((t) => t.id === seat.tierId)
+  const tier = found && tierAt(found, seat.placement)
   if (!tier || seat.row >= tier.rows) return null
   const cValue = rowCValues(tier)[seat.row]
   const distance = farCornerDistance(seat.position, spec.field)

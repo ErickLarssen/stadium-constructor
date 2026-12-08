@@ -586,6 +586,14 @@
   gap: 4px;
 }
 
+.choice-rows__sub {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-left: 10px;
+  border-left: 2px solid #3a4250;
+}
+
 .choice-rows__check {
   display: flex;
   align-items: center;

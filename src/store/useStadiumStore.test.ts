@@ -1032,3 +1032,46 @@ describe('"Seguir normas" (phase 23)', () => {
     expect(store().spec.tiers).toEqual(createDefaultSpec().tiers)
   })
 })
+
+describe('different sides (phase 26)', () => {
+  const tierId = () => store().spec.tiers[0].id
+  const east = () => store().spec.tiers[0].sections.find((s) => s.placement.kind === 'side' && s.placement.side === 'east')!
+  beforeEach(() => {
+    now = 6_000_000
+    vi.spyOn(Date, 'now').mockImplementation(() => now)
+    store().setSpec(createDefaultSpec())
+    tick()
+  })
+  afterEach(() => vi.restoreAllMocks())
+
+  it('marking a side as different starts with the tier values and changes nothing yet', () => {
+    const before = capacity()
+    store().setSectionOverrideOn(tierId(), east().id, true)
+    const tier = store().spec.tiers[0]
+    expect(east().override).toMatchObject({ rows: tier.rows, rake: tier.rake, setback: tier.setback })
+    expect(capacity()).toBe(before)
+  })
+
+  it('dragging a side slider is one undo step, and the stadium stays valid', () => {
+    store().setSectionOverrideOn(tierId(), east().id, true)
+    tick()
+    const rows = east().override!.rows!
+    for (const step of [1, 2, 3]) {
+      store().setSectionOverride(tierId(), east().id, { rows: rows + step })
+      tick(16)
+    }
+    expect(east().override?.rows).toBe(rows + 3)
+    expect(stadiumSpecSchema.safeParse(store().spec).success).toBe(true)
+    store().undo()
+    expect(east().override?.rows).toBe(rows)
+  })
+
+  it('back to the tier removes the override; corners are not sides', () => {
+    store().setSectionOverrideOn(tierId(), east().id, true)
+    store().setSectionOverrideOn(tierId(), east().id, false)
+    expect(east().override).toBeUndefined()
+    const corner = store().spec.tiers[0].sections.find((s) => s.placement.kind === 'corner')!
+    store().setSectionOverrideOn(tierId(), corner.id, true)
+    expect(store().spec.tiers[0].sections.find((s) => s.id === corner.id)!.override).toBeUndefined()
+  })
+})

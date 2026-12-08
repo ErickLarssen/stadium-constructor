@@ -20,7 +20,7 @@ import { ALL_PLACEMENTS, roofUnderside, stadiumRoofSpans } from './roofGeometry'
 import { isSectionBuilt, type PlanLayout, resolvePlanLayout, sectionPlan } from './sectionPlan'
 import type { Corner, SectionPlacement, StadiumSpec } from './spec'
 import { applyTransform, buildStepProfile, sectionTransform } from './standGeometry'
-import { type ResolvedTier, resolveTiers, tierBackEdge, tierTopHeight } from './tierLayout'
+import { type ResolvedTier, resolveTiers, tierBackEdge, tierTopHeight, tierAt } from './tierLayout'
 
 export type ScreenSize = NonNullable<StadiumSpec['screens']>['size']
 export type ScreenContent = NonNullable<StadiumSpec['screens']>['content']
@@ -117,7 +117,7 @@ function sectionSlot(
 ): ScreenSlot | 'missing' {
   const { layout, tiers, spans } = context
   const transform = sectionTransform(placement, spec.field)
-  const built = tiers.filter((tier) => tier.sections.some((s) => isSectionBuilt(s, layout) && samePlacement(s.placement, placement)))
+  const built = tiers.filter((tier) => tier.sections.some((s) => isSectionBuilt(s, layout) && samePlacement(s.placement, placement))).map((tier) => tierAt(tier, placement))
   const slot = (x: number, z: number, y: number, width: number, height: number, mount: ScreenSlot['mount']): ScreenSlot => ({
     x,
     y,
@@ -386,7 +386,7 @@ export function ringLayout(spec: ScreensSpec): RingMesh {
   const tiers = resolveTiers(spec.tiers)
   const spans = stadiumRoofSpans(tiers, spec.roof, layout)
   for (const placement of ALL_PLACEMENTS) {
-    const built = tiers.filter((tier) => tier.sections.some((s) => isSectionBuilt(s, layout) && samePlacement(s.placement, placement)))
+    const built = tiers.filter((tier) => tier.sections.some((s) => isSectionBuilt(s, layout) && samePlacement(s.placement, placement))).map((tier) => tierAt(tier, placement))
     if (built.length === 0) continue
     const span = spans.find((s) => samePlacement(s.placement, placement))?.span
     let band: { d: number; bottom: number; top: number }

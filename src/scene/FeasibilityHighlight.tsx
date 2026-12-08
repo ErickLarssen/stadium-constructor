@@ -8,7 +8,7 @@ import { useEffect, useMemo } from 'react'
 import { DoubleSide, MeshBasicMaterial } from 'three'
 import { isSectionBuilt, resolvePlanLayout } from '../core/sectionPlan'
 import { buildSectionGeometry, sectionTransform } from '../core/standGeometry'
-import { resolveTiers } from '../core/tierLayout'
+import { resolveTiers, tierAt } from '../core/tierLayout'
 import { useFeasibilityStore } from '../store/useFeasibilityStore'
 import { usePhotoStore } from '../store/usePhotoStore'
 import { useStadiumStore } from '../store/useStadiumStore'
@@ -48,7 +48,7 @@ export default function FeasibilityHighlight() {
       .map((section) => ({
         id: section.id,
         transform: sectionTransform(section.placement, spec.field),
-        geometry: toBufferGeometry(buildSectionGeometry(section.placement, tier, spec.field, layout)),
+        geometry: toBufferGeometry(buildSectionGeometry(section.placement, tierAt(tier, section.placement), spec.field, layout)),
       }))
   }, [target, spec])
 

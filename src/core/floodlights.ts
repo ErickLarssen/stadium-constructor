@@ -23,7 +23,7 @@ import { stadiumTop, structureTowers } from './structureTowers'
 import { isCornerAvailable, isSectionBuilt, resolvePlanLayout, sectionPlan, sectionsLayout } from './sectionPlan'
 import { applyTransform, sectionTransform } from './standGeometry'
 import type { StadiumSpec } from './spec'
-import { resolveTiers, tierBackEdge, tierTopHeight } from './tierLayout'
+import { resolveTiers, tierBackEdge, tierTopHeight, tierAt } from './tierLayout'
 
 /** The foot of a mast: this far in from the back edge of the stand (and from the end of a side stand). */
 export const MAST_INSET = 1.5
@@ -103,11 +103,12 @@ export function mastFeet(spec: Pick<StadiumSpec, 'tiers' | 'field' | 'layout' | 
   ] as const) {
     const diag = [(sx * field.length) / size, (sz * field.width) / size]
     let best: { foot: MastFoot; dot: number; corner: boolean } | undefined
-    for (const tier of tiers) {
-      const back = tierBackEdge(tier) - MAST_INSET
-      if (back <= tier.setback) continue
-      for (const section of tier.sections) {
+    for (const resolvedTier of tiers) {
+      for (const section of resolvedTier.sections) {
         if (!isSectionBuilt(section, layout)) continue
+        const tier = tierAt(resolvedTier, section.placement)
+        const back = tierBackEdge(tier) - MAST_INSET
+        if (back <= tier.setback) continue
         const corner = section.placement.kind === 'corner'
         const transform = sectionTransform(section.placement, field)
         const path = sectionPlan(section.placement, layout, field).path(back)
@@ -242,7 +243,7 @@ export function lightBarsBlocker(spec: Pick<StadiumSpec, 'tiers' | 'field' | 'la
 export function lightBarPath(spec: Pick<StadiumSpec, 'tiers' | 'field' | 'layout'>, side: 'west' | 'east'): Vec3[] | null {
   const layout = resolvePlanLayout(spec)
   const placement = { kind: 'side' as const, side }
-  const built = resolveTiers(spec.tiers).filter((tier) => tier.sections.some((s) => isSectionBuilt(s, layout) && samePlacement(s.placement, placement)))
+  const built = resolveTiers(spec.tiers).filter((tier) => tier.sections.some((s) => isSectionBuilt(s, layout) && samePlacement(s.placement, placement))).map((tier) => tierAt(tier, placement))
   if (built.length === 0) return null
   const outer = built.reduce((a, b) => (tierBackEdge(b) > tierBackEdge(a) ? b : a))
   const top = Math.max(...built.map(tierTopHeight))

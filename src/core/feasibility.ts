@@ -16,7 +16,7 @@ import { sectionPlan, isSectionBuilt, legLength, resolvePlanLayout } from './sec
 import { legPointAt } from './rowLayout'
 import type { SectionPlacement, StadiumSpec, Tier } from './spec'
 import { applyTransform, sectionTransform } from './standGeometry'
-import { type RakeTier, resolveTiers, rowRise, type ResolvedTier } from './tierLayout'
+import { type RakeTier, resolveTiers, rowRise, type ResolvedTier, tierAt } from './tierLayout'
 import { type Range, stepAngleDegrees, TIER_LIMITS } from './tierLimits'
 
 export type FeasibilityLevel = 'block' | 'warning' | 'info'
@@ -80,9 +80,18 @@ export function steepestRiser(tier: RakeTier): number {
 }
 
 /** Slope: the steepest step of each tier, up to ~34°. Pass resolved tiers (resolveTiers). */
-export function checkSlope(tiers: readonly (RakeTier & Pick<Tier, 'id'>)[]): FeasibilityResult[] {
+export function checkSlope(tiers: readonly (RakeTier & Pick<Tier, 'id'> & Pick<ResolvedTier, 'at'>)[]): FeasibilityResult[] {
   return tiers.flatMap((tier) => {
-    const angle = stepAngleDegrees(steepestRiser(tier), tier.rowDepth)
+    // Phase 26: a side with its own rake can be the steepest; then the target is that side.
+    let angle = stepAngleDegrees(steepestRiser(tier), tier.rowDepth)
+    let placement: SectionPlacement | undefined
+    for (const [key, own] of Object.entries(tier.at ?? {})) {
+      const ownAngle = stepAngleDegrees(steepestRiser(own), own.rowDepth)
+      if (ownAngle > angle + EPSILON) {
+        angle = ownAngle
+        placement = { kind: 'side', side: key as 'north' | 'south' | 'east' | 'west' }
+      }
+    }
     if (angle <= FEASIBILITY.maxSlopeDegrees + EPSILON) return []
     return [
       {
@@ -92,7 +101,7 @@ export function checkSlope(tiers: readonly (RakeTier & Pick<Tier, 'id'>)[]): Fea
         source: 'Archgyan; BMO Stadium',
         norm: false,
         excess: angle - FEASIBILITY.maxSlopeDegrees,
-        target: { tierId: tier.id },
+        target: placement ? { tierId: tier.id, placement } : { tierId: tier.id },
       },
     ]
   })
@@ -147,14 +156,16 @@ export function farthestSeat(
   spec: Pick<StadiumSpec, 'field' | 'layout' | 'tiers'>,
 ): { distance: number; placement: SectionPlacement } | null {
   const layout = resolvePlanLayout(spec)
-  const lastRow = tier.rows - 1
-  const d = tier.setback + (lastRow + 0.5) * tier.rowDepth
-  const y = tier.baseHeight + rowRise(tier, lastRow)
   const halfLength = spec.field.length / 2
   const halfWidth = spec.field.width / 2
   let best: { distance: number; placement: SectionPlacement } | null = null
   for (const section of tier.sections) {
     if (!isSectionBuilt(section, layout)) continue
+    // Phase 26: the last row of the tier as it is at this section.
+    const here = tierAt(tier, section.placement)
+    const lastRow = here.rows - 1
+    const d = here.setback + (lastRow + 0.5) * here.rowDepth
+    const y = here.baseHeight + rowRise(here, lastRow)
     const transform = sectionTransform(section.placement, spec.field)
     for (const leg of sectionPlan(section.placement, layout, spec.field).seatLegs(d)) {
       const length = legLength(leg)

@@ -10,7 +10,7 @@ import { useMemo } from 'react'
 import { boxSectionIds } from '../core/boxGeometry'
 import { BASE_MAX_DISTANCE, MIN_ZOOM_DISTANCE } from '../core/cameraFraming'
 import { isSectionBuilt, resolvePlanLayout, shapeLayout } from '../core/sectionPlan'
-import { resolveTiers } from '../core/tierLayout'
+import { resolveTiers, tierAt, type ResolvedTier } from '../core/tierLayout'
 import { QUALITY } from '../core/quality'
 import { useStadiumStore } from '../store/useStadiumStore'
 import { useViewStore } from '../store/useViewStore'
@@ -69,10 +69,24 @@ function Stands() {
   // Boxes (camarotes): which sections get them. The others get their tier WITHOUT the box band,
   // so their concrete is not cut. Both versions are made once per tier change (stable for memo).
   const boxIds = useMemo(() => boxSectionIds(resolved, layout), [resolved, layout])
-  const withoutBand = useMemo(
-    () => new Map(resolved.map((tier) => [tier.id, tier.boxBand ? { ...tier, boxBand: undefined } : tier])),
-    [resolved],
-  )
+  // Phase 26: each section gets the tier as it is at its place (a side can have its own rows, rake, setback).
+  // Made once per tier change, so the objects are stable for the Stand memos.
+  const sectionTier = useMemo(() => {
+    const byId = new Map<string, ResolvedTier>()
+    for (const tier of resolved) {
+      const plain = new Map<ResolvedTier, ResolvedTier>()
+      for (const section of tier.sections) {
+        const own = tierAt(tier, section.placement)
+        if (boxIds.has(section.id) || !own.boxBand) {
+          byId.set(section.id, own)
+          continue
+        }
+        if (!plain.has(own)) plain.set(own, { ...own, boxBand: undefined })
+        byId.set(section.id, plain.get(own)!)
+      }
+    }
+    return byId
+  }, [resolved, boxIds])
 
   return resolved.flatMap((tier) =>
     tier.sections.flatMap((section) => {
@@ -81,7 +95,7 @@ function Stands() {
       return [
         <Stand
           key={section.id}
-          tier={boxIds.has(section.id) ? tier : (withoutBand.get(tier.id) ?? tier)}
+          tier={sectionTier.get(section.id) ?? tier}
           placement={section.placement}
           field={field}
           layout={layout}

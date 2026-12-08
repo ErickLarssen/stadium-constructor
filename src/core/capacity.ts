@@ -10,7 +10,7 @@ import { sectionAisleRules, legRowSeats, rowPieces } from './rowLayout'
 import { vomitoryBand } from './vomitoryGeometry'
 import { sectionZone, ZONE_SEAT_WIDTH } from './seating'
 import type { Section, SectionPlacement, StadiumSpec, Tier } from './spec'
-import { resolveTiers } from './tierLayout'
+import { resolveTiers, tierAt, type ResolvedTier } from './tierLayout'
 
 export { sideLength }
 
@@ -111,8 +111,9 @@ export function sectionCapacity(
 }
 
 /** Seats in one RESOLVED tier (ring): the sum of its sections (without the seats the benches in the stand take). */
-export function tierCapacity(tier: Tier, field: StadiumSpec['field'], layout: PlanLayout = ROUNDED_LAYOUT, bench?: StandBenchCut): number {
-  return tier.sections.reduce((sum, section) => sum + sectionCapacity(section, tier, field, layout, bench), 0)
+export function tierCapacity(tier: ResolvedTier, field: StadiumSpec['field'], layout: PlanLayout = ROUNDED_LAYOUT, bench?: StandBenchCut): number {
+  // Phase 26: each section with the tier as it is at its place (tierLayout.ts tierAt).
+  return tier.sections.reduce((sum, section) => sum + sectionCapacity(section, tierAt(tier, section.placement), field, layout, bench), 0)
 }
 
 /** Total seats in the stadium. */

@@ -22,7 +22,7 @@ import { roofUnderside, stadiumRoofSpans } from './roofGeometry'
 import { HEADROOM, MIN_SCREEN_HEIGHT, profileAt, samePlacement, SCREEN_ASPECT, type ScreenSize, standHeightAt } from './screens'
 import { isSectionBuilt, resolvePlanLayout } from './sectionPlan'
 import { isFullRoof, type StadiumSpec } from './spec'
-import { resolveTiers } from './tierLayout'
+import { resolveTiers, tierAt } from './tierLayout'
 import type { StripPanel } from './tierStrips'
 
 /** Height of the band for each size (the screens are 16:9 panels of that height). */
@@ -82,7 +82,7 @@ export function haloOutline(spec: HaloSpec): HaloOutline | null {
   for (const { placement, span } of spans) {
     const d = span.dFront + HALO_INSET
     roofY = Math.min(roofY, profileAt(roofUnderside(span, spec.roof.style) as [number, number][], d))
-    const built = tiers.filter((tier) => tier.sections.some((s) => isSectionBuilt(s, layout) && samePlacement(s.placement, placement)))
+    const built = tiers.filter((tier) => tier.sections.some((s) => isSectionBuilt(s, layout) && samePlacement(s.placement, placement))).map((tier) => tierAt(tier, placement))
     seats = Math.max(seats, standHeightAt(built, d))
   }
   const top = roofY - TRUSS_GAP

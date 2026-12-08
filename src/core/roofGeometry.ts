@@ -26,7 +26,7 @@ import {
 } from './meshBuilder'
 import { isSectionBuilt, type PlanLayout, ROUNDED_LAYOUT, sectionPlan } from './sectionPlan'
 import { type Corner, placementKey, type Roof, type RoofStyle, type SectionPlacement, type Side, type StadiumShape, type StadiumSpec, type Tier } from './spec'
-import { tierBackEdge, tierTopHeight } from './tierLayout'
+import { tierBackEdge, tierTopHeight, tierAt } from './tierLayout'
 
 /** Free height between the top step and the roof, at the back. */
 export const ROOF_CLEARANCE = 3.5
@@ -93,6 +93,8 @@ export function roofSpan(
   reach?: number,
 ): RoofSpan | null {
   if (coverage === 'none') return null
+  // Phase 26: each tier as it is at this placement (a side can have its own rows, rake, setback).
+  tiers = tiers.map((tier) => tierAt(tier, placement))
   const covered = tiers.filter((tier) =>
     tier.sections.some((section) => isSectionBuilt(section, shape) && samePlacement(section.placement, placement)),
   )

@@ -8,7 +8,7 @@ import { NO_ENVIRONMENT } from './surroundings'
 import { isCornerAvailable, resolvePlanLayout, sectionPlan, sectionsLayout } from './sectionPlan'
 import type { StadiumSpec } from './spec'
 import { applyTransform, sectionTransform } from './standGeometry'
-import { resolveTiers } from './tierLayout'
+import { resolveTiers, tierAt } from './tierLayout'
 
 /** The color of the stadium floor: the neutral ground of before phase 20. */
 export const STADIUM_FLOOR_COLOR = NO_ENVIRONMENT.groundColor
@@ -28,7 +28,7 @@ export function stadiumFloorOutline(spec: Pick<StadiumSpec, 'tiers' | 'field' | 
   for (const section of lower.sections) {
     if (!isCornerAvailable(section.placement, available)) continue
     const transform = sectionTransform(section.placement, spec.field)
-    for (const [x, z] of sectionPlan(section.placement, plan, spec.field).path(lower.setback)) {
+    for (const [x, z] of sectionPlan(section.placement, plan, spec.field).path(tierAt(lower, section.placement).setback)) {
       const [wx, , wz] = applyTransform(transform, [x, 0, z])
       points.push([wx, wz])
     }

@@ -10,7 +10,7 @@ import { BACKSTAY_LENGTH, MAST_OFFSET, mastTopHeight } from './roofStructure'
 import { buildRetractableRoof } from './retractableRoof'
 import type { StadiumSpec } from './spec'
 import { isSectionBuilt, resolvePlanLayout } from './sectionPlan'
-import { resolveTiers, tierBackEdge, tierTopHeight } from './tierLayout'
+import { resolveTiers, tierBackEdge, tierTopHeight, tierVersions } from './tierLayout'
 
 type Vec3 = [number, number, number]
 
@@ -48,7 +48,7 @@ export function stadiumBounds(spec: StadiumSpec): StadiumBounds {
 
   let depth = field.runoff // with no stands, the runoff area is the edge
   let height = 0
-  for (const tier of tiers) {
+  for (const tier of tiers.flatMap(tierVersions)) {
     depth = Math.max(depth, tierBackEdge(tier))
     height = Math.max(height, tierTopHeight(tier))
   }

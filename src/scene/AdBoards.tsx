@@ -11,7 +11,7 @@ import { benchOpenings } from '../core/benches'
 import { boxSectionIds } from '../core/boxGeometry'
 import { isSectionBuilt, resolvePlanLayout, sectionPlan } from '../core/sectionPlan'
 import { applyTransform, sectionTransform } from '../core/standGeometry'
-import { resolveTiers } from '../core/tierLayout'
+import { resolveTiers, tierAt } from '../core/tierLayout'
 import { buildStripPanels, hasTierStrip, type StripPanel } from '../core/tierStrips'
 import type { StadiumSpec } from '../core/spec'
 import { useStadiumStore } from '../store/useStadiumStore'
@@ -35,7 +35,8 @@ function stripGeometries(spec: Pick<StadiumSpec, 'tiers' | 'field' | 'layout'>, 
     for (const section of tier.sections) {
       if (!isSectionBuilt(section, layout)) continue
       // Same concrete as the stand draws (boxes change the front wall).
-      const stepTier = boxIds.has(section.id) ? tier : { ...tier, boxBand: undefined }
+      const own = tierAt(tier, section.placement)
+      const stepTier = boxIds.has(section.id) ? own : { ...own, boxBand: undefined }
       const panels: StripPanel[] = buildStripPanels(stepTier, sectionPlan(section.placement, layout, spec.field).path)
       const transform = sectionTransform(section.placement, spec.field)
       const turn = (x: number, z: number): [number, number] => {

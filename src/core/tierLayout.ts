@@ -8,7 +8,8 @@
 // resolveTiers() turns that into ABSOLUTE values (distance from the field line,
 // height above the grass), which is what capacity and the 3D scene use.
 
-import type { Tier } from './spec'
+import { activeOverride, applyOverride, isCornerBlockedByOverride, sideKey, sidesWithOverrides } from './sectionOverride'
+import type { PlacementKey, SectionPlacement, Tier } from './spec'
 
 /** Horizontal distance from the field line to the back edge of the last row. */
 export function tierBackEdge(tier: Pick<Tier, 'setback' | 'rows' | 'rowDepth'>): number {
@@ -140,6 +141,21 @@ export type ResolvedTier = Tier & {
   supportFrom?: number
   /** Only for a tier with boxes that fit: where the box band is. */
   boxBand?: BoxBand
+  /**
+   * Phase 26: the tier as it is at a side with its own rows, rake or setback (resolved again with
+   * that side's changes). Use tierAt() to read it.
+   */
+  at?: Partial<Record<PlacementKey, ResolvedTier>>
+}
+
+/** A tier and its own versions at each side (phase 26): for maxima over the whole stadium. */
+export function tierVersions(tier: ResolvedTier): ResolvedTier[] {
+  return tier.at ? [tier, ...Object.values(tier.at)] : [tier]
+}
+
+/** A tier as it is at one placement: the side's own version (phase 26) or the tier itself. */
+export function tierAt(tier: ResolvedTier, placement: SectionPlacement): ResolvedTier {
+  return tier.at?.[sideKey(placement)] ?? tier
 }
 
 /**
@@ -152,6 +168,36 @@ export type ResolvedTier = Tier & {
  * overhanging tier (or a tier with boxes) keeps at least 4 m above the tier below.
  */
 export function resolveTiers(tiers: readonly Tier[]): ResolvedTier[] {
+  const resolved = resolveStack(tiers)
+  const sides = sidesWithOverrides(tiers)
+  if (sides.length === 0) return resolved
+  // Phase 26: each side with its own measures gets its own resolved version of the tiers: the tier
+  // with the override and every tier above it (they stand on it). The others stay the same object.
+  const atSides = sides.map((side) => {
+    const changed = tiers.filter((tier) => activeOverride(tiers, tier, side) !== undefined)
+    const lowest = Math.min(...changed.map((tier) => tier.level))
+    return { side, lowest, tiers: resolveStack(tiers.map((tier) => applyOverride(tier, activeOverride(tiers, tier, side)))) }
+  })
+  return resolved.map((tier, i) => {
+    // Corners next to a side with its own measures are not built yet (sectionOverride.ts, rule 2).
+    // The tier as stored (an upper tier's setback there is relative, like the override's).
+    const stored = tiers.find((t) => t.id === tier.id) ?? tier
+    const blocked = (section: Tier['sections'][number]) => section.enabled && isCornerBlockedByOverride(tiers, stored, section.placement)
+    const sections = tier.sections.some(blocked)
+      ? tier.sections.map((section) => (blocked(section) ? { ...section, enabled: false } : section))
+      : tier.sections
+    const at: NonNullable<ResolvedTier['at']> = {}
+    for (const { side, lowest, tiers: atSide } of atSides) {
+      if (tier.level >= lowest) at[side] = { ...atSide[i], sections }
+    }
+    const hasAt = Object.keys(at).length > 0
+    if (sections === tier.sections && !hasAt) return tier
+    return { ...tier, sections, ...(hasAt ? { at } : {}) }
+  })
+}
+
+/** resolveTiers without the sides (the stack of tiers, phase 4). */
+function resolveStack(tiers: readonly Tier[]): ResolvedTier[] {
   const sorted = [...tiers].sort((a, b) => a.level - b.level)
   const resolved: ResolvedTier[] = []
   for (const tier of sorted) {

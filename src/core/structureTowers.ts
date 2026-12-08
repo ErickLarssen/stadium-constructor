@@ -21,7 +21,7 @@ import { samePlacement } from './screens'
 import { resolvePlanLayout, sectionPlan } from './sectionPlan'
 import type { SectionPlacement, StadiumSpec } from './spec'
 import { applyTransform, sectionTransform } from './standGeometry'
-import { resolveTiers, tierTopHeight } from './tierLayout'
+import { resolveTiers, tierTopHeight, tierVersions } from './tierLayout'
 
 /** Radius of a tower (it fits inside the empty middle of the helical ramp). */
 export const TOWER_RADIUS = 3.5
@@ -55,7 +55,7 @@ export function towersBlocker(spec: Pick<StadiumSpec, 'tiers' | 'field' | 'layou
 /** Highest point of the stadium: the top of the stands and of the roof. */
 export function stadiumTop(spec: Pick<StadiumSpec, 'tiers' | 'field' | 'layout' | 'roof'>): number {
   const tiers = resolveTiers(spec.tiers)
-  const stands = Math.max(0, ...tiers.map((tier) => tierTopHeight(tier)))
+  const stands = Math.max(0, ...tiers.flatMap(tierVersions).map((tier) => tierTopHeight(tier)))
   const spans = stadiumRoofSpans(tiers, spec.roof, resolvePlanLayout(spec))
   return Math.max(stands, ...spans.map(({ span }) => roofTopHeight(span, spec.roof.style)))
 }

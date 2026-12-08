@@ -14,11 +14,12 @@ import { checkFeasibility, normBreaks } from '../core/feasibility'
 import { useFeasibilityStore } from './useFeasibilityStore'
 import { useNoticeStore } from './useNoticeStore'
 import { createHistory, recordChange, redo, undo, type History } from '../core/history'
-import { createDefaultSpec, type EndStyle, type PlacementKey, type Roof, type SeatModel, type SeatPattern, type TierBoxes, type RoofCoverage, type RoofStyle, type Section, type StadiumEnd, type StadiumShape, type StadiumSpec, type Tier, DEFAULT_GOALS, type GoalNetStyle, type Goals, type GrassPattern, type ExitKind, type FloodlightKind, type FacadePattern, type FacadeStyle, type TowerStyle, type DecorationChoice, type SignChoice, isFullRoof } from '../core/spec'
+import { createDefaultSpec, type EndStyle, type PlacementKey, type Roof, type SeatModel, type SeatPattern, type TierBoxes, type RoofCoverage, type RoofStyle, type Section, type SectionOverride, type StadiumEnd, type StadiumShape, type StadiumSpec, type Tier, DEFAULT_GOALS, type GoalNetStyle, type Goals, type GrassPattern, type ExitKind, type FloodlightKind, type FacadePattern, type FacadeStyle, type TowerStyle, type DecorationChoice, type SignChoice, isFullRoof } from '../core/spec'
 import { type Benches, type BenchStyle, benchesToTurnOn, withFittedBenches } from '../core/benches'
 import { cleanInitials, type Crest, crestColors, defaultCrest } from '../core/crest'
 import { createLowerTier, createUpperTier, MAX_TIERS, nextTierId } from '../core/tierLimits'
 import { BOX_MIN_GAP } from '../core/tierLayout'
+import { overrideFromTier } from '../core/sectionOverride'
 import { BOOTH_COUNT } from '../core/broadcastGeometry'
 import { DEFAULT_SCREENS, type ScreenContent, type ScreenPosition, type ScreenSize } from '../core/screens'
 
@@ -157,6 +158,13 @@ interface StadiumState {
   setSectionSeating: (tierId: string, sectionId: string, seating: 'popular' | 'vip') => void
   /** Seat model of one side or corner (outside the tribune); null = the sector type's default. */
   setSectionSeatModel: (tierId: string, sectionId: string, model: SeatModel | null) => void
+  /**
+   * Phase 26: mark a straight side as different (on = it starts with the tier's own values) or back to
+   * the tier (off = the override is removed).
+   */
+  setSectionOverrideOn: (tierId: string, sectionId: string, on: boolean) => void
+  /** Phase 26: change some of a side's own values. Dragging the same slider is one undo step. */
+  setSectionOverride: (tierId: string, sectionId: string, changes: Partial<SectionOverride>) => void
   /** Tribuna de honra of one straight side: its width in meters, or null to remove it. Dragging is one undo step. */
   setSectionTribune: (tierId: string, sectionId: string, width: number | null) => void
   /** Seat color of a whole tier; null = back to the club seat color. Moving around the color picker is one undo step. */
@@ -726,6 +734,27 @@ export const useStadiumStore = create<StadiumState>()((set, get) => {
         mapSection(spec, tierId, sectionId, ({ seatModel: _old, ...rest }) => (model === null ? rest : { ...rest, seatModel: model })),
         null,
       )
+    },
+
+    setSectionOverrideOn: (tierId, sectionId, on) => {
+      const { spec } = get()
+      const tier = spec.tiers.find((t) => t.id === tierId)
+      const section = tier?.sections.find((s) => s.id === sectionId)
+      if (!tier || !section || section.placement.kind !== 'side' || (section.override !== undefined) === on) return
+      commit(
+        mapSection(spec, tierId, sectionId, ({ override: _old, ...rest }) => (on ? { ...rest, override: overrideFromTier(tier) } : rest)),
+        null,
+      )
+    },
+
+    setSectionOverride: (tierId, sectionId, changes) => {
+      const { spec } = get()
+      const section = spec.tiers.find((t) => t.id === tierId)?.sections.find((s) => s.id === sectionId)
+      if (!section?.override) return
+      const next = { ...section.override, ...changes }
+      if ((Object.keys(changes) as (keyof SectionOverride)[]).every((field) => section.override?.[field] === next[field])) return
+      const key = `override:${sectionId}:${Object.keys(changes).sort().join(',')}`
+      commit(mapSection(spec, tierId, sectionId, (s) => ({ ...s, override: next })), key)
     },
 
     setSectionTribune: (tierId, sectionId, width) => {

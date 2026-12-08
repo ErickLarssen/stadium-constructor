@@ -35,6 +35,21 @@ export const sectionSchema = z.object({
    * color: its seats' color (without it, the club secondary color, so it stands out).
    */
   tribune: z.object({ width: z.number().min(10).max(40), color: hexColor.optional() }).optional(),
+  /**
+   * Phase 26: this side has its own rows, rake and/or setback (anything left out comes from the tier).
+   * Straight sides only (north, south, east, west). Same limits as the tier. setback is the tier
+   * meaning (lower tier: from the field line; upper tiers: behind the tier below). See sectionOverride.ts.
+   */
+  override: z
+    .object({
+      rows: z.number().int().min(1).max(60).optional(),
+      rake: z.enum(['constant', 'progressive', 'cvalue']).optional(),
+      riserHeight: z.number().positive().max(2).optional(),
+      topRiserHeight: z.number().positive().max(2).optional(),
+      cValue: z.number().int().min(60).max(120).optional(),
+      setback: z.number().min(-10).max(200).optional(),
+    })
+    .optional(),
 })
 
 /**
@@ -371,6 +386,8 @@ export type Roof = z.infer<typeof roofSchema>
 export type RoofCoverage = z.infer<typeof roofCoverageSchema>
 export type RoofStyle = Roof['style']
 export type PlacementKey = z.infer<typeof placementKeySchema>
+/** A side's own rows, rake and setback (phase 26). */
+export type SectionOverride = NonNullable<z.infer<typeof sectionSchema>['override']>
 export type Layout = z.infer<typeof layoutSchema>
 export type StadiumShape = Layout['shape']
 export type EndStyle = z.infer<typeof endStyleSchema>

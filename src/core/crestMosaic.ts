@@ -12,7 +12,7 @@ import { hexToLinear } from './seatPattern'
 import type { SeatTags } from './seatLayout'
 import { isSectionBuilt, resolvePlanLayout } from './sectionPlan'
 import type { StadiumSpec } from './spec'
-import { type RakeTier, resolveTiers, rowRise } from './tierLayout'
+import { type RakeTier, resolveTiers, rowRise, tierAt } from './tierLayout'
 
 /** Rows left out at the front and at the back. */
 export const MOSAIC_ROW_MARGIN = 1
@@ -93,7 +93,7 @@ export function mosaicTiers(spec: Pick<StadiumSpec, 'tiers' | 'layout' | 'field'
   return resolveTiers(spec.tiers)
     .filter(
       (tier) =>
-        mosaicFrame(tier) !== null &&
+        mosaicFrame(tierAt(tier, { kind: 'side', side })) !== null &&
         tier.sections.some((s) => s.placement.kind === 'side' && s.placement.side === side && isSectionBuilt(s, layout)),
     )
     .map((tier) => tier.level)

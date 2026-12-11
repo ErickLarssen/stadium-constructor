@@ -24,8 +24,8 @@ export function benchGaps(tier: GapTier, placement: SectionPlacement, cut: Stand
   if (!cut || tier.level !== 0 || placement.kind !== 'side' || placement.side !== 'west') return []
   const to = tier.setback + cut.rows * tier.rowDepth
   return [
-    { from: -Infinity, to, width: 0, x: [cut.inner, cut.outer] },
-    { from: -Infinity, to, width: 0, x: [-cut.outer, -cut.inner] },
+    { from: -Infinity, to, x: [cut.inner, cut.outer] },
+    { from: -Infinity, to, x: [-cut.outer, -cut.inner] },
   ]
 }
 

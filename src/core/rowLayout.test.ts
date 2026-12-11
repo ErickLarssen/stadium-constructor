@@ -37,7 +37,7 @@ describe('row layout', () => {
       const tier = resolveTiers(spec.tiers)[0]
       for (const section of tier.sections) {
         const plan = sectionPlan(section.placement, layout, spec.field)
-        const rules = sectionAisleRules(tier, plan, SEAT_WIDTH)
+        const rules = sectionAisleRules(tier, plan, {})
         if (section.placement.kind === 'corner' && shape !== 'oval') {
           expect(rules.length).toBeGreaterThan(0)
           expect(rules.every((rule) => rule.kind === 'radial')).toBe(true)

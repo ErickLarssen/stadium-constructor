@@ -436,10 +436,10 @@ describe('off-center row gaps', () => {
   it('off-center gaps do not cut the row (its aisles stay): they become drops of seats', () => {
     const leg: SeatLeg = { kind: 'line', start: [-10, 0], end: [10, 0] }
     const gaps = [
-      { from: -Infinity, to: Infinity, width: 0, x: [5, 7] as const },
-      { from: -Infinity, to: Infinity, width: 0, x: [-7, -5] as const },
+      { from: -Infinity, to: Infinity, x: [5, 7] as const },
+      { from: -Infinity, to: Infinity, x: [-7, -5] as const },
     ]
-    expect(zoneLegs([leg], { gaps }).map((piece) => piece.leg)).toEqual([leg])
+    expect(zoneLegs([leg], {}).map((piece) => piece.leg)).toEqual([leg])
     const pieces = rowPieces({ seatLegs: () => [leg] }, { gaps }, 0, [{ kind: 'classic' }], 10)
     expect(pieces.length).toBe(1)
     expect(pieces[0].drops).toEqual([

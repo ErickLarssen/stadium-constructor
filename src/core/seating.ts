@@ -99,20 +99,19 @@ export function subLeg(leg: SeatLeg, from: number, to: number): SeatLeg {
 }
 
 /**
- * A gap in the middle of some rows of a section: rows whose middle is between `from` and
- * `to` meters from the field line lose `width` meters of seats in the middle.
- * Phase 11: the TV booths take the back rows (broadcastGap, to = Infinity).
+ * A stretch of some rows of a section left without seats: rows whose middle is between `from` and
+ * `to` meters from the field line.
+ * Phase 11: the TV booths take the back rows in the middle (broadcastGap, to = Infinity).
  * Phase 13: the dressing-room tunnel takes the front rows (tunnelGap, from = -Infinity).
- * Phase 18: a substitutes' bench in the stand takes the front rows away from the middle: those gaps
- * give `x`, the stretch of the section's own plan x they take (instead of `width` in the middle).
- * They do NOT cut the row in pieces (that would move its aisles): the row is laid out whole and
- * only the seats in the stretch are left out (rowPieces gives them as `drops`).
+ * Phase 18: a substitutes' bench in the stand takes the front rows away from the middle.
+ * A gap never cuts the row in pieces (that would move its aisles): the row is laid out whole and
+ * only the seats in the stretch are left out (rowPieces gives them as `drops`). Phase 27, step 1:
+ * the TV booths too (before, their rows were cut and their aisles left the line of the rows in front).
  */
 export interface RowGap {
   from: number
   to: number
-  width: number
-  /** Off-center gap: the part of the row whose plan x (local frame of the section) is in [x[0], x[1]]. */
+  /** The part of the row whose plan x (local frame of the section) is in [x[0], x[1]]. */
   x?: readonly [number, number]
   /**
    * Gap along a line (the dressing-room tunnel trench): the part of the row closer than `half`
@@ -180,43 +179,28 @@ export function legSpanAtX(leg: SeatLeg, x0: number, x1: number): [number, numbe
 export type SeatingWithGaps = SectionSeating & { gaps?: readonly RowGap[] }
 
 /**
- * The pieces of one row of a section, at distance `d` from the field line.
- * Without a tribune or a gap, each leg is one piece of the section zone.
+ * The pieces of one row of a section.
+ * Without a tribune, each leg is one piece of the section zone.
  * With a tribune (straight sides: one leg per row), the leg is cut in three:
  * the section zone, an aisle, the tribune in the middle, an aisle, the section zone again.
- * With a gap (TV booths) and a row far enough back, the middle of the row is left empty.
+ * Gaps (TV booths, tunnel, benches) never cut a row: see RowGap.
  */
-export function zoneLegs(legs: readonly SeatLeg[], seating: SeatingWithGaps, d = 0): ZoneLeg[] {
+export function zoneLegs(legs: readonly SeatLeg[], seating: SectionSeating): ZoneLeg[] {
   const zone = sectionZone(seating)
   const plain = (leg: SeatLeg): ZoneLeg => ({ leg, zone, seatWidth: ZONE_SEAT_WIDTH[zone] })
-  // The centered gaps of this row (the widest one wins). Off-center gaps do not cut (see RowGap).
-  const active = (seating.gaps ?? []).filter((g) => d >= g.from && d < g.to && !g.x && !g.line)
-  const gap = active.length > 0 ? active.reduce((a, b) => (b.width > a.width ? b : a)) : undefined
-  if ((!seating.tribune && !gap) || legs.length !== 1) return legs.map(plain)
+  if (!seating.tribune || legs.length !== 1) return legs.map(plain)
   const leg = legs[0]
   const length = legLength(leg)
 
   // The row as ranges along the leg (meters from its start), each with its zone.
-  let ranges: { from: number; to: number; zone: SeatZone }[] = [{ from: 0, to: length, zone }]
-  if (seating.tribune) {
-    const width = Math.min(seating.tribune.width, length)
-    const tribuneStart = (length - width) / 2
-    const sideLength = Math.max(0, tribuneStart - AISLE_WIDTH)
-    ranges = [
-      { from: 0, to: sideLength, zone },
-      { from: tribuneStart, to: tribuneStart + width, zone: 'tribune' },
-      { from: length - sideLength, to: length, zone },
-    ]
-  }
-  if (gap) {
-    // Take the middle out of every range.
-    const g0 = (length - gap.width) / 2
-    const g1 = (length + gap.width) / 2
-    ranges = ranges.flatMap((range) => [
-      { ...range, to: Math.min(range.to, g0) },
-      { ...range, from: Math.max(range.from, g1) },
-    ])
-  }
+  const width = Math.min(seating.tribune.width, length)
+  const tribuneStart = (length - width) / 2
+  const sideLength = Math.max(0, tribuneStart - AISLE_WIDTH)
+  const ranges: { from: number; to: number; zone: SeatZone }[] = [
+    { from: 0, to: sideLength, zone },
+    { from: tribuneStart, to: tribuneStart + width, zone: 'tribune' },
+    { from: length - sideLength, to: length, zone },
+  ]
   return ranges
     .filter((range) => range.to - range.from > 1e-9)
     .map((range) => ({ leg: subLeg(leg, range.from, range.to), zone: range.zone, seatWidth: ZONE_SEAT_WIDTH[range.zone] }))

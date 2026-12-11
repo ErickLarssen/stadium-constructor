@@ -64,7 +64,7 @@ Registrado em 2026-12-05 (bancos de reservas acrescentados em 2026-12-06). Detal
 
 ## Versão 2: realismo e liberdade (aprovada em 2026-12-08)
 
-Pedido do dono: estádios super realistas, com medidas reais, e poder de criação ultra detalhado (um lado diferente dos outros, cobertura com formato próprio, arquiteturas futuristas, entorno funcionando, foto o mais realista possível). Fases 23 a 34 do `ROADMAP.md`; números em `docs/REFERENCIAS.md`; proposta original em `docs/PLANO-V2.md`.
+Pedido do dono: estádios super realistas, com medidas reais, e poder de criação ultra detalhado (um lado diferente dos outros, cobertura com formato próprio, arquiteturas futuristas, entorno funcionando, foto o mais realista possível). Fases 23 a 35 do `ROADMAP.md`; números em `docs/REFERENCIAS.md`; proposta original em `docs/PLANO-V2.md`.
 
 - **Liberdade com dados:** formas livres vêm de **pontos de controle e parâmetros** do `StadiumSpec` (superelipse — feita na Fase 25 —, curva com pontos arrastáveis, lados com medidas próprias, envoltória separada), nunca de deformar a malha à mão.
 - **Bloquear só o impossível:** normas e recordes viram avisos; quem quiser realismo estrito liga "Seguir normas FIFA/UEFA". (feito na Fase 23: semáforo de viabilidade, avisos com fonte e números do estádio)

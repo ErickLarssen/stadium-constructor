@@ -17,7 +17,7 @@
 import { MATRIX_SIZE } from './seatLayout'
 import { type SeatingWithBench, sectionRowGaps } from './rowGaps'
 import { aisleWidth, legPointAt, legRow, rowPieces, sectionAisleRules } from './rowLayout'
-import { type SeatingWithGaps, sectionZone, ZONE_SEAT_WIDTH } from './seating'
+import type { SeatingWithGaps } from './seating'
 import { legLength, type PlanLayout, ROUNDED_LAYOUT, type SectionPlan, sectionPlan } from './sectionPlan'
 import type { SectionPlacement, StadiumSpec } from './spec'
 import { buildStepProfile } from './standGeometry'
@@ -57,7 +57,7 @@ export function planAisleStairs(tier: SeatTier, plan: Pick<SectionPlan, 'seatLeg
   const steps: number[] = []
   const nosings: number[] = []
   const profile = buildStepProfile(tier)
-  const rules = sectionAisleRules(tier, plan, ZONE_SEAT_WIDTH[sectionZone(seating)])
+  const rules = sectionAisleRules(tier, plan, seating)
   const band = vomitoryBand(tier)
   profile.forEach((row, r) => {
     const next = profile[r + 1]

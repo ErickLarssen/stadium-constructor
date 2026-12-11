@@ -23,7 +23,7 @@ import { fractionAlong, type MeshData, TriangleBuilder, block, type Vec3 } from 
 import { legPointAt, rowPieces, sectionAisleRules, VOMITORY_WALL, VOMITORY_WIDTH, type VomitoryBand } from './rowLayout'
 import { type SeatingWithBench, sectionRowGaps } from './rowGaps'
 import type { SeatTier } from './seatLayout'
-import { type SectionSeating, sectionZone, ZONE_SEAT_WIDTH } from './seating'
+import type { SectionSeating } from './seating'
 import { type PlanLayout, ROUNDED_LAYOUT, sectionPlan, type SectionPlan } from './sectionPlan'
 import type { SectionPlacement, StadiumSpec, Tier } from './spec'
 import { buildStepProfile, type StandCut, type StepTier } from './standGeometry'
@@ -117,7 +117,7 @@ export function planVomitoryCut(
   const band = vomitoryBand(tier)
   if (!rows || !band) return undefined
   const steps = buildStepProfile(tier)
-  const rules = sectionAisleRules(tier, plan, ZONE_SEAT_WIDTH[sectionZone(seating)])
+  const rules = sectionAisleRules(tier, plan, seating)
   const mid = (s: { dStart: number; dEnd: number }) => (s.dStart + s.dEnd) / 2
   const dFirst = mid(steps[rows.first])
   const dLast = mid(steps[rows.first + rows.count - 1])
@@ -159,7 +159,7 @@ export function sectionVomitoryCut(
 export function planVomitoryMatrices(tier: SeatTier, plan: Pick<SectionPlan, 'seatLegs'>, seating: SectionSeating & { gaps?: ReturnType<typeof sectionRowGaps> }): Float32Array {
   const rows = vomitoryRows(tier)
   if (!rows) return new Float32Array(0)
-  const rules = sectionAisleRules(tier, plan, ZONE_SEAT_WIDTH[sectionZone(seating)])
+  const rules = sectionAisleRules(tier, plan, seating)
   const band = vomitoryBand(tier)
   const steps = buildStepProfile(tier)
   const front = steps[rows.first]

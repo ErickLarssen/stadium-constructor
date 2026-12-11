@@ -9,7 +9,7 @@ import { SEAT_MODELS } from './seatModels'
 import { type SeatingWithBench, sectionRowGaps } from './rowGaps'
 import { legPointAt, legRow, legRowSeats, rowPieces, sectionAisleRules } from './rowLayout'
 import { vomitoryBand } from './vomitoryGeometry'
-import { type SeatingWithGaps, sectionZone, ZONE_SEAT_WIDTH, zoneSeatModel } from './seating'
+import { type SeatingWithGaps, zoneSeatModel } from './seating'
 import { legLength, type PlanLayout, ROUNDED_LAYOUT, type SectionPlan, sectionPlan } from './sectionPlan'
 import type { SeatModel, SectionPlacement, StadiumSpec, Tier } from './spec'
 import { buildStepProfile, type StepTier } from './standGeometry'
@@ -71,7 +71,7 @@ export function planSeatGroups(
   seating: SeatingWithGaps = {},
 ): SeatGroup[] {
   // Straight aisles in the legs that grow from row to row (rowLayout.ts).
-  const rules = sectionAisleRules(tier, plan, ZONE_SEAT_WIDTH[sectionZone(seating)])
+  const rules = sectionAisleRules(tier, plan, seating)
   // Vomitories take seats in the middle rows (vomitoryGeometry.ts).
   const band = vomitoryBand(tier)
   const rows = buildStepProfile(tier).map((step) => ({

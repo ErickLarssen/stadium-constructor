@@ -8,7 +8,6 @@ import { isSectionBuilt, legLength, type PlanLayout, resolvePlanLayout, ROUNDED_
 import { sectionRowGaps } from './rowGaps'
 import { sectionAisleRules, legRowSeats, rowPieces } from './rowLayout'
 import { vomitoryBand } from './vomitoryGeometry'
-import { sectionZone, ZONE_SEAT_WIDTH } from './seating'
 import type { Section, SectionPlacement, StadiumSpec, Tier } from './spec'
 import { resolveTiers, tierAt, type ResolvedTier } from './tierLayout'
 
@@ -98,7 +97,7 @@ export function sectionCapacity(
   // The TV booths, the tunnel and the benches in the stand take some rows.
   const seating = { ...section, gaps: sectionRowGaps(tier, section.placement, bench) }
   // Straight aisles in the legs that grow from row to row (rowLayout.ts).
-  const rules = sectionAisleRules(tier, plan, ZONE_SEAT_WIDTH[sectionZone(section)])
+  const rules = sectionAisleRules(tier, plan, section)
   const band = vomitoryBand(tier)
   let total = 0
   for (let row = 0; row < tier.rows; row++) {

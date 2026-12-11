@@ -112,7 +112,7 @@ export function tunnelFraction(points: readonly PlanPoint[], line: { a: PlanPoin
 export function tunnelGap(tier: TunnelTier, placement: SectionPlacement): RowGap | undefined {
   if (!isTunnelSection(tier, placement)) return undefined
   if (tunnelRows(tier) === 0) return undefined
-  return { from: -Infinity, to: tunnelBack(tier), width: TUNNEL_TRENCH, line: { ...tunnelLine(placement), half: TUNNEL_TRENCH / 2 } }
+  return { from: -Infinity, to: tunnelBack(tier), line: { ...tunnelLine(placement), half: TUNNEL_TRENCH / 2 } }
 }
 
 /** The trench the tunnel cuts into the steps of its section (for the stand concrete), or undefined. */

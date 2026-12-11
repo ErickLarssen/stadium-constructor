@@ -268,10 +268,22 @@ Origem: `docs/PLANO-V2.md` (proposta) e `docs/REFERENCIAS.md` (números com font
 
 **Pronto quando:** um estádio em "D" monta sem frestas de nenhum ângulo de câmera e a capacidade bate.
 
-## Pausa — teste com pessoas reais
-- [ ] Publicar e testar seguindo `docs/TESTE_COM_USUARIOS.md`; ajustar o plano das próximas fases com o que aparecer
+## Pausa — teste com pessoas reais ✅ (feita entre 2026-12-08 e 2026-12-10)
+- [x] Publicar e testar seguindo `docs/TESTE_COM_USUARIOS.md`; ajustar o plano das próximas fases com o que aparecer (resultado: a Fase 27 abaixo; a Planta livre e as seguintes andaram um número)
 
-## Fase 27 — Planta livre (pontos de controle)
+## Fase 27 — Melhorias do teste com pessoas
+- [x] **Etapa 1 — Fileiras retas com cabines de TV e setor VIP:** com cabines de TV ou um trecho de largura de cadeira diferente (VIP, tribuna), fileiras e escadas não podem ficar desalinhadas ou tortas. Causa: as fileiras das cabines eram partidas e cada pedaço refazia os seus corredores (até 2 m fora da linha; 5 m no oval), e os pedaços ao lado da tribuna usavam sempre a regra clássica (no oval, desalinhavam). Agora as cabines só tiram cadeiras, sem partir a fileira, e cada pedaço da tribuna tem a sua regra. O setor VIP inteiro já ficava alinhado. Teste novo nos 3 formatos
+- [ ] **Etapa 2 — Cores e acabamento da arquibancada:** cor das cadeiras por anel e por lado; cor do concreto e da mureta; guarda-corpo de vidro, metal ou concreto
+- [ ] **Etapa 3 — Desenhos e letras com as cadeiras:** texto curto e faixas listradas (como o mosaico do escudo)
+- [ ] **Etapa 4 — Setor de pé:** sem cadeiras, com barras de apoio; densidade em pé com fonte no `REFERENCIAS.md`; aviso com "Seguir normas FIFA/UEFA"
+- [ ] **Etapa 5 — Letreiros externos:** cor das letras e do fundo, e texto livre por lado da fachada
+- [ ] **Etapa 6 — Escudo nas laterais:** também nas faixas de grama ao lado do campo, onde couber
+- [ ] **Etapa 7 — "Ajustar às normas":** botão no quadro de viabilidade que leva cada medida fora da norma ao valor permitido mais próximo, num passo só de desfazer, dizendo o que mudou
+- [ ] **Etapa 8 — Fechamento**
+
+**Pronto quando:** os cinco pedidos dos testes funcionam no estádio grande sem cair abaixo de 30 fps, e cadeiras desenhadas = capacidade em todos eles.
+
+## Fase 28 — Planta livre (pontos de controle)
 - [ ] **Etapa 1 — Curva fechada** e as distâncias a partir dela; bloqueio de curvas fechadas demais (as fileiras de trás se cruzariam)
 - [ ] **Etapa 2 — Arrastar pontos** na vista de cima
 - [ ] **Etapa 3 — Simetria** (espelhar em X, em Z, nos dois ou livre)
@@ -280,7 +292,7 @@ Origem: `docs/PLANO-V2.md` (proposta) e `docs/REFERENCIAS.md` (números com font
 
 **Pronto quando:** dá para chegar a um oval, a um quase retângulo e a uma forma livre sem bloqueios falsos, e a capacidade bate.
 
-## Fase 28 — Envoltória separada
+## Fase 29 — Envoltória separada
 - [ ] **Etapa 1 — Formato da envoltória** (círculo, oval, superelipse) e a regra "contém a arquibancada + circulação"
 - [ ] **Etapa 2 — Colunata**
 - [ ] **Etapa 3 — Vaso** (fachada que segue o corte da arquibancada)
@@ -289,7 +301,7 @@ Origem: `docs/PLANO-V2.md` (proposta) e `docs/REFERENCIAS.md` (números com font
 
 **Pronto quando:** um campo retangular dentro de uma colunata circular funciona com fachada e cobertura coerentes.
 
-## Fase 29 — Sistemas estruturais de cobertura
+## Fase 30 — Sistemas estruturais de cobertura
 - [ ] **Etapa 1 — Vão máximo plausível por sistema** (`REFERENCIAS.md` §5)
 - [ ] **Etapa 2 — Roda de bicicleta** (anéis de compressão e tração com cabos)
 - [ ] **Etapa 3 — Arco único**
@@ -299,7 +311,7 @@ Origem: `docs/PLANO-V2.md` (proposta) e `docs/REFERENCIAS.md` (números com font
 
 **Pronto quando:** cada sistema tem o seu limite testado e um modelo pronto que o usa.
 
-## Fase 30 — Terreno e implantação
+## Fase 31 — Terreno e implantação
 - [ ] **Etapa 1 — Lote** com limite; o estádio precisa caber
 - [ ] **Etapa 2 — Balanço sobre a rua**, com aviso
 - [ ] **Etapa 3 — Estádio rebaixado:** o gramado fica em y = 0 e o nível da rua sobe
@@ -307,7 +319,7 @@ Origem: `docs/PLANO-V2.md` (proposta) e `docs/REFERENCIAS.md` (números com font
 
 **Pronto quando:** o lote bloqueia o que não cabe e o estádio rebaixado tem entrada pelo meio da arquibancada.
 
-## Fase 31 — Entorno operacional
+## Fase 32 — Entorno operacional
 - [ ] **Etapa 1 — Grade e catracas** calculadas (`REFERENCIAS.md` §3 e §4)
 - [ ] **Etapa 2 — Portões** de torcida e saídas
 - [ ] **Etapa 3 — Ônibus dos times** e zona mista
@@ -317,17 +329,17 @@ Origem: `docs/PLANO-V2.md` (proposta) e `docs/REFERENCIAS.md` (números com font
 
 **Pronto quando:** cada elemento aparece na cena e entra no relatório de viabilidade (ex.: "faltam 12 catracas").
 
-## Fase 32 — Cidade ao redor
+## Fase 33 — Cidade ao redor
 - [ ] Orçamento de fps definido antes de começar; quadras, ruas, prédios, praças e árvores instanciados, com menos detalhe de longe
 
 **Pronto quando:** cidade densa ao redor do estádio grande sem cair abaixo de 45 fps na qualidade Alta.
 
-## Fase 33 — Materiais realistas (só no modo foto)
+## Fase 34 — Materiais realistas (só no modo foto)
 - [ ] Texturas geradas por código, ambiente gerado por código (sem baixar céu de servidor externo), oclusão de ambiente e brilho; qualquer dependência nova só com aprovação
 
 **Pronto quando:** o editor mantém o fps atual e o modo foto fica visivelmente melhor.
 
-## Fase 34 — Foto realista (path tracing)
+## Fase 35 — Foto realista (path tracing)
 - [ ] **Etapa 1 — Teste curto:** memória e tempo no notebook com cadeiras simplificadas; decidir com o dono se a fase segue e aprovar a dependência (`three-gpu-pathtracer`)
 - [ ] Etapas seguintes definidas depois do teste (barra de progresso, botão de parar)
 

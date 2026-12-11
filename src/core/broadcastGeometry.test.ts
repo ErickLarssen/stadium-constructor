@@ -45,7 +45,8 @@ describe('booth rows and gap', () => {
     const tier = resolveTiers(withBooths().tiers)[0]
     expect(broadcastGap(tier, { kind: 'side', side: 'east' })).toBeUndefined()
     const gap = broadcastGap(tier, west)!
-    expect(gap.width).toBe(broadcastWidth(8) + 2)
+    // A centered stretch: booths + platform + an aisle (1 m) each side.
+    expect(gap.x).toEqual([-(broadcastWidth(8) / 2 + 1), broadcastWidth(8) / 2 + 1])
     expect(gap.from).toBeCloseTo(tierBackEdge(tier) - boothRows(tier) * tier.rowDepth)
   })
 })

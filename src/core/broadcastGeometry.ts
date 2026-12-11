@@ -58,7 +58,10 @@ export function broadcastWidth(booths: number): number {
 export function broadcastGap(tier: BroadcastTier, placement: SectionPlacement): RowGap | undefined {
   if (!tier.broadcast || !isBroadcastSide(placement)) return undefined
   const from = tier.setback + (tier.rows - boothRows(tier)) * tier.rowDepth
-  return { from, to: Infinity, width: broadcastWidth(tier.broadcast.booths) + 2 * AISLE_WIDTH }
+  // The booths are centered on the halfway line (x = 0 of the side). The stretch only drops seats:
+  // the row keeps its aisles, lined up with the rows in front (phase 27, step 1).
+  const half = broadcastWidth(tier.broadcast.booths) / 2 + AISLE_WIDTH
+  return { from, to: Infinity, x: [-half, half] }
 }
 
 export interface BroadcastParts {

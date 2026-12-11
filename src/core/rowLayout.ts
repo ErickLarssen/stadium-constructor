@@ -19,7 +19,7 @@
 //                                           field corner
 
 import { aisleSlots, isSeatSlot, seatsInRow, slotsInRow } from './capacity'
-import { legSpanAtX, legSpanNearLine, type SeatingWithGaps, type ZoneLeg, zoneLegs } from './seating'
+import { legSpanAtX, legSpanNearLine, type SeatingWithGaps, type SectionSeating, type ZoneLeg, zoneLegs } from './seating'
 import { legLength, type SeatLeg, type SectionPlan } from './sectionPlan'
 import type { Tier } from './spec'
 
@@ -186,21 +186,22 @@ function rowMiddle(tier: RowsTier, r: number): number {
 }
 
 /**
- * The rule of each leg of a section: radial for the legs that grow from the first row to the
- * last (by more than 1 cm), classic for the others. Rules are per leg index; a section whose
- * rows do not all have the same number of legs keeps the classic rule everywhere.
- * `seatWidth` is the width of the section's seats (outside the tribune).
+ * The rule of each piece of a section's rows (zoneLegs: one per leg, or three with a tribune):
+ * radial for the pieces that grow from the first row to the last (by more than 1 cm), classic for
+ * the others. A section whose rows do not all have the same number of pieces keeps the classic
+ * rule everywhere. Phase 27, step 1: the pieces beside a tribune get their own rule too, so on an
+ * oval their aisles stay in line from row to row (before, they were always classic).
  */
-export function sectionAisleRules(tier: RowsTier, plan: Pick<SectionPlan, 'seatLegs'>, seatWidth: number): AisleRule[] {
+export function sectionAisleRules(tier: RowsTier, plan: Pick<SectionPlan, 'seatLegs'>, seating: SectionSeating): AisleRule[] {
   if (tier.rows < 1) return []
-  const first = plan.seatLegs(rowMiddle(tier, 0))
-  const last = plan.seatLegs(rowMiddle(tier, tier.rows - 1))
+  const first = zoneLegs(plan.seatLegs(rowMiddle(tier, 0)), seating)
+  const last = zoneLegs(plan.seatLegs(rowMiddle(tier, tier.rows - 1)), seating)
   if (first.length !== last.length) return first.map(() => CLASSIC)
-  return first.map((leg, i) => {
-    const front = legLength(leg)
-    const back = legLength(last[i])
+  return first.map((piece, i) => {
+    const front = legLength(piece.leg)
+    const back = legLength(last[i].leg)
     if (Math.abs(back - front) <= 0.01) return CLASSIC
-    return { kind: 'radial', blocks: radialBlocks(Math.max(front, back), tier.aisleEvery, seatWidth) }
+    return { kind: 'radial', blocks: radialBlocks(Math.max(front, back), tier.aisleEvery, piece.seatWidth) }
   })
 }
 
@@ -226,12 +227,11 @@ export function rowPieces(
   vomitories?: VomitoryBand,
 ): RowPiece[] {
   const legs = plan.seatLegs(d)
-  const pieces = zoneLegs(legs, seating, d)
-  const whole = pieces.length === legs.length && pieces.every((piece, i) => piece.leg === legs[i])
+  const pieces = zoneLegs(legs, seating)
   const inBand = vomitories !== undefined && d >= vomitories.from && d < vomitories.to
   const offCenter = (seating.gaps ?? []).filter((g) => (g.x || g.line) && d >= g.from && d < g.to)
   return pieces.map((piece, i) => {
-    const rule = whole && legs.length === rules.length ? rules[i] : CLASSIC
+    const rule = pieces.length === rules.length ? rules[i] : CLASSIC
     const holes = inBand ? vomitoryAisles(legRowAisles(legLength(piece.leg), piece.seatWidth, aisleEvery, rule).aisles) : []
     const drops = offCenter.flatMap((g) => {
       const span = g.x

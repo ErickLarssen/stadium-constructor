@@ -87,7 +87,7 @@ describe('tunnel placement and seats', () => {
     expect(rows).toBeGreaterThan(0)
     const gap = tunnelGap(tier, west)!
     expect(gap.to).toBeCloseTo(tier.setback + rows * tier.rowDepth)
-    expect(gap.width).toBe(tunnelGapWidth())
+    expect(gap.line?.half).toBe(tunnelGapWidth() / 2)
     expect(tunnelGap({ ...tier, baseHeight: TUNNEL_HEIGHT + TUNNEL_SLAB }, west)).toBeUndefined()
   })
 

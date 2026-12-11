@@ -348,6 +348,8 @@ export const stadiumSpecSchema = z.object({
       symbol: z.enum(['none', 'star', 'ball', 'crown', 'bolt', 'anchor', 'bird']),
       /** Painted on the grass behind the goal lines, beside the goals (step 3). */
       goalEnds: z.boolean().optional(),
+      /** Painted on the grass beside the field, along both touchlines (phase 27, step 6). See sideCrests.ts. */
+      sides: z.boolean().optional(),
       /** Painted on top of the roof over the main side, and repeated on the LED facade (step 4). */
       roof: z.boolean().optional(),
       led: z.boolean().optional(),

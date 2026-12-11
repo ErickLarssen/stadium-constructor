@@ -8,6 +8,8 @@ import { roofCrest } from '../core/roofCrest'
 import { tierName } from './labels'
 import { cleanInitials, type Crest, crestColors, goalEndCrests, MAX_INITIALS } from '../core/crest'
 import { useStadiumStore } from '../store/useStadiumStore'
+import { sideCrests } from '../core/sideCrests'
+import { hasTrack } from '../core/ovalLayout'
 import ColorField from './ColorField'
 import CrestPreview from './CrestPreview'
 import NameField from './NameField'
@@ -56,6 +58,10 @@ export default function CrestControls() {
   const resetCrestColors = useStadiumStore((state) => state.resetCrestColors)
   const field = useStadiumStore((state) => state.spec.field)
   const goalEndsFit = goalEndCrests(field).length > 0
+  // Phase 27, step 6: beside the field (none with the track, a narrow strip, or benches everywhere).
+  const sideSpec = useStadiumStore((state) => state.spec)
+  const sidesFit = sideCrests(sideSpec).length > 0
+  const withTrack = hasTrack(sideSpec)
   const tiers = useStadiumStore((state) => state.spec.tiers)
   const layout = useStadiumStore((state) => state.spec.layout)
   const roof = useStadiumStore((state) => state.spec.roof)
@@ -216,6 +222,15 @@ export default function CrestControls() {
         <label className="choice-rows__check">
           <input
             type="checkbox"
+            checked={crest.sides === true}
+            disabled={!sidesFit && crest.sides !== true}
+            onChange={(event) => updateCrest({ sides: event.target.checked })}
+          />
+          Pintar na grama ao lado do campo
+        </label>
+        <label className="choice-rows__check">
+          <input
+            type="checkbox"
             checked={crest.roof === true}
             disabled={!roofFits && crest.roof !== true}
             onChange={(event) => updateCrest({ roof: event.target.checked })}
@@ -271,6 +286,13 @@ export default function CrestControls() {
       </div>
       {crest.seats && !mosaicLevels[crest.seats.side].includes(crest.seats.tier) && (
         <p className="slider-control__hint">Esse anel não existe mais nesse lado (ou ficou raso demais): o mosaico não aparece. Escolha outro anel.</p>
+      )}
+      {!sidesFit && (
+        <p className="slider-control__hint">
+          {withTrack
+            ? 'Com pista de atletismo não há grama ao lado do campo para pintar o escudo.'
+            : 'Não há grama livre ao lado do campo para pintar o escudo: aumente a área em volta do campo (ou afaste os bancos de reservas).'}
+        </p>
       )}
       {!goalEndsFit && (
         <p className="slider-control__hint">Não há grama livre atrás dos gols para pintar o escudo: aumente a área em volta do campo.</p>

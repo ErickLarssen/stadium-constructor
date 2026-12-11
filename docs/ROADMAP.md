@@ -277,7 +277,7 @@ Origem: `docs/PLANO-V2.md` (proposta) e `docs/REFERENCIAS.md` (números com font
 - [x] **Etapa 3 — Desenhos e letras com as cadeiras:** padrões novos "Listras verticais" e "Listras diagonais" (seguem os corredores, abrindo em leque nas curvas) e bloco `seatText`: texto de até 12 caracteres formado pelas cadeiras de um lado, centrado, que encolhe para caber, nunca no setor do escudo de cadeiras. Estádio grande com texto e listras: 83 a 88 fps
 - [x] **Etapa 4 — Setor de pé:** tipo de setor "Em pé": sem cadeiras, barra de apoio a 0,90 m em cada fileira (SGSA SG01), corredores no mesmo lugar dos setores com cadeiras, até 4,7 pessoas por m² (Green Guide 2.9). Aviso acima de 25° (SGSA); a FIFA 5.2 aceita setores em pé seguros, então em vez de aviso há uma informação. Estádio grande com o norte inferior em pé: 78.118 → 80.780 lugares (5.701 em pé), 88 fps
 - [x] **Etapa 5 — Letreiros externos:** cor das letras, placa de fundo opcional (com cor) e texto livre por lado (até 30 caracteres; vazio = nome do estádio), um letreiro por lado com a largura do seu texto. Estádio grande com os 4 lados: 84 fps de dia, 91 à noite
-- [ ] **Etapa 6 — Escudo nas laterais:** também nas faixas de grama ao lado do campo, onde couber
+- [x] **Etapa 6 — Escudo nas laterais:** `crest.sides`: 2 escudos em cada lateral, a um quarto do campo de cada lado do meio, entre a linha e as placas, fora das áreas técnicas e sem pista de atletismo. Arena Compacta: 120 fps
 - [ ] **Etapa 7 — "Ajustar às normas":** botão no quadro de viabilidade que leva cada medida fora da norma ao valor permitido mais próximo, num passo só de desfazer, dizendo o que mudou
 - [ ] **Etapa 8 — Fechamento**
 

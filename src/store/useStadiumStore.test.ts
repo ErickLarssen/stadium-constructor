@@ -1128,3 +1128,31 @@ describe('paredão de camarotes (phase 26)', () => {
     expect(store().spec).toBe(before)
   })
 })
+
+describe('stand finish (phase 27, step 2)', () => {
+  beforeEach(() => store().setSpec(createDefaultSpec()))
+
+  it('sets and takes out each choice; with none left, the block goes away', () => {
+    store().updateStandFinish({ railing: 'metal', parapet: '#123456' })
+    expect(store().spec.standFinish).toEqual({ railing: 'metal', parapet: '#123456' })
+    store().updateStandFinish({ railing: null })
+    expect(store().spec.standFinish).toEqual({ parapet: '#123456' })
+    store().updateStandFinish({ parapet: null })
+    expect(store().spec.standFinish).toBeUndefined()
+  })
+
+  it('the same choice again changes nothing', () => {
+    store().updateStandFinish({ concrete: '#808080' })
+    const before = store().spec
+    store().updateStandFinish({ concrete: '#808080' })
+    expect(store().spec).toBe(before)
+  })
+
+  it('a color drag is one undo step', () => {
+    store().updateStandFinish({ concrete: '#808080' })
+    store().updateStandFinish({ concrete: '#707070' })
+    store().updateStandFinish({ concrete: '#606060' })
+    store().undo()
+    expect(store().spec.standFinish).toBeUndefined()
+  })
+})

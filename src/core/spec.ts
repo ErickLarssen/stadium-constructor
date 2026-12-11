@@ -267,6 +267,18 @@ export const stadiumSpecSchema = z.object({
   /** Stadium name sign (phase 17, step 4): on the main side (west) or on all four sides. */
   sign: z.object({ sides: z.enum(['main', 'all']) }).optional(),
   /**
+   * Stand finish (phase 27, step 2): color of the concrete steps, of the front wall (parapet; without
+   * it, the club secondary color) and a railing at the front of every stand (glass, metal or
+   * concrete). Without the block, the stands look as before: no railing.
+   */
+  standFinish: z
+    .object({
+      concrete: hexColor.optional(),
+      parapet: hexColor.optional(),
+      railing: z.enum(['glass', 'metal', 'concrete']).optional(),
+    })
+    .optional(),
+  /**
    * Substitutes' benches (phase 18): two mirrored benches on the west side. seats per bench,
    * seat model, seat color (without it, the club colors) and the distance from the halfway line
    * to the inner end of each technical area. Rules in core/benches.ts (benchIssues).
@@ -469,6 +481,10 @@ export function createDefaultSpec(): StadiumSpec {
 }
 
 /** Outside exits choice in the panel: none, or the kind stored in spec.exits. */
+/** Stand finish (phase 27, step 2). */
+export type StandFinish = NonNullable<StadiumSpec['standFinish']>
+export type RailingStyle = NonNullable<StandFinish['railing']>
+
 /** Stadium name sign, or none. */
 export type SignChoice = 'none' | NonNullable<StadiumSpec['sign']>['sides']
 /** Decorative theme, or none. */

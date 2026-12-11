@@ -30,6 +30,7 @@ Os estádios citados são **referência de engenharia e de ideia**. O projeto co
 | Cadeira de acesso fácil | 0,50 m entre centros, 0,65 m livre à frente, no máximo 3 degraus do corredor | [Norma] | FIFA 5.2 |
 | Lugar para cadeirante | **1,4 × 1,4 m** mínimo, acompanhante ao lado com 0,50 m | [Norma] | FIFA 2.3 |
 | Faixa plana ao redor do campo | **mín. 2 m**, inclinação depois disso **no máximo 5°** | [Norma] | FIFA 2.3 / 5.3 |
+| Guarda-corpo (altura) | **0,80 m** quando fica até 0,53 m à frente de cadeiras fixas; **1,10 m** nos outros casos (pesquisa de 2026-12-10) | [Norma] | Green Guide 11.4 |
 
 **Como o valor C funciona (para o código):** se a inclinação é calculada para manter o valor C constante, o corte da arquibancada vira uma **curva (parábola)**: os degraus **crescem para trás** (mais suave perto do campo, mais íngreme no alto; num exemplo de 30 fileiras com C = 90, de 260 a 380 mm, ou 18° a 25°). As fileiras de baixo são as mais sensíveis. Fórmula do Green Guide 12.3, para o degrau seguinte: **N = (R + C) × (D + T) ÷ D − R** (D = distância horizontal do olho ao ponto de foco, R = altura do olho acima dele, T = profundidade do degrau). *Corrigido em 2026-12-08: a versão anterior dizia "mais íngreme perto do campo", o contrário do que a fórmula dá.* Isso permite calcular a altura de cada degrau a partir de um valor C escolhido pelo usuário, em vez de ele digitar alturas. (Wikipedia, "Sightline (architecture)")
 
@@ -160,6 +161,7 @@ Recomendação: path tracing como "Foto realista" (fiel) e IA, se um dia entrar,
 - Allianz Arena: https://britannica.com/topic/Allianz-Arena e https://en.wikipedia.org/wiki/Allianz_Arena
 - Coberturas (recordes): https://www.thorntontomasetti.com/project/shanghai-stadium , https://www.guinnessworldrecords.com/world-records/114027-largest-stadium-tensile-roof , https://www.guinnessworldrecords.com/world-records/81251-longest-single-span-roof-structure , https://structurae.net/en/structures/guangdong-olympic-stadium
 - Maracanã (anéis da cobertura): https://www.uai.com.br/?p=191599
+- Green Guide 11.4 (alturas de guarda-corpo, acrescentado em 2026-12-10): https://www.westminster.gov.uk/media/document/guide-to-safety-at-sports-grounds
 - Paredão de camarotes: https://www.fordfield.com/stadium-info/about-ford-field , https://suitehop.com/venues/nissan-stadium-suites e https://eventescapes.com/venues/la-bombonera/seating-guide
 - Path tracing para three.js: https://github.com/gkjohnson/three-gpu-pathtracer
 - Renderização por IA a partir do 3D: https://www.studiomatrx.org/students/ai-assisted-design-workflows/diffusion-on-the-viewport e https://docs.comfy.org/tutorials/controlnet/depth-controlnet.md

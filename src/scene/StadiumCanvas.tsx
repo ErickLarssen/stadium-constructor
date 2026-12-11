@@ -46,6 +46,7 @@ import Screens from './Screens'
 import Roof from './Roof'
 import RoofCrest from './RoofCrest'
 import Stand from './Stand'
+import { DEFAULT_CONCRETE_COLOR } from '../core/constants'
 import Track from './Track'
 
 // Where the sun is. Used by both the sky and the directional light,
@@ -56,6 +57,7 @@ function Stands() {
   const tiers = useStadiumStore((state) => state.spec.tiers)
   const field = useStadiumStore((state) => state.spec.field)
   const colors = useStadiumStore((state) => state.spec.meta.colors)
+  const finish = useStadiumStore((state) => state.spec.standFinish)
   const layoutSpec = useStadiumStore((state) => state.spec.layout)
   const shape = layoutSpec.shape
   // Upper tiers are stored relative to the tier below; resolve them to real positions.
@@ -114,6 +116,9 @@ function Stands() {
           sectionId={section.id}
           primaryColor={colors.primary}
           secondaryColor={colors.secondary}
+          concreteColor={finish?.concrete ?? DEFAULT_CONCRETE_COLOR}
+          parapetColor={finish?.parapet ?? colors.secondary}
+          railing={finish?.railing}
         />,
       ]
     }),

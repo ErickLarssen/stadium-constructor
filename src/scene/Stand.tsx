@@ -20,7 +20,7 @@ import { drawCrestOnCanvas } from './crestCanvas'
 import { buildSeatModel, SEAT_MODELS } from '../core/seatModels'
 import { type PlanLayout, sectionPlan } from '../core/sectionPlan'
 import type { SectionSeating } from '../core/seating'
-import type { SeatModel, SeatPattern, SectionPlacement, StadiumSpec } from '../core/spec'
+import type { RailingStyle, SeatModel, SeatPattern, SectionPlacement, StadiumSpec } from '../core/spec'
 import { buildSectionStandParts, type PlacementTransform, sectionTransform, type StandCut } from '../core/standGeometry'
 import { rowCValues, viewQualityColors } from '../core/viewQuality'
 import { rainColors, rainCover, rowRainAngles, sectionRainSpan } from '../core/rainCover'
@@ -37,6 +37,7 @@ import AisleStairs from './AisleStairs'
 import Vomitories from './Vomitories'
 import { sectionVomitoryCut } from '../core/vomitoryGeometry'
 import Boxes from './Boxes'
+import Railing from './Railing'
 import { toBufferGeometry } from './toBufferGeometry'
 import { useStandBenchCut } from './useStandBenchCut'
 
@@ -168,7 +169,6 @@ function SeatInstances({ model, matrices, tags, paint, mosaic, seatMap, onPick }
     </instancedMesh>
   )
 }
-const CONCRETE_COLOR = '#a19d94'
 
 interface StandProps {
   /** A RESOLVED tier (absolute setback and baseHeight; see core/tierLayout.ts). With a boxBand, this section has boxes. */
@@ -191,8 +191,12 @@ interface StandProps {
   sectionId: string
   /** Club primary color: the outside (back) wall. */
   primaryColor: string
-  /** Club secondary color: the front wall facing the field. */
+  /** Club secondary color (boxes, crowd). */
   secondaryColor: string
+  /** Phase 27, step 2: concrete of the steps, the front wall facing the field and the railing, if any. */
+  concreteColor: string
+  parapetColor: string
+  railing?: RailingStyle
 }
 
 function Stand({
@@ -208,6 +212,9 @@ function Stand({
   sectionId,
   primaryColor,
   secondaryColor,
+  concreteColor,
+  parapetColor,
+  railing,
 }: StandProps) {
   const transform = useMemo(() => sectionTransform(placement, field), [placement, field])
   const mosaic = useMosaic(tier, placement)
@@ -341,11 +348,12 @@ function Stand({
   return (
     <group position={transform.position} rotation={[0, transform.rotationY, 0]}>
       <mesh geometry={parts.steps}>
-        <meshLambertMaterial color={CONCRETE_COLOR} />
+        <meshLambertMaterial color={concreteColor} />
       </mesh>
       <mesh geometry={parts.frontWall}>
-        <meshLambertMaterial color={secondaryColor} />
+        <meshLambertMaterial color={parapetColor} />
       </mesh>
+      {railing && <Railing style={railing} tier={tier} placement={placement} field={field} layout={layout} parapetColor={parapetColor} />}
       <mesh geometry={parts.backWall}>
         <meshLambertMaterial color={primaryColor} />
       </mesh>

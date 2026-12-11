@@ -28,3 +28,6 @@ export const GOAL_AREA_DEPTH = 5.5
 export const SEAT_WIDTH = 0.5
 /** Width of an aisle between two blocks of seats (the space of 2 seats). */
 export const AISLE_WIDTH = 1.0
+
+/** Color of the concrete steps when the stadium has no finish of its own (phase 27, step 2). */
+export const DEFAULT_CONCRETE_COLOR = '#a19d94'

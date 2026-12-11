@@ -14,7 +14,7 @@ import { checkFeasibility, normBreaks } from '../core/feasibility'
 import { useFeasibilityStore } from './useFeasibilityStore'
 import { useNoticeStore } from './useNoticeStore'
 import { createHistory, recordChange, redo, undo, type History } from '../core/history'
-import { createDefaultSpec, type EndStyle, type PlacementKey, type Roof, type SeatModel, type SeatPattern, type TierBoxes, type RoofCoverage, type RoofStyle, type Section, type SectionBoxWall, type SectionOverride, type StadiumEnd, type StadiumShape, type StadiumSpec, type Tier, DEFAULT_GOALS, type GoalNetStyle, type Goals, type GrassPattern, type ExitKind, type FloodlightKind, type FacadePattern, type FacadeStyle, type TowerStyle, type DecorationChoice, type SignChoice, isFullRoof } from '../core/spec'
+import { createDefaultSpec, type EndStyle, type PlacementKey, type Roof, type SeatModel, type SeatPattern, type TierBoxes, type RoofCoverage, type RoofStyle, type Section, type SectionBoxWall, type SectionOverride, type StadiumEnd, type StadiumShape, type StadiumSpec, type Tier, DEFAULT_GOALS, type GoalNetStyle, type Goals, type GrassPattern, type ExitKind, type FloodlightKind, type FacadePattern, type FacadeStyle, type TowerStyle, type DecorationChoice, type SignChoice, type StandFinish, isFullRoof } from '../core/spec'
 import { type Benches, type BenchStyle, benchesToTurnOn, withFittedBenches } from '../core/benches'
 import { cleanInitials, type Crest, crestColors, defaultCrest } from '../core/crest'
 import { createLowerTier, createUpperTier, MAX_TIERS, nextTierId } from '../core/tierLimits'
@@ -71,6 +71,11 @@ interface StadiumState {
   setTowerStyle: (style: TowerStyle) => void
   setDecoration: (theme: DecorationChoice) => void
   setSign: (sides: SignChoice) => void
+  /**
+   * Stand finish (phase 27, step 2): concrete color, parapet color, railing. null takes a choice out
+   * (back to the default); without any choice left, the block goes away. A color drag is one undo step.
+   */
+  updateStandFinish: (changes: { [K in keyof StandFinish]?: StandFinish[K] | null }) => void
   /** Substitutes' benches (phase 18): 'none' takes them out. */
   /** Crest (phase 19): a new one from the club name, or none (back to the provisional crest). */
   createCrest: () => void
@@ -434,6 +439,19 @@ export const useStadiumStore = create<StadiumState>()((set, get) => {
       const { spec } = get()
       if (!spec.benches || spec.benches.distance === distance) return
       commit({ ...spec, benches: { ...spec.benches, distance } }, 'benches:distance')
+    },
+
+    updateStandFinish: (changes) => {
+      const { spec } = get()
+      const next: StandFinish = { ...spec.standFinish }
+      for (const [key, value] of Object.entries(changes) as [keyof StandFinish, string | null | undefined][]) {
+        if (value === undefined) continue
+        if (value === null) delete next[key]
+        else Object.assign(next, { [key]: value })
+      }
+      if (JSON.stringify(next) === JSON.stringify(spec.standFinish ?? {})) return
+      const { standFinish: _old, ...rest } = spec
+      commit(Object.keys(next).length === 0 ? rest : { ...rest, standFinish: next }, `standFinish:${Object.keys(changes).join(',')}`)
     },
 
     setSign: (sides) => {

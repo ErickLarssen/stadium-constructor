@@ -255,6 +255,10 @@ export default function TierControls({
 
           <SectionSeatingControls tier={tier} layout={layout} />
 
+          {/* Phase 27, step 2: out of "Mais opções", so people find it (user tests). */}
+          <TierSeatColors tier={tier} />
+          <SectionSeatColors tier={tier} layout={layout} />
+
           {!isLower && <BoxControls tier={tier} count={boxCount} />}
 
           <details className="tier-card__more">
@@ -274,8 +278,6 @@ export default function TierControls({
               format={(v) => `${formatInteger(v)} cadeiras`}
               onChange={(aisleEvery) => updateTier(tier.id, { aisleEvery })}
             />
-            <TierSeatColors tier={tier} />
-            <SectionSeatColors tier={tier} layout={layout} />
           </details>
         </div>
       )}

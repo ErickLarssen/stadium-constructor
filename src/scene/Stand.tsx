@@ -38,6 +38,7 @@ import Vomitories from './Vomitories'
 import { sectionVomitoryCut } from '../core/vomitoryGeometry'
 import Boxes from './Boxes'
 import Railing from './Railing'
+import { useSeatTextMosaic } from './useSeatTextMosaic'
 import { toBufferGeometry } from './toBufferGeometry'
 import { useStandBenchCut } from './useStandBenchCut'
 
@@ -57,7 +58,7 @@ interface SeatInstancesProps {
   matrices: Float32Array
   tags: SeatTags
   paint: SeatPaint
-  /** The club crest made of seats (phase 19), when this section has it. */
+  /** The club crest (phase 19) or the seat text (phase 27) made of seats, when this section has it. */
   mosaic?: Mosaic
   /** Seat map (phase 24): when set, each seat shows the map (view or rain) instead of its color. */
   seatMap?: SeatMapPaint | null
@@ -217,7 +218,10 @@ function Stand({
   railing,
 }: StandProps) {
   const transform = useMemo(() => sectionTransform(placement, field), [placement, field])
-  const mosaic = useMosaic(tier, placement)
+  // The crest mosaic or the seat text (phase 27, step 3): never both in one section (the spec checks it).
+  const crestMosaic = useMosaic(tier, placement)
+  const textMosaic = useSeatTextMosaic(tier, placement, layout, field)
+  const mosaic = crestMosaic ?? textMosaic
   // The crowd only exists in photo mode (phase 22).
   const crowd = usePhotoStore((state) => (state.active ? state.crowd : 'empty'))
   // Seat maps (phase 24): view quality or rain; never in photo mode.

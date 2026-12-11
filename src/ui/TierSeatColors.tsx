@@ -14,12 +14,16 @@ const PATTERN_OPTIONS: { value: SeatPattern['kind'] | 'plain'; label: string }[]
   { value: 'rows', label: 'Faixas por fileira' },
   { value: 'blocks', label: 'Blocos alternados' },
   { value: 'mosaic', label: 'Mosaico' },
+  { value: 'columns', label: 'Listras verticais' },
+  { value: 'diagonal', label: 'Listras diagonais' },
 ]
 
 const HINTS: Record<SeatPattern['kind'], string> = {
   rows: 'Faixas horizontais: um grupo de fileiras em cada cor.',
   blocks: 'Cada bloco de cadeiras entre dois corredores em uma cor.',
   mosaic: 'Cores misturadas cadeira por cadeira, como em muitos estádios.',
+  columns: 'Listras de cima a baixo: um grupo de cadeiras em cada cor. Nas curvas, as listras abrem em leque com os corredores.',
+  diagonal: 'Listras inclinadas: cada fileira anda uma cadeira para o lado.',
 }
 
 const BAND_RANGE = { min: 1, max: 10, step: 1 }
@@ -103,6 +107,15 @@ export default function TierSeatColors({ tier }: { tier: Tier }) {
             >
               + terceira cor
             </button>
+          )}
+          {(pattern.kind === 'columns' || pattern.kind === 'diagonal') && (
+            <SliderControl
+              label="Cadeiras por listra"
+              value={pattern.band}
+              range={BAND_RANGE}
+              format={formatInteger}
+              onChange={(band) => setTierSeatPattern(tier.id, { ...pattern, band })}
+            />
           )}
           {pattern.kind === 'rows' && (
             <SliderControl

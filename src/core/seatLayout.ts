@@ -43,12 +43,17 @@ function writeSeat(matrices: Float32Array, offset: number, theta: number, x: num
  *   row     = row number (0 = first row, next to the field)
  *   block   = block of seats between two aisles, counted along the row (0, 1, 2…)
  *   column  = seat number along the row (0, 1, 2…, every piece of the row together)
+ *   lane    = phase 27, step 3: the seat's place across the rows, lined up from row to row: the
+ *             share of the piece where the seat is, times the seats that fit in the first row's
+ *             piece (straight sides: about the seat number; curves: the same share in every row,
+ *             like the radial aisles). Vertical and diagonal stripes use it, so they never zigzag.
  *   tribune = 1 for a seat of the tribuna de honra
  */
 export interface SeatTags {
   row: Uint16Array
   block: Uint16Array
   column: Uint16Array
+  lane: Uint16Array
   tribune: Uint8Array
 }
 
@@ -98,30 +103,38 @@ export function planSeatGroups(
         row: new Uint16Array(count),
         block: new Uint16Array(count),
         column: new Uint16Array(count),
+        lane: new Uint16Array(count),
         tribune: new Uint8Array(count),
       },
       next: 0,
     }
   })
+  // Lanes: seats that fit in each piece of the first row, and where each piece's lanes start.
+  const firstPieces = rows[0]?.pieces ?? []
+  const laneCounts = firstPieces.map((piece) => Math.max(1, Math.round(legLength(piece.leg) / piece.seatWidth)))
+  const laneStarts = laneCounts.map((_, i) => laneCounts.slice(0, i).reduce((a, b) => a + b, 0))
   rows.forEach((row, rowIndex) => {
     let column = 0
     let blocksBefore = 0
-    for (const piece of row.pieces) {
+    const sameShape = row.pieces.length === firstPieces.length
+    row.pieces.forEach((piece, p) => {
       const group = groups.find((g) => g.model === piece.model)
-      if (!group) continue
+      if (!group) return
       const widen = piece.seatWidth / SEAT_WIDTH
-      const layout = legRow(legLength(piece.leg), piece.seatWidth, tier.aisleEvery, piece.rule, piece.holes, piece.drops)
+      const length = legLength(piece.leg)
+      const layout = legRow(length, piece.seatWidth, tier.aisleEvery, piece.rule, piece.holes, piece.drops)
       layout.seats.forEach((at, i) => {
         const { x, z, theta } = legPointAt(piece.leg, at)
         const seat = group.next++
         writeSeat(group.matrices, seat * MATRIX_SIZE, theta, x, row.y, z, widen)
         group.tags.row[seat] = rowIndex
         group.tags.block[seat] = blocksBefore + layout.blocks[i]
+        group.tags.lane[seat] = sameShape && length > 0 ? laneStarts[p] + Math.min(laneCounts[p] - 1, Math.floor((at / length) * laneCounts[p])) : column
         group.tags.column[seat] = column++
         group.tags.tribune[seat] = piece.zone === 'tribune' ? 1 : 0
       })
       blocksBefore += layout.blockCount
-    }
+    })
   })
   return groups.map(({ model, matrices, tags }) => ({ model, matrices, tags }))
 }

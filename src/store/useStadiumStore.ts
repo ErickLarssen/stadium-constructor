@@ -14,7 +14,7 @@ import { checkFeasibility, normBreaks } from '../core/feasibility'
 import { useFeasibilityStore } from './useFeasibilityStore'
 import { useNoticeStore } from './useNoticeStore'
 import { createHistory, recordChange, redo, undo, type History } from '../core/history'
-import { createDefaultSpec, type EndStyle, type PlacementKey, type Roof, type SeatModel, type SeatPattern, type TierBoxes, type RoofCoverage, type RoofStyle, type Section, type SectionBoxWall, type SectionOverride, type StadiumEnd, type StadiumShape, type StadiumSpec, type Tier, DEFAULT_GOALS, type GoalNetStyle, type Goals, type GrassPattern, type ExitKind, type FloodlightKind, type FacadePattern, type FacadeStyle, type TowerStyle, type DecorationChoice, type SignChoice, type StandFinish, isFullRoof } from '../core/spec'
+import { createDefaultSpec, type EndStyle, type PlacementKey, type Roof, type SeatModel, type SeatPattern, type TierBoxes, type RoofCoverage, type RoofStyle, type Section, type SectionBoxWall, type SectionOverride, type StadiumEnd, type StadiumShape, type StadiumSpec, type Tier, DEFAULT_GOALS, type GoalNetStyle, type Goals, type GrassPattern, type ExitKind, type FloodlightKind, type FacadePattern, type FacadeStyle, type TowerStyle, type DecorationChoice, type SignChoice, type StandFinish, type SeatText, SEAT_TEXT_MAX, isFullRoof } from '../core/spec'
 import { type Benches, type BenchStyle, benchesToTurnOn, withFittedBenches } from '../core/benches'
 import { cleanInitials, type Crest, crestColors, defaultCrest } from '../core/crest'
 import { createLowerTier, createUpperTier, MAX_TIERS, nextTierId } from '../core/tierLimits'
@@ -75,6 +75,12 @@ interface StadiumState {
    * Stand finish (phase 27, step 2): concrete color, parapet color, railing. null takes a choice out
    * (back to the default); without any choice left, the block goes away. A color drag is one undo step.
    */
+  /**
+   * Seat text (phase 27, step 3): changes to it (a new one starts from them), or null to take it out.
+   * The text is cleaned (capitals, letters, digits and spaces, at most 12). Refused when it would sit
+   * in the section of the crest mosaic.
+   */
+  updateSeatText: (changes: Partial<SeatText> | null) => void
   updateStandFinish: (changes: { [K in keyof StandFinish]?: StandFinish[K] | null }) => void
   /** Substitutes' benches (phase 18): 'none' takes them out. */
   /** Crest (phase 19): a new one from the club name, or none (back to the provisional crest). */
@@ -231,6 +237,18 @@ function topTier(spec: StadiumSpec): Tier | undefined {
 /** How long the "Seguir normas" refusal stays on screen. */
 const NORM_NOTICE_MS = 6000
 
+/** A seat text as the spec takes it: capitals, letters, digits and single spaces, at most SEAT_TEXT_MAX. */
+export function cleanSeatText(text: string): string {
+  return text
+    .normalize('NFD')
+    .replace(/[̀-ͯ]/g, '')
+    .toUpperCase()
+    .replace(/[^A-Z0-9 ]/g, '')
+    .replace(/ +/g, ' ')
+    .trimStart()
+    .slice(0, SEAT_TEXT_MAX)
+}
+
 export const useStadiumStore = create<StadiumState>()((set, get) => {
   /**
    * Applies a new spec and records the old one in the history.
@@ -386,6 +404,8 @@ export const useStadiumStore = create<StadiumState>()((set, get) => {
       const clean = changes.initials === undefined ? changes : { ...changes, initials: cleanInitials(changes.initials) }
       const next = { ...spec.crest, ...clean }
       if ((Object.keys(clean) as (keyof typeof clean)[]).every((key) => spec.crest![key] === next[key])) return
+      // Never in the section of the seat text (phase 27, step 3).
+      if (next.seats && spec.seatText && next.seats.side === spec.seatText.side && next.seats.tier === spec.seatText.tier) return
       commit({ ...spec, crest: next }, null)
     },
 
@@ -439,6 +459,23 @@ export const useStadiumStore = create<StadiumState>()((set, get) => {
       const { spec } = get()
       if (!spec.benches || spec.benches.distance === distance) return
       commit({ ...spec, benches: { ...spec.benches, distance } }, 'benches:distance')
+    },
+
+    updateSeatText: (changes) => {
+      const { spec } = get()
+      if (changes === null) {
+        if (!spec.seatText) return
+        const { seatText: _old, ...rest } = spec
+        commit(rest, null)
+        return
+      }
+      const next: SeatText = { text: 'CLUBE', side: 'east', tier: 0, ...spec.seatText, ...changes }
+      next.text = cleanSeatText(next.text)
+      if (next.text === '') return
+      const mosaic = spec.crest?.seats
+      if (mosaic && mosaic.side === next.side && mosaic.tier === next.tier) return
+      if (JSON.stringify(next) === JSON.stringify(spec.seatText)) return
+      commit({ ...spec, seatText: next }, changes.text !== undefined ? 'seatText:text' : changes.color !== undefined ? 'seatText:color' : null)
     },
 
     updateStandFinish: (changes) => {

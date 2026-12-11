@@ -19,6 +19,7 @@ import './editor.css'
 import { UNNAMED_STADIUM } from './labels'
 import BroadcastControls from './BroadcastControls'
 import StandFinishControls from './StandFinishControls'
+import SeatTextControls from './SeatTextControls'
 import CirculationControls from './CirculationControls'
 import FacadeControls from './FacadeControls'
 import FeasibilityPanel from './FeasibilityPanel'
@@ -160,6 +161,7 @@ export default function EditorPanel() {
         {tiers.length >= MAX_TIERS && <p className="editor-panel__note">Máximo de {MAX_TIERS} anéis.</p>}
 
         <StandFinishControls />
+        <SeatTextControls />
 
         <RoofControls />
         <BroadcastControls />

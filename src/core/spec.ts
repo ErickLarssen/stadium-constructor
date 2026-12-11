@@ -11,6 +11,9 @@ import { z } from 'zod'
 import { benchIssues, MAX_BENCH_SEATS, MIN_BENCH_SEATS } from './benches'
 import { FIELD_LENGTH, FIELD_RUNOFF, FIELD_WIDTH } from './constants'
 
+/** Longest seat text (phase 27, step 3): longer texts get too small on a side to be read. */
+export const SEAT_TEXT_MAX = 12
+
 const hexColor = z.string().regex(/^#[0-9a-fA-F]{6}$/, 'Cor deve estar no formato #rrggbb')
 
 export const sideSchema = z.enum(['north', 'south', 'east', 'west'])
@@ -64,9 +67,11 @@ export const sectionSchema = z.object({
  *   rows   = bands of `band` rows, each band in the next color
  *   blocks = each block of seats between two aisles in the next color
  *   mosaic = colors mixed seat by seat (always the same mix for the same stadium)
+ *   columns  = vertical stripes of `band` seats (phase 27, step 3)
+ *   diagonal = diagonal stripes of `band` seats, moving one seat per row (phase 27, step 3)
  */
 export const seatPatternSchema = z.object({
-  kind: z.enum(['rows', 'blocks', 'mosaic']),
+  kind: z.enum(['rows', 'blocks', 'mosaic', 'columns', 'diagonal']),
   colors: z.array(hexColor).min(2).max(3),
   band: z.number().int().min(1).max(10),
 })
@@ -271,6 +276,19 @@ export const stadiumSpecSchema = z.object({
    * it, the club secondary color) and a railing at the front of every stand (glass, metal or
    * concrete). Without the block, the stands look as before: no railing.
    */
+  /**
+   * Text made of seat colors (phase 27, step 3): up to 12 letters, digits or spaces (capitals), on
+   * one straight side of one tier, centered. color: the letters (without it, the club secondary
+   * color). Never on the same side and tier as the crest mosaic (checked below). See seatText.ts.
+   */
+  seatText: z
+    .object({
+      text: z.string().min(1).max(SEAT_TEXT_MAX).regex(/^[A-Z0-9 ]+$/),
+      side: sideSchema,
+      tier: z.union([z.literal(0), z.literal(1), z.literal(2)]),
+      color: hexColor.optional(),
+    })
+    .optional(),
   standFinish: z
     .object({
       concrete: hexColor.optional(),
@@ -388,6 +406,11 @@ export const stadiumSpecSchema = z.object({
   }
   // Substitutes' benches (phase 18): distance limits, room at pitch level, tunnel, tribune.
   for (const message of benchIssues(spec)) ctx.addIssue({ code: 'custom', path: ['benches'], message })
+  // A section shows the crest mosaic or the seat text, never both (phase 27, step 3).
+  const mosaic = spec.crest?.seats
+  if (mosaic && spec.seatText && mosaic.side === spec.seatText.side && mosaic.tier === spec.seatText.tier) {
+    ctx.addIssue({ code: 'custom', path: ['seatText'], message: 'O texto e o escudo de cadeiras não podem ficar no mesmo setor.' })
+  }
   if (spec.screens?.positions.includes('halo') && spec.screens.positions.includes('ring')) {
     ctx.addIssue({ code: 'custom', path: ['screens'], message: 'O halo 360° e o anel de LED ocupam o mesmo lugar: escolha só um.' })
   }
@@ -481,6 +504,9 @@ export function createDefaultSpec(): StadiumSpec {
 }
 
 /** Outside exits choice in the panel: none, or the kind stored in spec.exits. */
+/** Text made of seat colors (phase 27, step 3). */
+export type SeatText = NonNullable<StadiumSpec['seatText']>
+
 /** Stand finish (phase 27, step 2). */
 export type StandFinish = NonNullable<StadiumSpec['standFinish']>
 export type RailingStyle = NonNullable<StandFinish['railing']>

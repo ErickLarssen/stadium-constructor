@@ -61,10 +61,13 @@ export default function CrestControls() {
   const roof = useStadiumStore((state) => state.spec.roof)
   const roofFits = useMemo(() => roofCrest({ tiers, field, layout, roof }) !== null, [tiers, field, layout, roof])
   const hasLed = useStadiumStore((state) => state.spec.lighting?.facade !== undefined)
-  const mosaicLevels = useMemo(
-    () => ({ east: mosaicTiers({ tiers, layout, field }, 'east'), north: mosaicTiers({ tiers, layout, field }, 'north'), south: mosaicTiers({ tiers, layout, field }, 'south') }),
-    [tiers, layout, field],
-  )
+  // The section of the seat text (phase 27, step 3) is not free for the mosaic.
+  const seatText = useStadiumStore((state) => state.spec.seatText)
+  const mosaicLevels = useMemo(() => {
+    const free = (side: MosaicSide) =>
+      mosaicTiers({ tiers, layout, field }, side).filter((level) => !(seatText && seatText.side === side && seatText.tier === level))
+    return { east: free('east'), north: free('north'), south: free('south') }
+  }, [tiers, layout, field, seatText])
   const tierCount = tiers.length
   const imageData = useCrestImageStore((state) => state.data)
   const chooseImageFile = useCrestImageStore((state) => state.chooseFile)

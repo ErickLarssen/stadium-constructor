@@ -1156,3 +1156,28 @@ describe('stand finish (phase 27, step 2)', () => {
     expect(store().spec.standFinish).toBeUndefined()
   })
 })
+
+describe('seat text (phase 27, step 3)', () => {
+  beforeEach(() => store().setSpec(createDefaultSpec()))
+
+  it('creates, cleans, moves and takes out the text', () => {
+    store().updateSeatText({ text: 'Ribeira 1923', side: 'north', tier: 0 })
+    expect(store().spec.seatText).toEqual({ text: 'RIBEIRA 1923', side: 'north', tier: 0 })
+    store().updateSeatText({ side: 'east' })
+    expect(store().spec.seatText?.side).toBe('east')
+    store().updateSeatText(null)
+    expect(store().spec.seatText).toBeUndefined()
+  })
+
+  it('never in the section of the crest mosaic, either way', () => {
+    store().createCrest()
+    store().updateCrest({ seats: { side: 'east', tier: 0 } })
+    const before = store().spec
+    store().updateSeatText({ text: 'CLUBE', side: 'east', tier: 0 })
+    expect(store().spec).toBe(before)
+    store().updateSeatText({ text: 'CLUBE', side: 'north', tier: 0 })
+    const withText = store().spec
+    store().updateCrest({ seats: { side: 'north', tier: 0 } })
+    expect(store().spec).toBe(withText)
+  })
+})

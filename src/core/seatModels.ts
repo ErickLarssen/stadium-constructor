@@ -12,6 +12,7 @@
 //   highBack = seat + tall backrest                           (2 blocks, 20 triangles)
 //   armchair = base, cushion, reclined backrest, 2 armrests   (5 blocks, 50 triangles)
 
+import { SEAT_WIDTH } from './constants'
 import { block, type MeshData, TriangleBuilder } from './meshBuilder'
 import type { SeatModel } from './spec'
 
@@ -69,5 +70,22 @@ export function buildSeatModel(model: SeatModel): MeshData {
     const top = model === 'highBack' ? 1.02 : 0.77
     backrest(out, 0.22, 0.42, top, 0.14, 0.06, 0)
   }
+  return out.build()
+}
+
+/** REFERENCIAS.md §1 "Barra de apoio (setor em pé)": at least 0.80 m, preferably 0.90 m above the step (SGSA SG01). */
+export const STANDING_RAIL_HEIGHT = 0.9
+
+/**
+ * Phase 27, step 4: one piece of the rail in front of a standing row, for one 0.50 m place
+ * (side by side they make a continuous rail): the top bar, 0.30 m in front of the middle of the
+ * step (toward the field, -Z), and a thin post at one end. 2 blocks, 20 triangles.
+ */
+export function buildStandingRailModel(): MeshData {
+  const out = new TriangleBuilder()
+  const half = SEAT_WIDTH / 2
+  const z = -0.3
+  box(out, -half, half, STANDING_RAIL_HEIGHT - 0.05, STANDING_RAIL_HEIGHT, z - 0.025, z + 0.025)
+  box(out, -half, -half + 0.04, 0, STANDING_RAIL_HEIGHT - 0.05, z - 0.02, z + 0.02)
   return out.build()
 }

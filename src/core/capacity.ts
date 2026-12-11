@@ -7,6 +7,7 @@ import { AISLE_WIDTH, SEAT_WIDTH } from './constants'
 import { isSectionBuilt, legLength, type PlanLayout, resolvePlanLayout, ROUNDED_LAYOUT, sectionPlan, sideLength } from './sectionPlan'
 import { sectionRowGaps } from './rowGaps'
 import { sectionAisleRules, legRowSeats, rowPieces } from './rowLayout'
+import { standingPeople } from './seating'
 import { vomitoryBand } from './vomitoryGeometry'
 import type { Section, SectionPlacement, StadiumSpec, Tier } from './spec'
 import { resolveTiers, tierAt, type ResolvedTier } from './tierLayout'
@@ -79,12 +80,46 @@ export function rowLength(
   return cornerRowLength(tier, rowIndex)
 }
 
+/** The places of a section, a tier or the stadium: seats and people standing (phase 27, step 4). */
+export interface Places {
+  seats: number
+  standing: number
+}
+
 /**
- * Seats in one section of a tier (0 if it is off, or if the shape has no such section).
+ * Places in one section of a tier (none if it is off, or if the shape has no such section).
  * Each row follows the section plan (sectionPlan.ts), measured at the middle of the step,
- * the same legs the seats are drawn on, cut into zones (popular, VIP, tribune; see seating.ts).
+ * the same legs the seats are drawn on, cut into zones (popular, VIP, tribune, standing; see seating.ts).
  * The tier must be RESOLVED (absolute setback; see tierLayout.ts).
  */
+export function sectionPlaces(
+  section: Section,
+  tier: Tier,
+  field: StadiumSpec['field'],
+  layout: PlanLayout = ROUNDED_LAYOUT,
+  bench?: StandBenchCut,
+): Places {
+  if (!isSectionBuilt(section, layout)) return { seats: 0, standing: 0 }
+  const plan = sectionPlan(section.placement, layout, field)
+  // The TV booths, the tunnel and the benches in the stand take some rows.
+  const seating = { ...section, gaps: sectionRowGaps(tier, section.placement, bench) }
+  // Straight aisles in the legs that grow from row to row (rowLayout.ts).
+  const rules = sectionAisleRules(tier, plan, section)
+  const band = vomitoryBand(tier)
+  const places = { seats: 0, standing: 0 }
+  for (let row = 0; row < tier.rows; row++) {
+    const d = cornerRowRadius(tier, row)
+    for (const piece of rowPieces(plan, seating, d, rules, tier.aisleEvery, band)) {
+      const count = legRowSeats(legLength(piece.leg), piece.seatWidth, tier.aisleEvery, piece.rule, piece.holes, piece.drops)
+      // Standing (phase 27, step 4): the same places, each holding STANDING_DENSITY of its area.
+      if (piece.zone === 'standing') places.standing += standingPeople(count, tier.rowDepth)
+      else places.seats += count
+    }
+  }
+  return places
+}
+
+/** Places (seats and standing together) in one section of a tier. */
 export function sectionCapacity(
   section: Section,
   tier: Tier,
@@ -92,32 +127,43 @@ export function sectionCapacity(
   layout: PlanLayout = ROUNDED_LAYOUT,
   bench?: StandBenchCut,
 ): number {
-  if (!isSectionBuilt(section, layout)) return 0
-  const plan = sectionPlan(section.placement, layout, field)
-  // The TV booths, the tunnel and the benches in the stand take some rows.
-  const seating = { ...section, gaps: sectionRowGaps(tier, section.placement, bench) }
-  // Straight aisles in the legs that grow from row to row (rowLayout.ts).
-  const rules = sectionAisleRules(tier, plan, section)
-  const band = vomitoryBand(tier)
-  let total = 0
-  for (let row = 0; row < tier.rows; row++) {
-    const d = cornerRowRadius(tier, row)
-    for (const piece of rowPieces(plan, seating, d, rules, tier.aisleEvery, band)) {
-      total += legRowSeats(legLength(piece.leg), piece.seatWidth, tier.aisleEvery, piece.rule, piece.holes, piece.drops)
-    }
-  }
-  return total
+  const places = sectionPlaces(section, tier, field, layout, bench)
+  return places.seats + places.standing
 }
 
-/** Seats in one RESOLVED tier (ring): the sum of its sections (without the seats the benches in the stand take). */
-export function tierCapacity(tier: ResolvedTier, field: StadiumSpec['field'], layout: PlanLayout = ROUNDED_LAYOUT, bench?: StandBenchCut): number {
+/** Places in one RESOLVED tier (ring): the sum of its sections (without the seats the benches in the stand take). */
+export function tierPlaces(tier: ResolvedTier, field: StadiumSpec['field'], layout: PlanLayout = ROUNDED_LAYOUT, bench?: StandBenchCut): Places {
   // Phase 26: each section with the tier as it is at its place (tierLayout.ts tierAt).
-  return tier.sections.reduce((sum, section) => sum + sectionCapacity(section, tierAt(tier, section.placement), field, layout, bench), 0)
+  return tier.sections.reduce(
+    (sum, section) => {
+      const places = sectionPlaces(section, tierAt(tier, section.placement), field, layout, bench)
+      return { seats: sum.seats + places.seats, standing: sum.standing + places.standing }
+    },
+    { seats: 0, standing: 0 },
+  )
 }
 
-/** Total seats in the stadium. */
-export function computeCapacity(spec: StadiumSpec): number {
+/** Places (seats and standing together) in one RESOLVED tier. */
+export function tierCapacity(tier: ResolvedTier, field: StadiumSpec['field'], layout: PlanLayout = ROUNDED_LAYOUT, bench?: StandBenchCut): number {
+  const places = tierPlaces(tier, field, layout, bench)
+  return places.seats + places.standing
+}
+
+/** Seats and people standing in the whole stadium. */
+export function computePlaces(spec: StadiumSpec): Places {
   const layout = resolvePlanLayout(spec)
   const bench = standBenchCut(spec.benches)
-  return resolveTiers(spec.tiers).reduce((sum, tier) => sum + tierCapacity(tier, spec.field, layout, bench), 0)
+  return resolveTiers(spec.tiers).reduce(
+    (sum, tier) => {
+      const places = tierPlaces(tier, spec.field, layout, bench)
+      return { seats: sum.seats + places.seats, standing: sum.standing + places.standing }
+    },
+    { seats: 0, standing: 0 },
+  )
+}
+
+/** Total places in the stadium (seats and standing together). */
+export function computeCapacity(spec: StadiumSpec): number {
+  const places = computePlaces(spec)
+  return places.seats + places.standing
 }

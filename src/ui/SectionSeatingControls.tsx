@@ -2,7 +2,7 @@
 // tribuna de honra (a block of wider seats in the middle of a straight side).
 // It only changes the spec through the store actions.
 
-import { sectionZone, TRIBUNE_WIDTH, ZONE_SEAT_MODEL, ZONE_SEAT_WIDTH } from '../core/seating'
+import { sectionZone, STANDING_DENSITY, TRIBUNE_WIDTH, ZONE_SEAT_MODEL, ZONE_SEAT_WIDTH } from '../core/seating'
 import { SEAT_MODELS } from '../core/seatModels'
 import { isSectionBuilt, type PlanLayout } from '../core/sectionPlan'
 import type { SeatModel, Tier } from '../core/spec'
@@ -27,7 +27,8 @@ export default function SectionSeatingControls({ tier, layout }: { tier: Tier; l
       <p className="slider-control__hint">
         Popular: cadeiras de {formatCentimeters(ZONE_SEAT_WIDTH.popular)}. VIP: {formatCentimeters(ZONE_SEAT_WIDTH.vip)}.
         Tribuna de honra: {formatCentimeters(ZONE_SEAT_WIDTH.tribune)}, no meio de um lado, sempre com poltronas. O
-        espaço para as pernas é a profundidade do degrau do anel.
+        espaço para as pernas é a profundidade do degrau do anel. Em pé: sem cadeiras, com uma barra de apoio na frente de cada
+        fileira; cabem até {String(STANDING_DENSITY).replace('.', ',')} pessoas por m² (o máximo das normas), quase o dobro de público no mesmo espaço.
       </p>
       {built.length === 0 && <p className="slider-control__hint">Nenhum lado ou canto ligado.</p>}
       <div className="choice-rows">
@@ -37,12 +38,14 @@ export default function SectionSeatingControls({ tier, layout }: { tier: Tier; l
               <span>{sectionName(section.placement)}</span>
               <select
                 value={section.seating ?? 'popular'}
-                onChange={(event) => setSectionSeating(tier.id, section.id, event.target.value as 'popular' | 'vip')}
+                onChange={(event) => setSectionSeating(tier.id, section.id, event.target.value as 'popular' | 'vip' | 'standing')}
               >
                 <option value="popular">Popular</option>
                 <option value="vip">VIP</option>
+                <option value="standing">Em pé</option>
               </select>
             </label>
+            {section.seating !== 'standing' && (
             <label className="choice-rows__row choice-rows__row--sub">
               <span>Cadeira</span>
               <select
@@ -60,6 +63,7 @@ export default function SectionSeatingControls({ tier, layout }: { tier: Tier; l
                 ))}
               </select>
             </label>
+            )}
             {section.placement.kind === 'side' && (
               <label className="choice-rows__check">
                 <input

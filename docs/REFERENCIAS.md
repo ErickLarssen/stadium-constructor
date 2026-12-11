@@ -27,6 +27,9 @@ Os estádios citados são **referência de engenharia e de ideia**. O projeto co
 | Linha da bola alta | ver a bola a **15 m** acima do centro do campo e **5 m** acima do gol/lateral oposto | [Norma] | FIFA 2.3 |
 | Inclinação máxima da arquibancada | ~**34°** (a FIFA deixa para a norma de cada país) | [Secundária] | Archgyan; BMO Stadium (34°, a mais íngreme da MLS) |
 | Inclinação máxima de setor em pé | **25°** | [Norma] | SGSA |
+| Densidade em pé | **até 47 pessoas por 10 m²** (4,7 por m²) de área de pé; menos se o setor estiver em más condições (pesquisa de 2026-12-10) | [Norma] | Green Guide 2.9 |
+| Barra de apoio (setor em pé) | uma por fileira, **mín. 0,80 m**, de preferência **0,90 m** acima do degrau (pesquisa de 2026-12-10) | [Norma] | SGSA SG01 |
+| Setores em pé na FIFA | aceitos, **desde que projetados para ser seguros** (pesquisa de 2026-12-10) | [Norma] | FIFA 5.2 |
 | Cadeira de acesso fácil | 0,50 m entre centros, 0,65 m livre à frente, no máximo 3 degraus do corredor | [Norma] | FIFA 5.2 |
 | Lugar para cadeirante | **1,4 × 1,4 m** mínimo, acompanhante ao lado com 0,50 m | [Norma] | FIFA 2.3 |
 | Faixa plana ao redor do campo | **mín. 2 m**, inclinação depois disso **no máximo 5°** | [Norma] | FIFA 2.3 / 5.3 |
@@ -147,6 +150,8 @@ Recomendação: path tracing como "Foto realista" (fiel) e IA, se um dia entrar,
 - Categorias UEFA (resumo): https://en.wikipedia.org/wiki/UEFA_stadium_categories
 - SGSA, saída (vazões): https://sgsa.org.uk/physical-factors/circulation/egress/
 - SGSA, entrada (660 pessoas por catraca por hora, acrescentado em 2026-12-08): https://sgsa.org.uk/physical-factors/circulation/ingress/
+- Green Guide 2.9 (densidade em pé, 47 por 10 m²; acrescentado em 2026-12-10): https://ficheiros.parlamento.pt/DILP/Dossiers_informacao/Violencia_Desporto/green-guide.pdf
+- SGSA SG01, setor em pé com barras (acrescentado em 2026-12-10): https://sgsa.org.uk/wp-content/uploads/2024/01/SG01-Safe-standing-in-seated-areas-July-2022.pdf
 - SGSA, setores em pé: https://sgsa.org.uk/physical-factors/spectator-accommodation/standing/
 - SGSA, exemplo de cálculo (8 min): https://sgsa.org.uk/wp-content/uploads/2024/02/Worked-Example-B-Cricket.pdf
 - Linha de visão e valor C: https://en.wikipedia.org/wiki/Sightline_(architecture)

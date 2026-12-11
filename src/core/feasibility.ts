@@ -10,7 +10,8 @@
 //
 // Messages are UI text (pt-BR) and never name the tier or section: the panel adds that from `target`.
 
-import { computeCapacity } from './capacity'
+import { computeCapacity, computePlaces } from './capacity'
+import { STANDING_DENSITY } from './seating'
 import { AISLE_WIDTH } from './constants'
 import { isSectionBuilt, legLength, resolvePlanLayout, sectionPlan } from './sectionPlan'
 import { legPointAt } from './rowLayout'
@@ -46,6 +47,8 @@ export interface FeasibilityResult {
 export const FEASIBILITY = {
   /** REFERENCIAS.md §1 "Inclinação máxima da arquibancada": ~34° [Secundária] (Archgyan; BMO Stadium). */
   maxSlopeDegrees: 34,
+  /** REFERENCIAS.md §1 "Inclinação máxima de setor em pé": 25° [Norma] (SGSA). */
+  maxStandingSlopeDegrees: 25,
   /** REFERENCIAS.md §1 "Profundidade do degrau (público geral)": mín. 0,80 m [Norma] (FIFA 5.2). */
   minRowDepth: 0.8,
   /** REFERENCIAS.md §1 "Cadeiras entre dois corredores": até ~28 [Norma] (FIFA 5.2). */
@@ -105,6 +108,44 @@ export function checkSlope(tiers: readonly (RakeTier & Pick<Tier, 'id'> & Pick<R
       },
     ]
   })
+}
+
+/**
+ * Standing sectors (phase 27, step 4): steps no steeper than 25° (a warning per sector), and one
+ * line saying how the standing places are counted.
+ */
+export function checkStanding(spec: StadiumSpec): FeasibilityResult[] {
+  const layout = resolvePlanLayout(spec)
+  const results: FeasibilityResult[] = []
+  for (const tier of resolveTiers(spec.tiers)) {
+    for (const section of tier.sections) {
+      if (section.seating !== 'standing' || !isSectionBuilt(section, layout)) continue
+      const own = tierAt(tier, section.placement)
+      const angle = stepAngleDegrees(steepestRiser(own), own.rowDepth)
+      if (angle <= FEASIBILITY.maxStandingSlopeDegrees + EPSILON) continue
+      results.push({
+        id: 'standing-slope',
+        level: 'warning',
+        message: `Setor em pé com degraus de ${formatNumber(angle, 0)}°: acima de ${FEASIBILITY.maxStandingSlopeDegrees}°, o máximo para quem fica em pé.`,
+        source: 'SGSA',
+        norm: true,
+        excess: angle - FEASIBILITY.maxStandingSlopeDegrees,
+        target: { tierId: tier.id, placement: section.placement },
+      })
+    }
+  }
+  const standing = computePlaces(spec).standing
+  if (standing > 0) {
+    results.push({
+      id: 'standing-count',
+      level: 'info',
+      message: `${standing.toLocaleString('pt-BR')} lugares em pé, contados com até ${formatNumber(STANDING_DENSITY, 1)} pessoas por m² de degrau. A FIFA aceita setores em pé desde que projetados para ser seguros.`,
+      source: 'Green Guide 2.9; FIFA 5.2',
+      norm: true,
+      excess: 0,
+    })
+  }
+  return results
 }
 
 /** Step depth: at least 0.80 m per row. */
@@ -227,6 +268,7 @@ export function checkFeasibility(spec: StadiumSpec): FeasibilityResult[] {
     ...checkAisles(spec.tiers),
     ...checkViewingDistance(spec),
     ...checkRunoff(spec.field),
+    ...checkStanding(spec),
   ]
   return results.sort((a, b) => LEVEL_ORDER[a.level] - LEVEL_ORDER[b.level])
 }

@@ -166,7 +166,7 @@ interface StadiumState {
   /** Seat color of one side or corner of a tier; null = back to the default seat color. */
   setSectionSeatColor: (tierId: string, sectionId: string, color: string | null) => void
   /** Sector type of one side or corner of a tier: popular (default) or vip. */
-  setSectionSeating: (tierId: string, sectionId: string, seating: 'popular' | 'vip') => void
+  setSectionSeating: (tierId: string, sectionId: string, seating: 'popular' | 'vip' | 'standing') => void
   /** Seat model of one side or corner (outside the tribune); null = the sector type's default. */
   setSectionSeatModel: (tierId: string, sectionId: string, model: SeatModel | null) => void
   /**

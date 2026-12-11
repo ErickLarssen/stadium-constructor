@@ -12,7 +12,7 @@ import { QUALITY } from '../core/quality'
 import { useCrestImageStore } from '../store/useCrestImageStore'
 import { useStadiumStore } from '../store/useStadiumStore'
 import { useViewStore } from '../store/useViewStore'
-import { MATRIX_SIZE, type SeatTags, sectionSeatGroups } from '../core/seatLayout'
+import { MATRIX_SIZE, type SeatTags, sectionSeatGroups, sectionStandingRails } from '../core/seatLayout'
 import { type SeatPaint, seatColors } from '../core/seatPattern'
 import { CREST_DARK, crestColors } from '../core/crest'
 import { type MosaicFrame, type MosaicPicture, mosaicFrame, paintCrestMosaic } from '../core/crestMosaic'
@@ -38,6 +38,7 @@ import Vomitories from './Vomitories'
 import { sectionVomitoryCut } from '../core/vomitoryGeometry'
 import Boxes from './Boxes'
 import Railing from './Railing'
+import StandingRails from './StandingRails'
 import { useSeatTextMosaic } from './useSeatTextMosaic'
 import { toBufferGeometry } from './toBufferGeometry'
 import { useStandBenchCut } from './useStandBenchCut'
@@ -298,6 +299,16 @@ function Stand({
       }),
     [placement, tier, field, layout, seatingType, seatModel, tribuneWidth, bench],
   )
+  // Phase 27, step 4: a standing sector has rails instead of seats.
+  const standingRails = useMemo(
+    () =>
+      sectionStandingRails(placement, tier, field, layout, {
+        seating: seatingType,
+        tribune: tribuneWidth === undefined ? undefined : { width: tribuneWidth },
+        bench,
+      }),
+    [placement, tier, field, layout, seatingType, tribuneWidth, bench],
+  )
 
   // "Câmera sentada" (phase 24): clicking a seat sits there; the seat follows edits of this section.
   const picking = useSeatViewStore((state) => state.picking)
@@ -357,6 +368,7 @@ function Stand({
       <mesh geometry={parts.frontWall}>
         <meshLambertMaterial color={parapetColor} />
       </mesh>
+      <StandingRails matrices={standingRails} />
       {railing && <Railing style={railing} tier={tier} placement={placement} field={field} layout={layout} parapetColor={parapetColor} />}
       <mesh geometry={parts.backWall}>
         <meshLambertMaterial color={primaryColor} />

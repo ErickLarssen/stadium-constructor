@@ -18,14 +18,32 @@ import type { PlanPoint } from './meshBuilder'
 import { legLength, type SeatLeg } from './sectionPlan'
 import type { SeatModel, Section } from './spec'
 
-/** Where a seat is: a popular sector, a VIP sector or the tribuna de honra. */
-export type SeatZone = 'popular' | 'vip' | 'tribune'
+/** Where a seat is: a popular sector, a VIP sector, the tribuna de honra or a standing sector. */
+export type SeatZone = 'popular' | 'vip' | 'tribune' | 'standing'
 
 /** Width taken by one seat along a row, per zone. */
 export const ZONE_SEAT_WIDTH: Record<SeatZone, number> = {
   popular: SEAT_WIDTH,
   vip: 0.6,
   tribune: 0.75,
+  // Standing (phase 27, step 4): laid out like popular seats, so its aisles line up with them.
+  standing: SEAT_WIDTH,
+}
+
+/** REFERENCIAS.md §1 "Densidade em pé": at most 47 people per 10 m² of standing area (Green Guide 2.9). */
+export const STANDING_DENSITY = 4.7
+
+/**
+ * People one "seat place" of a standing sector holds: its share of the step (seat width × step
+ * depth) at STANDING_DENSITY. With 0.80 m steps, about 1.9.
+ */
+export function standingPerPlace(rowDepth: number): number {
+  return SEAT_WIDTH * rowDepth * STANDING_DENSITY
+}
+
+/** People on a stretch of a standing row with `places` seat places (whole people only). */
+export function standingPeople(places: number, rowDepth: number): number {
+  return Math.floor(places * standingPerPlace(rowDepth) + 1e-9)
 }
 
 /** Width of the tribuna de honra block, in meters (slider range). */
@@ -39,6 +57,8 @@ export const ZONE_SEAT_MODEL: Record<SeatZone, SeatModel> = {
   popular: 'simple',
   vip: 'highBack',
   tribune: 'armchair',
+  // Never drawn (a standing sector has rails, not seats; see seatLayout.ts planStandingRails).
+  standing: 'simple',
 }
 
 /** The seat model of a zone in a section: the tribune always has armchairs; elsewhere the section's choice wins. */
@@ -56,7 +76,7 @@ export interface ZoneLeg {
 
 /** The zone of a section's seats outside the tribune. */
 export function sectionZone(seating: SectionSeating): SeatZone {
-  return seating.seating === 'vip' ? 'vip' : 'popular'
+  return seating.seating === 'vip' ? 'vip' : seating.seating === 'standing' ? 'standing' : 'popular'
 }
 
 /** The piece of a leg between distances `from` and `to` (meters along the leg, from its start). */

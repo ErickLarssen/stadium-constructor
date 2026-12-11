@@ -90,6 +90,8 @@ export function planSeatGroups(
   const counts = new Map<SeatModel, number>()
   for (const row of rows) {
     for (const piece of row.pieces) {
+      // A standing sector has no seats (its rails: planStandingRails).
+      if (piece.zone === 'standing') continue
       const seats = legRowSeats(legLength(piece.leg), piece.seatWidth, tier.aisleEvery, piece.rule, piece.holes, piece.drops)
       counts.set(piece.model, (counts.get(piece.model) ?? 0) + seats)
     }
@@ -118,7 +120,7 @@ export function planSeatGroups(
     let blocksBefore = 0
     const sameShape = row.pieces.length === firstPieces.length
     row.pieces.forEach((piece, p) => {
-      const group = groups.find((g) => g.model === piece.model)
+      const group = piece.zone === 'standing' ? undefined : groups.find((g) => g.model === piece.model)
       if (!group) return
       const widen = piece.seatWidth / SEAT_WIDTH
       const length = legLength(piece.leg)
@@ -194,4 +196,41 @@ export function sectionSeatMatrices(
 export function seatPosition(matrices: Float32Array, index: number): [number, number, number] {
   const o = index * MATRIX_SIZE
   return [matrices[o + 12], matrices[o + 13], matrices[o + 14]]
+}
+
+/**
+ * Phase 27, step 4: the rails of the standing pieces of a section, one matrix per seat place (the
+ * places a popular sector would have, so the rails line up with the aisles). Each matrix places one
+ * rail piece (seatModels.ts buildStandingRailModel) like a seat: at the middle of the step, facing
+ * the field; side by side they make a continuous rail in front of each row.
+ */
+export function planStandingRails(tier: SeatTier, plan: Pick<SectionPlan, 'seatLegs'>, seating: SeatingWithGaps = {}): Float32Array {
+  const rules = sectionAisleRules(tier, plan, seating)
+  const band = vomitoryBand(tier)
+  const out: number[] = []
+  for (const step of buildStepProfile(tier)) {
+    for (const piece of rowPieces(plan, seating, (step.dStart + step.dEnd) / 2, rules, tier.aisleEvery, band)) {
+      if (piece.zone !== 'standing') continue
+      const layout = legRow(legLength(piece.leg), piece.seatWidth, tier.aisleEvery, piece.rule, piece.holes, piece.drops)
+      for (const at of layout.seats) {
+        const { x, z, theta } = legPointAt(piece.leg, at)
+        const matrix = new Float32Array(MATRIX_SIZE)
+        writeSeat(matrix, 0, theta, x, step.y, z)
+        out.push(...matrix)
+      }
+    }
+  }
+  return new Float32Array(out)
+}
+
+/** planStandingRails for one section of a stadium (with its gaps: booths, tunnel, benches). */
+export function sectionStandingRails(
+  placement: SectionPlacement,
+  tier: SeatTier,
+  field: StadiumSpec['field'],
+  layout: PlanLayout = ROUNDED_LAYOUT,
+  seating: SeatingWithBench = {},
+): Float32Array {
+  if (seating.seating !== 'standing') return new Float32Array()
+  return planStandingRails(tier, sectionPlan(placement, layout, field), { ...seating, gaps: sectionRowGaps(tier, placement, seating.bench) })
 }

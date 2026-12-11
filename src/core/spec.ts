@@ -29,8 +29,11 @@ export const sectionSchema = z.object({
   placement: sectionPlacementSchema,
   enabled: z.boolean(),
   seatColor: hexColor.optional(),
-  /** Sector type (phase 11): popular (0.50 m seats, the default) or vip (0.60 m). See seating.ts. */
-  seating: z.enum(['popular', 'vip']).optional(),
+  /**
+   * Sector type (phase 11): popular (0.50 m seats, the default) or vip (0.60 m). Phase 27, step 4:
+   * standing (no seats, a rail in front of every row; capacity by area). See seating.ts.
+   */
+  seating: z.enum(['popular', 'vip', 'standing']).optional(),
   /** Seat model of the section (outside the tribune); without it, the sector type decides. See seatModels.ts. */
   seatModel: z.enum(['simple', 'highBack', 'armchair']).optional(),
   /**

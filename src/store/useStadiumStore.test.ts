@@ -1196,3 +1196,20 @@ describe('sign colors and texts (phase 27, step 5)', () => {
     expect(store().spec.sign).toEqual({ sides: 'main', textColor: '#ffcc00' })
   })
 })
+
+describe('fit to norms (phase 27, step 7)', () => {
+  beforeEach(() => store().setSpec(createDefaultSpec()))
+
+  it('fixes everything in one undo step; nothing to fix changes nothing', () => {
+    const before = store().spec
+    expect(store().fitToNorms().changes).toEqual([])
+    expect(store().spec).toBe(before)
+    store().setSpec({ ...before, tiers: before.tiers.map((t) => ({ ...t, rowDepth: 0.7, aisleEvery: 36 })) })
+    const broken = store().spec
+    const fit = store().fitToNorms()
+    expect(fit.changes.length).toBe(2)
+    expect(store().spec.tiers[0].rowDepth).toBe(0.8)
+    store().undo()
+    expect(store().spec).toBe(broken)
+  })
+})

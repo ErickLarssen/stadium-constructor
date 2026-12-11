@@ -15,6 +15,8 @@ import {
 } from '../core/feasibility'
 import { useFeasibilityStore } from '../store/useFeasibilityStore'
 import { useStadiumStore } from '../store/useStadiumStore'
+import { useNoticeStore } from '../store/useNoticeStore'
+import type { NormChange } from '../core/normFix'
 import { type SeatMap, useViewStore } from '../store/useViewStore'
 import { formatInteger } from './format'
 import { sectionName, tierName } from './labels'
@@ -48,6 +50,29 @@ function summary(results: readonly FeasibilityResult[]): string {
   return parts.length ? parts.join(' · ') : 'nenhum aviso'
 }
 
+/** The warnings "Ajustar às normas" can fix (core/normFix.ts). */
+const FIXABLE = new Set(['row-depth', 'aisles', 'runoff', 'slope', 'standing-slope', 'viewing-distance'])
+
+const decimal = (value: number, digits: number) => value.toLocaleString('pt-BR', { maximumFractionDigits: digits })
+
+/** One change of "Ajustar às normas", in plain words. */
+function describeChange(change: NormChange, tierCount: number): string {
+  if (change.rule === 'runoff') return `faixa em volta do campo de ${decimal(change.from, 1)} m para ${decimal(change.to, 1)} m`
+  const where = tierName(change.tierLevel, tierCount) + ('side' in change && change.side ? ` · ${sectionName({ kind: 'side', side: change.side })}` : '')
+  switch (change.rule) {
+    case 'row-depth':
+      return `${where}: degrau de ${decimal(change.from, 2)} m para ${decimal(change.to, 2)} m`
+    case 'aisles':
+      return `${where}: corredor a cada ${change.from} cadeiras para ${change.to}`
+    case 'slope':
+      return `${where}: inclinação de ${decimal(change.from, 0)}° para ${decimal(change.to, 0)}° (prática comum de construção, não norma da FIFA)`
+    case 'standing-slope':
+      return `${where}: setor em pé de ${decimal(change.from, 0)}° para ${decimal(change.to, 0)}°`
+    case 'viewing-distance':
+      return `${where}: de ${change.from} para ${change.to} fileiras (a cadeira mais longe fica a até 190 m)`
+  }
+}
+
 export default function FeasibilityPanel() {
   const spec = useStadiumStore((state) => state.spec)
   const results = useMemo(() => checkFeasibility(spec), [spec])
@@ -62,6 +87,22 @@ export default function FeasibilityPanel() {
   const seatMap = useViewStore((state) => state.seatMap)
   const setSeatMap = useViewStore((state) => state.setSeatMap)
   const [open, setOpen] = useState(false)
+  const fitToNorms = useStadiumStore((state) => state.fitToNorms)
+  const showNotice = useNoticeStore((state) => state.show)
+  // "Ajustar às normas" (phase 27, step 7): only when a warning has an automatic fix.
+  const fixable = results.some((r) => r.level === 'warning' && FIXABLE.has(r.id))
+
+  function fit() {
+    const tierCount = spec.tiers.length
+    const result = fitToNorms()
+    const done = result.changes.map((change) => describeChange(change, tierCount))
+    const left = result.left.map((r) => r.message)
+    const message =
+      done.length === 0
+        ? `Nada para ajustar automaticamente. ${left.join(' ')}`
+        : `Ajustado às normas: ${done.join('; ')}.${left.length > 0 ? ` Ficou sem ajuste: ${left.join(' ')}` : ''} Dá para desfazer.`
+    showNotice({ message, tone: left.length > 0 || done.length === 0 ? 'warning' : 'info', autoHideMs: 12000 })
+  }
 
   // The highlighted message went away (the stadium was fixed): turn the highlight off.
   useEffect(() => {
@@ -104,6 +145,16 @@ export default function FeasibilityPanel() {
           {open ? '▴' : '▾'}
         </span>
       </button>
+      {fixable && (
+        <button
+          type="button"
+          className="button feasibility__fit"
+          onClick={fit}
+          title="Muda só o que está fora do limite, para o valor permitido mais próximo. Dá para desfazer."
+        >
+          Ajustar às normas
+        </button>
+      )}
       <label
         className="feasibility__norms"
         title="Ligada, o editor não deixa criar nem piorar um problema de norma oficial. Estádios abertos de um link ficam como estão."

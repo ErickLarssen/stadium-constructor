@@ -4,6 +4,7 @@
 // Every action creates new objects instead of editing the old ones
 // (immutable updates), so React knows exactly what changed.
 
+import { fitToNorms as fitSpecToNorms, type NormFit } from '../core/normFix'
 import { OVAL_EXPONENT } from '../core/superellipse'
 import { type BoardKind, DEFAULT_BOARDS, MAX_BOARD_TEXT_LENGTH, MAX_BOARD_TEXTS } from '../core/adBoards'
 import type { EnvironmentChoice } from '../core/surroundings'
@@ -86,6 +87,11 @@ interface StadiumState {
    * in the section of the crest mosaic.
    */
   updateSeatText: (changes: Partial<SeatText> | null) => void
+  /**
+   * "Ajustar às normas" (phase 27, step 7): the stadium brought inside the limits of the warnings,
+   * changing as little as possible (core/normFix.ts), as ONE undo step. Returns what changed.
+   */
+  fitToNorms: () => NormFit
   updateStandFinish: (changes: { [K in keyof StandFinish]?: StandFinish[K] | null }) => void
   /** Substitutes' benches (phase 18): 'none' takes them out. */
   /** Crest (phase 19): a new one from the club name, or none (back to the provisional crest). */
@@ -464,6 +470,13 @@ export const useStadiumStore = create<StadiumState>()((set, get) => {
       const { spec } = get()
       if (!spec.benches || spec.benches.distance === distance) return
       commit({ ...spec, benches: { ...spec.benches, distance } }, 'benches:distance')
+    },
+
+    fitToNorms: () => {
+      const { spec } = get()
+      const fit = fitSpecToNorms(spec)
+      if (fit.changes.length > 0) commit(fit.spec, null, true)
+      return fit
     },
 
     updateSeatText: (changes) => {

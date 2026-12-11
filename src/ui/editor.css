@@ -932,6 +932,11 @@
   color: #9aa3b2;
 }
 
+/* "Ajustar às normas" (phase 27, step 7). */
+.feasibility__fit {
+  width: 100%;
+}
+
 .feasibility__norms {
   display: flex;
   align-items: center;

@@ -1181,3 +1181,18 @@ describe('seat text (phase 27, step 3)', () => {
     expect(store().spec).toBe(withText)
   })
 })
+
+describe('sign colors and texts (phase 27, step 5)', () => {
+  beforeEach(() => store().setSpec(createDefaultSpec()))
+
+  it('sets and clears colors and texts; changing the sides keeps them', () => {
+    store().setSign('all')
+    store().updateSign({ textColor: '#ffcc00', background: '#000000' })
+    store().updateSign({ text: { side: 'north', text: 'Arena do Vale' } })
+    expect(store().spec.sign).toEqual({ sides: 'all', textColor: '#ffcc00', background: '#000000', texts: { north: 'Arena do Vale' } })
+    store().setSign('main')
+    expect(store().spec.sign?.texts).toEqual({ north: 'Arena do Vale' })
+    store().updateSign({ text: { side: 'north', text: '  ' }, background: null })
+    expect(store().spec.sign).toEqual({ sides: 'main', textColor: '#ffcc00' })
+  })
+})

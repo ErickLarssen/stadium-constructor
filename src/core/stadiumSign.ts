@@ -30,10 +30,24 @@ const STEP = 1
 
 type SignSpec = Pick<StadiumSpec, 'tiers' | 'field' | 'layout' | 'roof' | 'sign' | 'facade' | 'decoration'>
 type Side = Extract<SectionPlacement, { kind: 'side' }>['side']
+/** A side of the stadium that can carry a sign. */
+export type SignSide = Side
 
 /** The sides that get the sign. */
 export function signSides(sides: NonNullable<StadiumSpec['sign']>['sides']): Side[] {
   return sides === 'main' ? ['west'] : ['west', 'north', 'east', 'south']
+}
+
+/**
+ * Phase 27, step 5: the text of each side with a sign: its own free text, or the stadium name when
+ * it has none (or only spaces). Sides with nothing to write are left out.
+ */
+export function signTexts(spec: Pick<StadiumSpec, 'sign' | 'meta'>): { side: Side; text: string }[] {
+  if (!spec.sign) return []
+  const name = spec.meta.stadiumName.trim()
+  return signSides(spec.sign.sides)
+    .map((side) => ({ side, text: (spec.sign?.texts?.[side] ?? '').trim() || name }))
+    .filter((entry) => entry.text !== '')
 }
 
 /**
@@ -96,11 +110,14 @@ function writeStrip(section: SkinSection, aspect: number, tall: number, out: { p
   }
 }
 
-/** The sign: one curved strip per chosen side (empty without the sign block or with no text). */
-export function buildStadiumSign(spec: SignSpec, aspect: number, tall = 1): SignMesh {
+/**
+ * The sign: one curved strip per chosen side (empty without the sign block or with no text).
+ * `only` (phase 27, step 5): just that side (each side can have a text of its own, so its own shape).
+ */
+export function buildStadiumSign(spec: SignSpec, aspect: number, tall = 1, only?: Side): SignMesh {
   const out = { positions: [] as number[], normals: [] as number[], uvs: [] as number[] }
   if (spec.sign && aspect > 0) {
-    const sides = signSides(spec.sign.sides)
+    const sides = only ? signSides(spec.sign.sides).filter((side) => side === only) : signSides(spec.sign.sides)
     for (const section of facadeSkin(spec, ledOffset(spec) + SIGN_GAP)) {
       if (section.placement.kind === 'side' && sides.includes(section.placement.side)) writeStrip(section, aspect, tall, out)
     }

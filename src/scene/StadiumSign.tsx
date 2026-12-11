@@ -1,14 +1,15 @@
-// The stadium name sign (core/stadiumSign.ts says where). The text is drawn once on a canvas
-// with a system font (no font download), in the club secondary color on a transparent
-// background (with a dark outline), with the club crest on its left when there is one (phase 19),
-// and redrawn only when the name, the color or the crest changes. The picture carries its own
+// The stadium sign (core/stadiumSign.ts says where). Each side's text (phase 27, step 5: its own
+// free text or the stadium name) is drawn once on a canvas with a system font (no font download), in
+// the sign color (default: club secondary), on a board of the background color or, without one, on
+// a transparent background with a dark outline; the club crest on its left when there is one
+// (phase 19). Redrawn only when a text, a color or the crest changes. The picture carries its own
 // colors (the material is white). At night the sign glows (it follows nightAmount, like the LED facade).
 
 import { useFrame } from '@react-three/fiber'
 import { useEffect, useMemo, useRef } from 'react'
 import { BufferAttribute, BufferGeometry, CanvasTexture, Color, DoubleSide, type MeshLambertMaterial, SRGBColorSpace } from 'three'
 import { type Crest, crestColors } from '../core/crest'
-import { buildStadiumSign, signPictureLayout } from '../core/stadiumSign'
+import { buildStadiumSign, type SignSide, signPictureLayout, signTexts } from '../core/stadiumSign'
 import { useCrestImageStore } from '../store/useCrestImageStore'
 import { useStadiumStore } from '../store/useStadiumStore'
 import { drawCrestOnCanvas } from './crestCanvas'
@@ -25,6 +26,7 @@ const NIGHT_GLOW = 0.9
 function drawText(
   text: string,
   color: string,
+  background: string | undefined,
   crest: Crest | undefined,
   colors: [string, string, string] | undefined,
   image: HTMLCanvasElement | null,
@@ -41,6 +43,14 @@ function drawText(
   const scale = Math.min(1, 4096 / layout.width)
   canvas.width = Math.ceil(layout.width * scale)
   canvas.height = Math.ceil(layout.height)
+  if (background) {
+    // A board behind everything, with rounded corners.
+    const radius = canvas.height * 0.12
+    ctx.fillStyle = background
+    ctx.beginPath()
+    ctx.roundRect(0, 0, canvas.width, canvas.height, radius)
+    ctx.fill()
+  }
   if (crest && colors && layout.crest) {
     // A little smaller than its square, so the dark outline (like the letters') fits in the picture.
     const box = layout.crest.size * scale
@@ -59,10 +69,13 @@ function drawText(
   const maxWidth = (textWidth - FONT_SIZE * PADDING * 0.5) * scale
   // A dark outline around the letters: readable on any wall (a bright LED facade included). The
   // outline stays dark (at night it barely glows).
-  ctx.strokeStyle = OUTLINE_COLOR
-  ctx.lineWidth = OUTLINE
-  ctx.lineJoin = 'round'
-  ctx.strokeText(clean, x, y, maxWidth)
+  // On a board the letters need no outline.
+  if (!background) {
+    ctx.strokeStyle = OUTLINE_COLOR
+    ctx.lineWidth = OUTLINE
+    ctx.lineJoin = 'round'
+    ctx.strokeText(clean, x, y, maxWidth)
+  }
   ctx.fillText(clean, x, y, maxWidth)
   const map = new CanvasTexture(canvas)
   map.colorSpace = SRGBColorSpace
@@ -71,6 +84,20 @@ function drawText(
 }
 
 export default function StadiumSign() {
+  const sign = useStadiumStore((state) => state.spec.sign)
+  const meta = useStadiumStore((state) => state.spec.meta)
+  const texts = useMemo(() => signTexts({ sign, meta }), [sign, meta])
+  return (
+    <>
+      {texts.map(({ side, text }) => (
+        <OneSideSign key={side} side={side} text={text} />
+      ))}
+    </>
+  )
+}
+
+/** The sign of one side: its own picture (its own text, so its own shape) and strip. */
+function OneSideSign({ side, text: words }: { side: SignSide; text: string }) {
   const tiers = useStadiumStore((state) => state.spec.tiers)
   const field = useStadiumStore((state) => state.spec.field)
   const layout = useStadiumStore((state) => state.spec.layout)
@@ -78,21 +105,21 @@ export default function StadiumSign() {
   const facade = useStadiumStore((state) => state.spec.facade)
   const decoration = useStadiumStore((state) => state.spec.decoration)
   const sign = useStadiumStore((state) => state.spec.sign)
-  const name = useStadiumStore((state) => state.spec.meta.stadiumName)
   const clubColors = useStadiumStore((state) => state.spec.meta.colors)
   const crest = useStadiumStore((state) => state.spec.crest)
   const image = useCrestImageStore((state) => state.image)
-  const color = clubColors.secondary
+  const color = sign?.textColor ?? clubColors.secondary
+  const background = sign?.background
 
   const text = useMemo(
-    () => (sign ? drawText(name, color, crest, crest ? crestColors(crest, clubColors) : undefined, image) : null),
-    [sign, name, color, crest, clubColors, image],
+    () => drawText(words, color, background, crest, crest ? crestColors(crest, clubColors) : undefined, image),
+    [words, color, background, crest, clubColors, image],
   )
   useEffect(() => () => text?.map.dispose(), [text])
 
   const geometry = useMemo(() => {
-    if (!text) return null
-    const mesh = buildStadiumSign({ tiers, field, layout, roof, sign, facade, decoration }, text.aspect, text.tall)
+    if (!text || !sign) return null
+    const mesh = buildStadiumSign({ tiers, field, layout, roof, sign, facade, decoration }, text.aspect, text.tall, side)
     if (mesh.positions.length === 0) return null
     const result = new BufferGeometry()
     result.setAttribute('position', new BufferAttribute(mesh.positions, 3))
@@ -100,7 +127,7 @@ export default function StadiumSign() {
     result.setAttribute('uv', new BufferAttribute(mesh.uvs, 2))
     result.computeBoundingSphere()
     return result
-  }, [text, tiers, field, layout, roof, sign, facade, decoration])
+  }, [text, tiers, field, layout, roof, sign, facade, decoration, side])
   useEffect(() => () => geometry?.dispose(), [geometry])
 
   const material = useRef<MeshLambertMaterial>(null)

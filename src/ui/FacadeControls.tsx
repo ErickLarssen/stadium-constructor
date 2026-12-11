@@ -3,7 +3,10 @@
 
 import { facadeColor } from '../core/facadeStyles'
 import type { DecorationChoice, FacadeStyle, SignChoice, TowerStyle } from '../core/spec'
-import { hasMainWall } from '../core/stadiumSign'
+import { hasMainWall, signSides } from '../core/stadiumSign'
+import { SIGN_TEXT_MAX } from '../core/spec'
+import { sectionName } from './labels'
+import NameField from './NameField'
 import { towersBlocker } from '../core/structureTowers'
 import { useStadiumStore } from '../store/useStadiumStore'
 import ColorField from './ColorField'
@@ -47,6 +50,9 @@ export default function FacadeControls() {
   const decoration = useStadiumStore((state) => state.spec.decoration)
   const sign = useStadiumStore((state) => state.spec.sign)
   const setSign = useStadiumStore((state) => state.setSign)
+  const updateSign = useStadiumStore((state) => state.updateSign)
+  const stadiumName = useStadiumStore((state) => state.spec.meta.stadiumName)
+  const secondary = useStadiumStore((state) => state.spec.meta.colors.secondary)
   const signChoice: SignChoice = sign?.sides ?? 'none'
   const noName = useStadiumStore((state) => state.spec.meta.stadiumName.trim() === '')
   const noMainWall = useStadiumStore((state) => !hasMainWall(state.spec))
@@ -122,12 +128,52 @@ export default function FacadeControls() {
       <p className="slider-control__hint">
         {!sign
           ? 'O nome do estádio em letras grandes no alto da fachada, na cor secundária. Acende à noite.'
-          : noName
-            ? 'O letreiro não aparece: o estádio está sem nome (seção Clube).'
+          : noName && !Object.values(sign.texts ?? {}).some((text) => text?.trim())
+            ? 'O letreiro não aparece: o estádio está sem nome (seção Clube) e nenhum lado tem texto próprio.'
             : noMainWall
               ? 'Sem arquibancada na lateral oeste (o lado principal): lá o letreiro não aparece.'
-              : 'Usa o nome do estádio (seção Clube). Acende à noite.'}
+              : 'Usa o nome do estádio (seção Clube), ou o texto de cada lado abaixo. Acende à noite.'}
       </p>
+      {sign && (
+        <>
+          <ColorField label="Cor das letras" value={sign.textColor ?? secondary} onChange={(textColor) => updateSign({ textColor })}>
+            {sign.textColor && (
+              <button
+                type="button"
+                className="link-button"
+                title="Voltar à cor secundária do clube"
+                onClick={(event) => {
+                  event.preventDefault()
+                  updateSign({ textColor: null })
+                }}
+              >
+                usar padrão
+              </button>
+            )}
+          </ColorField>
+          <div className="choice-rows">
+            <label className="choice-rows__check">
+              <input
+                type="checkbox"
+                checked={sign.background !== undefined}
+                onChange={(event) => updateSign({ background: event.target.checked ? '#15171a' : null })}
+              />
+              Placa de fundo
+            </label>
+          </div>
+          {sign.background && <ColorField label="Cor da placa" value={sign.background} onChange={(background) => updateSign({ background })} />}
+          {signSides(sign.sides).map((side) => (
+            <NameField
+              key={`${side}:${sign.texts?.[side] ?? ''}`}
+              label={`Texto: ${sectionName({ kind: 'side', side }).toLowerCase()} (vazio = nome do estádio${stadiumName.trim() ? `, "${stadiumName.trim()}"` : ''})`}
+              value={sign.texts?.[side] ?? ''}
+              maxLength={SIGN_TEXT_MAX}
+              onCommit={(text) => updateSign({ text: { side, text } })}
+            />
+          ))}
+          <p className="slider-control__hint">Use nomes fictícios: nada de marcas ou patrocinadores reais.</p>
+        </>
+      )}
       <div className="choice-rows">
         <label className="choice-rows__row">
           <span>Torres estruturais</span>

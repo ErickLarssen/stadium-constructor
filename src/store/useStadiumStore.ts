@@ -14,7 +14,7 @@ import { checkFeasibility, normBreaks } from '../core/feasibility'
 import { useFeasibilityStore } from './useFeasibilityStore'
 import { useNoticeStore } from './useNoticeStore'
 import { createHistory, recordChange, redo, undo, type History } from '../core/history'
-import { createDefaultSpec, type EndStyle, type PlacementKey, type Roof, type SeatModel, type SeatPattern, type TierBoxes, type RoofCoverage, type RoofStyle, type Section, type SectionBoxWall, type SectionOverride, type StadiumEnd, type StadiumShape, type StadiumSpec, type Tier, DEFAULT_GOALS, type GoalNetStyle, type Goals, type GrassPattern, type ExitKind, type FloodlightKind, type FacadePattern, type FacadeStyle, type TowerStyle, type DecorationChoice, type SignChoice, type StandFinish, type SeatText, SEAT_TEXT_MAX, isFullRoof } from '../core/spec'
+import { createDefaultSpec, type EndStyle, type PlacementKey, type Roof, type SeatModel, type SeatPattern, type TierBoxes, type RoofCoverage, type RoofStyle, type Section, type SectionBoxWall, type SectionOverride, type StadiumEnd, type StadiumShape, type StadiumSpec, type Tier, DEFAULT_GOALS, type GoalNetStyle, type Goals, type GrassPattern, type ExitKind, type FloodlightKind, type FacadePattern, type FacadeStyle, type TowerStyle, type DecorationChoice, type SignChoice, type StandFinish, type SeatText, SEAT_TEXT_MAX, SIGN_TEXT_MAX, isFullRoof } from '../core/spec'
 import { type Benches, type BenchStyle, benchesToTurnOn, withFittedBenches } from '../core/benches'
 import { cleanInitials, type Crest, crestColors, defaultCrest } from '../core/crest'
 import { createLowerTier, createUpperTier, MAX_TIERS, nextTierId } from '../core/tierLimits'
@@ -71,6 +71,11 @@ interface StadiumState {
   setTowerStyle: (style: TowerStyle) => void
   setDecoration: (theme: DecorationChoice) => void
   setSign: (sides: SignChoice) => void
+  /**
+   * Sign colors and texts (phase 27, step 5): null takes a color out (back to the default); an empty
+   * text gives the side back the stadium name. A color drag is one undo step.
+   */
+  updateSign: (changes: { textColor?: string | null; background?: string | null; text?: { side: 'west' | 'north' | 'east' | 'south'; text: string } }) => void
   /**
    * Stand finish (phase 27, step 2): concrete color, parapet color, railing. null takes a choice out
    * (back to the default); without any choice left, the block goes away. A color drag is one undo step.
@@ -495,7 +500,34 @@ export const useStadiumStore = create<StadiumState>()((set, get) => {
       const { spec } = get()
       if ((spec.sign?.sides ?? 'none') === sides) return
       const { sign: _old, ...rest } = spec
-      commit(sides === 'none' ? rest : { ...rest, sign: { sides } }, null)
+      // Colors and texts stay when only the sides change (phase 27, step 5).
+      commit(sides === 'none' ? rest : { ...rest, sign: { ...spec.sign, sides } }, null)
+    },
+
+    updateSign: (changes) => {
+      const { spec } = get()
+      if (!spec.sign) return
+      const next = { ...spec.sign }
+      if (changes.textColor !== undefined) {
+        if (changes.textColor === null) delete next.textColor
+        else next.textColor = changes.textColor
+      }
+      if (changes.background !== undefined) {
+        if (changes.background === null) delete next.background
+        else next.background = changes.background
+      }
+      if (changes.text) {
+        const { side, text } = changes.text
+        const texts = { ...next.texts }
+        const clean = text.slice(0, SIGN_TEXT_MAX)
+        if (clean.trim() === '') delete texts[side]
+        else texts[side] = clean
+        if (Object.keys(texts).length === 0) delete next.texts
+        else next.texts = texts
+      }
+      if (JSON.stringify(next) === JSON.stringify(spec.sign)) return
+      const key = changes.textColor !== undefined ? 'sign:textColor' : changes.background !== undefined ? 'sign:background' : null
+      commit({ ...spec, sign: next }, key)
     },
 
     setDecoration: (theme) => {

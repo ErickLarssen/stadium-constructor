@@ -4,7 +4,7 @@ import { facadeSkin, skinLength } from './facadeSkin'
 import { ledOffset } from './ledFacade'
 import { allTrianglesFaceTheirNormals } from './meshTestUtils'
 import { stadiumSpecSchema, type StadiumShape, type StadiumSpec } from './spec'
-import { buildStadiumSign, hasMainWall, SIGN_CREST_GAP, SIGN_CREST_SCALE, SIGN_HEIGHT, SIGN_MARGIN, SIGN_MAX_WIDTH, signPictureLayout, signSides, signSize } from './stadiumSign'
+import { buildStadiumSign, hasMainWall, SIGN_CREST_GAP, SIGN_CREST_SCALE, SIGN_HEIGHT, SIGN_MARGIN, SIGN_MAX_WIDTH, signPictureLayout, signSides, signSize, signTexts } from './stadiumSign'
 import { createLargeStadiumSpec } from './testStadiums'
 
 const ASPECT = 8
@@ -130,5 +130,49 @@ describe('with the club crest', () => {
       const fitted = signSize(withCrest.width / withCrest.height, sideLength, 30, withCrest.tall)
       expect(fitted.width).toBeLessThanOrEqual(sideLength * SIGN_MAX_WIDTH + 1e-9)
     }
+  })
+})
+
+describe('sign colors and free texts (phase 27, step 5)', () => {
+  it('each side: its own text, or the stadium name when empty; only the chosen sides', () => {
+    const spec = withSign('all')
+    spec.meta = { ...spec.meta, stadiumName: 'Estádio da Ladeira' }
+    spec.sign = { sides: 'all', texts: { north: 'Cervejaria Fictícia', east: '   ' } }
+    expect(signTexts(spec)).toEqual([
+      { side: 'west', text: 'Estádio da Ladeira' },
+      { side: 'north', text: 'Cervejaria Fictícia' },
+      { side: 'east', text: 'Estádio da Ladeira' },
+      { side: 'south', text: 'Estádio da Ladeira' },
+    ])
+    expect(signTexts({ ...spec, sign: { ...spec.sign, sides: 'main' } })).toEqual([{ side: 'west', text: 'Estádio da Ladeira' }])
+    // Without a name, only the sides with their own text.
+    expect(signTexts({ ...spec, meta: { ...spec.meta, stadiumName: ' ' } }).map((e) => e.side)).toEqual(['north'])
+  })
+
+  it('one strip per side, each with its own width (within the share of the side)', () => {
+    const spec = withSign('all')
+    const short = buildStadiumSign(spec, 3, 1, 'north')
+    const long = buildStadiumSign(spec, 12, 1, 'north')
+    expect(sidesOf(short.positions)).toEqual(new Set(['north']))
+    const widthOf = (positions: Float32Array) => {
+      let min = Infinity
+      let max = -Infinity
+      for (let i = 2; i < positions.length; i += 3) {
+        min = Math.min(min, positions[i])
+        max = Math.max(max, positions[i])
+      }
+      return max - min
+    }
+    expect(widthOf(long.positions)).toBeGreaterThan(widthOf(short.positions))
+    const north = facadeSkin(spec, ledOffset(spec)).find((s) => s.placement.kind === 'side' && s.placement.side === 'north')!
+    expect(widthOf(buildStadiumSign(spec, 100, 1, 'north').positions)).toBeLessThanOrEqual(skinLength(north) * SIGN_MAX_WIDTH + 0.5)
+  })
+
+  it('schema: colors and texts up to 30 characters', () => {
+    const spec = withSign('all')
+    spec.sign = { sides: 'all', textColor: '#ffcc00', background: '#15171a', texts: { west: 'Arena do Vale', south: 'A'.repeat(30) } }
+    expect(stadiumSpecSchema.safeParse(spec).success).toBe(true)
+    expect(stadiumSpecSchema.safeParse({ ...spec, sign: { sides: 'all', texts: { west: 'A'.repeat(31) } } }).success).toBe(false)
+    expect(stadiumSpecSchema.safeParse({ ...spec, sign: { sides: 'all', background: 'black' } }).success).toBe(false)
   })
 })

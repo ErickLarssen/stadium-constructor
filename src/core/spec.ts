@@ -11,6 +11,9 @@ import { z } from 'zod'
 import { benchIssues, MAX_BENCH_SEATS, MIN_BENCH_SEATS } from './benches'
 import { FIELD_LENGTH, FIELD_RUNOFF, FIELD_WIDTH } from './constants'
 
+/** Longest free text of a sign side (phase 27, step 5): longer ones get too small to read on the wall. */
+export const SIGN_TEXT_MAX = 30
+
 /** Longest seat text (phase 27, step 3): longer texts get too small on a side to be read. */
 export const SEAT_TEXT_MAX = 12
 
@@ -272,8 +275,26 @@ export const stadiumSpecSchema = z.object({
   towers: z.object({ style: z.enum(['concrete', 'lattice']) }).optional(),
   /** Decorative theme (phase 17, step 3): original designs on the outside. Without it, none. */
   decoration: z.object({ theme: z.enum(['geometric', 'tent', 'dune']) }).optional(),
-  /** Stadium name sign (phase 17, step 4): on the main side (west) or on all four sides. */
-  sign: z.object({ sides: z.enum(['main', 'all']) }).optional(),
+  /**
+   * Stadium name sign (phase 17, step 4): on the main side (west) or on all four sides. Phase 27,
+   * step 5: textColor (without it, the club secondary color), background (a board behind the letters;
+   * without it, loose letters with a dark outline) and a free text per side (without it, the stadium name).
+   */
+  sign: z
+    .object({
+      sides: z.enum(['main', 'all']),
+      textColor: hexColor.optional(),
+      background: hexColor.optional(),
+      texts: z
+        .object({
+          west: z.string().max(SIGN_TEXT_MAX).optional(),
+          north: z.string().max(SIGN_TEXT_MAX).optional(),
+          east: z.string().max(SIGN_TEXT_MAX).optional(),
+          south: z.string().max(SIGN_TEXT_MAX).optional(),
+        })
+        .optional(),
+    })
+    .optional(),
   /**
    * Stand finish (phase 27, step 2): color of the concrete steps, of the front wall (parapet; without
    * it, the club secondary color) and a railing at the front of every stand (glass, metal or

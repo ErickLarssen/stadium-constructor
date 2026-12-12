@@ -3,12 +3,14 @@
 // (the same freeCurve the stands use, so the preview is exact); the stands are rebuilt once, when the
 // handle is let go (one undo step). The camera does not turn while a handle is dragged.
 
-import { Line } from '@react-three/drei'
+import { Html, Line } from '@react-three/drei'
 import { useThree } from '@react-three/fiber'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { type Camera, type InstancedMesh, Object3D, type PerspectiveCamera, Raycaster, SphereGeometry, Vector2, Vector3 } from 'three'
 import { framingView, stadiumBounds } from '../core/cameraFraming'
-import { defaultFreePoints, freeCurve, groundPoint, moveFreePoints } from '../core/freePlan'
+import { defaultFreePoints, type FreeLimit, freeCurve, groundPoint, limitFreeMove, moveFreePoints } from '../core/freePlan'
+import { freePlanDepth } from '../core/feasibility'
+import { FREE_PLAN_REACH } from '../core/spec'
 import { useStadiumStore } from '../store/useStadiumStore'
 import { useViewStore } from '../store/useViewStore'
 
@@ -19,6 +21,23 @@ const LINE_Y = 0.3
 const HANDLE_COLOR = '#ffd23f'
 const LINE_COLOR = '#ffd23f'
 const HANDLE_GEOMETRY = new SphereGeometry(1, 16, 12)
+const LIMIT_COLOR = '#e5484d'
+
+/** Why the point stopped (step 4), in plain words. */
+function limitText(reason: FreeLimit): string {
+  switch (reason) {
+    case 'field':
+      return 'Mais para dentro, a curva entra no campo.'
+    case 'loop':
+      return 'Mais para lá, a curva passa por cima do ponto vizinho.'
+    case 'bend':
+      return 'Mais para lá, a curva dobra demais: as fileiras de trás se cruzariam.'
+    case 'reach':
+      return `Limite do terreno: ${FREE_PLAN_REACH} m do centro.`
+    case 'already':
+      return 'A curva já está fora do limite: arraste para consertar.'
+  }
+}
 
 /** How near (screen pixels) the pointer must be to a handle to pick it. */
 const PICK_PIXELS = 16
@@ -82,7 +101,8 @@ function Handles() {
   const points = useMemo(() => saved ?? defaultFreePoints(field), [saved, field])
 
   // The point being dragged and where it is now (only on screen until it is let go).
-  const [drag, setDrag] = useState<{ index: number; at: [number, number] } | null>(null)
+  // reason (step 4): why the point stopped short of the pointer (null: it follows the pointer).
+  const [drag, setDrag] = useState<{ index: number; at: [number, number]; reason: FreeLimit | null } | null>(null)
   // The mirror points follow live, with the same function the store uses (step 3).
   const shown = useMemo(() => (drag ? moveFreePoints(points, drag.index, drag.at, mirror) : points), [points, drag, mirror])
 
@@ -126,6 +146,10 @@ function Handles() {
     if (dragIndex === undefined) return
     const index = dragIndex
     let last: [number, number] | null = null
+    // Step 4: the point stops where the curve would become impossible (same checks as the blocks).
+    const start = points[index]
+    const spec = useStadiumStore.getState().spec
+    const depth = freePlanDepth(spec)
     const raycaster = new Raycaster()
     const pointer = new Vector2()
     function onMove(event: PointerEvent) {
@@ -136,8 +160,9 @@ function Handles() {
       const { origin, direction } = raycaster.ray
       const at = groundPoint([origin.x, origin.y, origin.z], [direction.x, direction.y, direction.z])
       if (!at) return
-      last = at
-      setDrag({ index, at })
+      const limited = limitFreeMove(points, index, start, at, mirror, field, depth, FREE_PLAN_REACH)
+      last = limited.at
+      setDrag({ index, at: limited.at, reason: limited.reason })
     }
     function onUp() {
       const orbit = getScene().controls as unknown as OrbitControlsLike | null
@@ -153,7 +178,7 @@ function Handles() {
       window.removeEventListener('pointerup', onUp)
       window.removeEventListener('pointercancel', onUp)
     }
-  }, [dragIndex, getScene, moveFreePoint])
+  }, [dragIndex, getScene, moveFreePoint, points, mirror, field])
 
   // Picking a point: on the screen, the handle nearest to the pointer (within PICK_PIXELS). Done on
   // the window, before the camera controls see the press (the 3D hit test misses the small handles).
@@ -169,7 +194,7 @@ function Handles() {
       event.preventDefault()
       const orbit = getScene().controls as unknown as OrbitControlsLike | null
       if (orbit) orbit.enabled = false
-      setDrag({ index, at: points[index] })
+      setDrag({ index, at: points[index], reason: null })
     }
     window.addEventListener('pointerdown', onDown, true)
     return () => window.removeEventListener('pointerdown', onDown, true)
@@ -185,6 +210,17 @@ function Handles() {
       >
         <meshBasicMaterial color={HANDLE_COLOR} depthTest={false} />
       </instancedMesh>
+      {drag?.reason && (
+        <>
+          {/* The stopped point in red, and why it stopped. */}
+          <mesh position={[shown[drag.index][0], HANDLE_Y, shown[drag.index][1]]} scale={HANDLE_RADIUS * 1.45} renderOrder={12} geometry={HANDLE_GEOMETRY}>
+            <meshBasicMaterial color={LIMIT_COLOR} depthTest={false} />
+          </mesh>
+          <Html position={[shown[drag.index][0], HANDLE_Y, shown[drag.index][1]]} style={{ pointerEvents: 'none' }}>
+            <div className="curve-limit">{limitText(drag.reason)}</div>
+          </Html>
+        </>
+      )}
     </>
   )
 }

@@ -287,7 +287,7 @@ Origem: `docs/PLANO-V2.md` (proposta) e `docs/REFERENCIAS.md` (números com font
 - [x] **Etapa 1 — Curva fechada** e as distâncias a partir dela; bloqueio de curvas fechadas demais (as fileiras de trás se cruzariam): formato "Livre" com 12 pontos (curva Catmull-Rom centrípeta), setores com os mesmos nomes, bloqueios de curva no campo, curva que volta para trás e dobra para dentro menor que o fundo do estádio. Pontos iniciais numa superelipse (expoente 5): estádio grande 66.654 lugares (arredondado: 65.324), 100 fps, sem bloqueio
 - [x] **Etapa 2 — Arrastar pontos** na vista de cima: "Editar a curva" mostra a curva e os 12 pontos; arrasto com a linha ao vivo (95 fps no estádio grande) e as arquibancadas refeitas ao soltar, um passo de desfazer por arrasto; "Voltar ao início"
 - [x] **Etapa 3 — Simetria** (espelhar em X, em Z, nos dois ou livre): "Nos dois" (padrão), "Laterais iguais", "Fundos iguais" e "Livre"; os espelhos seguem ao vivo; pontos do eixo ficam no eixo; setores espelhados com as mesmas cadeiras (testado)
-- [ ] **Etapa 4 — Trava no limite** com o motivo
+- [x] **Etapa 4 — Trava no limite** com o motivo: o ponto para onde a curva entraria no campo, voltaria para trás ou dobraria demais para o fundo do estádio (as mesmas regras dos bloqueios), fica vermelho e mostra o motivo; ao soltar, o quadro nunca fica vermelho pela curva
 - [ ] **Etapa 5 — Fechamento**
 
 **Pronto quando:** dá para chegar a um oval, a um quase retângulo e a uma forma livre sem bloqueios falsos, e a capacidade bate.

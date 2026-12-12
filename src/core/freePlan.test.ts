@@ -2,7 +2,8 @@
 import { describe, expect, it } from 'vitest'
 import { computeCapacity } from './capacity'
 import { checkFeasibility } from './feasibility'
-import { mirrorPartners, moveFreePoints } from './freePlan'
+import { FREE_LIMIT_PRECISION, freePlanProblems, freeSamples, limitFreeMove, mirrorPartners, moveFreePoints } from './freePlan'
+import { freePlanDepth } from './feasibility'
 import { clampFreePoint, defaultFreePoints, FREE_POINT_COUNT, freeCurve, freeGoesRound, freeInwardBend, groundPoint } from './freePlan'
 import { legPointAt, legRow, rowPieces, sectionAisleRules } from './rowLayout'
 import { sectionRowGaps } from './rowGaps'
@@ -204,5 +205,52 @@ describe('free plan (phase 28, step 1)', () => {
     expect(back.ok && back.spec.layout.free?.mirror).toBe('sides')
     expect(stadiumSpecSchema.safeParse(spec).success).toBe(true)
     expect(spec.layout.free?.mirror).toBeUndefined()
+  })
+
+  describe('drag limit (step 4)', () => {
+    const spec = createLargeStadiumSpec()
+    const field = spec.field
+    const depth = freePlanDepth(spec)
+    const start = defaultFreePoints(field)
+    const ok = (points: [number, number][]) => freePlanProblems(freeSamples(points), field, depth).length === 0
+
+    it('a fine move goes all the way', () => {
+      const to: [number, number] = [start[2][0] + 3, start[2][1] + 3]
+      expect(limitFreeMove(start, 2, start[2], to, 'both', field, depth, 200)).toEqual({ at: to, reason: null })
+    })
+
+    it('pulling a corner far out stops where the curve would bend too much, not before', () => {
+      const to: [number, number] = [start[2][0] + 60, start[2][1] + 60]
+      const limited = limitFreeMove(start, 2, start[2], to, 'both', field, depth, 200)
+      expect(limited.reason).toBe('bend')
+      expect(ok(moveFreePoints(start, 2, limited.at, 'both'))).toBe(true)
+      // A little farther is already wrong.
+      const step = FREE_LIMIT_PRECISION * 2 / Math.hypot(60, 60)
+      const farther: [number, number] = [limited.at[0] + 60 * step, limited.at[1] + 60 * step]
+      expect(ok(moveFreePoints(start, 2, farther, 'both'))).toBe(false)
+    })
+
+    it('dragging into the field stops at it; out of reach stops at 200 m', () => {
+      const into = limitFreeMove(start, 3, start[3], [0, 0], undefined, field, depth, 200)
+      expect(into.reason).not.toBeNull()
+      expect(ok(moveFreePoints(start, 3, into.at))).toBe(true)
+      expect(Math.abs(into.at[1])).toBeGreaterThan(field.width / 2)
+      // A reach of 80 m (instead of 200) and no stand to fold (depth 0): only the reach stops it.
+      const far = limitFreeMove(start, 0, start[0], [300, 0], 'both', field, 0, 80)
+      expect(far).toEqual({ at: [80, 0], reason: 'reach' })
+    })
+
+    it('a curve already wrong is free to be fixed', () => {
+      const wrong = moveFreePoints(start, 3, [0, 10])
+      // Back to where it was: allowed in one go.
+      const to: [number, number] = [start[3][0], start[3][1]]
+      expect(limitFreeMove(wrong, 3, wrong[3], to, undefined, field, depth, 200)).toEqual({ at: to, reason: null })
+      expect(limitFreeMove(wrong, 1, wrong[1], [wrong[1][0] + 1, wrong[1][1]], undefined, field, depth, 200).reason).toBe('already')
+    })
+
+    it('the blocks and the limit agree', () => {
+      const bent = freeOf(spec, moveFreePoints(start, 2, [start[2][0] + 60, start[2][1] + 60], 'both'))
+      expect(checkFeasibility(bent).some((r) => r.id === 'free-bend')).toBe(!ok(bent.layout.free!.points))
+    })
   })
 })

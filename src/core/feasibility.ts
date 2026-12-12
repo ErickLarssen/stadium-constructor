@@ -18,7 +18,7 @@ import { legPointAt } from './rowLayout'
 import type { SectionPlacement, StadiumSpec, Tier } from './spec'
 import { applyTransform, sectionTransform } from './standGeometry'
 import { type RakeTier, resolveTiers, rowRise, type ResolvedTier, tierAt, tierBackEdge, tierVersions } from './tierLayout'
-import { freeEntersField, freeGoesRound, freeInwardBend } from './freePlan'
+import { freePlanProblems } from './freePlan'
 import { type Range, stepAngleDegrees, TIER_LIMITS } from './tierLimits'
 
 export type FeasibilityLevel = 'block' | 'warning' | 'info'
@@ -158,21 +158,21 @@ export function checkFreePlan(spec: StadiumSpec): FeasibilityResult[] {
   const curve = resolvePlanLayout(spec).free
   if (!curve) return []
   const block = (id: string, message: string): FeasibilityResult => ({ id, level: 'block', message, source: 'Geometria', norm: false, excess: 1 })
-  const results: FeasibilityResult[] = []
-  const inside = freeEntersField(curve, spec.field)
-  if (inside) results.push(block('free-field', `A curva da planta livre entra no campo perto de (${formatNumber(inside[0], 0)} m, ${formatNumber(inside[1], 0)} m): afaste os pontos do campo.`))
-  if (!freeGoesRound(curve)) results.push(block('free-loop', 'A curva da planta livre volta para trás em algum trecho: ela precisa dar uma volta só em torno do campo.'))
-  const depth = Math.max(0, ...resolveTiers(spec.tiers).flatMap((tier) => tierVersions(tier).map((own) => tierBackEdge(own))))
-  const bend = freeInwardBend(curve)
-  if (bend.radius < depth) {
-    results.push(
-      block(
-        'free-bend',
-        `A curva dobra para dentro com raio de ${formatNumber(bend.radius, 0)} m perto de (${formatNumber(bend.at[0], 0)} m, ${formatNumber(bend.at[1], 0)} m), menos que o fundo do estádio (${formatNumber(depth, 0)} m): as fileiras de trás se cruzariam. Abra a curva ou diminua a arquibancada.`,
-      ),
+  return freePlanProblems(curve, spec.field, freePlanDepth(spec)).map((problem) => {
+    if (problem.kind === 'field') {
+      return block('free-field', `A curva da planta livre entra no campo perto de (${formatNumber(problem.at[0], 0)} m, ${formatNumber(problem.at[1], 0)} m): afaste os pontos do campo.`)
+    }
+    if (problem.kind === 'loop') return block('free-loop', 'A curva da planta livre volta para trás em algum trecho: ela precisa dar uma volta só em torno do campo.')
+    return block(
+      'free-bend',
+      `A curva dobra para dentro com raio de ${formatNumber(problem.radius, 0)} m perto de (${formatNumber(problem.at[0], 0)} m, ${formatNumber(problem.at[1], 0)} m), menos que o fundo do estádio (${formatNumber(problem.depth, 0)} m): as fileiras de trás se cruzariam. Abra a curva ou diminua a arquibancada.`,
     )
-  }
-  return results
+  })
+}
+
+/** How far out the stands reach from the base curve (the farthest back edge of any tier): the free plan limit. */
+export function freePlanDepth(spec: Pick<StadiumSpec, 'tiers'>): number {
+  return Math.max(0, ...resolveTiers(spec.tiers).flatMap((tier) => tierVersions(tier).map((own) => tierBackEdge(own))))
 }
 
 /** Step depth: at least 0.80 m per row. */

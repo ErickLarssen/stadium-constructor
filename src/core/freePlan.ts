@@ -162,11 +162,17 @@ function stretch(points: Points, u0: number, u1: number, segments: number): Curv
   return out.reverse()
 }
 
+/** Only the sampled base curve (enough for the checks; no section boundaries): cheap, for dragging. */
+export function freeSamples(points: Points): Pick<FreeCurve, 'samples'> {
+  const samples: CurveSample[] = []
+  for (let k = 0; k < points.length * SAMPLES_PER_PIECE; k++) samples.push(sampleAt(points, k / SAMPLES_PER_PIECE))
+  return { samples }
+}
+
 /** A free plan from its control points (world meters) and the field. */
 export function freeCurve(points: Points, field: Pick<StadiumSpec['field'], 'length' | 'width'>): FreeCurve {
   const count = points.length
-  const samples: CurveSample[] = []
-  for (let k = 0; k < count * SAMPLES_PER_PIECE; k++) samples.push(sampleAt(points, k / SAMPLES_PER_PIECE))
+  const { samples } = freeSamples(points)
   const a = field.length / 2
   const b = field.width / 2
   // Start on the north end, where the curve crosses the +x axis (angle 0): the first u, going round,
@@ -220,7 +226,7 @@ export function freeSectionPath(curve: FreeCurve, placement: SectionPlacement, f
 }
 
 /** Smallest radius where the base curve bends INWARD (Infinity when it never does), and where. */
-export function freeInwardBend(curve: FreeCurve): { radius: number; at: PlanPoint } {
+export function freeInwardBend(curve: Pick<FreeCurve, 'samples'>): { radius: number; at: PlanPoint } {
   const s = curve.samples
   let radius = Number.POSITIVE_INFINITY
   let at: PlanPoint = s[0]?.p ?? [0, 0]
@@ -245,14 +251,14 @@ export function freeInwardBend(curve: FreeCurve): { radius: number; at: PlanPoin
 }
 
 /** Whether the base curve enters the field (any sample strictly inside it). */
-export function freeEntersField(curve: FreeCurve, field: Pick<StadiumSpec['field'], 'length' | 'width'>): PlanPoint | null {
+export function freeEntersField(curve: Pick<FreeCurve, 'samples'>, field: Pick<StadiumSpec['field'], 'length' | 'width'>): PlanPoint | null {
   const a = field.length / 2 - 0.01
   const b = field.width / 2 - 0.01
   return curve.samples.find(({ p }) => Math.abs(p[0]) < a && Math.abs(p[1]) < b)?.p ?? null
 }
 
 /** Whether the base curve goes round once by growing angle (never back). */
-export function freeGoesRound(curve: FreeCurve): boolean {
+export function freeGoesRound(curve: Pick<FreeCurve, 'samples'>): boolean {
   const s = curve.samples
   let turned = 0
   for (let i = 0; i < s.length; i++) {
@@ -335,4 +341,63 @@ export function moveFreePoints(points: readonly (readonly [number, number])[], i
     }
   }
   return result
+}
+
+/**
+ * What is wrong with a base curve (phase 28, steps 1 and 4), in order: it enters the field, it does not
+ * go round once, or it bends inward more tightly than the stadium is deep (`depth`, meters: the back
+ * rows would cross). The feasibility blocks and the drag limit both use it, so they always agree.
+ */
+export type FreePlanProblem =
+  | { kind: 'field'; at: PlanPoint }
+  | { kind: 'loop' }
+  | { kind: 'bend'; at: PlanPoint; radius: number; depth: number }
+
+export function freePlanProblems(curve: Pick<FreeCurve, 'samples'>, field: Pick<StadiumSpec['field'], 'length' | 'width'>, depth: number): FreePlanProblem[] {
+  const problems: FreePlanProblem[] = []
+  const inside = freeEntersField(curve, field)
+  if (inside) problems.push({ kind: 'field', at: inside })
+  if (!freeGoesRound(curve)) problems.push({ kind: 'loop' })
+  const bend = freeInwardBend(curve)
+  if (bend.radius < depth) problems.push({ kind: 'bend', at: bend.at, radius: bend.radius, depth })
+  return problems
+}
+
+/** Why a drag stopped (step 4): a curve problem, the reach of the plan, or none. */
+export type FreeLimit = FreePlanProblem['kind'] | 'reach' | 'already'
+
+/** How close (meters) the drag limit gets to the real one. */
+export const FREE_LIMIT_PRECISION = 0.05
+
+/**
+ * Phase 28, step 4: where point `index` may go when dragged from `from` toward `to` (its mirror points
+ * following): `to` itself when the curve is fine there; otherwise the farthest place on the way from
+ * `from` where it still is (bisection, within FREE_LIMIT_PRECISION), and why it stopped. When the curve
+ * already had a problem at `from`, the drag is free (to let it be fixed) and the reason is 'already'.
+ */
+export function limitFreeMove(
+  points: Points,
+  index: number,
+  from: readonly [number, number],
+  to: readonly [number, number],
+  mirror: FreeMirror | undefined,
+  field: Pick<StadiumSpec['field'], 'length' | 'width'>,
+  depth: number,
+  reach: number,
+): { at: [number, number]; reason: FreeLimit | null } {
+  const target = clampFreePoint(to, reach)
+  const reached = target[0] !== to[0] || target[1] !== to[1]
+  const problemsAt = (at: readonly [number, number]) => freePlanProblems(freeSamples(moveFreePoints(points, index, at, mirror)), field, depth)
+  if (problemsAt(target).length === 0) return { at: target, reason: reached ? 'reach' : null }
+  if (problemsAt(from).length > 0) return { at: target, reason: 'already' }
+  let good = 0
+  let bad = 1
+  const distance = Math.hypot(target[0] - from[0], target[1] - from[1])
+  const at = (t: number): [number, number] => [from[0] + (target[0] - from[0]) * t, from[1] + (target[1] - from[1]) * t]
+  while ((bad - good) * distance > FREE_LIMIT_PRECISION) {
+    const middle = (good + bad) / 2
+    if (problemsAt(at(middle)).length === 0) good = middle
+    else bad = middle
+  }
+  return { at: at(good), reason: problemsAt(at(bad))[0]?.kind ?? null }
 }

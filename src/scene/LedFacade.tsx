@@ -8,6 +8,7 @@ import { buildLedFacade, DAY_GLOW, NIGHT_GLOW } from '../core/ledFacade'
 import { QUALITY } from '../core/quality'
 import { useCrestImageStore } from '../store/useCrestImageStore'
 import { useStadiumStore } from '../store/useStadiumStore'
+import { useSkinSpec } from './useSkinSpec'
 import { useViewStore } from '../store/useViewStore'
 import { crestColors } from '../core/crest'
 import { crestTexture } from './crestTexture'
@@ -16,10 +17,7 @@ import { nightAmount } from './nightAmount'
 import { toBufferGeometry } from './toBufferGeometry'
 
 export default function LedFacade() {
-  const tiers = useStadiumStore((state) => state.spec.tiers)
-  const field = useStadiumStore((state) => state.spec.field)
-  const layout = useStadiumStore((state) => state.spec.layout)
-  const roof = useStadiumStore((state) => state.spec.roof)
+  const skinSpec = useSkinSpec()
   const lighting = useStadiumStore((state) => state.spec.lighting)
   // With a facade style, the LED goes outside its pieces.
   const facade = useStadiumStore((state) => state.spec.facade)
@@ -34,13 +32,13 @@ export default function LedFacade() {
   useEffect(() => () => crestMap?.dispose(), [crestMap])
 
   const geometry = useMemo(() => {
-    const mesh = buildLedFacade({ tiers, field, layout, roof, lighting, facade, decoration })
+    const mesh = buildLedFacade({ ...skinSpec, lighting, facade, decoration })
     if (mesh.positions.length === 0) return null
     const built = toBufferGeometry(mesh)
     built.setAttribute('height', new BufferAttribute(mesh.heights, 1))
     built.setAttribute('crest', new BufferAttribute(mesh.crest, 4))
     return built
-  }, [tiers, field, layout, roof, lighting, facade, decoration])
+  }, [skinSpec, lighting, facade, decoration])
   useEffect(() => () => geometry?.dispose(), [geometry])
 
   const material = useMemo(() => createLedFacadeMaterial(), [])

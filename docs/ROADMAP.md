@@ -293,7 +293,7 @@ Origem: `docs/PLANO-V2.md` (proposta) e `docs/REFERENCIAS.md` (números com font
 **Pronto quando:** dá para chegar a um oval, a um quase retângulo e a uma forma livre sem bloqueios falsos, e a capacidade bate.
 
 ## Fase 29 — Envoltória separada
-- [ ] **Etapa 1 — Formato da envoltória** (círculo, oval, superelipse) e a regra "contém a arquibancada + circulação"
+- [x] **Etapa 1 — Formato da envoltória** (círculo, oval, superelipse) e a regra "contém a arquibancada + circulação": tamanho automático (nunca corta o estádio), circulação de 1,8 a 30 m, estilos, LED, letreiro e temas seguem a casca. Estádio grande num círculo, com almofadas, rampas e letreiro: 77 fps de dia, 79 à noite com LED, 41 arrastando o espaço para circulação
 - [ ] **Etapa 2 — Colunata**
 - [ ] **Etapa 3 — Vaso** (fachada que segue o corte da arquibancada)
 - [ ] **Etapa 4 — Pódio** de acesso

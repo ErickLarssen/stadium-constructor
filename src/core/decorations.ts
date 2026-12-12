@@ -8,7 +8,7 @@
 // The geometric screen is a skin with a cut-out texture: geometricMaskAt says where it is solid,
 // and the scene draws the texture from it (so the pattern can be tested without a browser).
 
-import { facadeSkin, type SkinMesh, skinLength, skinMesh, skinPoint } from './facadeSkin'
+import { facadeSkin, type SkinSpec, type SkinMesh, skinLength, skinMesh, skinPoint } from './facadeSkin'
 import { type MeshData, TriangleBuilder, type Vec3 } from './meshBuilder'
 import type { StadiumSpec } from './spec'
 
@@ -43,7 +43,7 @@ export const DUNE_COLORS: Vec3[] = [
   [0.93, 0.8, 0.56],
 ]
 
-type DecorSpec = Pick<StadiumSpec, 'tiers' | 'field' | 'layout' | 'roof' | 'decoration'>
+type DecorSpec = SkinSpec & Pick<StadiumSpec, 'decoration'>
 
 /**
  * Whether the geometric screen is solid at (u, v) meters (u along the outline, v up). Each tile

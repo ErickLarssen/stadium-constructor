@@ -6,6 +6,7 @@ import { useEffect, useMemo } from 'react'
 import { BufferAttribute, BufferGeometry, DoubleSide } from 'three'
 import { buildDuneBand, buildGeometricScreen, buildTentCrown } from '../core/decorations'
 import { useStadiumStore } from '../store/useStadiumStore'
+import { useSkinSpec } from './useSkinSpec'
 import { geometricTexture } from './facadeTextures'
 
 function geometryOf(positions: Float32Array, normals: Float32Array, extra?: { name: string; array: Float32Array; size: number }): BufferGeometry | null {
@@ -19,15 +20,12 @@ function geometryOf(positions: Float32Array, normals: Float32Array, extra?: { na
 }
 
 export default function Decorations() {
-  const tiers = useStadiumStore((state) => state.spec.tiers)
-  const field = useStadiumStore((state) => state.spec.field)
-  const layout = useStadiumStore((state) => state.spec.layout)
-  const roof = useStadiumStore((state) => state.spec.roof)
+  const skinSpec = useSkinSpec()
   const decoration = useStadiumStore((state) => state.spec.decoration)
   const colors = useStadiumStore((state) => state.spec.meta.colors)
 
   const geometries = useMemo(() => {
-    const spec = { tiers, field, layout, roof, decoration }
+    const spec = { ...skinSpec, decoration }
     const screen = buildGeometricScreen(spec)
     const tent = buildTentCrown(spec)
     const dune = buildDuneBand(spec)
@@ -37,7 +35,7 @@ export default function Decorations() {
       tentColored: geometryOf(tent.colored.positions, tent.colored.normals),
       dune: geometryOf(dune.positions, dune.normals, { name: 'color', array: dune.colors, size: 3 }),
     }
-  }, [tiers, field, layout, roof, decoration])
+  }, [skinSpec, decoration])
   useEffect(() => () => Object.values(geometries).forEach((geometry) => geometry?.dispose()), [geometries])
 
   const pattern = useMemo(() => geometricTexture(), [])

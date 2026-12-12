@@ -14,6 +14,16 @@ import { FIELD_LENGTH, FIELD_RUNOFF, FIELD_WIDTH } from './constants'
 /** Farthest a free plan control point can be from the center of the field (meters). */
 export const FREE_PLAN_REACH = 200
 
+/**
+ * Free circulation between the envelope and the stadium (phase 29), meters. Minimum: a corridor where
+ * two wheelchairs can pass (REFERENCIAS.md, section 3: corredor mínimo, 1,8 m). The maximum and the
+ * default are choices of the project, not rules.
+ */
+export const ENVELOPE_GAP = { min: 1.8, max: 30, default: 6 } as const
+
+/** Exponent of a new superellipse envelope (a look: halfway between the oval and the rectangle). */
+export const ENVELOPE_EXPONENT = 4
+
 /** Longest free text of a sign side (phase 27, step 5): longer ones get too small to read on the wall. */
 export const SIGN_TEXT_MAX = 30
 
@@ -283,6 +293,18 @@ export const stadiumSpecSchema = z.object({
    */
   facade: z
     .object({ style: z.enum(['concrete', 'metal', 'cushions', 'truss', 'glass']), color: hexColor.optional() })
+    .optional(),
+  /**
+   * Envelope (envoltória, phase 29): an outside shell with a shape of its own around the stands; its
+   * size is computed (core/envelope.ts). `gap` = free circulation between it and what it holds;
+   * `exponent` only for the superellipse. Without it, the facade follows the stands.
+   */
+  envelope: z
+    .object({
+      shape: z.enum(['circle', 'oval', 'superellipse']),
+      gap: z.number().min(ENVELOPE_GAP.min).max(ENVELOPE_GAP.max),
+      exponent: z.number().min(OVAL_EXPONENT.ellipse).max(OVAL_EXPONENT.max).optional(),
+    })
     .optional(),
   /**
    * Structural towers (phase 17, step 2): one tall tower outside each corner holding up the
@@ -563,6 +585,8 @@ export type SignChoice = 'none' | NonNullable<StadiumSpec['sign']>['sides']
 export type DecorationChoice = 'none' | NonNullable<StadiumSpec['decoration']>['theme']
 /** Structural tower style, or none. */
 export type TowerStyle = 'none' | NonNullable<StadiumSpec['towers']>['style']
+/** Shape of the envelope, or none (the facade follows the stands). */
+export type EnvelopeShape = 'none' | NonNullable<StadiumSpec['envelope']>['shape']
 /** Facade style, or none. */
 export type FacadeStyle = 'none' | NonNullable<StadiumSpec['facade']>['style']
 /** Floodlight style, or none. */

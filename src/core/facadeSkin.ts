@@ -10,14 +10,11 @@
 // One piece per built section (sides and corners): the outline at the ground (world points),
 // the distance walked along it, and the bottom and top of the skin there.
 
-import { cross, type Vec3 } from './meshBuilder'
-import { placementBoxWall } from './boxWall'
-import { ALL_PLACEMENTS, BACK_WALL_THICKNESS, roofTopAt, stadiumRoofSpans } from './roofGeometry'
-import { samePlacement } from './screens'
-import { isSectionBuilt, resolvePlanLayout, sectionPlan } from './sectionPlan'
+import { ENVELOPE_THICKNESS, type EnvelopeSpec, envelopePoint, envelopeSections, standEdges, stadiumEnvelope } from './envelope'
+import { cross, type MeshData, TriangleBuilder, type Vec3 } from './meshBuilder'
+import { resolvePlanLayout, sectionPlan } from './sectionPlan'
 import type { SectionPlacement, StadiumSpec } from './spec'
 import { applyTransform, sectionTransform } from './standGeometry'
-import { resolveTiers, tierBackEdge, tierTopHeight, tierAt } from './tierLayout'
 
 /** The skin starts this high (a dark plinth under it). */
 export const SKIN_BOTTOM = 0.3
@@ -34,56 +31,86 @@ export interface SkinSection {
   top: number
 }
 
-type SkinSpec = Pick<StadiumSpec, 'tiers' | 'field' | 'layout' | 'roof'>
+/** What the skin depends on. The last three only matter with an envelope (phase 29). */
+export type SkinSpec = Pick<StadiumSpec, 'tiers' | 'field' | 'layout' | 'roof'> & Partial<Pick<EnvelopeSpec, 'envelope' | 'exits' | 'towers'>>
 
-/** The skin of a stadium, `offset` meters outside its outer walls. */
+/** A skin section from its outline and the outline a little farther out (which tells where outside is). */
+function skinSection(placement: SectionPlacement, path: readonly Vec3[], out: readonly Vec3[], top: number): SkinSection | null {
+  const points: Vec3[] = [path[0]]
+  const normals: Vec3[] = []
+  const distances = [0]
+  for (let i = 0; i < path.length - 1; i++) {
+    const a = path[i]
+    const b = path[i + 1]
+    const length = Math.hypot(b[0] - a[0], b[2] - a[2])
+    if (length < 1e-6) continue
+    // Outward: toward the outline one meter farther out.
+    let normal = cross([b[0] - a[0], 0, b[2] - a[2]], [0, 1, 0])
+    if (normal[0] * (out[i][0] - a[0]) + normal[2] * (out[i][2] - a[2]) < 0) normal = [-normal[0], 0, -normal[2]]
+    const size = Math.hypot(normal[0], normal[2])
+    normals.push([normal[0] / size, 0, normal[2] / size])
+    points.push(b)
+    distances.push(distances[distances.length - 1] + length)
+  }
+  return normals.length === 0 ? null : { placement, points, distances, normals, bottom: SKIN_BOTTOM, top }
+}
+
+/**
+ * The skin of a stadium, `offset` meters outside its outer walls; with an envelope (phase 29),
+ * outside the envelope instead, all around and the same height everywhere. Everything that goes
+ * on the facade (styles, LED, sign, decorations) is built on this, so it follows the envelope.
+ */
 export function facadeSkin(spec: SkinSpec, offset: number): SkinSection[] {
-  const layout = resolvePlanLayout(spec)
-  const tiers = resolveTiers(spec.tiers)
-  const spans = stadiumRoofSpans(tiers, spec.roof, layout)
-  const sections: SkinSection[] = []
-  for (const placement of ALL_PLACEMENTS) {
-    const built = tiers.filter((tier) => tier.sections.some((s) => isSectionBuilt(s, layout) && samePlacement(s.placement, placement))).map((tier) => tierAt(tier, placement))
-    if (built.length === 0) continue
-    const outer = built.reduce((a, b) => (tierBackEdge(b) > tierBackEdge(a) ? b : a))
-    // A "paredão de camarotes" (phase 26): the skin wraps it.
-    const wall = placementBoxWall(tiers, placement, layout)
-    let d = Math.max(tierBackEdge(outer), wall?.to ?? 0)
-    let top = Math.max(...built.map((tier) => tierTopHeight(tier)), wall?.top ?? 0)
-    // With a roof, the skin goes up its back too.
-    const span = spans.find((s) => samePlacement(s.placement, placement))?.span
-    if (span) {
-      d = Math.max(d, span.dBack + BACK_WALL_THICKNESS)
-      top = Math.max(top, roofTopAt(span, spec.roof.style, span.dBack))
+  const envelope = stadiumEnvelope(spec)
+  if (envelope) {
+    if (envelope.top <= SKIN_BOTTOM + 0.5) return []
+    const at = (angle: number, d: number): Vec3 => {
+      const [x, z] = envelopePoint(envelope, angle, ENVELOPE_THICKNESS + d)
+      return [x, 0, z]
     }
-    d += offset
-    if (top <= SKIN_BOTTOM + 0.5) continue
+    return envelopeSections(envelope, spec.field).flatMap(({ placement, angles }) => {
+      const section = skinSection(placement, angles.map((angle) => at(angle, offset)), angles.map((angle) => at(angle, offset + 1)), envelope.top)
+      return section ? [section] : []
+    })
+  }
+  const layout = resolvePlanLayout(spec)
+  return standEdges(spec).flatMap(({ placement, d, top }) => {
+    if (top <= SKIN_BOTTOM + 0.5) return []
     const transform = sectionTransform(placement, spec.field)
-    // A corner ramp (phase 26): its plan moves the back edge onto the ramp.
     const plan = sectionPlan(placement, layout, spec.field)
     const toWorld = (p: [number, number]): Vec3 => applyTransform(transform, [p[0], 0, p[1]])
-    const path = plan.path(d).map(toWorld)
-    const out = plan.path(d + 1).map(toWorld)
-    const points: Vec3[] = [path[0]]
-    const normals: Vec3[] = []
-    const distances = [0]
-    for (let i = 0; i < path.length - 1; i++) {
-      const a = path[i]
-      const b = path[i + 1]
-      const length = Math.hypot(b[0] - a[0], b[2] - a[2])
-      if (length < 1e-6) continue
-      // Outward: toward the outline one meter farther out.
-      let normal = cross([b[0] - a[0], 0, b[2] - a[2]], [0, 1, 0])
-      if (normal[0] * (out[i][0] - a[0]) + normal[2] * (out[i][2] - a[2]) < 0) normal = [-normal[0], 0, -normal[2]]
-      const size = Math.hypot(normal[0], normal[2])
-      normals.push([normal[0] / size, 0, normal[2] / size])
-      points.push(b)
-      distances.push(distances[distances.length - 1] + length)
+    const section = skinSection(placement, plan.path(d + offset).map(toWorld), plan.path(d + offset + 1).map(toWorld), top)
+    return section ? [section] : []
+  })
+}
+
+/**
+ * The wall of the envelope itself (phase 29): its inner face (seen from the stands), its outer face
+ * and the top between them. Empty without an envelope. World coordinates, from the ground up.
+ */
+export function envelopeWall(spec: SkinSpec): MeshData {
+  const out = new TriangleBuilder()
+  const envelope = stadiumEnvelope(spec)
+  if (envelope && envelope.top > SKIN_BOTTOM + 0.5) {
+    const at = (angle: number, offset: number, y: number): Vec3 => {
+      const [x, z] = envelopePoint(envelope, angle, offset)
+      return [x, y, z]
     }
-    if (normals.length === 0) continue
-    sections.push({ placement, points, distances, normals, bottom: SKIN_BOTTOM, top })
+    for (const { angles } of envelopeSections(envelope, spec.field)) {
+      for (let i = 0; i < angles.length - 1; i++) {
+        const [from, to] = [angles[i], angles[i + 1]]
+        const middle = (from + to) / 2
+        for (const [offset, sign] of [[0, -1], [ENVELOPE_THICKNESS, 1]] as const) {
+          const edge = cross([0, 1, 0], [at(to, offset, 0)[0] - at(from, offset, 0)[0], 0, at(to, offset, 0)[2] - at(from, offset, 0)[2]])
+          const size = Math.hypot(edge[0], edge[2])
+          const outward = edge[0] * Math.cos(middle) + edge[2] * Math.sin(middle) > 0 ? sign : -sign
+          out.quad(at(from, offset, 0), at(to, offset, 0), at(to, offset, envelope.top), at(from, offset, envelope.top), [(edge[0] / size) * outward, 0, (edge[2] / size) * outward])
+        }
+        out.quad(at(from, 0, envelope.top), at(to, 0, envelope.top), at(to, ENVELOPE_THICKNESS, envelope.top), at(from, ENVELOPE_THICKNESS, envelope.top), [0, 1, 0])
+      }
+    }
   }
-  return sections
+  return out.build()
 }
 
 /** Length of a skin section (meters). */

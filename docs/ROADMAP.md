@@ -292,24 +292,26 @@ Origem: `docs/PLANO-V2.md` (proposta) e `docs/REFERENCIAS.md` (números com font
 
 **Pronto quando:** dá para chegar a um oval, a um quase retângulo e a uma forma livre sem bloqueios falsos, e a capacidade bate.
 
-## Fase 29 — Fachadas livres (aprovada em 2026-12-12; catálogo em `docs/CATALOGO.md`)
+## Fase 29 — Fachadas livres (concluída em 2026-12-12; catálogo em `docs/CATALOGO.md`)
 A antiga Fase 29 (envoltória separada) foi **cancelada e retirada** pelo dono em 2026-12-12.
 - [x] **Etapa 1 — Limpeza:** escadas externas e envoltória retiradas; estádios e links antigos abrem sem elas
-- [ ] **Etapa 2 — Base do catálogo:** tipos, `facade.design` no spec, teste que percorre o catálogo inteiro, motores de painéis e mosaico, perfis (reto, abre, fecha, barriga, cintura, ondulado), limite de peças medido
-- [ ] **Etapa 3 — Galeria:** miniaturas 2D, filtros por nível e tema, "combina com"
-- [ ] **Etapa 4 — Motores** de barras e recortes
-- [ ] **Etapa 5 — Motores** de dobras, linhas e arcos
-- [ ] **Etapa 6 — As 60 fachadas** em lotes, com o agente `catalogo-arquitetura`
-- [ ] **Etapa 7 — Fechamento**
+- [x] **Etapa 2 — Base do catálogo:** tipos, `facade.design` no spec, teste que percorre o catálogo inteiro, motores de painéis e mosaico, perfis (reto, abre, fecha, barriga, cintura, ondulado), limite de peças medido
+- [x] **Etapa 3 — Galeria:** miniaturas 2D, filtros por nível e tema (o "combina com" depende das coberturas e passou para a Fase 30)
+- [x] **Etapa 4 — Motores** de barras e recortes
+- [x] **Etapa 5 — Motores** de dobras, linhas e arcos
+- [x] **Etapa 6 — As 60 fachadas** em lotes, com o agente `catalogo-arquitetura`
+- [x] **Etapa 7 — Fechamento**
 
 **Pronto quando:** as 60 fachadas abrem em todos os formatos de planta, se distinguem na folha de contato e nenhuma deixa o estádio grande abaixo de 30 fps.
+
+**Medido no estádio grande (78 mil lugares, notebook de desenvolvimento):** as 60 fachadas entre 76 e 91 fps; trocar de fachada leva de 63 a 174 ms.
 
 ## Fase 30 — Coberturas livres (aprovada em 2026-12-12)
 - [ ] **Etapa 1 — Pontos da cobertura:** borda de dentro, beiral e altura como dados, com simetria
 - [ ] **Etapa 2 — Arrastar e travar:** folga sobre as cadeiras, vão máximo por sistema (`REFERENCIAS.md` §5) e inclinação, com o motivo na tela
 - [ ] **Etapa 3 — Motores** de laje, dobras, ondas e tendas
 - [ ] **Etapa 4 — Motores** de cabos, arcos, malha, pétalas e trama
-- [ ] **Etapa 5 — As 44 coberturas** em lotes, com o agente
+- [ ] **Etapa 5 — As 44 coberturas** em lotes, com o agente, e o "combina com" nas duas galerias
 - [ ] **Etapa 6 — Fechamento**
 
 **Pronto quando:** qualquer arrasto termina numa cobertura possível, cada sistema tem o seu limite testado e as 44 coberturas funcionam com telões, refletores e chuva por cadeira.

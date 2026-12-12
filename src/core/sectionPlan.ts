@@ -25,6 +25,7 @@
 // In an oval with the track on, a straight end stays outside the track bend (endOffset).
 
 import { SEAT_WIDTH } from './constants'
+import { defaultFreePoints, type FreeCurve, freeCurve, freeSectionPath } from './freePlan'
 import { arcPath, type PlanPath, type PlanPoint, straightPath } from './meshBuilder'
 import { firstRowDistance, hasTrack, type OvalOffset, ovalExponent, ovalKeepOut, ovalOffset } from './ovalLayout'
 import { OVAL_EXPONENT, superellipseAngleAtX, superellipseAngleAtZ, superellipsePoint, superellipseZAtX } from './superellipse'
@@ -45,6 +46,8 @@ export interface PlanLayout {
   endOffset: number
   /** Oval: exponent n of the rings (2 = ellipse; phase 25). */
   exponent: number
+  /** Free plan (phase 28): the sampled base curve (see freePlan.ts). Only with shape 'free'. */
+  free?: FreeCurve
 }
 
 const SAME_ENDS: Record<StadiumEnd, EndStyle> = { north: 'same', south: 'same' }
@@ -60,11 +63,31 @@ export function shapeLayout(
   return { shape, oval, ends, endOffset, exponent }
 }
 
+/**
+ * The free curve of a set of points, made once: many parts of the stadium resolve the layout again,
+ * and the curve does not change while only other things change. The last few are kept.
+ */
+const freeCurves: { key: string; curve: FreeCurve }[] = []
+function cachedFreeCurve(points: readonly (readonly [number, number])[], field: Pick<StadiumSpec['field'], 'length' | 'width'>): FreeCurve {
+  const key = JSON.stringify([points, field.length, field.width])
+  const found = freeCurves.find((entry) => entry.key === key)
+  if (found) return found.curve
+  const curve = freeCurve(points, field)
+  freeCurves.unshift({ key, curve })
+  if (freeCurves.length > 8) freeCurves.pop()
+  return curve
+}
+
 /** The layout the default (rounded) stadium uses. */
 export const ROUNDED_LAYOUT: PlanLayout = shapeLayout('rounded')
 
 /** The plan layout of a stadium: its shape and, for an oval, where the ellipses go. */
 export function resolvePlanLayout(spec: Pick<StadiumSpec, 'layout' | 'tiers' | 'field'>): PlanLayout {
+  // Free plan (phase 28): its own curve; straight ends are not part of it (yet).
+  if (spec.layout.shape === 'free') {
+    const points = spec.layout.free?.points ?? defaultFreePoints(spec.field)
+    return { ...shapeLayout('free'), free: cachedFreeCurve(points, spec.field) }
+  }
   const ends = spec.layout.ends ?? SAME_ENDS
   if (spec.layout.shape !== 'oval') return shapeLayout(spec.layout.shape, undefined, ends)
   const firstRow = firstRowDistance(spec)
@@ -251,6 +274,10 @@ export function sectionPlan(placement: SectionPlacement, layout: PlanLayout, fie
   }
 
   if (shape === 'oval') return ovalPlan(placement, field, layout.oval, layout.exponent)
+  if (shape === 'free') {
+    const path = freeSectionPath(layout.free ?? cachedFreeCurve(defaultFreePoints(field), field), placement, field)
+    return { path, seatLegs: (d) => [{ kind: 'polyline', points: path(d) }] }
+  }
   if (placement.kind === 'side') return straightPlan(sideLength(placement.side, field))
   if (shape === 'square') return lCornerPlan((d) => d, (d) => d)
   return {
@@ -261,7 +288,7 @@ export function sectionPlan(placement: SectionPlacement, layout: PlanLayout, fie
 
 /** The part of the layout that decides which sections exist (shape and ends), from the spec's layout. */
 export function sectionsLayout(layout: StadiumSpec['layout']): PlanLayout {
-  return shapeLayout(layout.shape, undefined, layout.ends ?? SAME_ENDS)
+  return shapeLayout(layout.shape, undefined, layout.shape === 'free' ? SAME_ENDS : (layout.ends ?? SAME_ENDS))
 }
 
 /** Whether a corner can be built in this layout (not in an open end, nor in a rectangular shape). */

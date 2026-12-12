@@ -17,7 +17,8 @@ import { isSectionBuilt, legLength, resolvePlanLayout, sectionPlan } from './sec
 import { legPointAt } from './rowLayout'
 import type { SectionPlacement, StadiumSpec, Tier } from './spec'
 import { applyTransform, sectionTransform } from './standGeometry'
-import { type RakeTier, resolveTiers, rowRise, type ResolvedTier, tierAt } from './tierLayout'
+import { type RakeTier, resolveTiers, rowRise, type ResolvedTier, tierAt, tierBackEdge, tierVersions } from './tierLayout'
+import { freeEntersField, freeGoesRound, freeInwardBend } from './freePlan'
 import { type Range, stepAngleDegrees, TIER_LIMITS } from './tierLimits'
 
 export type FeasibilityLevel = 'block' | 'warning' | 'info'
@@ -148,6 +149,32 @@ export function checkStanding(spec: StadiumSpec): FeasibilityResult[] {
   return results
 }
 
+/**
+ * Free plan (phase 28): blocks when the base curve enters the field, does not go round the field
+ * once, or bends inward more tightly than the stadium is deep (the back rows would cross).
+ */
+export function checkFreePlan(spec: StadiumSpec): FeasibilityResult[] {
+  if (spec.layout.shape !== 'free') return []
+  const curve = resolvePlanLayout(spec).free
+  if (!curve) return []
+  const block = (id: string, message: string): FeasibilityResult => ({ id, level: 'block', message, source: 'Geometria', norm: false, excess: 1 })
+  const results: FeasibilityResult[] = []
+  const inside = freeEntersField(curve, spec.field)
+  if (inside) results.push(block('free-field', `A curva da planta livre entra no campo perto de (${formatNumber(inside[0], 0)} m, ${formatNumber(inside[1], 0)} m): afaste os pontos do campo.`))
+  if (!freeGoesRound(curve)) results.push(block('free-loop', 'A curva da planta livre volta para trás em algum trecho: ela precisa dar uma volta só em torno do campo.'))
+  const depth = Math.max(0, ...resolveTiers(spec.tiers).flatMap((tier) => tierVersions(tier).map((own) => tierBackEdge(own))))
+  const bend = freeInwardBend(curve)
+  if (bend.radius < depth) {
+    results.push(
+      block(
+        'free-bend',
+        `A curva dobra para dentro com raio de ${formatNumber(bend.radius, 0)} m perto de (${formatNumber(bend.at[0], 0)} m, ${formatNumber(bend.at[1], 0)} m), menos que o fundo do estádio (${formatNumber(depth, 0)} m): as fileiras de trás se cruzariam. Abra a curva ou diminua a arquibancada.`,
+      ),
+    )
+  }
+  return results
+}
+
 /** Step depth: at least 0.80 m per row. */
 export function checkRowDepth(tiers: readonly Tier[]): FeasibilityResult[] {
   return tiers.flatMap((tier) => {
@@ -269,6 +296,7 @@ export function checkFeasibility(spec: StadiumSpec): FeasibilityResult[] {
     ...checkViewingDistance(spec),
     ...checkRunoff(spec.field),
     ...checkStanding(spec),
+    ...checkFreePlan(spec),
   ]
   return results.sort((a, b) => LEVEL_ORDER[a.level] - LEVEL_ORDER[b.level])
 }

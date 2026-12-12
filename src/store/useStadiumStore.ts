@@ -4,6 +4,7 @@
 // Every action creates new objects instead of editing the old ones
 // (immutable updates), so React knows exactly what changed.
 
+import { defaultFreePoints } from '../core/freePlan'
 import { fitToNorms as fitSpecToNorms, type NormFit } from '../core/normFix'
 import { OVAL_EXPONENT } from '../core/superellipse'
 import { type BoardKind, DEFAULT_BOARDS, MAX_BOARD_TEXT_LENGTH, MAX_BOARD_TEXTS } from '../core/adBoards'
@@ -592,7 +593,9 @@ export const useStadiumStore = create<StadiumState>()((set, get) => {
       const { spec } = get()
       if (spec.layout.shape === shape) return
       // Only the shape changes: corner on/off choices are kept, so going back restores them.
-      commit({ ...spec, layout: { ...spec.layout, shape } }, null)
+      // The free plan (phase 28) starts from the field outline the first time (its points are kept after).
+      const free = shape === 'free' && !spec.layout.free ? { free: { points: defaultFreePoints(spec.field) } } : {}
+      commit({ ...spec, layout: { ...spec.layout, shape, ...free } }, null)
     },
 
     setOvalEndSpace: (meters) => {

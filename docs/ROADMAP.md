@@ -284,7 +284,7 @@ Origem: `docs/PLANO-V2.md` (proposta) e `docs/REFERENCIAS.md` (números com font
 **Pronto quando:** os cinco pedidos dos testes funcionam no estádio grande sem cair abaixo de 30 fps, e cadeiras desenhadas = capacidade em todos eles.
 
 ## Fase 28 — Planta livre (pontos de controle)
-- [ ] **Etapa 1 — Curva fechada** e as distâncias a partir dela; bloqueio de curvas fechadas demais (as fileiras de trás se cruzariam)
+- [x] **Etapa 1 — Curva fechada** e as distâncias a partir dela; bloqueio de curvas fechadas demais (as fileiras de trás se cruzariam): formato "Livre" com 12 pontos (curva Catmull-Rom centrípeta), setores com os mesmos nomes, bloqueios de curva no campo, curva que volta para trás e dobra para dentro menor que o fundo do estádio. Pontos iniciais numa superelipse (expoente 5): estádio grande 66.654 lugares (arredondado: 65.324), 100 fps, sem bloqueio
 - [ ] **Etapa 2 — Arrastar pontos** na vista de cima
 - [ ] **Etapa 3 — Simetria** (espelhar em X, em Z, nos dois ou livre)
 - [ ] **Etapa 4 — Trava no limite** com o motivo

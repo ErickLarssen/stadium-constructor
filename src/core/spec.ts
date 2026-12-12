@@ -11,6 +11,9 @@ import { z } from 'zod'
 import { benchIssues, MAX_BENCH_SEATS, MIN_BENCH_SEATS } from './benches'
 import { FIELD_LENGTH, FIELD_RUNOFF, FIELD_WIDTH } from './constants'
 
+/** Farthest a free plan control point can be from the center of the field (meters). */
+export const FREE_PLAN_REACH = 200
+
 /** Longest free text of a sign side (phase 27, step 5): longer ones get too small to read on the wall. */
 export const SIGN_TEXT_MAX = 30
 
@@ -193,9 +196,18 @@ export const endStyleSchema = z.enum(['same', 'closed', 'open'])
 export const layoutSchema = z.object({
   /**
    * rounded = curved corners (the original shape); rectangular = 4 separate straight stands,
-   * corners always open; square = corners closed at a right angle; oval = one continuous ellipse.
+   * corners always open; square = corners closed at a right angle; oval = one continuous ellipse;
+   * free (phase 28) = a closed curve through control points (layout.free; see core/freePlan.ts).
    */
-  shape: z.enum(['rounded', 'rectangular', 'square', 'oval']),
+  shape: z.enum(['rounded', 'rectangular', 'square', 'oval', 'free']),
+  /**
+   * Free plan (phase 28): the control points of the base curve, world meters [x, z], 12 of them, in
+   * order of growing angle starting near +x. Kept when the shape changes, so going back to "Livre"
+   * gives the same curve. Required with shape 'free' (checked below).
+   */
+  free: z
+    .object({ points: z.array(z.tuple([z.number().min(-FREE_PLAN_REACH).max(FREE_PLAN_REACH), z.number().min(-FREE_PLAN_REACH).max(FREE_PLAN_REACH)])).length(12) })
+    .optional(),
   /** Oval only: extra distance behind the goals, in meters (a minimum is applied so the ellipse clears the field). */
   ovalEndSpace: z.number().min(0).max(100),
   /**
@@ -432,6 +444,10 @@ export const stadiumSpecSchema = z.object({
   }
   // Substitutes' benches (phase 18): distance limits, room at pitch level, tunnel, tribune.
   for (const message of benchIssues(spec)) ctx.addIssue({ code: 'custom', path: ['benches'], message })
+  // A free plan needs its points (phase 28).
+  if (spec.layout.shape === 'free' && !spec.layout.free) {
+    ctx.addIssue({ code: 'custom', path: ['layout', 'free'], message: 'A planta livre precisa dos seus pontos.' })
+  }
   // A section shows the crest mosaic or the seat text, never both (phase 27, step 3).
   const mosaic = spec.crest?.seats
   if (mosaic && spec.seatText && mosaic.side === spec.seatText.side && mosaic.tier === spec.seatText.tier) {

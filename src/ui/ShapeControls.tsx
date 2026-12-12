@@ -15,6 +15,7 @@ const OPTIONS: { value: StadiumShape; label: string }[] = [
   { value: 'square', label: 'Quadrado' },
   { value: 'rectangular', label: 'Retangular' },
   { value: 'oval', label: 'Oval' },
+  { value: 'free', label: 'Livre' },
 ]
 
 const HINTS: Record<StadiumShape, string> = {
@@ -22,6 +23,7 @@ const HINTS: Record<StadiumShape, string> = {
   square: 'Cantos fechados em ângulo reto, sem curva.',
   rectangular: 'Quatro arquibancadas retas separadas, com os cantos abertos.',
   oval: 'Anel contínuo em elipse, com mais espaço atrás dos gols.',
+  free: 'Anel contínuo que segue uma curva livre em volta do campo. Começa como um anel arredondado; arrastar os pontos da curva chega na próxima etapa. Sem pista de atletismo e sem fundo reto.',
 }
 
 const END_ROWS: { end: StadiumEnd; label: string }[] = [
@@ -91,6 +93,7 @@ export default function ShapeControls() {
           onChange={(percent) => setOvalExponent(exponentFromPercent(percent))}
         />
       )}
+      {shape !== 'free' && (
       <details className="tier-card__more">
         <summary>Fundos com estilo próprio</summary>
         <p className="slider-control__hint">
@@ -112,6 +115,7 @@ export default function ShapeControls() {
           ))}
         </div>
       </details>
+      )}
       {shape === 'oval' && (
         <div className="tier-card__group">
           <span className="tier-card__label">Pista de atletismo</span>

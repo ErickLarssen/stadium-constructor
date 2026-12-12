@@ -12,8 +12,9 @@ export default function ExitRamps() {
   const tiers = useStadiumStore((state) => state.spec.tiers)
   const field = useStadiumStore((state) => state.spec.field)
   const layout = useStadiumStore((state) => state.spec.layout)
+  const facade = useStadiumStore((state) => state.spec.facade)
   // Rebuilt only when the stands or the choice change.
-  const ramps = useMemo(() => toBufferGeometry(buildExitRamps({ exits, tiers, field, layout })), [exits, tiers, field, layout])
+  const ramps = useMemo(() => toBufferGeometry(buildExitRamps({ exits, tiers, field, layout, facade })), [exits, tiers, field, layout, facade])
   useEffect(() => () => ramps.dispose(), [ramps])
   if (!exits) return null
   return (

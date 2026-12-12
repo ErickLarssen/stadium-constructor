@@ -13,15 +13,14 @@
 // that change with height). The position along the stadium comes from the angle around the
 // center of the field, computed by the material.
 
-import { DECORATION_OFFSET } from './decorations'
+import { facadeDepth } from './catalog/facadeDepth'
+import { decorationOffset } from './decorations'
 import { facadeSkin, SKIN_BOTTOM, skinMesh } from './facadeSkin'
 import type { MeshData } from './meshBuilder'
 import type { StadiumSpec } from './spec'
 
 /** How far outside the wall the skin is (so it never fights with the wall). */
 export const FACADE_OFFSET = 0.08
-/** With a facade style (phase 17), the LED goes outside its deepest pieces. */
-export const STYLE_DEPTH = 0.7
 /** With a decorative theme (phase 17, step 3), the LED goes this far outside it. */
 export const OVER_DECORATION = 0.2
 /** The skin starts this high (a dark plinth under it). */
@@ -46,8 +45,8 @@ export function buildLedFacade(spec: Pick<StadiumSpec, 'tiers' | 'field' | 'layo
 
 /** How far outside the wall the LED is: always outside the facade style and the decoration. */
 export function ledOffset(spec: Pick<StadiumSpec, 'facade'> & Partial<Pick<StadiumSpec, 'decoration'>>): number {
-  if (spec.decoration) return DECORATION_OFFSET + OVER_DECORATION
-  return spec.facade ? FACADE_OFFSET + STYLE_DEPTH : FACADE_OFFSET
+  if (spec.decoration) return decorationOffset(spec.facade) + OVER_DECORATION
+  return FACADE_OFFSET + facadeDepth(spec.facade)
 }
 
 /**

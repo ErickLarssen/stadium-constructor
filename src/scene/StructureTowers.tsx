@@ -25,12 +25,13 @@ function useInstances(matrices: Float32Array) {
 }
 
 export default function StructureTowers() {
+  const facade = useStadiumStore((state) => state.spec.facade)
   const tiers = useStadiumStore((state) => state.spec.tiers)
   const field = useStadiumStore((state) => state.spec.field)
   const layout = useStadiumStore((state) => state.spec.layout)
   const roof = useStadiumStore((state) => state.spec.roof)
   const towers = useStadiumStore((state) => state.spec.towers)
-  const data = useMemo(() => buildStructureTowers({ tiers, field, layout, roof, towers }), [tiers, field, layout, roof, towers])
+  const data = useMemo(() => buildStructureTowers({ facade, tiers, field, layout, roof, towers }), [facade, tiers, field, layout, roof, towers])
   const cylinders = useInstances(data.cylinders)
   const bars = useInstances(data.bars)
   const cylinderCount = data.cylinders.length / 16

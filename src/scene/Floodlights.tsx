@@ -63,6 +63,7 @@ function useInstanceMatrices(ref: React.RefObject<InstancedMesh | null>, matrice
 }
 
 export default function Floodlights() {
+  const facade = useStadiumStore((state) => state.spec.facade)
   const tiers = useStadiumStore((state) => state.spec.tiers)
   const field = useStadiumStore((state) => state.spec.field)
   const layout = useStadiumStore((state) => state.spec.layout)
@@ -73,7 +74,7 @@ export default function Floodlights() {
   // Graphics quality: glow on or off; one cone per source (high) or a single one from above.
   const settings = useViewStore((state) => QUALITY[state.quality])
   const cones = settings.lightPerSource ? null : 'overhead'
-  const data = useMemo(() => buildFloodlights({ tiers, field, layout, roof, lighting, towers }), [tiers, field, layout, roof, lighting, towers])
+  const data = useMemo(() => buildFloodlights({ facade, tiers, field, layout, roof, lighting, towers }), [facade, tiers, field, layout, roof, lighting, towers])
   const glowGeometry = useMemo(() => {
     const geometry = new BufferGeometry()
     geometry.setAttribute('position', new BufferAttribute(data.glows, 3))

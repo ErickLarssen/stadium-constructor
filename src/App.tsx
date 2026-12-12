@@ -7,6 +7,7 @@ import PhotoBar from './ui/PhotoBar'
 import SeatMapLegend from './ui/SeatMapLegend'
 import SeatViewBar from './ui/SeatViewBar'
 import { useSeatViewStore } from './store/useSeatViewStore'
+import FacadeGallery from './ui/FacadeGallery'
 import TemplatePicker from './ui/TemplatePicker'
 import WelcomeScreen from './ui/WelcomeScreen'
 import { usePhotoStore } from './store/usePhotoStore'
@@ -26,6 +27,7 @@ function App() {
         {!photo && <SeatViewBar />}
         <PhotoBar />
         <WelcomeScreen />
+        <FacadeGallery />
         <TemplatePicker />
       </main>
       {!photo && <EditorPanel />}

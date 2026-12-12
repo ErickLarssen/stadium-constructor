@@ -36,7 +36,7 @@ const LATTICE_BAR = 0.25
 /** A beam to a side reaches it this far along it from the corner end (fraction of its length). */
 const SIDE_BEAM_FRACTION = 0.12
 
-type TowersSpec = Pick<StadiumSpec, 'tiers' | 'field' | 'layout' | 'roof'> & Partial<Pick<StadiumSpec, 'towers'>>
+type TowersSpec = Pick<StadiumSpec, 'tiers' | 'field' | 'layout' | 'roof'> & Partial<Pick<StadiumSpec, 'towers' | 'facade'>>
 
 export interface StructureTower {
   x: number

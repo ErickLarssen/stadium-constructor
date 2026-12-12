@@ -36,7 +36,7 @@ export function rampTurns(height: number): number {
 
 /** Center of the ramp of an anchor (world x, z): outside the stand, at TOWER_GAP from it. */
 export function rampCenter(anchor: ExitAnchor): [number, number] {
-  const out = TOWER_GAP + RAMP_OUTER_RADIUS
+  const out = anchor.reach + TOWER_GAP + RAMP_OUTER_RADIUS
   return [anchor.x + anchor.ux * out, anchor.z + anchor.uz * out]
 }
 
@@ -74,7 +74,7 @@ function writeRamp(anchor: ExitAnchor, out: TriangleBuilder) {
   // Bridge from the outer edge of the top of the ramp to the back of the stand.
   const [ux, uz] = [anchor.ux, anchor.uz]
   const [tx, tz] = [-uz, ux]
-  const near = RAMP_OUTER_RADIUS + TOWER_GAP
+  const near = RAMP_OUTER_RADIUS + TOWER_GAP + anchor.reach
   const far = RAMP_OUTER_RADIUS - WALL
   const p = (d: number, s: number, y: number): Vec3 => [cx - ux * d + tx * s, y, cz - uz * d + tz * s]
   const w = BRIDGE_WIDTH / 2
@@ -85,7 +85,7 @@ function writeRamp(anchor: ExitAnchor, out: TriangleBuilder) {
 }
 
 /** The helical ramps of the whole stadium, in world coordinates (none unless spec.exits is 'ramps'). */
-export function buildExitRamps(spec: Pick<StadiumSpec, 'tiers' | 'field' | 'layout' | 'exits'>): MeshData {
+export function buildExitRamps(spec: Pick<StadiumSpec, 'tiers' | 'field' | 'layout' | 'exits'> & Partial<Pick<StadiumSpec, 'facade'>>): MeshData {
   const out = new TriangleBuilder()
   if (spec.exits === 'ramps') for (const anchor of exitAnchors(spec)) writeRamp(anchor, out)
   return out.build()

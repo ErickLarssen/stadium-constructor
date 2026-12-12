@@ -86,14 +86,14 @@ export interface SurroundingLayout {
   crowns: LandscapePiece[]
 }
 
-type ElementsSpec = Pick<StadiumSpec, 'tiers' | 'field' | 'layout' | 'roof' | 'surroundings'>
+type ElementsSpec = Pick<StadiumSpec, 'tiers' | 'field' | 'layout' | 'roof' | 'surroundings'> & Partial<Pick<StadiumSpec, 'facade'>>
 
 /** How far the widest outside exit (a helical ramp) reaches out from its corner of the stand. */
 export const EXIT_REACH = TOWER_GAP + 2 * RAMP_OUTER_RADIUS
 
 /** The farthest points the outside exits could reach, one per corner (world x, z). */
-export function exitReach(spec: Pick<StadiumSpec, 'tiers' | 'field' | 'layout'>): [number, number][] {
-  return exitAnchors(spec, 0).map((a) => [a.x + a.ux * EXIT_REACH, a.z + a.uz * EXIT_REACH])
+export function exitReach(spec: Pick<StadiumSpec, 'tiers' | 'field' | 'layout'> & Partial<Pick<StadiumSpec, 'facade'>>): [number, number][] {
+  return exitAnchors(spec, 0).map((a) => [a.x + a.ux * (EXIT_REACH + a.reach), a.z + a.uz * (EXIT_REACH + a.reach)])
 }
 
 /**

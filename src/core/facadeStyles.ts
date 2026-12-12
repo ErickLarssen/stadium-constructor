@@ -8,14 +8,16 @@
 //             ├──┼──┼──┤          ║║║║║║║║             (  )(  )(  )          ╱╲╱╲╱╲          ├─┼─┼─┤
 //             └──┴──┴──┘          ║║║║║║║║             (  )(  )(  )          ╲╱╲╱╲╱          │ │ │ │
 
+import { STYLE_OFFSET } from './catalog/facadeDepth'
+import { facadeDesign } from './catalog/facades'
 import { facadeSkin, type SkinSection, skinLength, skinPoint } from './facadeSkin'
 import { cross, type Vec3 } from './meshBuilder'
 import type { StadiumSpec } from './spec'
 
-export type FacadeStyleName = NonNullable<StadiumSpec['facade']>['style']
+/** The styles of phase 17. The designs of the catalogue (phase 29) are built in core/catalog/. */
+export type FacadeStyleName = Exclude<NonNullable<StadiumSpec['facade']>['style'], 'catalog'>
 
-/** The skin of a facade style sits this far outside the wall; its pieces stand out from there. */
-export const STYLE_OFFSET = 0.04
+export { STYLE_OFFSET }
 /** Cushions: size (along × up) and how far they bulge out. */
 export const CUSHION_WIDTH = 3.6
 export const CUSHION_HEIGHT = 2.4
@@ -43,6 +45,10 @@ export function facadeColor(facade: NonNullable<StadiumSpec['facade']>, colors: 
       return colors.secondary
     case 'glass':
       return '#7fb3c4'
+    case 'catalog': {
+      const main = facadeDesign(facade.design)?.main ?? 'primary'
+      return main === 'primary' || main === 'secondary' ? colors[main] : main
+    }
   }
 }
 
@@ -73,7 +79,7 @@ const parts = (length: number, size: number) => Math.max(1, Math.round(length / 
 /** The skin and the pieces of a facade style. Empty without a facade block. */
 export function buildFacadePieces(spec: Pick<StadiumSpec, 'tiers' | 'field' | 'layout' | 'roof' | 'facade'>): FacadePieces {
   const out: number[] = []
-  if (!spec.facade) return { sections: [], pieces: new Float32Array() }
+  if (!spec.facade || spec.facade.style === 'catalog') return { sections: [], pieces: new Float32Array() }
   const sections = facadeSkin(spec, STYLE_OFFSET)
   const style = spec.facade.style
   for (const section of sections) {

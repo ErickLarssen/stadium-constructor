@@ -9,6 +9,7 @@
 import { OVAL_EXPONENT } from './superellipse'
 import { z } from 'zod'
 import { benchIssues, MAX_BENCH_SEATS, MIN_BENCH_SEATS } from './benches'
+import { isFacadeDesign } from './catalog/facades'
 import { FIELD_LENGTH, FIELD_RUNOFF, FIELD_WIDTH } from './constants'
 
 /** Farthest a free plan control point can be from the center of the field (meters). */
@@ -282,7 +283,19 @@ export const stadiumSpecSchema = z.object({
    * has its own default). Without it, the wall is painted in the club primary color.
    */
   facade: z
-    .object({ style: z.enum(['concrete', 'metal', 'cushions', 'truss', 'glass']), color: hexColor.optional() })
+    .object({
+      style: z.enum(['concrete', 'metal', 'cushions', 'truss', 'glass', 'catalog']),
+      color: hexColor.optional(),
+      /**
+       * Phase 29, only with style 'catalog': which design of the catalogue (core/catalog/facades.ts),
+       * and what the user changed in it: second color, shape of the wall seen from the side, size of the pieces.
+       */
+      design: z.string().refine(isFacadeDesign, { message: 'Esta fachada não existe no catálogo.' }).optional(),
+      accent: hexColor.optional(),
+      profile: z.enum(['straight', 'flare', 'taper', 'belly', 'waist', 'wavy']).optional(),
+      size: z.number().min(0.5).max(2).optional(),
+    })
+    .refine((facade) => (facade.style === 'catalog') === (facade.design !== undefined), { message: 'A fachada do catálogo precisa de um modelo.' })
     .optional(),
   /**
    * Structural towers (phase 17, step 2): one tall tower outside each corner holding up the

@@ -72,6 +72,7 @@ function plazaGeometry(halfLength: number, halfWidth: number, corner: number, ho
 }
 
 export default function SurroundingElements() {
+  const facade = useStadiumStore((state) => state.spec.facade)
   const tiers = useStadiumStore((state) => state.spec.tiers)
   const field = useStadiumStore((state) => state.spec.field)
   const layout = useStadiumStore((state) => state.spec.layout)
@@ -79,7 +80,7 @@ export default function SurroundingElements() {
   const surroundings = useStadiumStore((state) => state.spec.surroundings)
   const benches = useStadiumStore((state) => state.spec.benches)
   // Rebuilt only when the stadium's outline or the surroundings change.
-  const elements = useMemo(() => buildSurroundingElements({ tiers, field, layout, roof, surroundings }), [tiers, field, layout, roof, surroundings])
+  const elements = useMemo(() => buildSurroundingElements({ facade, tiers, field, layout, roof, surroundings }), [facade, tiers, field, layout, roof, surroundings])
   const holes = useMemo(() => pitHoles({ tiers, field, layout, benches }), [tiers, field, layout, benches])
   const plaza = useMemo(
     () => (elements.plaza ? plazaGeometry(elements.plaza.halfLength, elements.plaza.halfWidth, elements.plaza.corner, holes) : null),

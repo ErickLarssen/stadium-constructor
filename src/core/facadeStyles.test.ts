@@ -11,7 +11,8 @@ import {
   TRUSS_BAY,
   TRUSS_LEVEL,
 } from './facadeStyles'
-import { buildLedFacade, FACADE_OFFSET, STYLE_DEPTH } from './ledFacade'
+import { STYLE_DEPTH } from './catalog/facadeDepth'
+import { buildLedFacade, FACADE_OFFSET } from './ledFacade'
 import { allTrianglesFaceTheirNormals } from './meshTestUtils'
 import { createDefaultSpec, stadiumSpecSchema, type StadiumShape, type StadiumSpec } from './spec'
 import { createLargeStadiumSpec } from './testStadiums'

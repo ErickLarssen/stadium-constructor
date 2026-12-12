@@ -16,6 +16,7 @@ import { checkFeasibility, normBreaks } from '../core/feasibility'
 import { useFeasibilityStore } from './useFeasibilityStore'
 import { useNoticeStore } from './useNoticeStore'
 import { createHistory, recordChange, redo, undo, type History } from '../core/history'
+import type { WallProfile } from '../core/catalog/types'
 import { createDefaultSpec, type EndStyle, type PlacementKey, type Roof, type SeatModel, type SeatPattern, type TierBoxes, type RoofCoverage, type RoofStyle, type Section, type SectionBoxWall, type SectionOverride, type StadiumEnd, type StadiumShape, type StadiumSpec, type Tier, DEFAULT_GOALS, type GoalNetStyle, type Goals, type GrassPattern, type ExitKind, type FloodlightKind, type FacadePattern, type FacadeStyle, type TowerStyle, type DecorationChoice, type SignChoice, type StandFinish, type SeatText, SEAT_TEXT_MAX, SIGN_TEXT_MAX, FREE_PLAN_REACH, isFullRoof } from '../core/spec'
 import { type Benches, type BenchStyle, benchesToTurnOn, withFittedBenches } from '../core/benches'
 import { cleanInitials, type Crest, crestColors, defaultCrest } from '../core/crest'
@@ -69,7 +70,11 @@ interface StadiumState {
   setSurroundingElement: (element: SurroundingElement, on: boolean) => void
   setFloodlights: (floodlights: FloodlightKind) => void
   setFacadePattern: (pattern: FacadePattern) => void
-  setFacadeStyle: (style: FacadeStyle) => void
+  setFacadeStyle: (style: Exclude<FacadeStyle, 'catalog'>) => void
+  /** A facade of the catalogue (core/catalog/facades.ts), with its own colors. */
+  setFacadeDesign: (design: string) => void
+  /** What the user changes in a catalogue facade; null goes back to the one of the design. */
+  updateFacade: (change: { accent?: string | null; profile?: WallProfile | null; size?: number | null }) => void
   setTowerStyle: (style: TowerStyle) => void
   setDecoration: (theme: DecorationChoice) => void
   setSign: (sides: SignChoice) => void
@@ -403,6 +408,24 @@ export const useStadiumStore = create<StadiumState>()((set, get) => {
       const { facade: old, ...rest } = spec
       // The chosen color stays when the style changes.
       commit(style === 'none' ? rest : { ...rest, facade: { style, ...(old?.color ? { color: old.color } : {}) } }, null)
+    },
+
+    setFacadeDesign: (design) => {
+      const { spec } = get()
+      if (spec.facade?.design === design) return
+      commit({ ...spec, facade: { style: 'catalog', design } }, null)
+    },
+
+    updateFacade: (change) => {
+      const { spec } = get()
+      if (spec.facade?.style !== 'catalog') return
+      const facade = { ...spec.facade }
+      for (const key of ['accent', 'profile', 'size'] as const) {
+        const value = change[key]
+        if (value === null) delete facade[key]
+        else if (value !== undefined) Object.assign(facade, { [key]: value })
+      }
+      commit({ ...spec, facade }, `facade:${Object.keys(change).join()}`)
     },
 
     createCrest: () => {

@@ -1,6 +1,6 @@
 # Plano da versão 2: realismo e liberdade total
 
-## Revisão de 2026-12-12: arquitetura livre (proposta, esperando aprovação)
+## Revisão de 2026-12-12: arquitetura livre (aprovada em 2026-12-12)
 
 Novas diretrizes do dono do projeto. Esta seção vale sobre a proposta original abaixo.
 

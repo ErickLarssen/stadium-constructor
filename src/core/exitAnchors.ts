@@ -8,6 +8,7 @@
 //                ●──▶ outward (the diagonal of the stadium)
 //        stand  ╱
 
+import { facadeReach } from './catalog/facadeDepth'
 import { isSectionBuilt, resolvePlanLayout, sectionPlan } from './sectionPlan'
 import { placementBoxWall } from './boxWall'
 import type { StadiumSpec } from './spec'
@@ -27,6 +28,8 @@ export interface ExitAnchor {
   ux: number
   uz: number
   height: number
+  /** How far the facade stands out from the stand there (catalogue facades, phase 29): what goes outside starts past it. */
+  reach: number
 }
 
 /**
@@ -35,7 +38,7 @@ export interface ExitAnchor {
  * outside its farthest point along the diagonal; without one (rectangular stadium, open
  * corner), it goes in the empty corner between the two sides.
  */
-export function exitAnchors(spec: Pick<StadiumSpec, 'tiers' | 'field' | 'layout'>, minHeight = MIN_TOWER_HEIGHT): ExitAnchor[] {
+export function exitAnchors(spec: Pick<StadiumSpec, 'tiers' | 'field' | 'layout'> & Partial<Pick<StadiumSpec, 'facade'>>, minHeight = MIN_TOWER_HEIGHT): ExitAnchor[] {
   const layout = resolvePlanLayout(spec)
   const { field } = spec
   const anchors: ExitAnchor[] = []
@@ -79,10 +82,10 @@ export function exitAnchors(spec: Pick<StadiumSpec, 'tiers' | 'field' | 'layout'
       }
     }
     if (corner && best) {
-      if (best.height >= minHeight) anchors.push({ x: best.x, z: best.z, ux: diag[0], uz: diag[1], height: best.height })
+      if (best.height >= minHeight) anchors.push({ x: best.x, z: best.z, ux: diag[0], uz: diag[1], height: best.height, reach: facadeReach(spec.facade, best.height) })
     } else if (maxX > 0 && maxZ > 0 && boxHeight >= minHeight) {
       // No corner stand: the empty corner between the two sides.
-      anchors.push({ x: sx * maxX, z: sz * maxZ, ux: diag[0], uz: diag[1], height: boxHeight })
+      anchors.push({ x: sx * maxX, z: sz * maxZ, ux: diag[0], uz: diag[1], height: boxHeight, reach: facadeReach(spec.facade, boxHeight) })
     }
   }
   return anchors

@@ -28,6 +28,7 @@ import AdBoards from './AdBoards'
 import ExitRamps from './ExitRamps'
 import Benches from './Benches'
 import Decorations from './Decorations'
+import CatalogFacade from './CatalogFacade'
 import Facade from './Facade'
 import FeasibilityHighlight from './FeasibilityHighlight'
 import CornerFlags from './CornerFlags'
@@ -168,6 +169,7 @@ export default function StadiumCanvas() {
       <Floodlights />
       <Benches />
       <Facade />
+      <CatalogFacade />
       <StructureTowers />
       <Decorations />
       <StadiumSign />

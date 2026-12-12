@@ -801,6 +801,26 @@ describe('facade style', () => {
   })
 })
 
+describe('catalogue facade', () => {
+  beforeEach(() => store().setSpec(createDefaultSpec()))
+
+  it('a design starts with its own colors; the user changes are kept apart and can be taken back', () => {
+    store().updateFacade({ size: 2 })
+    expect(store().spec.facade).toBeUndefined()
+    store().setFacadeDesign('f13')
+    store().updateFacade({ accent: '#112233' })
+    store().updateFacade({ profile: 'waist' })
+    store().updateFacade({ size: 1.5 })
+    expect(store().spec.facade).toEqual({ style: 'catalog', design: 'f13', accent: '#112233', profile: 'waist', size: 1.5 })
+    store().updateFacade({ accent: null, size: null })
+    expect(store().spec.facade).toEqual({ style: 'catalog', design: 'f13', profile: 'waist' })
+    store().setFacadeDesign('f07')
+    expect(store().spec.facade).toEqual({ style: 'catalog', design: 'f07' })
+    store().undo()
+    expect(store().spec.facade?.design).toBe('f13')
+  })
+})
+
 describe('structural towers', () => {
   beforeEach(() => store().setSpec(createDefaultSpec()))
 

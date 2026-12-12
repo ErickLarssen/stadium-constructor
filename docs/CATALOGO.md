@@ -1,6 +1,6 @@
 # Catálogo de arquitetura: fachadas, coberturas e animais
 
-Lista das opções das Fases 29 a 31 (`ROADMAP.md`): **140 opções** (60 fachadas, 44 coberturas, 36 animais), das quais 13 já existem. Proposta de 2026-12-12, esperando aprovação. Cada linha vira **uma linha de dados** em `src/core/catalog/`, nunca um componente novo. Quem preenche é o agente `catalogo-arquitetura`.
+Lista das opções das Fases 29 a 31 (`ROADMAP.md`): **140 opções** (60 fachadas, 44 coberturas, 36 animais), das quais 13 já existem. Aprovado pelo dono em 2026-12-12. Cada linha vira **uma linha de dados** em `src/core/catalog/`, nunca um componente novo. Quem preenche é o agente `catalogo-arquitetura`.
 
 **Regras**
 - Nomes e formas são originais. Estádios reais só inspiram uma ideia geral (malha, pregas, almofadas, escamas). Nada de réplica, nome, marca ou combinação que identifique um estádio real.

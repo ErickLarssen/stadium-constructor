@@ -72,6 +72,14 @@ export interface SignMesh {
   uvs: Float32Array
 }
 
+/** The wall at `s`, at the height from `bottom` to `top` where it stands out the most (a wall can lean, phase 29). */
+function farthest(section: SkinSection, s: number, bottom: number, top: number) {
+  const base = skinPoint(section, s, bottom)
+  if (!section.profile) return base
+  const out = (p: typeof base) => p.position[0] * p.normal[0] + p.position[2] * p.normal[2]
+  return [0.25, 0.5, 0.75, 1].map((t) => skinPoint(section, s, bottom + (top - bottom) * t)).reduce((a, b) => (out(b) > out(a) ? b : a), base)
+}
+
 function writeStrip(section: SkinSection, aspect: number, tall: number, out: { positions: number[]; normals: number[]; uvs: number[] }) {
   const length = skinLength(section)
   const { width, height } = signSize(aspect, length, section.top - section.bottom, tall)
@@ -86,8 +94,8 @@ function writeStrip(section: SkinSection, aspect: number, tall: number, out: { p
   const right: Vec3 = [n[2], 0, -n[0]]
   const forward = middle.along[0] * right[0] + middle.along[2] * right[2] > 0
   for (let i = 0; i < steps; i++) {
-    const a = skinPoint(section, s0 + (i * width) / steps, 0)
-    const b = skinPoint(section, s0 + ((i + 1) * width) / steps, 0)
+    const a = farthest(section, s0 + (i * width) / steps, bottom, top)
+    const b = farthest(section, s0 + ((i + 1) * width) / steps, bottom, top)
     const ua = forward ? i / steps : 1 - i / steps
     const ub = forward ? (i + 1) / steps : 1 - (i + 1) / steps
     const corners: [Vec3, number, number][] = [

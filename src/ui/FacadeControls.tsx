@@ -1,24 +1,34 @@
 // Facade (phase 17): what the outside wall of the stadium is made of, and its color. It only
 // reads and changes the StadiumSpec through the store.
 
+import { facadePalette } from '../core/catalog/buildFacade'
+import { facadeProfile } from '../core/catalog/facadeDepth'
+import { facadeDesign } from '../core/catalog/facades'
+import { STYLE_ENTRIES } from '../core/catalog/stylePreviews'
+import type { WallProfile } from '../core/catalog/types'
 import { facadeColor } from '../core/facadeStyles'
-import type { DecorationChoice, FacadeStyle, SignChoice, TowerStyle } from '../core/spec'
+import type { DecorationChoice, SignChoice, TowerStyle } from '../core/spec'
 import { hasMainWall, signSides } from '../core/stadiumSign'
 import { SIGN_TEXT_MAX } from '../core/spec'
 import { sectionName } from './labels'
 import NameField from './NameField'
 import { towersBlocker } from '../core/structureTowers'
+import { useFacadeGalleryStore } from '../store/useFacadeGalleryStore'
 import { useStadiumStore } from '../store/useStadiumStore'
 import ColorField from './ColorField'
+import SliderControl from './SliderControl'
 
-const STYLES: { value: FacadeStyle; label: string; hint: string }[] = [
-  { value: 'none', label: 'Parede pintada', hint: 'A parede de fora na cor primária do clube.' },
-  { value: 'concrete', label: 'Concreto aparente', hint: 'Placas de concreto com juntas e marcas das formas.' },
-  { value: 'metal', label: 'Painéis metálicos', hint: 'Chapas metálicas nervuradas, de cima a baixo.' },
-  { value: 'cushions', label: 'Almofadas de membrana', hint: 'Almofadas infladas, translúcidas, em fileiras desencontradas.' },
-  { value: 'truss', label: 'Treliça', hint: 'Estrutura de barras em X na frente de uma parede escura.' },
-  { value: 'glass', label: 'Vidro', hint: 'Pele de vidro com montantes e travessas metálicas.' },
+const PROFILES: { value: WallProfile; label: string }[] = [
+  { value: 'straight', label: 'Reta' },
+  { value: 'flare', label: 'Abre para cima' },
+  { value: 'taper', label: 'Abre para baixo' },
+  { value: 'belly', label: 'Barriga' },
+  { value: 'waist', label: 'Cintura' },
+  { value: 'wavy', label: 'Ondulada' },
 ]
+
+/** Size of the pieces of a catalogue facade: a look, not a norm. */
+const SIZE_RANGE = { min: 0.5, max: 2, step: 0.1 }
 
 const TOWERS: { value: TowerStyle; label: string }[] = [
   { value: 'none', label: 'Nenhuma' },
@@ -43,9 +53,11 @@ export default function FacadeControls() {
   const facade = useStadiumStore((state) => state.spec.facade)
   const colors = useStadiumStore((state) => state.spec.meta.colors)
   const ledOn = useStadiumStore((state) => state.spec.lighting?.facade !== undefined)
-  const setFacadeStyle = useStadiumStore((state) => state.setFacadeStyle)
+  const updateFacade = useStadiumStore((state) => state.updateFacade)
+  const openGallery = useFacadeGalleryStore((state) => state.show)
   const setFacadeColor = useStadiumStore((state) => state.setFacadeColor)
-  const style: FacadeStyle = facade?.style ?? 'none'
+  const design = facadeDesign(facade?.design)
+  const current = design ?? STYLE_ENTRIES.find((entry) => entry.style === (facade?.style ?? 'none'))
   const towers = useStadiumStore((state) => state.spec.towers)
   const decoration = useStadiumStore((state) => state.spec.decoration)
   const sign = useStadiumStore((state) => state.spec.sign)
@@ -66,20 +78,12 @@ export default function FacadeControls() {
   return (
     <section className="panel-section">
       <h2 className="editor-panel__title">Fachada</h2>
-      <div className="choice-rows">
-        <label className="choice-rows__row">
-          <span>Estilo</span>
-          <select value={style} onChange={(event) => setFacadeStyle(event.target.value as FacadeStyle)}>
-            {STYLES.map((option) => (
-              <option key={option.value} value={option.value}>
-                {option.label}
-              </option>
-            ))}
-          </select>
-        </label>
-      </div>
+      <button type="button" className="button facade-controls__current" onClick={openGallery}>
+        <span>{current?.name ?? 'Parede pintada'}</span>
+        <span>Ver todas</span>
+      </button>
       <p className="slider-control__hint">
-        {STYLES.find((option) => option.value === style)?.hint}
+        {current?.hint}
         {ledOn && ' Com o LED na fachada ligado (seção Iluminação), o LED fica por fora e cobre o estilo.'}
       </p>
       {facade && (
@@ -99,6 +103,44 @@ export default function FacadeControls() {
             </button>
           )}
         </ColorField>
+      )}
+      {design && (
+        <>
+          <ColorField label="Segunda cor" value={facadePalette(design, facade, colors).accent} onChange={(accent) => updateFacade({ accent })}>
+            {facade?.accent && (
+              <button
+                type="button"
+                className="link-button"
+                title="Voltar à segunda cor do modelo"
+                onClick={(event) => {
+                  event.preventDefault()
+                  updateFacade({ accent: null })
+                }}
+              >
+                usar padrão
+              </button>
+            )}
+          </ColorField>
+          <div className="choice-rows">
+            <label className="choice-rows__row">
+              <span>Forma da parede</span>
+              <select value={facadeProfile(facade)} onChange={(event) => updateFacade({ profile: event.target.value as WallProfile })}>
+                {PROFILES.map((option) => (
+                  <option key={option.value} value={option.value}>
+                    {option.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+          </div>
+          <SliderControl
+            label="Tamanho das peças"
+            value={facade?.size ?? 1}
+            range={SIZE_RANGE}
+            format={(value) => `${Math.round(value * 100)}%`}
+            onChange={(size) => updateFacade({ size: size === 1 ? null : size })}
+          />
+        </>
       )}
       <div className="choice-rows">
         <label className="choice-rows__row">

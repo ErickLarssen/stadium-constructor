@@ -10,6 +10,9 @@
 // One piece per built section (sides and corners): the outline at the ground (world points),
 // the distance walked along it, and the bottom and top of the skin there.
 
+import { facadeProfile } from './catalog/facadeDepth'
+import type { WallProfile } from './catalog/types'
+import { profileAt, profileDepth } from './catalog/wallProfile'
 import { cross, type Vec3 } from './meshBuilder'
 import { placementBoxWall } from './boxWall'
 import { ALL_PLACEMENTS, BACK_WALL_THICKNESS, roofTopAt, stadiumRoofSpans } from './roofGeometry'
@@ -32,9 +35,37 @@ export interface SkinSection {
   normals: Vec3[]
   bottom: number
   top: number
+  /** Phase 29: the shape of the wall seen from the side (only with a catalogue facade that has one). */
+  profile?: SkinProfile
 }
 
-type SkinSpec = Pick<StadiumSpec, 'tiers' | 'field' | 'layout' | 'roof'>
+export interface SkinProfile {
+  form: WallProfile
+  /** How far the wall stands out at most (meters). */
+  depth: number
+  /** Height of the tallest wall of the stadium: every section uses the same one, so their walls meet. */
+  height: number
+  /** At every point of the outline: the direction to push it out (a little longer at a fold, so both sides meet). */
+  miters: Vec3[]
+}
+
+/** With the facade, the skin follows its profile. Without it, the plain wall. */
+type SkinSpec = Pick<StadiumSpec, 'tiers' | 'field' | 'layout' | 'roof'> & Partial<Pick<StadiumSpec, 'facade'>>
+
+/** Where to push every point of an outline (see SkinProfile.miters). `closed`: the last point is the first one. */
+export function outlineMiters(normals: readonly Vec3[], closed = false): Vec3[] {
+  const n = normals.length
+  return Array.from({ length: n + 1 }, (_, i) => {
+    const a = normals[i > 0 ? i - 1 : closed ? n - 1 : 0]
+    const b = normals[i < n ? i : closed ? 0 : n - 1]
+    const sum = [a[0] + b[0], a[2] + b[2]]
+    const size = Math.hypot(sum[0], sum[1])
+    if (size < 1e-6) return a
+    // 1 / cos(half the turn), at most 2.
+    const scale = Math.min(2, 2 / size) / size
+    return [sum[0] * scale, 0, sum[1] * scale]
+  })
+}
 
 /** The skin of a stadium, `offset` meters outside its outer walls. */
 export function facadeSkin(spec: SkinSpec, offset: number): SkinSection[] {
@@ -83,25 +114,47 @@ export function facadeSkin(spec: SkinSpec, offset: number): SkinSection[] {
     if (normals.length === 0) continue
     sections.push({ placement, points, distances, normals, bottom: SKIN_BOTTOM, top })
   }
+  const form = facadeProfile(spec.facade)
+  if (form !== 'straight' && sections.length > 0) {
+    const height = Math.max(...sections.map((section) => section.top)) - SKIN_BOTTOM
+    const depth = profileDepth(form, height)
+    for (const section of sections) section.profile = { form, depth, height, miters: outlineMiters(section.normals) }
+  }
   return sections
 }
 
+/** What skinPoint needs: a section, or several joined (catalog/skinRun.ts). */
+export type SkinOutline = Pick<SkinSection, 'points' | 'distances' | 'normals' | 'bottom' | 'profile'>
+
 /** Length of a skin section (meters). */
-export function skinLength(section: SkinSection): number {
+export function skinLength(section: Pick<SkinSection, 'distances'>): number {
   return section.distances[section.distances.length - 1]
 }
 
 /** A point of a skin section `s` meters along it, at height y: position, direction along it, outward normal. */
-export function skinPoint(section: SkinSection, s: number, y: number): { position: Vec3; along: Vec3; normal: Vec3 } {
-  const { points, distances, normals } = section
+export function skinPoint(section: SkinOutline, s: number, y: number): { position: Vec3; along: Vec3; normal: Vec3 } {
+  const { points, distances, normals, profile } = section
+  // The piece of the outline that holds s (binary search).
   let i = 0
-  while (i < normals.length - 1 && distances[i + 1] < s) i++
+  let last = normals.length - 1
+  while (i < last) {
+    const middle = (i + last) >> 1
+    if (distances[middle + 1] < s) i = middle + 1
+    else last = middle
+  }
   const a = points[i]
   const b = points[i + 1]
   const length = distances[i + 1] - distances[i]
   const t = Math.min(1, Math.max(0, (s - distances[i]) / length))
+  const position: Vec3 = [a[0] + (b[0] - a[0]) * t, y, a[2] + (b[2] - a[2]) * t]
+  if (profile) {
+    const push = profile.depth * profileAt(profile.form, (y - section.bottom) / profile.height, Math.atan2(position[2], position[0]))
+    const [m, n] = [profile.miters[i], profile.miters[i + 1]]
+    position[0] += (m[0] + (n[0] - m[0]) * t) * push
+    position[2] += (m[2] + (n[2] - m[2]) * t) * push
+  }
   return {
-    position: [a[0] + (b[0] - a[0]) * t, y, a[2] + (b[2] - a[2]) * t],
+    position,
     along: [(b[0] - a[0]) / length, 0, (b[2] - a[2]) / length],
     normal: normals[i],
   }
@@ -141,7 +194,10 @@ export function hasFold(normals: readonly Vec3[]): boolean {
   return false
 }
 
-/** The skin as triangles facing out (two per piece of outline). */
+/** With a profile, the skin is cut in pieces at most this long and tall (meters), to follow it. */
+const PROFILE_STEP = 5
+
+/** The skin as triangles facing out (two per piece of outline; more with a profile). */
 export function skinMesh(sections: readonly SkinSection[]): SkinMesh {
   const positions: number[] = []
   const normals: number[] = []
@@ -153,30 +209,34 @@ export function skinMesh(sections: readonly SkinSection[]): SkinMesh {
     const length = distances[distances.length - 1]
     const crestSize = Math.min(MAX_SKIN_CREST, (top - bottom) * CREST_ON_SKIN)
     const crestHalf = hasFold(section.normals) ? 0 : length / 2
+    const rows = section.profile ? Math.max(1, Math.ceil((top - bottom) / PROFILE_STEP)) : 1
     section.normals.forEach((normal, i) => {
-      const a = points[i]
-      const b = points[i + 1]
-      // Corners: [point, height 0..1]. Seen from outside, a → b runs to the left or right:
-      // the winding is chosen so the triangles face the normal.
-      const facing = cross([b[0] - a[0], 0, b[2] - a[2]], [0, 1, 0])
+      const facing = cross([points[i + 1][0] - points[i][0], 0, points[i + 1][2] - points[i][2]], [0, 1, 0])
       const forward = facing[0] * normal[0] + facing[2] * normal[2] > 0
-      const quad: [Vec3, number, number][] = [
-        [a, distances[i], 0],
-        [b, distances[i + 1], 0],
-        [b, distances[i + 1], 1],
-        [a, distances[i], 1],
-      ]
       const order = forward ? [0, 1, 2, 0, 2, 3] : [0, 2, 1, 0, 3, 2]
-      // To the right of someone outside facing the wall: (nz, 0, -nx). Does a → b go that way?
-      const rightward = (b[0] - a[0]) * normal[2] - (b[2] - a[2]) * normal[0] >= 0 ? 1 : -1
-      for (const k of order) {
-        const [p, u, h] = quad[k]
-        const y = bottom + (top - bottom) * h
-        positions.push(p[0], y, p[2])
-        normals.push(...normal)
-        uvs.push(u, y - bottom)
-        heights.push(h)
-        crest.push(rightward * (u - length / 2), y - (bottom + top) / 2, crestSize, crestHalf)
+      // To the right of someone outside facing the wall: (nz, 0, -nx). Does the outline go that way?
+      const rightward = (points[i + 1][0] - points[i][0]) * normal[2] - (points[i + 1][2] - points[i][2]) * normal[0] >= 0 ? 1 : -1
+      const span = distances[i + 1] - distances[i]
+      const columns = section.profile?.form === 'wavy' ? Math.max(1, Math.ceil(span / PROFILE_STEP)) : 1
+      for (let column = 0; column < columns; column++) {
+        const u0 = distances[i] + (span * column) / columns
+        const u1 = distances[i] + (span * (column + 1)) / columns
+        for (let row = 0; row < rows; row++) {
+          const h0 = row / rows
+          const h1 = (row + 1) / rows
+          // Corners: [distance along, height 0..1]. The winding is chosen so the triangles face the normal.
+          const quad: [number, number][] = [[u0, h0], [u1, h0], [u1, h1], [u0, h1]]
+          for (const k of order) {
+            const [u, h] = quad[k]
+            const y = bottom + (top - bottom) * h
+            const p = section.profile ? skinPoint(section, u, y).position : points[u === distances[i] ? i : i + 1]
+            positions.push(p[0], y, p[2])
+            normals.push(...normal)
+            uvs.push(u, y - bottom)
+            heights.push(h)
+            crest.push(rightward * (u - length / 2), y - (bottom + top) / 2, crestSize, crestHalf)
+          }
+        }
       }
     })
   }

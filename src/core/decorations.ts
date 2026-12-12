@@ -8,6 +8,7 @@
 // The geometric screen is a skin with a cut-out texture: geometricMaskAt says where it is solid,
 // and the scene draws the texture from it (so the pattern can be tested without a browser).
 
+import { facadeDepth, STYLE_DEPTH } from './catalog/facadeDepth'
 import { facadeSkin, type SkinMesh, skinLength, skinMesh, skinPoint } from './facadeSkin'
 import { type MeshData, TriangleBuilder, type Vec3 } from './meshBuilder'
 import type { StadiumSpec } from './spec'
@@ -16,6 +17,9 @@ export type DecorationTheme = NonNullable<StadiumSpec['decoration']>['theme']
 
 /** The decorations sit this far outside the wall: outside the deepest facade style pieces. */
 export const DECORATION_OFFSET = 0.9
+
+/** With a deep facade of the catalogue (phase 29), they go farther out. */
+export const decorationOffset = (facade: StadiumSpec['facade']): number => DECORATION_OFFSET + Math.max(0, facadeDepth(facade) - STYLE_DEPTH)
 
 /** Geometric screen: one star per square tile this wide (meters); thickness of the lines. */
 export const GEOMETRIC_TILE = 2
@@ -43,7 +47,7 @@ export const DUNE_COLORS: Vec3[] = [
   [0.93, 0.8, 0.56],
 ]
 
-type DecorSpec = Pick<StadiumSpec, 'tiers' | 'field' | 'layout' | 'roof' | 'decoration'>
+type DecorSpec = Pick<StadiumSpec, 'tiers' | 'field' | 'layout' | 'roof' | 'decoration'> & Partial<Pick<StadiumSpec, 'facade'>>
 
 /**
  * Whether the geometric screen is solid at (u, v) meters (u along the outline, v up). Each tile
@@ -78,7 +82,7 @@ export function buildTentCrown(spec: DecorSpec): TentCrown {
   const light = new TriangleBuilder()
   const colored = new TriangleBuilder()
   if (spec.decoration?.theme === 'tent') {
-    for (const section of facadeSkin(spec, DECORATION_OFFSET)) {
+    for (const section of facadeSkin(spec, decorationOffset(spec.facade))) {
       const length = skinLength(section)
       const count = Math.max(1, Math.round(length / TENT_SPACING))
       for (let k = 0; k < count; k++) {
@@ -109,12 +113,12 @@ export function buildDuneBand(spec: DecorSpec): DuneBand {
   const normals: number[] = []
   const colors: number[] = []
   if (spec.decoration?.theme === 'dune') {
-    for (const section of facadeSkin(spec, DECORATION_OFFSET)) {
+    for (const section of facadeSkin(spec, decorationOffset(spec.facade))) {
       const length = skinLength(section)
       const bottom = Math.max(section.bottom, section.top - DUNE_BAND)
       const steps = Math.max(1, Math.ceil(length / DUNE_STEP))
       const columns = Array.from({ length: steps + 1 }, (_, i) => {
-        const point = skinPoint(section, (i * length) / steps, 0)
+        const point = skinPoint(section, (i * length) / steps, section.top)
         const top = section.top + duneWaveAt(point.position[0], point.position[2])
         return { point, top }
       })
@@ -147,5 +151,5 @@ export function buildDuneBand(spec: DecorSpec): DuneBand {
 
 /** The geometric screen: the skin at DECORATION_OFFSET (texture coordinates in meters; the cut-out comes from geometricMaskAt). */
 export function buildGeometricScreen(spec: DecorSpec): SkinMesh {
-  return skinMesh(spec.decoration?.theme === 'geometric' ? facadeSkin(spec, DECORATION_OFFSET) : [])
+  return skinMesh(spec.decoration?.theme === 'geometric' ? facadeSkin(spec, decorationOffset(spec.facade)) : [])
 }

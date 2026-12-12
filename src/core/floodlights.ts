@@ -45,7 +45,7 @@ const LAMP_DEPTH = 0.15
 
 export { stadiumTop }
 
-type LightingSpec = Pick<StadiumSpec, 'tiers' | 'field' | 'layout' | 'roof' | 'lighting'> & Partial<Pick<StadiumSpec, 'towers'>>
+type LightingSpec = Pick<StadiumSpec, 'tiers' | 'field' | 'layout' | 'roof' | 'lighting'> & Partial<Pick<StadiumSpec, 'towers' | 'facade'>>
 
 /** Where a cone of light comes from (a tower head, or the middle of a side of the roof). */
 export interface LightSource {

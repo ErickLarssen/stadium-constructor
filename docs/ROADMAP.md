@@ -292,7 +292,7 @@ Origem: `docs/PLANO-V2.md` (proposta) e `docs/REFERENCIAS.md` (números com font
 
 **Pronto quando:** dá para chegar a um oval, a um quase retângulo e a uma forma livre sem bloqueios falsos, e a capacidade bate.
 
-## Fase 29 — Fachadas livres (proposta de 2026-12-12; catálogo em `docs/CATALOGO.md`)
+## Fase 29 — Fachadas livres (aprovada em 2026-12-12; catálogo em `docs/CATALOGO.md`)
 A antiga Fase 29 (envoltória separada) foi **cancelada e retirada** pelo dono em 2026-12-12.
 - [x] **Etapa 1 — Limpeza:** escadas externas e envoltória retiradas; estádios e links antigos abrem sem elas
 - [ ] **Etapa 2 — Base do catálogo:** tipos, `facade.design` no spec, teste que percorre o catálogo inteiro, motores de painéis e mosaico, perfis (reto, abre, fecha, barriga, cintura, ondulado), limite de peças medido
@@ -304,7 +304,7 @@ A antiga Fase 29 (envoltória separada) foi **cancelada e retirada** pelo dono e
 
 **Pronto quando:** as 60 fachadas abrem em todos os formatos de planta, se distinguem na folha de contato e nenhuma deixa o estádio grande abaixo de 30 fps.
 
-## Fase 30 — Coberturas livres (proposta de 2026-12-12)
+## Fase 30 — Coberturas livres (aprovada em 2026-12-12)
 - [ ] **Etapa 1 — Pontos da cobertura:** borda de dentro, beiral e altura como dados, com simetria
 - [ ] **Etapa 2 — Arrastar e travar:** folga sobre as cadeiras, vão máximo por sistema (`REFERENCIAS.md` §5) e inclinação, com o motivo na tela
 - [ ] **Etapa 3 — Motores** de laje, dobras, ondas e tendas
@@ -314,7 +314,7 @@ A antiga Fase 29 (envoltória separada) foi **cancelada e retirada** pelo dono e
 
 **Pronto quando:** qualquer arrasto termina numa cobertura possível, cada sistema tem o seu limite testado e as 44 coberturas funcionam com telões, refletores e chuva por cadeira.
 
-## Fase 31 — Animais (proposta de 2026-12-12)
+## Fase 31 — Animais (aprovada em 2026-12-12)
 - [ ] **Etapa 1 — Motor de peças:** cabeça, orelhas, juba, chifres, cauda, asas e espinhos, fora da visão do campo
 - [ ] **Etapa 2 — Peles:** pelo, escamas, penas, listras, rosetas e placas
 - [ ] **Etapa 3 — Os 36 animais** em lotes, com o agente

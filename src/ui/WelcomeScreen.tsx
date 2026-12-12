@@ -51,7 +51,8 @@ export default function WelcomeScreen() {
           </li>
           <li>
             <strong>Monte o seu estádio</strong> no painel à direita: anéis, lados e cantos, cobertura e as cores do
-            clube. Cada lado pode ter medidas próprias ou um paredão de camarotes, e cada anel ou setor pode ter cores próprias.
+            clube. Cada lado pode ter medidas próprias ou um paredão de camarotes, e cada anel ou setor pode ter cores próprias. Se a
+            viabilidade avisar algo fora da norma, "Ajustar às normas" corrige só o que passou do limite.
           </li>
           <li>
             <strong>Compartilhe:</strong> "Copiar link" gera um link com o seu estádio. Tudo é salvo sozinho neste

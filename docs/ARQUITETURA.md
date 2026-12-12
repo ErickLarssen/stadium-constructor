@@ -289,6 +289,7 @@ Aprovado em 2026-12-06 (Fase 7):
 - Liberar geometrias antigas com `geometry.dispose()`.
 - Sem sombras no MVP. Iluminação: ambiente + uma luz direcional.
 - **Ponto fraco conhecido (medido na Fase 25):** arrastar rápido (um passo a cada 0,1 s) um slider que muda a planta ou as fileiras do oval grande (65–79 mil lugares) reconstrói todos os degraus e cadeiras a cada passo e fica perto de 30 fps ("Cantos" 29–30, "Fileiras" 27); no ritmo normal (um passo a cada 0,2 s) fica em ~40 fps, e parado acima de 80. Decisão de 2026-12-08: fechar a fase assim e deixar a otimização (refazer só o que mudou, ou as cadeiras só ao soltar o slider) como ideia no ROADMAP.
+- **Medido na Fase 27 (fechamento):** estádio grande arredondado com tudo da fase ligado (66.731 lugares, 5.825 em pé): 95 fps parado de dia, 99 à noite, 50 arrastando as fileiras do anel inferior, 56 no modo foto lotado com sombras. Listras, texto com cadeiras e escudo no gramado só mudam cores ou reaproveitam malhas; guarda-corpo e barras do setor em pé usam `InstancedMesh`.
 - **Medido na Fase 26:** no estádio grande de 3 anéis, mudar o anel de baixo refaz os de cima: cada passo leva ~245 ms sem lados diferentes e ~320 ms com eles, e o arrasto rápido das fileiras do anel de baixo fica em ~20 fps (31 no ritmo normal; parado, 87). É o mesmo ponto fraco acima. No modelo "Estádio em D" (40 mil lugares), arrastar as fileiras do lado reto ou os andares do paredão fica em 68–73 fps.
 
 ## Painel de edição

@@ -36,13 +36,13 @@ export const FOLDED_FACADES: readonly FacadeDesign[] = [
     layers: [{ kind: 'bars', layout: 'web', spacing: 4.5, width: 0.3, depth: 0.4, colors: ['main'], glow: 0.5 }], // (a look)
   },
   {
-    id: 'f38', name: 'Pregas de lona', hint: 'Tecido plissado em zigue-zague, com pregas que trocam de lado a cada andar.', level: 'advanced', theme: 'fabric', pair: 'c39',
+    id: 'f38', name: 'Pregas de lona', hint: 'Tecido plissado em zigue-zague, com pregas que trocam de lado a cada andar.', level: 'advanced', theme: 'fabric', pair: 'c22',
     main: '#e9e3d4', accent: '#8a8f94',
     profile: 'flare',
     skin: { color: 'main', relief: { form: 'zigzag', size: 5, depth: 1.2 } }, // (a look)
   },
   {
-    id: 'f40', name: 'Ondas do mar', hint: 'Ondas horizontais em relevo, em tons de azul.', level: 'medium', theme: 'graphic', pair: 'c15',
+    id: 'f40', name: 'Ondas do mar', hint: 'Ondas horizontais em relevo, em tons de azul.', level: 'medium', theme: 'graphic', pair: 'c13',
     main: '#3f86a6', accent: '#d7eef2',
     skin: { color: 'main', finish: 'satin', relief: { form: 'wave', size: 3, depth: 0.8 } }, // (a look)
   },
@@ -67,7 +67,7 @@ export const FOLDED_FACADES: readonly FacadeDesign[] = [
     skin: { color: 'main', finish: 'satin', relief: { form: 'pleat', size: 2.4, depth: 1.1 } }, // (a look)
   },
   {
-    id: 'f44', name: 'Dunas', hint: 'Camadas de areia em curvas inclinadas.', level: 'medium', theme: 'nature', pair: 'c17',
+    id: 'f44', name: 'Dunas', hint: 'Camadas de areia em curvas inclinadas.', level: 'medium', theme: 'nature', pair: 'c13',
     main: '#d9bd8a', accent: '#b88f55',
     skin: {
       color: 'main',

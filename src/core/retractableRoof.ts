@@ -17,8 +17,9 @@
 //
 // Rule (approved with the owner): it needs a roof on BOTH touchline sides, where the rails rest.
 
-import { block, type MeshData, pointAtFraction, TriangleBuilder } from './meshBuilder'
-import { BACK_WALL_THICKNESS, type RoofSpan, roofTopAt, roofTopHeight } from './roofGeometry'
+import { block, type MeshData, type PlanPoint, pointAtFraction, TriangleBuilder } from './meshBuilder'
+import { BACK_WALL_THICKNESS, ROOF_STYLE_THICKNESS, type RoofSpan, roofTopAt, roofTopHeight } from './roofGeometry'
+import { narrowestSpan, ROOF_WARP_STEP, type RoofWarp, warpRise } from './roofShape'
 import { type PlanLayout, ROUNDED_LAYOUT, sectionPlan } from './sectionPlan'
 import type { RoofStyle, SectionPlacement, StadiumSpec } from './spec'
 
@@ -99,10 +100,22 @@ export function buildRetractableRoof(
   field: StadiumSpec['field'],
   layout: PlanLayout = ROUNDED_LAYOUT,
   style: RoofStyle = 'flat',
+  warp: RoofWarp | null = null,
 ): RetractableRoofParts | null {
-  const west = spans.find((piece) => isSide(piece, 'west'))
-  const east = spans.find((piece) => isSide(piece, 'east'))
-  if (!west || !east) return null
+  const plainWest = spans.find((piece) => isSide(piece, 'west'))
+  const plainEast = spans.find((piece) => isSide(piece, 'east'))
+  if (!plainWest || !plainEast) return null
+  // With roof points (phase 30) the opening is measured where it is widest, so the panels always cover it.
+  const widest = (piece: PieceSpan): PieceSpan => (warp ? { ...piece, span: narrowestSpan(piece.span, warp) } : piece)
+  const west = widest(plainWest)
+  const east = widest(plainEast)
+  // Top of the roof over one side: at the distance d, or with roof points at a world point.
+  const roofOver = (piece: PieceSpan, d: number, x: number, z: number) => {
+    if (!warp) return roofTopAt(piece.span, style, d)
+    const plain = spans.find((s) => s.placement === piece.placement)!.span
+    const { d: source, up } = warp.over(plain).source(x, z)
+    return roofTopAt(plain, style, source) + up
+  }
   const halfWidth = field.width / 2
 
   // Distance from the field line to the roof edges, in the middle of each side (an oval bulges out there).
@@ -113,11 +126,11 @@ export function buildRetractableRoof(
   const eastBack = halfWidth + outAt(east, east.span.dBack + BACK_WALL_THICKNESS)
 
   // The opening along X: up to the roofs behind the goals, if there are any.
-  const ends = spans.filter((piece) => isSide(piece, 'north') || isSide(piece, 'south'))
+  const ends = spans.filter((piece) => isSide(piece, 'north') || isSide(piece, 'south')).map(widest)
   const halfX = field.length / 2 + (ends.length > 0 ? Math.min(...ends.map((piece) => piece.span.dFront)) : 0) + PANEL_OVERLAP
 
   // Rails above every roof (the arch and the membrane ribs included).
-  const railY = Math.max(...spans.map((piece) => roofTopHeight(piece.span, style))) + RAIL_CLEARANCE
+  const railY = Math.max(...spans.map((piece) => roofTopHeight(piece.span, style) + (warp ? warpRise(warp, piece.span) : 0))) + RAIL_CLEARANCE
   const panelY = railY + RAIL_HEIGHT
 
   // Panels, closed: they meet in the middle of the opening.
@@ -150,17 +163,29 @@ export function buildRetractableRoof(
   // Skirts: from the bottom of the closed panels down onto the roof under each edge.
   const skirts = new TriangleBuilder()
   const t = SKIRT_THICKNESS
-  const under = (piece: PieceSpan, d: number) => roofTopAt(piece.span, style, d) - SKIRT_TUCK
+  // A skirt along one edge, from a to b (x, z), `thick` meters wide toward the middle: in one piece on the
+  // plain roof, in short ones that follow the roof when it has points.
+  const skirt = (piece: PieceSpan, d: number, a: PlanPoint, b: PlanPoint, thick: PlanPoint) => {
+    const count = warp ? Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / ROOF_WARP_STEP) : 1
+    const at = (k: number): PlanPoint => [a[0] + ((b[0] - a[0]) * k) / count, a[1] + ((b[1] - a[1]) * k) / count]
+    for (let k = 0; k < count; k++) {
+      const p = at(k)
+      const q = at(k + 1)
+      const bottom = Math.min(roofOver(piece, d, ...p), roofOver(piece, d, ...q)) - SKIRT_TUCK
+      const xs = [p[0], q[0], q[0] + thick[0]]
+      const zs = [p[1], q[1], q[1] + thick[1]]
+      cuboid(skirts, Math.min(...xs), Math.max(...xs), bottom, panelY, Math.min(...zs), Math.max(...zs))
+    }
+  }
   // Long edges (west and east): over the side roofs, PANEL_OVERLAP behind their front edge.
-  cuboid(skirts, -halfX, halfX, under(west, west.span.dFront + PANEL_OVERLAP), panelY, z0, z0 + t)
-  cuboid(skirts, -halfX, halfX, under(east, east.span.dFront + PANEL_OVERLAP), panelY, z1 - t, z1)
+  skirt(west, west.span.dFront + PANEL_OVERLAP, [-halfX, z0], [halfX, z0], [0, t])
+  skirt(east, east.span.dFront + PANEL_OVERLAP, [-halfX, z1], [halfX, z1], [0, -t])
   // Short edges (north and south): only where there is a roof behind that goal.
   for (const [side, sign] of [['north', 1], ['south', -1]] as const) {
     const end = ends.find((piece) => isSide(piece, side))
     if (!end) continue
     const x = sign * halfX
-    const bottom = under(end, halfX - field.length / 2)
-    cuboid(skirts, Math.min(x, x - sign * t), Math.max(x, x - sign * t), bottom, panelY, z0, z1)
+    skirt(end, halfX - field.length / 2, [x, z0], [x, z1], [-sign * t, 0])
   }
 
   // Rails: two long trusses along Z, with legs down onto the side roofs (front and back of each).
@@ -168,11 +193,13 @@ export function buildRetractableRoof(
   const railX = field.length / 2 - RAIL_INSET
   for (const x of [-railX, railX]) {
     cuboid(rails, x - RAIL_WIDTH / 2, x + RAIL_WIDTH / 2, railY, railY + RAIL_HEIGHT, railStart, railEnd)
+    // With roof points, each leg stands on the roof under it.
+    const foot = (piece: PieceSpan, plain: number, z: number) => (warp ? roofOver(piece, 0, x, z) - ROOF_STYLE_THICKNESS[style] : plain)
     const legs: [number, number][] = [
-      [westFront, west.span.heightFront],
-      [westBack, west.span.heightBack],
-      [eastFront, east.span.heightFront],
-      [eastBack, east.span.heightBack],
+      [westFront, foot(west, west.span.heightFront, westFront)],
+      [westBack, foot(west, west.span.heightBack, westBack)],
+      [eastFront, foot(east, east.span.heightFront, eastFront)],
+      [eastBack, foot(east, east.span.heightBack, eastBack)],
     ]
     for (const [z, bottom] of legs) cuboid(rails, x - LEG / 2, x + LEG / 2, bottom, railY, z - LEG / 2, z + LEG / 2)
   }

@@ -5,7 +5,7 @@
 // the rain angle), and the camera starts looking at the center of the field. To look around, the
 // scene turns the camera around a point just in front of the eye (SEAT_PIVOT_DISTANCE).
 
-import { rainAngle, rainClass, type RainClass, rainCover, sectionRainSpan } from './rainCover'
+import { rainAngle, rainClass, type RainClass, rainCover, seatRainSpan } from './rainCover'
 import type { SeatModel, SectionPlacement, StadiumSpec } from './spec'
 import { applyTransform, type PlacementTransform } from './standGeometry'
 import { resolveTiers, SEATED_EYE_HEIGHT, tierAt } from './tierLayout'
@@ -80,7 +80,7 @@ export function seatReport(spec: Pick<StadiumSpec, 'tiers' | 'roof' | 'layout' |
   const distance = farCornerDistance(seat.position, spec.field)
   const cover = rainCover(spec)
   const eye = seatEye(seat.position)
-  const span = sectionRainSpan(cover, seat.placement)
+  const span = seatRainSpan(cover, seat.placement, seat.position[0], seat.position[2])
   const angle = rainAngle(tier.setback + (seat.row + 0.5) * tier.rowDepth, eye[1], span)
   return {
     tierLevel: tier.level,

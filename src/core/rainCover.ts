@@ -7,11 +7,14 @@
 //   more than 30°: well protected; 15° to 30°: moderate (depends on the wind); less than 15°: little.
 // A seat in front of the edge, or with no roof over it, is 0°.
 //
-// The cut of a section is the same all along it, so the angle is computed once per row and section.
+// The cut of a section is the same all along it, so the angle is computed once per row and section;
+// only a roof with points (phase 30) needs one angle per seat.
 
 import { hasRetractableSupport } from './retractableRoof'
 import { type RoofSpan, stadiumRoofSpans } from './roofGeometry'
+import { angleAt, type RoofWarp, roofWarp } from './roofShape'
 import type { SeatTags } from './seatLayout'
+import { applyTransform, type PlacementTransform } from './standGeometry'
 import { resolvePlanLayout } from './sectionPlan'
 import { placementKey, type PlacementKey, type SectionPlacement, type StadiumSpec } from './spec'
 import { type RakeTier, resolveTiers, rowRise, SEATED_EYE_HEIGHT } from './tierLayout'
@@ -68,6 +71,8 @@ export function rowRainAngles(tier: RakeTier, span: RoofSpan | null): number[] {
 export interface RainCover {
   allCovered: boolean
   spans: Partial<Record<PlacementKey, RoofSpan>>
+  /** The points of the roof (phase 30): with them the edge is not the same all along a section. */
+  warp: RoofWarp | null
 }
 
 export function rainCover(spec: Pick<StadiumSpec, 'tiers' | 'roof' | 'layout' | 'field'>): RainCover {
@@ -76,12 +81,46 @@ export function rainCover(spec: Pick<StadiumSpec, 'tiers' | 'roof' | 'layout' | 
   const allCovered = spec.roof.retractable?.closed === true && hasRetractableSupport(spans)
   const byKey: RainCover['spans'] = {}
   for (const { placement, span } of spans) byKey[placementKey(placement)] = span
-  return { allCovered, spans: byKey }
+  return { allCovered, spans: byKey, warp: roofWarp(spec) }
 }
 
 /** The roof piece over one section (null = none). */
 export function sectionRainSpan(cover: RainCover, placement: SectionPlacement): RoofSpan | null {
   return cover.spans[placementKey(placement)] ?? null
+}
+
+/** The roof over one seat (its world position): the section's, as its points make it there. */
+export function seatRainSpan(cover: RainCover, placement: SectionPlacement, x: number, z: number): RoofSpan | null {
+  const span = sectionRainSpan(cover, placement)
+  return span && cover.warp ? cover.warp.over(span).spanAt(angleAt(x, z)) : span
+}
+
+/** One angle per seat, for a roof with points (phase 30). `matrices` and `transform`: where the seats are. */
+export function seatRainAngles(
+  matrices: ArrayLike<number>,
+  tags: Pick<SeatTags, 'row'>,
+  tier: RakeTier,
+  span: RoofSpan,
+  warp: RoofWarp,
+  transform: PlacementTransform,
+): Float32Array {
+  const over = warp.over(span)
+  const angles = new Float32Array(tags.row.length)
+  for (let i = 0; i < angles.length; i++) {
+    const row = tags.row[i]
+    const [x, , z] = applyTransform(transform, [matrices[i * 16 + 12], 0, matrices[i * 16 + 14]])
+    const eye = tier.baseHeight + rowRise(tier, row) + SEATED_EYE_HEIGHT
+    angles[i] = rainAngle(tier.setback + (row + 0.5) * tier.rowDepth, eye, over.spanAt(angleAt(x, z)))
+  }
+  return angles
+}
+
+/** The colors of `seatRainAngles`. */
+export function seatRainColors(angles: ArrayLike<number>): Float32Array {
+  const palette = RAIN_CLASS_COLORS.map(hexToLinear)
+  const colors = new Float32Array(angles.length * 3)
+  for (let i = 0; i < angles.length; i++) colors.set(palette[rainClass(angles[i])], i * 3)
+  return colors
 }
 
 /** One color per seat (3 floats each, linear), from the class of its row. `allCovered`: every seat is dry. */

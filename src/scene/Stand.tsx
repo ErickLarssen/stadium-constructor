@@ -23,7 +23,9 @@ import type { SectionSeating } from '../core/seating'
 import type { RailingStyle, SeatModel, SeatPattern, SectionPlacement, StadiumSpec } from '../core/spec'
 import { buildSectionStandParts, type PlacementTransform, sectionTransform, type StandCut } from '../core/standGeometry'
 import { rowCValues, viewQualityColors } from '../core/viewQuality'
-import { rainColors, rainCover, rowRainAngles, sectionRainSpan } from '../core/rainCover'
+import { rainColors, rainCover, rowRainAngles, seatRainAngles, seatRainColors, sectionRainSpan } from '../core/rainCover'
+import type { RoofSpan } from '../core/roofGeometry'
+import type { RoofWarp } from '../core/roofShape'
 import { seatWorldPosition } from '../core/seatCamera'
 import { seatPosition } from '../core/seatLayout'
 import { useSeatViewStore } from '../store/useSeatViewStore'
@@ -75,6 +77,7 @@ interface SeatInstancesProps {
 type SeatMapPaint =
   | { kind: 'view'; rowC: number[]; transform: PlacementTransform; field: StadiumSpec['field'] }
   | { kind: 'rain'; rowAngles: number[]; allCovered: boolean }
+  | { kind: 'rain-seats'; tier: ResolvedTier; span: RoofSpan; warp: RoofWarp; transform: PlacementTransform }
 
 interface Mosaic {
   frame: MosaicFrame
@@ -124,6 +127,7 @@ function SeatInstances({ model, matrices, tags, paint, mosaic, seatMap, onPick }
     // A seat map replaces the club colors (and the crest mosaic) while it is on.
     if (seatMap?.kind === 'view') return viewQualityColors(matrices, tags, seatMap.rowC, seatMap.transform, seatMap.field)
     if (seatMap?.kind === 'rain') return rainColors(tags, seatMap.rowAngles, seatMap.allCovered)
+    if (seatMap?.kind === 'rain-seats') return seatRainColors(seatRainAngles(matrices, tags, seatMap.tier, seatMap.span, seatMap.warp, seatMap.transform))
     const result = seatColors(tags, paint)
     if (mosaic) paintCrestMosaic(result, matrices, tags, mosaic.frame, mosaic.picture)
     return result
@@ -239,7 +243,10 @@ function Stand({
     if (map === 'view') return { kind: 'view', rowC: rowCValues(tier), transform, field }
     if (map === 'rain' && allTiers && roof && layoutSpec) {
       const cover = rainCover({ tiers: allTiers, roof, layout: layoutSpec, field })
-      return { kind: 'rain', rowAngles: rowRainAngles(tier, sectionRainSpan(cover, placement)), allCovered: cover.allCovered }
+      const span = sectionRainSpan(cover, placement)
+      // Under a roof with points (phase 30) each seat has its own edge.
+      if (cover.warp && span && !cover.allCovered) return { kind: 'rain-seats', tier, span, warp: cover.warp, transform }
+      return { kind: 'rain', rowAngles: rowRainAngles(tier, span), allCovered: cover.allCovered }
     }
     return null
   }, [map, tier, transform, field, allTiers, roof, layoutSpec, placement])

@@ -19,6 +19,7 @@ import { exitAnchors } from './exitAnchors'
 import { placementBoxWall } from './boxWall'
 import { cross, type MeshData, type PlanPoint, pointAtFraction, TriangleBuilder, type Vec3 } from './meshBuilder'
 import { roofTopAt, roofTopHeight, roofUnderside, stadiumRoofSpans } from './roofGeometry'
+import { densePath, roofWarp, warpRise } from './roofShape'
 import { profileAt, samePlacement } from './screens'
 import { stadiumTop, structureTowers } from './structureTowers'
 import { isCornerAvailable, isSectionBuilt, resolvePlanLayout, sectionPlan, sectionsLayout } from './sectionPlan'
@@ -94,6 +95,7 @@ export function mastFeet(spec: Pick<StadiumSpec, 'tiers' | 'field' | 'layout' | 
   const { field } = spec
   const tiers = resolveTiers(spec.tiers)
   const spans = stadiumRoofSpans(tiers, spec.roof, layout)
+  const warp = roofWarp(spec)
   const size = Math.hypot(field.length, field.width)
   const feet: MastFoot[] = []
   for (const [sx, sz] of [
@@ -120,7 +122,7 @@ export function mastFeet(spec: Pick<StadiumSpec, 'tiers' | 'field' | 'layout' | 
         // The ends of a side stand: MAST_INSET in along it.
         const inset = corner ? 0 : MAST_INSET / length
         const span = spans.find((s) => samePlacement(s.placement, section.placement))
-        const y = Math.max(tierTopHeight(tier), wall?.top ?? 0, span ? roofTopHeight(span.span, spec.roof.style) : 0)
+        const y = Math.max(tierTopHeight(tier), wall?.top ?? 0, span ? roofTopHeight(span.span, spec.roof.style) + (warp ? warpRise(warp, span.span) : 0) : 0)
         for (let k = 0; k <= 32; k++) {
           const [px, pz] = pointAtFraction(path, inset + ((1 - 2 * inset) * k) / 32).point
           const [x, , z] = applyTransform(transform, [px, 0, pz])
@@ -367,10 +369,17 @@ export function buildFloodlights(spec: LightingSpec): Floodlights {
   // On the roof: every section with a roof. The cones of light come from the middle of each side.
   const layout = resolvePlanLayout(spec)
   const style = spec.roof.style
+  const warp = roofWarp(spec)
   for (const { placement, span } of stadiumRoofSpans(resolveTiers(spec.tiers), spec.roof, layout)) {
     const transform = sectionTransform(placement, spec.field)
     const plan = sectionPlan(placement, layout, spec.field)
-    const world = (p: PlanPoint, y: number): Vec3 => applyTransform(transform, [p[0], y, p[1]])
+    // With roof points (phase 30), everything here hangs from the moved roof.
+    const over = warp?.over(span)
+    const world = (p: PlanPoint, y: number): Vec3 => {
+      const point = applyTransform(transform, [p[0], y, p[1]])
+      return over ? over.move(point) : point
+    }
+    const ringPath = over ? densePath(plan.path, span.dFront) : plan.path
     const underside = roofUnderside(span, style) as [number, number][]
     const front = underside[0][1]
     if (placement.kind === 'side') {
@@ -395,15 +404,15 @@ export function buildFloodlights(spec: LightingSpec): Floodlights {
       // The light ring: a strip under the front edge of the roof, facing down.
       const d0 = span.dFront + 0.05
       const d1 = d0 + LIGHT_RING_WIDTH
-      const inner = plan.path(d0)
-      const outer = plan.path(d1)
+      const inner = ringPath(d0)
+      const outer = ringPath(d1)
       if (inner.length !== outer.length) continue
       const yAt = (d: number) => profileAt(underside, d) - 0.03
       for (let i = 0; i < inner.length - 1; i++) {
         strip.quad(world(inner[i], yAt(d0)), world(inner[i + 1], yAt(d0)), world(outer[i + 1], yAt(d1)), world(outer[i], yAt(d1)), [0, -1, 0])
       }
       // And a thin lip on the front face of the edge, facing the field, so the ring shows from above too.
-      const lip = plan.path(span.dFront - 0.02)
+      const lip = ringPath(span.dFront - 0.02)
       const inward = applyTransform({ ...transform, position: [0, 0, 0] }, [0, 0, -1])
       for (let i = 0; i < lip.length - 1; i++) {
         strip.quad(world(lip[i], front), world(lip[i + 1], front), world(lip[i + 1], front + LIGHT_RING_LIP), world(lip[i], front + LIGHT_RING_LIP), inward)

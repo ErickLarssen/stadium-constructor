@@ -7,6 +7,7 @@ import { useEffect, useMemo, useRef } from 'react'
 import type { Group, Mesh } from 'three'
 import { buildRetractableRoof, RETRACT_SECONDS } from '../core/retractableRoof'
 import { stadiumRoofSpans } from '../core/roofGeometry'
+import { roofWarp } from '../core/roofShape'
 import { resolvePlanLayout } from '../core/sectionPlan'
 import { resolveTiers } from '../core/tierLayout'
 import { useStadiumStore } from '../store/useStadiumStore'
@@ -27,11 +28,13 @@ export default function RetractableRoof() {
   const color = useStadiumStore((state) => state.spec.roof.color)
   const translucent = useStadiumStore((state) => state.spec.roof.material === 'translucent')
 
+  const points = useStadiumStore((state) => state.spec.roof.points)
+
   const parts = useMemo(() => {
     if (!on) return null
     const layout = resolvePlanLayout({ layout: layoutSpec, tiers, field })
     const spans = stadiumRoofSpans(resolveTiers(tiers), { coverage, sectionCoverage, reach }, layout)
-    const data = buildRetractableRoof(spans, field, layout, style)
+    const data = buildRetractableRoof(spans, field, layout, style, roofWarp({ tiers, field, layout: layoutSpec, roof: { points } }))
     if (!data) return null
     return {
       rails: toBufferGeometry(data.rails),
@@ -40,7 +43,7 @@ export default function RetractableRoof() {
       skirts: toBufferGeometry(data.skirts),
       slide: data.slide,
     }
-  }, [on, tiers, field, layoutSpec, coverage, sectionCoverage, reach, style])
+  }, [on, tiers, field, layoutSpec, coverage, sectionCoverage, reach, style, points])
   useEffect(
     () => () => {
       parts?.rails.dispose()

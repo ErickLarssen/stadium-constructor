@@ -153,6 +153,25 @@ export const placementKeySchema = z.enum(['north', 'south', 'east', 'west', 'ne'
 /** none = no roof; partial = covers the back half of the stands; full = covers every row. */
 export const roofCoverageSchema = z.enum(['none', 'partial', 'full'])
 
+/** One number per point of the roof (phase 30). */
+const roofPointValues = (min: number, max: number) => z.array(z.number().min(min).max(max)).length(12)
+
+/**
+ * The shape of the roof (phase 30): 12 points around the stadium, the same places as the free plan, in
+ * meters from the plain roof (core/roofShape.ts). Ranges = ROOF_POINT_RANGES there (limits of the
+ * control; the real ones, REFERENCIAS.md §5, come with the dragging).
+ */
+export const roofPointsSchema = z.object({
+  /** How much farther the front edge reaches toward the field (negative: it pulls back). */
+  inner: roofPointValues(-40, 60),
+  /** How far the eaves stand out past the back wall. */
+  outer: roofPointValues(0, 30),
+  /** How much higher the roof is there. */
+  height: roofPointValues(0, 30),
+  /** Symmetry when a point moves, like the free plan. Without it, each point alone. */
+  mirror: z.enum(['sides', 'ends', 'both']).optional(),
+})
+
 export const roofSchema = z.object({
   /** The coverage of the whole stadium. */
   coverage: roofCoverageSchema,
@@ -184,6 +203,8 @@ export const roofSchema = z.object({
    * east and west roofs (drawn only when both have a roof). closed: whether it is closed.
    */
   retractable: z.object({ closed: z.boolean() }).optional(),
+  /** The shape of the roof by points (phase 30). Without it, the plain roof. */
+  points: roofPointsSchema.optional(),
   color: hexColor,
 })
 
@@ -483,6 +504,7 @@ export type SeatModel = NonNullable<Section['seatModel']>
 export type SeatPattern = z.infer<typeof seatPatternSchema>
 export type TierBoxes = NonNullable<Tier['boxes']>
 export type Tier = z.infer<typeof tierSchema>
+export type RoofPoints = z.infer<typeof roofPointsSchema>
 export type Roof = z.infer<typeof roofSchema>
 export type RoofCoverage = z.infer<typeof roofCoverageSchema>
 export type RoofStyle = Roof['style']

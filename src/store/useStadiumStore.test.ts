@@ -801,6 +801,22 @@ describe('facade style', () => {
   })
 })
 
+describe('roof points (phase 30)', () => {
+  beforeEach(() => store().setSpec(createDefaultSpec()))
+
+  it('a point moves with its mirrors; undo, symmetry and reset work', () => {
+    store().setRoofPoint('inner', 1, 8)
+    expect(store().spec.roof.points?.inner).toEqual([0, 8, 0, 0, 0, 8, 0, 8, 0, 0, 0, 8])
+    store().setRoofMirror(null)
+    store().setRoofPoint('inner', 1, 5)
+    expect(store().spec.roof.points?.inner).toEqual([0, 5, 0, 0, 0, 8, 0, 8, 0, 0, 0, 8])
+    store().undo()
+    expect(store().spec.roof.points?.inner[1]).toBe(8)
+    store().resetRoofPoints()
+    expect(store().spec.roof).not.toHaveProperty('points')
+  })
+})
+
 describe('catalogue facade', () => {
   beforeEach(() => store().setSpec(createDefaultSpec()))
 

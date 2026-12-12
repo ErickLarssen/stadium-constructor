@@ -17,6 +17,7 @@ import { placementBoxWall, SIDE_PLACEMENTS } from './boxWall'
 import { RAMP_INNER_RADIUS, rampCenter } from './exitRamps'
 import { cross, pointAtFraction, type Vec3 } from './meshBuilder'
 import { roofTopAt, roofTopHeight, stadiumRoofSpans } from './roofGeometry'
+import { roofWarp, warpRise } from './roofShape'
 import { samePlacement } from './screens'
 import { resolvePlanLayout, sectionPlan } from './sectionPlan'
 import type { SectionPlacement, StadiumSpec } from './spec'
@@ -60,7 +61,8 @@ export function stadiumTop(spec: Pick<StadiumSpec, 'tiers' | 'field' | 'layout' 
   const walls = SIDE_PLACEMENTS.map((placement) => placementBoxWall(tiers, placement, layout)?.top ?? 0)
   const stands = Math.max(0, ...walls, ...tiers.flatMap(tierVersions).map((tier) => tierTopHeight(tier)))
   const spans = stadiumRoofSpans(tiers, spec.roof, layout)
-  return Math.max(stands, ...spans.map(({ span }) => roofTopHeight(span, spec.roof.style)))
+  const warp = roofWarp(spec)
+  return Math.max(stands, ...spans.map(({ span }) => roofTopHeight(span, spec.roof.style) + (warp ? warpRise(warp, span) : 0)))
 }
 
 /** The sides and the corner that meet at the corner (sx, sz) of the field. */
@@ -78,6 +80,7 @@ export function structureTowers(spec: TowersSpec): StructureTower[] {
   if (!spec.towers || towersBlocker(spec)) return []
   const layout = resolvePlanLayout(spec)
   const spans = stadiumRoofSpans(resolveTiers(spec.tiers), spec.roof, layout)
+  const warp = roofWarp(spec)
   const height = stadiumTop(spec) + TOWER_OVER_STADIUM
   return exitAnchors(spec, 0).map((anchor) => {
     const [x, z] = rampCenter(anchor)
@@ -91,7 +94,8 @@ export function structureTowers(spec: TowersSpec): StructureTower[] {
       const path = sectionPlan(placement, layout, spec.field).path(d)
       const world = (fraction: number): Vec3 => {
         const [px, pz] = pointAtFraction(path, fraction).point
-        return applyTransform(transform, [px, roofTopAt(span, spec.roof.style, d), pz])
+        const point = applyTransform(transform, [px, roofTopAt(span, spec.roof.style, d), pz])
+        return warp ? warp.over(span).move(point) : point
       }
       let end: Vec3
       if (placement.kind === 'corner') end = world(0.5)

@@ -28,6 +28,7 @@ import { isSectionBuilt, type PlanLayout, ROUNDED_LAYOUT, sectionPlan } from './
 import { type Corner, placementKey, type Roof, type RoofStyle, type SectionPlacement, type Side, type StadiumShape, type StadiumSpec, type Tier } from './spec'
 import { tierBackEdge, tierTopHeight, tierAt, type ResolvedTier } from './tierLayout'
 import { placementBoxWall } from './boxWall'
+import { buildEaves, densePath, localWarp, moveMesh, type RoofWarp } from './roofShape'
 
 /** Free height between the top step and the roof, at the back. */
 export const ROOF_CLEARANCE = 3.5
@@ -169,7 +170,6 @@ export function roofUnderside(span: RoofSpan, style: RoofStyle): ProfilePoint[] 
   return points
 }
 
-/** The highest point of a roof piece (for the camera framing). */
 /** Height of the TOP of the roof at a distance d from the field line (clamped to the roof). */
 export function roofTopAt(span: RoofSpan, style: RoofStyle, d: number): number {
   const line = roofUnderside(span, style)
@@ -220,6 +220,7 @@ export function alongEdgeUVs(positions: Float32Array, edge: readonly PlanPoint[]
   return uvs
 }
 
+/** The highest point of a roof piece (for the camera framing). */
 export function roofTopHeight(span: RoofSpan, style: RoofStyle = 'flat'): number {
   const thickness = style === 'membrane' ? RIB_HEIGHT : ROOF_STYLE_THICKNESS[style]
   return Math.max(...roofUnderside(span, style).map((p) => p[1])) + thickness
@@ -325,6 +326,10 @@ export function roofProfiles(span: RoofSpan): { slab: ProfilePoint[]; backWall: 
   return { slab, backWall }
 }
 
+/** The eaves (phase 30): the board is at least this thick, and its top this much over the roof (and the facade) behind it. */
+export const EAVES_MIN_THICKNESS = 0.3
+export const EAVES_LIFT = 0.08
+
 /**
  * A roof piece split by color: the roof surface (roof color and material), the back wall
  * (club primary color) and the steel frame (membrane ribs; empty for the other styles).
@@ -344,9 +349,11 @@ export function buildSectionRoofParts(
   field: StadiumSpec['field'],
   layout: PlanLayout = ROUNDED_LAYOUT,
   style: RoofStyle = 'flat',
+  warp: RoofWarp | null = null,
 ): RoofParts {
-  // The roof follows the same plan as the stands under it.
-  const path = sectionPlan(placement, layout, field).path
+  // The roof follows the same plan as the stands under it (in shorter pieces when its points bend it).
+  const plan = sectionPlan(placement, layout, field).path
+  const path = warp ? densePath(plan, span.dBack) : plan
   const slab = new TriangleBuilder()
   const frame = new TriangleBuilder()
   const backWall = new TriangleBuilder()
@@ -367,7 +374,30 @@ export function buildSectionRoofParts(
   }
   const built = slab.build()
   const slabUVs = style === 'metal' ? alongEdgeUVs(built.positions, path(span.dFront)) : undefined
-  return { slab: built, backWall: backWall.build(), frame: frame.build(), ...(slabUVs ? { slabUVs } : {}) }
+  const parts: RoofParts = { slab: built, backWall: backWall.build(), frame: frame.build(), ...(slabUVs ? { slabUVs } : {}) }
+  if (!warp) return parts
+  // Phase 30: the points of the roof. The surface slides and rises; the wall only grows at its top.
+  const over = warp.over(span)
+  const move = localWarp(over.move, placement, field)
+  const lift = localWarp(over.lift, placement, field)
+  parts.slab = moveMesh(parts.slab, move)
+  parts.frame = moveMesh(parts.frame, move)
+  parts.backWall = moveMesh(parts.backWall, (p) => (p[1] > span.standTop + 1e-3 ? lift(p) : p))
+  const top = roofTopAt(span, style, span.dBack) + (style === 'membrane' ? RIB_HEIGHT : 0) + EAVES_LIFT
+  const bottom = Math.min(span.heightBack, top - EAVES_MIN_THICKNESS)
+  const back = span.dBack + BACK_WALL_THICKNESS
+  const eaves = buildEaves(placement, field, path, back, bottom, top, warp, over)
+  if (eaves) {
+    parts.slab = mergeMeshData([parts.slab, eaves])
+    if (parts.slabUVs) {
+      const uvs = alongEdgeUVs(eaves.positions, path(back))
+      const all = new Float32Array(parts.slabUVs.length + uvs.length)
+      all.set(parts.slabUVs)
+      all.set(uvs, parts.slabUVs.length)
+      parts.slabUVs = all
+    }
+  }
+  return parts
 }
 
 /** Triangles of one roof piece as one mesh. */
@@ -377,8 +407,9 @@ export function buildSectionRoofGeometry(
   field: StadiumSpec['field'],
   layout: PlanLayout = ROUNDED_LAYOUT,
   style: RoofStyle = 'flat',
+  warp: RoofWarp | null = null,
 ): MeshData {
-  const parts = buildSectionRoofParts(placement, span, field, layout, style)
+  const parts = buildSectionRoofParts(placement, span, field, layout, style, warp)
   return mergeMeshData([parts.slab, parts.backWall, parts.frame])
 }
 

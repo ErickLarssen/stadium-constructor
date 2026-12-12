@@ -113,6 +113,20 @@ export function buildMastUnit(span: RoofSpan, style: RoofStyle): MeshData {
   return out.build()
 }
 
+/** How one copy changes to fit a roof with points: every field left out changes nothing. */
+interface CopyBend {
+  /** Times as long along x. */
+  along?: number
+  /** Height gained per meter of x. */
+  tilt?: number
+  /** Times as tall. */
+  tall?: number
+  /** Meters up. */
+  up?: number
+  /** Where it starts (seen from above), instead of the path. */
+  start?: PlanPoint
+}
+
 /**
  * Where each copy goes along a roof piece: at `fractions` of the path, with the unit's x axis
  * pointing outward, from the point at `dStart` to the point at `dEnd` (same fraction).
@@ -122,19 +136,22 @@ export function buildMastUnit(span: RoofSpan, style: RoofStyle): MeshData {
  * the ellipses of an oval), so the copy is stretched along x to reach the outer one exactly,
  * like the roof surface itself, which joins the same points.
  */
-function placeAlong(path: PlanPath, fractions: readonly number[], dStart: number, dEnd: number): Float32Array {
+function placeAlong(path: PlanPath, fractions: readonly number[], dStart: number, dEnd: number, bend?: (fraction: number) => CopyBend): Float32Array {
   const matrices = new Float32Array(fractions.length * MATRIX_SIZE)
   const inner = path(dStart)
   const outer = path(dEnd)
   fractions.forEach((f, i) => {
-    const a = pointAtFraction(inner, f).point
+    // With roof points (phase 30) each copy is also stretched, tilted and raised to reach the roof there.
+    const { along = 1, tilt = 0, tall = 1, up = 0, start } = bend?.(f) ?? {}
+    const a = start ?? pointAtFraction(inner, f).point
     const b = pointAtFraction(outer, f).point
     const size = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1
     const ux = (b[0] - a[0]) / size
     const uz = (b[1] - a[1]) / size
     const stretch = size / (dEnd - dStart)
+    const sx = stretch * along
     // Columns: x axis = outward (stretched), y axis = up, z axis = across (right-handed), then the position.
-    matrices.set([ux * stretch, 0, uz * stretch, 0, 0, 1, 0, 0, -uz, 0, ux, 0, a[0], 0, a[1], 1], i * MATRIX_SIZE)
+    matrices.set([ux * sx, tilt, uz * sx, 0, 0, tall, 0, 0, -uz, 0, ux, 0, a[0], up, a[1], 1], i * MATRIX_SIZE)
   })
   return matrices
 }
@@ -146,16 +163,48 @@ export interface RoofStructureParts {
   matrices: Float32Array
 }
 
-/** The exposed structure of one roof piece, in the section's local frame. */
-export function buildRoofStructure(kind: RoofStructureKind, span: RoofSpan, path: PlanPath, style: RoofStyle): RoofStructureParts {
+/**
+ * The exposed structure of one roof piece, in the section's local frame. `move` (phase 30): where the
+ * points of the roof take a point of it, in the same frame, when the roof has points.
+ */
+export function buildRoofStructure(
+  kind: RoofStructureKind,
+  span: RoofSpan,
+  path: PlanPath,
+  style: RoofStyle,
+  move?: (p: Vec3) => Vec3,
+): RoofStructureParts {
   const back = span.dBack + BACK_WALL_THICKNESS
+  const depth = back - span.dFront
+  // Both ends of the roof at a fraction of the piece, where the points put them. Each end has its own
+  // height: in a corner they are not on the same ray.
+  const edges = (f: number) => {
+    const at = (d: number, y: number): Vec3 => {
+      const [x, z] = pointAtFraction(path(d), f).point
+      return move!([x, y, z])
+    }
+    return { front: at(span.dFront, span.heightFront), rear: at(back, span.heightBack) }
+  }
+  // A truss runs from the new front edge to the same back wall, under the roof.
+  const trussBend = (f: number): CopyBend => {
+    const { front, rear } = edges(f)
+    const up = front[1] - span.heightFront
+    return { tilt: (rear[1] - span.heightBack - up) / depth, up, start: [front[0], front[2]] }
+  }
+  // A mast stays on the ground, gets as tall as the roof asks, and its cables reach the new front edge.
+  const mastBend = (f: number): CopyBend => {
+    const { front, rear } = edges(f)
+    const tall = rear[1] / span.heightBack
+    const reach = Math.hypot(front[0] - rear[0], front[2] - rear[2])
+    return { along: reach / depth, tall, tilt: (span.heightFront * tall - front[1]) / depth }
+  }
   const length = polylineLength(path(span.dFront))
   if (kind === 'truss') {
     const count = Math.max(1, Math.round(length / TRUSS_SPACING))
     const fractions = Array.from({ length: count + 1 }, (_, k) => k / count)
-    return { unit: buildTrussUnit(span, style), matrices: placeAlong(path, fractions, span.dFront, back) }
+    return { unit: buildTrussUnit(span, style), matrices: placeAlong(path, fractions, span.dFront, back, move && trussBend) }
   }
   const count = Math.max(1, Math.round(polylineLength(path(back)) / MAST_SPACING))
   const fractions = Array.from({ length: count }, (_, k) => (k + 0.5) / count)
-  return { unit: buildMastUnit(span, style), matrices: placeAlong(path, fractions, back, back + MAST_OFFSET) }
+  return { unit: buildMastUnit(span, style), matrices: placeAlong(path, fractions, back, back + MAST_OFFSET, move && mastBend) }
 }

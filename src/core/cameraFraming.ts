@@ -6,6 +6,7 @@
 //    looks at the center of the field from the same direction (front-right, from above).
 
 import { BACK_WALL_THICKNESS, roofTopHeight, stadiumRoofSpans } from './roofGeometry'
+import { roofWarp, warpRise } from './roofShape'
 import { placementBoxWall, SIDE_PLACEMENTS } from './boxWall'
 import { BACKSTAY_LENGTH, MAST_OFFSET, mastTopHeight } from './roofStructure'
 import { buildRetractableRoof } from './retractableRoof'
@@ -60,18 +61,22 @@ export function stadiumBounds(spec: StadiumSpec): StadiumBounds {
     depth = Math.max(depth, wall.to)
     height = Math.max(height, wall.top)
   }
+  // The points of the roof (phase 30) can raise it and add eaves.
+  const warp = roofWarp(spec)
+  const eaves = warp ? Math.max(...warp.points.outer) : 0
   for (const { span } of stadiumRoofSpans(tiers, spec.roof, layout)) {
-    depth = Math.max(depth, span.dBack + BACK_WALL_THICKNESS)
-    height = Math.max(height, roofTopHeight(span, spec.roof.style))
+    const rise = warp ? warpRise(warp, span) : 0
+    depth = Math.max(depth, span.dBack + BACK_WALL_THICKNESS + eaves)
+    height = Math.max(height, roofTopHeight(span, spec.roof.style) + rise)
     if (spec.roof.structure === 'masts') {
       // Masts stand behind the stands and rise above the roof; their back-stays reach farther out.
       depth = Math.max(depth, span.dBack + BACK_WALL_THICKNESS + MAST_OFFSET + BACKSTAY_LENGTH)
-      height = Math.max(height, mastTopHeight(span, spec.roof.style))
+      height = Math.max(height, mastTopHeight(span, spec.roof.style) * (1 + rise / span.heightBack))
     }
   }
   if (spec.roof.retractable) {
     // The rails run over the side roofs, above everything; the open panels can stick out past them.
-    const retractable = buildRetractableRoof(stadiumRoofSpans(tiers, spec.roof, layout), field, layout, spec.roof.style)
+    const retractable = buildRetractableRoof(stadiumRoofSpans(tiers, spec.roof, layout), field, layout, spec.roof.style, warp)
     if (retractable) {
       height = Math.max(height, retractable.top)
       depth = Math.max(depth, retractable.reachZ - field.width / 2 - layout.oval.z)

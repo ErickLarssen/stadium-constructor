@@ -10,6 +10,7 @@ import { placementKey, type Roof, type RoofCoverage, type RoofStyle } from '../c
 import { useStadiumStore } from '../store/useStadiumStore'
 import ColorField from './ColorField'
 import { sectionName } from './labels'
+import RoofPointControls from './RoofPointControls'
 
 const OPTIONS: { value: RoofCoverage; label: string }[] = [
   { value: 'none', label: 'Nenhuma' },
@@ -229,6 +230,7 @@ export default function RoofControls() {
               ? 'Dois painéis deslizam sobre trilhos apoiados nas coberturas das laterais leste e oeste.'
               : 'Para a cobertura retrátil, as laterais leste e oeste precisam ter cobertura: os trilhos se apoiam nelas.'}
           </p>
+          <RoofPointControls />
           <ColorField label="Cor da cobertura" value={roof.color} onChange={setRoofColor} />
         </>
       )}

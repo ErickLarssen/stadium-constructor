@@ -18,6 +18,7 @@ import { type MeshData, pointAtFraction, TriangleBuilder, type Vec3 } from './me
 import { placementBoxWall } from './boxWall'
 import { buildBandPanels, type StripPanel } from './tierStrips'
 import { ALL_PLACEMENTS, roofUnderside, stadiumRoofSpans } from './roofGeometry'
+import { middleAngle, moveMesh, roofWarp } from './roofShape'
 import { isSectionBuilt, type PlanLayout, resolvePlanLayout, sectionPlan } from './sectionPlan'
 import type { Corner, SectionPlacement, StadiumSpec } from './spec'
 import { applyTransform, buildStepProfile, sectionTransform } from './standGeometry'
@@ -160,9 +161,13 @@ function sectionSlot(
     return slot(x, z, top + FRAME_LIFT + full.height / 2, full.width, full.height, 'stand')
   }
   // Under the roof: the spot with the most room between the seats and the roof.
-  const underside = roofUnderside(span, spec.roof.style) as [number, number][]
+  // With roof points (phase 30): where the roof still is, and as high as it is there.
+  const here = roofWarp(spec)?.over(span).spanAt(middleAngle(placement, layout, spec.field, span.dFront)) ?? span
+  const front = Math.max(span.dFront, here.dFront)
+  const up = here.heightBack - span.heightBack
+  const underside = roofUnderside(span, spec.roof.style).map(([d, y]) => [d, y + up]) as [number, number][]
   let best = { d: 0, room: -Infinity, top: 0 }
-  for (let d = span.dFront + 1; d <= span.dBack - 1; d += 0.5) {
+  for (let d = front + 1; d <= span.dBack - 1; d += 0.5) {
     const top = profileAt(underside, d) - CABLE_GAP
     const room = top - standHeightAt(built, d) - HEADROOM
     if (room > best.room) best = { d, room, top }
@@ -188,12 +193,15 @@ export function centerScreenBlocker(spec: Pick<StadiumSpec, 'tiers' | 'field' | 
 
 /** Where the cables of the center screen reach the roof: the middle of the front edge of each side (world). */
 function roofAnchors(spec: ScreensSpec, context: { layout: PlanLayout; spans: ReturnType<typeof stadiumRoofSpans> }) {
+  const warp = roofWarp(spec)
   return SIDES.map((side) => {
     const placement = { kind: 'side' as const, side }
     const span = context.spans.find((s) => samePlacement(s.placement, placement))!.span
     const [px, pz] = pointAtFraction(sectionPlan(placement, context.layout, spec.field).path(span.dFront), 0.5).point
     const [x, , z] = applyTransform(sectionTransform(placement, spec.field), [px, 0, pz])
-    return { x, z, y: roofUnderside(span, spec.roof.style)[0][1] }
+    const edge: Vec3 = [x, roofUnderside(span, spec.roof.style)[0][1], z]
+    const at = warp ? warp.over(span).move(edge) : edge
+    return { x: at[0], z: at[2], y: at[1] }
   })
 }
 
@@ -388,6 +396,7 @@ export function ringLayout(spec: ScreensSpec): RingMesh {
   const layout = resolvePlanLayout(spec)
   const tiers = resolveTiers(spec.tiers)
   const spans = stadiumRoofSpans(tiers, spec.roof, layout)
+  const warp = roofWarp(spec)
   for (const placement of ALL_PLACEMENTS) {
     const built = tiers.filter((tier) => tier.sections.some((s) => isSectionBuilt(s, layout) && samePlacement(s.placement, placement))).map((tier) => tierAt(tier, placement))
     if (built.length === 0) continue
@@ -406,14 +415,16 @@ export function ringLayout(spec: ScreensSpec): RingMesh {
     const transform = sectionTransform(placement, spec.field)
     const plan = sectionPlan(placement, layout, spec.field)
     for (const panel of buildBandPanels(plan.path, band, RING_PANEL_ASPECT)) {
-      const positions = new Float32Array(panel.positions.length)
-      const normals = new Float32Array(panel.normals.length)
+      let positions: Float32Array = new Float32Array(panel.positions.length)
+      let normals: Float32Array = new Float32Array(panel.normals.length)
       for (let i = 0; i < panel.positions.length; i += 3) {
         const p = applyTransform(transform, [panel.positions[i], panel.positions[i + 1], panel.positions[i + 2]])
         positions.set(p, i)
         const n = applyTransform({ ...transform, position: [0, 0, 0] }, [panel.normals[i], panel.normals[i + 1], panel.normals[i + 2]])
         normals.set(n, i)
       }
+      // On a roof with points (phase 30) the ring follows its front edge.
+      if (span && warp) ({ positions, normals } = moveMesh({ positions, normals }, warp.over(span).move))
       panels.push({ positions, normals, uvs: panel.uvs })
       // The back: the same triangles turned the other way.
       for (let i = 0; i < positions.length; i += 9) {

@@ -19,6 +19,7 @@
 
 import { cross, type MeshData, TriangleBuilder, type Vec3 } from './meshBuilder'
 import { roofUnderside, stadiumRoofSpans } from './roofGeometry'
+import { narrowestSpan, roofWarp } from './roofShape'
 import { HEADROOM, MIN_SCREEN_HEIGHT, profileAt, samePlacement, SCREEN_ASPECT, type ScreenSize, standHeightAt } from './screens'
 import { isSectionBuilt, resolvePlanLayout } from './sectionPlan'
 import { isFullRoof, type StadiumSpec } from './spec'
@@ -71,7 +72,10 @@ export function haloOutline(spec: HaloSpec): HaloOutline | null {
   if (!spec.screens?.positions.includes('halo') || haloBlocker(spec)) return null
   const layout = resolvePlanLayout(spec)
   const tiers = resolveTiers(spec.tiers)
-  const spans = stadiumRoofSpans(tiers, spec.roof, layout)
+  // With roof points (phase 30) the halo, a regular band, goes where there is roof everywhere: as far in
+  // as the point that reaches least, and under the lowest one.
+  const warp = roofWarp(spec)
+  const spans = stadiumRoofSpans(tiers, spec.roof, layout).map(({ placement, span }) => ({ placement, span: warp ? narrowestSpan(span, warp) : span }))
   const spanOf = (side: (typeof SIDES)[number]) => spans.find((s) => s.placement.kind === 'side' && s.placement.side === side)!.span
   const out = (side: (typeof SIDES)[number]) => spanOf(side).dFront + HALO_INSET
   const a = Math.min(out('north'), out('south'))

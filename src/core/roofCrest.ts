@@ -6,6 +6,7 @@
 // someone over the west side looking at the field: the top of the crest points to the field (+z).
 
 import { RIB_HEIGHT, roofTopAt, stadiumRoofSpans } from './roofGeometry'
+import { middleAngle, roofWarp } from './roofShape'
 import { resolvePlanLayout, sectionPlan } from './sectionPlan'
 import type { SectionPlacement, StadiumSpec } from './spec'
 import { applyTransform, sectionTransform } from './standGeometry'
@@ -49,8 +50,11 @@ function middleAt(plan: ReturnType<typeof sectionPlan>, d: number): [number, num
 export function roofCrest(spec: RoofCrestSpec): RoofCrest | null {
   const layout = resolvePlanLayout(spec)
   const tiers = resolveTiers(spec.tiers)
-  const span = stadiumRoofSpans(tiers, spec.roof, layout).find((s) => s.placement.kind === 'side' && s.placement.side === 'west')?.span
-  if (!span) return null
+  const plain = stadiumRoofSpans(tiers, spec.roof, layout).find((s) => s.placement.kind === 'side' && s.placement.side === 'west')?.span
+  if (!plain) return null
+  // With roof points (phase 30): the roof as it is in the middle of the side.
+  const over = roofWarp(spec)?.over(plain)
+  const span = over?.spanAt(middleAngle(WEST, layout, spec.field, plain.dFront)) ?? plain
   const style = spec.roof.style
   const extra = style === 'membrane' ? RIB_HEIGHT : 0
   const top = (d: number) => roofTopAt(span, style, d) + extra
@@ -75,6 +79,16 @@ export function roofCrest(spec: RoofCrestSpec): RoofCrest | null {
     lift = Math.max(lift, top(dNear + (dFar - dNear) * t) - (yNear + (yFar - yNear) * t))
   }
   const [, zMid] = middleAt(plan, middle)
+  // Where the points make the roof rise beside the middle, the flat crest goes over it.
+  if (over) {
+    for (const side of [-1, -0.5, 0.5, 1]) {
+      for (const t of [0, 0.5, 1]) {
+        const [x, , z] = applyTransform(transform, [(side * size) / 2, 0, zNear + (zFar - zNear) * t])
+        const { d, up } = over.source(x, z)
+        lift = Math.max(lift, roofTopAt(plain, style, d) + extra + up - (yNear + (yFar - yNear) * t))
+      }
+    }
+  }
   const y = (yNear + yFar) / 2 + lift + ROOF_CREST_LIFT
   const center = applyTransform(transform, [0, y, zMid])
   // Projected on the ground the square is a bit shorter than `size`: keep its side as the slope length.

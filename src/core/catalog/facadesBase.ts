@@ -40,8 +40,8 @@ export const BASE_FACADES: readonly FacadeDesign[] = [
   },
   {
     id: 'f39', name: 'Cristal', hint: 'Facetas grandes e afiadas que acendem à noite.', level: 'advanced', theme: 'glass', pair: 'c10',
-    main: '#cfe3ee', accent: 'secondary',
-    skin: { color: 'main', finish: 'satin', glow: 0.7, relief: { form: 'crystal', size: 8, depth: 1.5 } },
+    main: '#8fbcd6', accent: 'secondary',
+    skin: { color: 'main', finish: 'satin', glow: 0.6, relief: { form: 'crystal', size: 8, depth: 1.5 } },
   },
   {
     id: 'f47', name: 'Fitas onduladas', hint: 'Faixas que sobem e descem em volta do estádio.', level: 'advanced', theme: 'graphic', pair: 'c13',

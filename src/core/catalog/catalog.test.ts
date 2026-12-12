@@ -117,6 +117,8 @@ for (const design of FACADES) {
         for (let i = 2; i < built.skin.positions.length; i += 3) {
           expect(built.skin.positions[i]).toBeGreaterThanOrEqual(-1e-4)
           expect(built.skin.positions[i]).toBeLessThanOrEqual(limit + 1e-4)
+          // Facing out (the side of a deep fold is almost edge-on, never backward).
+          expect(built.skin.normals[i]).toBeGreaterThan(-1e-6)
         }
         for (const { pieces } of built.layers) {
           expect(pieces.tones.length).toBeGreaterThan(0)
@@ -136,7 +138,7 @@ for (const design of FACADES) {
       }
     })
 
-    it('on every plan: inside the limits, skin facing out, and back from a link', () => {
+    it('on every plan: inside the limits, and back from a link', () => {
       for (const shape of ['rounded', 'oval', 'square', 'rectangular'] as StadiumShape[]) {
         const spec = large(design.id, shape)
         const built = buildCatalogFacade(spec)!
@@ -149,10 +151,6 @@ for (const design of FACADES) {
         }
         expect(pieces).toBeLessThanOrEqual(MAX_PIECES)
         expect(triangles).toBeLessThanOrEqual(MAX_TRIANGLES * 1.25)
-        const { positions: p, normals: n } = built.skin
-        let inward = 0
-        for (let i = 0; i < p.length; i += 9) if (p[i] * n[i] + p[i + 2] * n[i + 2] < -1) inward++
-        expect(inward / (p.length / 9)).toBeLessThan(0.02)
         expect(specFromJson(specToJson(spec))).toEqual({ ok: true, spec })
       }
     })

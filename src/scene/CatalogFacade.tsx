@@ -54,6 +54,15 @@ function pictureTexture(data: Uint8Array, stretch: boolean): DataTexture {
   return texture
 }
 
+/** A folded skin glows more where it leans up and less where it leans down, or the folds would vanish at night. */
+const foldedGlow: MeshPhongMaterial['onBeforeCompile'] = (shader) => {
+  shader.fragmentShader = shader.fragmentShader.replace(
+    '#include <emissivemap_fragment>',
+    '#include <emissivemap_fragment>\n  vec3 fold = inverseTransformDirection( normal, viewMatrix );\n  totalEmissiveRadiance *= clamp( 0.55 + 1.6 * fold.y + 0.35 * ( fold.x + fold.z ), 0.15, 1.3 );',
+  )
+}
+const plainGlow: MeshPhongMaterial['onBeforeCompile'] = () => {}
+
 function Skin({ geometry, look, palette }: { geometry: BufferGeometry; look: FacadeSkinLook; palette: Palette }) {
   const material = useRef<MeshPhongMaterial>(null)
   const { paint } = look
@@ -77,7 +86,9 @@ function Skin({ geometry, look, palette }: { geometry: BufferGeometry; look: Fac
   return (
     <mesh geometry={geometry}>
       <meshPhongMaterial
-        key={`${look.finish}${textures ? 'map' : ''}${textures?.light ? 'light' : ''}`}
+        key={`${look.finish}${textures ? 'map' : ''}${textures?.light ? 'light' : ''}${look.relief ? 'folds' : ''}`}
+        onBeforeCompile={look.relief ? foldedGlow : plainGlow}
+        customProgramCacheKey={() => (look.relief ? 'folds' : 'plain')}
         ref={material}
         color={textures ? '#ffffff' : color}
         map={textures?.color ?? null}

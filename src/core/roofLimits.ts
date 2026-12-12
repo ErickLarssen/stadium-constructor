@@ -1,7 +1,7 @@
 // How far the points of the roof can go (phase 30, step 2). Pure functions: no React, no three.js.
 //
-//   span      the roof is held at the back and reaches over the stands; each structure has a longest
-//             real example. Beyond it the report warns "never built"; SPAN_LOCK beyond it, locked.
+//   span      the roof is held at the back and reaches over the stands; each system has a longest real
+//             example (a wheel of cables and an arch are measured whole: diameter, and foot to foot). Beyond it the report warns "never built"; SPAN_LOCK beyond it, locked.
 //   steep     the front edge can not climb more than MAX_EDGE_SLOPE between two points
 //   clearance the roof keeps ROOF_CLEARANCE over the last row: a point only goes up from there
 //   center    the edge stops before the middle of the field
@@ -11,6 +11,8 @@
 // beyond a limit (an old stadium, or after a change of the structure) still opens and can be moved, but
 // never farther beyond it.
 
+import { roofLook } from './catalog/roofs'
+import type { RoofSystem } from './catalog/roofTypes'
 import type { PlanPath, Vec3 } from './meshBuilder'
 import { type RoofSpan, stadiumRoofSpans } from './roofGeometry'
 import { defaultRoofPoints, densePath, moveRoofPoint, ROOF_POINT_COUNT, ROOF_POINT_RANGES, type RoofPointKind, type RoofWarp, roofWarper } from './roofShape'
@@ -19,10 +21,21 @@ import type { Roof, RoofPoints, StadiumSpec } from './spec'
 import { applyTransform, sectionTransform } from './standGeometry'
 import { resolveTiers } from './tierLayout'
 
-type RoofSystem = NonNullable<Roof['structure']> | 'none'
+/** Systems measured whole: how far the roof reaches toward the field does not count for them. */
+const WHOLE: readonly RoofSystem[] = ['wheel', 'arch']
+
+/** What holds a roof up: its catalogue design or the structure the user added, whichever reaches farther. */
+export function roofSystem(roof: Pick<Roof, 'style' | 'design' | 'structure'>): RoofSystem {
+  const look = roofLook(roof)
+  const own = (typeof look === 'string' ? undefined : look.system) ?? 'none'
+  const added = roof.structure ?? 'none'
+  return LONGEST_BUILT[own] >= LONGEST_BUILT[added] ? own : added
+}
+
+export const isWholeSystem = (system: RoofSystem): boolean => WHOLE.includes(system)
 
 /**
- * Longest real roof of each structure, from its support to the front edge (meters). All of them
+ * Longest real roof of each system, from its support to the front edge (meters). All of them
  * [Caso real], REFERENCIAS.md §5 "Sistemas estruturais e tamanhos reais".
  */
 export const LONGEST_BUILT: Record<RoofSystem, number> = {
@@ -32,6 +45,12 @@ export const LONGEST_BUILT: Record<RoofSystem, number> = {
   truss: 73,
   /** "Mastros com cabos": 58 m. */
   masts: 58,
+  /** "Retrátil tipo íris": petals of about 67 m. */
+  iris: 67,
+  /** "Roda de bicicleta": 307 m of diameter. */
+  wheel: 307,
+  /** "Arco único": 315 m from foot to foot. */
+  arch: 315,
 }
 /**
  * Locked this much beyond the longest real one. Not a norm: REFERENCIAS.md §5 only says "muito acima,
@@ -43,9 +62,9 @@ export const MAX_EDGE_SLOPE = 30
 
 export type RoofLimit = 'span' | 'steep' | 'clearance' | 'center' | 'shallow' | 'range' | 'already'
 
-/** The longest span of a structure before it locks. */
-export function lockedSpan(structure: Roof['structure']): number {
-  return LONGEST_BUILT[structure ?? 'none'] * SPAN_LOCK
+/** The longest span of a system before it locks. */
+export function lockedSpan(system: RoofSystem = 'none'): number {
+  return LONGEST_BUILT[system] * SPAN_LOCK
 }
 
 interface Piece {
@@ -58,6 +77,7 @@ interface Piece {
 export interface RoofMeasure {
   pieces: Piece[]
   warp: (points: RoofPoints) => RoofWarp
+  /** Longest reach from the back wall to the front edge (no limit for the systems measured whole). */
   lock: number
   /** The piece of roof nearest to each point. */
   nearest: RoofSpan[]
@@ -76,6 +96,7 @@ export function roofMeasure(spec: RoofSpec): RoofMeasure | null {
     return { span, front: path(span.dFront).map(([x, z]) => applyTransform(transform, [x, span.heightFront, z])) }
   })
   if (pieces.length === 0) return null
+  const system = roofSystem(spec.roof)
   const nearest = Array.from({ length: ROOF_POINT_COUNT }, (_, i) => {
     const [ux, uz] = [Math.cos(pointAngle(i)), Math.sin(pointAngle(i))]
     let best = { near: -Infinity, span: pieces[0].span }
@@ -87,7 +108,7 @@ export function roofMeasure(spec: RoofSpec): RoofMeasure | null {
     }
     return best.span
   })
-  return { pieces, warp: roofWarper(spec), lock: lockedSpan(spec.roof.structure), nearest }
+  return { pieces, warp: roofWarper(spec), lock: isWholeSystem(system) ? Infinity : lockedSpan(system), nearest }
 }
 
 /** The longest span and the steepest climb of the front edge (degrees) of a roof with these points. */

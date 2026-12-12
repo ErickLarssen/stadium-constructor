@@ -1,10 +1,12 @@
 // Draws a roof of the catalogue (phase 30; core/catalog/roofs.ts): its surface in the colors of the
-// design, the band along its front edge and its repeated pieces. Roof.tsx builds the shapes (with the
+// design, the band along its front edge and its repeated pieces (panels, bars, cables). Roof.tsx builds the shapes (with the
 // wall and the frame) and places each piece of roof; here only looks: a new color rebuilds no shape.
 
 import { useFrame } from '@react-three/fiber'
 import { useLayoutEffect, useMemo, useRef } from 'react'
 import { BufferAttribute, type BufferGeometry, Color, DoubleSide, type MeshLambertMaterial } from 'three'
+import { buildRoofBars } from '../core/catalog/roofBars'
+import { buildRoofCrown } from '../core/catalog/roofCrown'
 import { buildRoofPieces } from '../core/catalog/roofPieces'
 import type { RoofDesign } from '../core/catalog/roofTypes'
 import { type Palette, toneHex } from '../core/catalog/tones'
@@ -63,7 +65,11 @@ export function CatalogRoofPieces({ palette }: { palette: Palette }) {
   const { style, design, points, coverage, sectionCoverage, reach, color } = roof
   // Not the two colors of the design: they do not change the shapes.
   const layers = useMemo(
-    () => buildRoofPieces({ tiers, field, layout, roof: { style, design, points, coverage, sectionCoverage, reach, color } }),
+    () => {
+      const spec = { tiers, field, layout, roof: { style, design, points, coverage, sectionCoverage, reach, color } }
+      const crown = buildRoofCrown(spec)
+      return [...buildRoofPieces(spec), ...buildRoofBars(spec), ...(crown ? [crown] : [])]
+    },
     [tiers, field, layout, style, design, points, coverage, sectionCoverage, reach, color],
   )
   return layers.map(({ layer, pieces }, i) => <CatalogPieces key={`${design}${i}`} layer={layer} pieces={pieces} palette={palette} />)

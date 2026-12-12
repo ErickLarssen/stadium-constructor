@@ -158,6 +158,28 @@ function build(shape: PieceShape): MeshData {
       out.quad([-0.5, 0.5, 0], [0.5, 0.5, 0], t(0.5), t(-0.5), [0, 1, 0])
       return out.build()
     }
+    case 'beam': {
+      const out = new TriangleBuilder()
+      const c = (x: number, y: number, z: number): Vec3 => [x / 2, y / 2, (z + 1) / 2]
+      for (const s of [-1, 1]) {
+        out.quad(c(s, -1, -1), c(s, 1, -1), c(s, 1, 1), c(s, -1, 1), [s, 0, 0])
+        out.quad(c(-1, s, -1), c(1, s, -1), c(1, s, 1), c(-1, s, 1), [0, s, 0])
+        out.quad(c(-1, -1, s), c(1, -1, s), c(1, 1, s), c(-1, 1, s), [0, 0, s])
+      }
+      return out.build()
+    }
+    case 'rod': {
+      // Six sides, lit as if it were round.
+      const out = new TriangleBuilder()
+      const sides = ring(6, 0)
+      sides.forEach(([x, z], i) => {
+        const [x2, z2] = sides[(i + 1) % 6]
+        const at = (px: number, pz: number, y: number): Vec3 => [px, y, pz + 0.5]
+        out.quad(at(x, z, -0.5), at(x2, z2, -0.5), at(x2, z2, 0.5), at(x, z, 0.5), unit([x + x2, 0, z + z2]))
+        for (const y of [-0.5, 0.5]) out.triangle(at(0, 0, y), at(x, z, y), at(x2, z2, y), [0, Math.sign(y), 0])
+      })
+      return out.build()
+    }
     case 'archRound':
       return arch(false)
     case 'archPointed':

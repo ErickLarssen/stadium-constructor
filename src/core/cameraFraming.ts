@@ -5,6 +5,7 @@
 // 2. framingView(): from that size, how far away the camera must be. The camera always
 //    looks at the center of the field from the same direction (front-right, from above).
 
+import { buildRoofCrown } from './catalog/roofCrown'
 import { roofLook } from './catalog/roofs'
 import { BACK_WALL_THICKNESS, roofTopHeight, stadiumRoofSpans } from './roofGeometry'
 import { roofWarp, warpRise } from './roofShape'
@@ -83,9 +84,15 @@ export function stadiumBounds(spec: StadiumSpec): StadiumBounds {
       depth = Math.max(depth, retractable.reachZ - field.width / 2 - layout.oval.z)
     }
   }
+  const crown = buildRoofCrown(spec)
+  if (crown) height = Math.max(height, crown.top)
   // An oval reaches farther: its ellipses are pushed out by the oval offsets.
   const { oval } = layout
-  return { halfLength: field.length / 2 + depth + oval.x, halfWidth: field.width / 2 + depth + oval.z, height }
+  return {
+    halfLength: Math.max(field.length / 2 + depth + oval.x, crown?.halfX ?? 0),
+    halfWidth: Math.max(field.width / 2 + depth + oval.z, crown?.halfZ ?? 0),
+    height,
+  }
 }
 
 export interface FramingView {

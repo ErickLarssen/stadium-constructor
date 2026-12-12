@@ -4,15 +4,10 @@
 // Pure functions: no React, no three.js.
 
 import { cross, polylineLength, type Vec3 } from '../meshBuilder'
-import { BACK_WALL_THICKNESS, stadiumRoofSpans } from '../roofGeometry'
-import { roofWarp } from '../roofShape'
-import { resolvePlanLayout, sectionPlan } from '../sectionPlan'
-import type { StadiumSpec } from '../spec'
-import { applyTransform, sectionTransform } from '../standGeometry'
-import { resolveTiers } from '../tierLayout'
 import { hash } from './hash'
 import type { LayerPieces } from './pieces'
-import { placeOn, type RoofLine, surfaceTop } from './roofSurface'
+import { type RoofSheet, roofSheets, type RoofSpec } from './roofSheets'
+import { surfaceTop } from './roofSurface'
 import { roofLook } from './roofs'
 import type { RoofPieces } from './roofTypes'
 import { shapeTriangles } from './shapes'
@@ -34,23 +29,15 @@ function pickTone({ colors, pick }: RoofPieces, i: number, j: number): number {
 }
 
 /** Every layer of pieces of the roof of a stadium (empty without a catalogue roof). */
-export function buildRoofPieces(spec: Pick<StadiumSpec, 'tiers' | 'field' | 'layout' | 'roof'>): { layer: RoofPieces; pieces: LayerPieces }[] {
+export function buildRoofPieces(spec: RoofSpec): { layer: RoofPieces; pieces: LayerPieces }[] {
   const design = roofLook(spec.roof)
   if (typeof design === 'string' || !design.pieces) return []
   const layers = design.pieces
-  const layout = resolvePlanLayout(spec)
-  const warp = roofWarp(spec)
-  const roofs = stadiumRoofSpans(resolveTiers(spec.tiers), spec.roof, layout).map(({ placement, span }) => {
-    const transform = sectionTransform(placement, spec.field)
-    const over = warp?.over(span)
-    const line: RoofLine = { dFront: span.dFront, back: span.dBack + BACK_WALL_THICKNESS, heightFront: span.heightFront, heightBack: span.heightBack }
-    const { path } = sectionPlan(placement, layout, spec.field)
-    return { line, path, world: (p: Vec3) => (over ? over.move(applyTransform(transform, p)) : applyTransform(transform, p)) }
-  })
+  const roofs = roofSheets(spec)
 
   return layers.map((layer) => {
     const rowsAt = (scale: number) =>
-      roofs.map(({ line, path }) => {
+      roofs.map(({ line, path }: RoofSheet) => {
         const depth = line.back - line.dFront
         const rows = Math.max(1, Math.floor(depth / ((layer.every ?? layer.length) * scale)))
         return Array.from({ length: rows }, (_, j) => {
@@ -71,7 +58,7 @@ export function buildRoofPieces(spec: Pick<StadiumSpec, 'tiers' | 'field' | 'lay
     const tilt = ((layer.tilt ?? 0) * Math.PI) / 180
     const [c, s] = [Math.cos(tilt), Math.sin(tilt)]
     rowsAt(scale).forEach((rows, r) => {
-      const { line, path, world } = roofs[r]
+      const { line, at: place } = roofs[r]
       const depth = line.back - line.dFront
       rows.forEach(({ v, long, count }, j) => {
         const up = surfaceTop(design.surface, v, depth)
@@ -79,7 +66,7 @@ export function buildRoofPieces(spec: Pick<StadiumSpec, 'tiers' | 'field' | 'lay
           const own = i + r * 1000
           if (layer.density !== undefined && hash(own, j, 31) > layer.density) continue
           const f = (i + 0.5) / count
-          const at = (df: number, dv: number) => world(placeOn(path, line, f + df, v + dv, up))
+          const at = (df: number, dv: number) => place(f + df, v + dv, up)
           const p = at(0, 0)
           const along = unit(between(at(-0.4 / count, 0), at(0.4 / count, 0)))
           const normal = unit(cross(along, between(at(0, -0.01), at(0, 0.01))))
@@ -90,9 +77,9 @@ export function buildRoofPieces(spec: Pick<StadiumSpec, 'tiers' | 'field' | 'lay
           const part = 1 - (layer.jitter ?? 0) * hash(own, j, 17)
           const size: Vec3 = [(long / count) * fillAlong * part, layer.length * scale * fillAcross * part, layer.height * part]
           // A tilted piece is lifted, so its low side stays on the roof.
-          const place = mix(p, 1, normal, (Math.abs(s) * size[1]) / 2)
+          const lifted = mix(p, 1, normal, (Math.abs(s) * size[1]) / 2)
           matrices.push(along[0] * size[0], along[1] * size[0], along[2] * size[0], 0, y[0] * size[1], y[1] * size[1], y[2] * size[1], 0)
-          matrices.push(z[0] * size[2], z[1] * size[2], z[2] * size[2], 0, place[0], place[1], place[2], 1)
+          matrices.push(z[0] * size[2], z[1] * size[2], z[2] * size[2], 0, lifted[0], lifted[1], lifted[2], 1)
           tones.push(pickTone(layer, i, j))
           shades.push(1 + (hash(own, j, 23) - 0.5) * 2 * (layer.variation ?? 0))
         }

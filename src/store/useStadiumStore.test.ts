@@ -552,6 +552,17 @@ describe('roof style and material', () => {
     expect(stadiumSpecSchema.safeParse(store().spec).success).toBe(true)
   })
 
+  it('a tall structure takes the place of the retractable roof', () => {
+    store().setRetractable(true)
+    store().setRoofDesign('c29')
+    expect(store().spec.roof.retractable).toBeUndefined()
+    store().setRetractable(true)
+    expect(store().spec.roof.retractable).toBeUndefined()
+    store().setRoofDesign('c31')
+    store().setRetractable(true)
+    expect(store().spec.roof.retractable).toEqual({ closed: true })
+  })
+
   it('translucent and back to opaque (field removed)', () => {
     store().setRoofMaterial('translucent')
     expect(store().spec.roof.material).toBe('translucent')

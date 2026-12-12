@@ -19,10 +19,12 @@ import type { DesignLevel, DesignTheme, LayerColors, PieceShape, Tone } from './
  *         surface: only the frame and the pieces, for blades with gaps).
  * Folds:  pleat (sharp folds from the front to the back), origami (triangles), hull (upturned boats
  *         side by side, with a keel on top).
- * Shells: puff (round cushions), lip (the front edge curls up).
+ * Shells: puff (round cushions), lip (the front edge curls up), vault (one smooth curve from the back
+ *         to the front), facet (the same curve in flat triangles).
+ * Petals: petal (sheets that overlap like the blades of a camera, or petals with their tips up).
  * Tents:  peak (cones of fabric), pyramid (square modules), sail (twisted triangles of fabric).
  */
-export type RoofForm = 'slab' | 'courses' | 'open' | 'pleat' | 'origami' | 'hull' | 'puff' | 'lip' | 'peak' | 'pyramid' | 'sail'
+export type RoofForm = 'slab' | 'courses' | 'open' | 'pleat' | 'origami' | 'hull' | 'puff' | 'lip' | 'peak' | 'pyramid' | 'sail' | 'vault' | 'facet' | 'petal'
 
 export interface RoofSurface {
   form: RoofForm
@@ -35,7 +37,11 @@ export interface RoofSurface {
   thickness?: number
   /** pleat only: share of the depth, from the back wall, where the folds reach their full height (0.2 without it; 1 = only at the front). */
   grow?: number
-  /** Colors of the surface and which one each part gets (sides = each side of a fold). Without them, all `main`. */
+  /** petal only: how many petals the joint between two of them moves sideways from the back to the front (whole number; 0 = straight). */
+  twist?: number
+  /** petal only: share of the height that goes to the tips, curled up (0 without it). */
+  curl?: number
+  /** Colors of the surface and which one each part gets (sides = each side of a fold; facet: triangles up and down). Without them, all `main`. */
   colors?: Tone[]
   pick?: 'bays' | 'sides' | 'rows' | 'checker' | 'random'
   /** Painted ribs from the front to the back, one every this many meters (sheets and tiles). */
@@ -72,6 +78,62 @@ export interface RoofPieces extends LayerColors {
   density?: number
 }
 
+/**
+ * Bars over the surface (engines "mesh" and "weave"), see roofBars.ts. triangles and hex have the size
+ * of the cells of the surface (bay and row); cross and nest have their own.
+ */
+export interface RoofBars extends LayerColors {
+  pattern: 'triangles' | 'hex' | 'cross' | 'nest'
+  width: number
+  height: number
+  /** cross and nest: distance between two bars of one direction, and how many of these distances a bar moves sideways from the back to the front. */
+  spacing?: number
+  reach?: number
+}
+
+interface CrownColors {
+  color: Tone
+  cable: Tone
+  /** How much it shines at night, 0 to 1. */
+  glow?: number
+}
+
+/** The tall structure over the roof (engines "cables" and "arches"), see roofCrown.ts. */
+export type RoofCrown = CrownColors &
+  (
+    | {
+        kind: 'wheel'
+        /** Distance between two cables at the back, thickness of the ring there, and height of the posts at the front edge. */
+        spacing: number
+        ring: number
+        height: number
+        /** A needle in the middle, this much taller than the posts. */
+        hub?: number
+      }
+    | {
+        kind: 'fan'
+        /** Distance between two cables at the front edge, thickness of a mast, how much it passes the roof and how far out it leans. */
+        spacing: number
+        mast: number
+        height: number
+        lean: number
+      }
+    | {
+        kind: 'arch'
+        count: 1 | 2
+        /** Distance between two cables, thickness of the arch and its height over the roof. */
+        spacing: number
+        width: number
+        height: number
+      }
+  )
+
+/**
+ * What really holds a roof up: each one has a longest real example (roofLimits.ts). none, truss and
+ * masts as in the controls; iris = petals on rails; wheel = rings and cables; arch = held by an arch.
+ */
+export type RoofSystem = 'none' | 'truss' | 'masts' | 'iris' | 'wheel' | 'arch'
+
 export interface RoofDesign {
   /** Never changes once published: it is saved in the links. See docs/CATALOGO.md. */
   id: string
@@ -91,6 +153,10 @@ export interface RoofDesign {
   /** A band along the front edge: its height, color and how much it shines at night (0 to 1). */
   edge?: { height: number; color: Tone; glow?: number }
   pieces?: RoofPieces[]
+  bars?: RoofBars[]
+  crown?: RoofCrown
+  /** Without it, 'none'. */
+  system?: RoofSystem
   /**
    * Points of the design (12 numbers each, meters; roofShape.ts), added to the ones the user drags:
    * how the whole roof goes up and down, in and out, around the stadium.

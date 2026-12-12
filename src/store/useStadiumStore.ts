@@ -14,6 +14,7 @@ import { floodlightTowersBlocker, lightBarsBlocker } from '../core/floodlights'
 import { create } from 'zustand'
 import { checkFeasibility, normBreaks } from '../core/feasibility'
 import { useFeasibilityStore } from './useFeasibilityStore'
+import { hasCrown } from '../core/catalog/roofs'
 import { useNoticeStore } from './useNoticeStore'
 import { createHistory, recordChange, redo, undo, type History } from '../core/history'
 import type { WallProfile } from '../core/catalog/types'
@@ -743,7 +744,12 @@ export const useStadiumStore = create<StadiumState>()((set, get) => {
       if (spec.roof.design === design) return
       // Opaque or translucent is part of each design.
       const { main: _main, accent: _accent, material: _material, ...roof } = spec.roof
-      commit({ ...spec, roof: { ...roof, style: 'catalog', design } }, null)
+      const next: StadiumSpec['roof'] = { ...roof, style: 'catalog', design }
+      if (next.retractable && hasCrown(next)) {
+        delete next.retractable
+        useNoticeStore.getState().show({ message: 'A cobertura retrátil saiu: a estrutura alta deste modelo ocupa o lugar dela.', tone: 'info', autoHideMs: NORM_NOTICE_MS })
+      }
+      commit({ ...spec, roof: next }, null)
     },
 
     updateRoofDesign: (change) => {
@@ -768,7 +774,7 @@ export const useStadiumStore = create<StadiumState>()((set, get) => {
 
     setRetractable: (on) => {
       const { spec } = get()
-      if ((spec.roof.retractable !== undefined) === on) return
+      if ((spec.roof.retractable !== undefined) === on || (on && hasCrown(spec.roof))) return
       const { retractable: _old, ...roof } = spec.roof
       commit({ ...spec, roof: on ? { ...roof, retractable: { closed: true } } : roof }, null)
     },

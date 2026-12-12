@@ -25,12 +25,12 @@ const DEFAULT = { bay: 10, row: 10, rise: 1, thickness: 0.3, grow: 0.2 }
 /** Longest step of the grid, so a roof bent by its points still looks round. */
 const GRID_STEP = 4
 /** Forms with folds across the roof too, not only along the edge. */
-const IN_ROWS: readonly RoofForm[] = ['origami', 'puff', 'peak', 'pyramid', 'courses']
+const IN_ROWS: readonly RoofForm[] = ['origami', 'puff', 'peak', 'pyramid', 'courses', 'vault', 'facet']
 /** Forms whose cells are cut along their ridges, from the corner of each tent to its top. */
 const RIDGED: readonly RoofForm[] = ['puff', 'peak', 'pyramid']
 
 /** Forms with curves: the light is smooth between their triangles. */
-const CURVED: readonly RoofForm[] = ['hull', 'puff', 'lip', 'peak', 'sail']
+const CURVED: readonly RoofForm[] = ['hull', 'puff', 'lip', 'peak', 'sail', 'vault', 'petal']
 
 /** Steps of the grid in one bay and in one row: enough for the curves of each form. */
 const STEPS: Partial<Record<RoofForm, [number, number]>> = {
@@ -42,11 +42,20 @@ const STEPS: Partial<Record<RoofForm, [number, number]>> = {
   peak: [8, 8],
   pyramid: [4, 4],
   sail: [4, 8],
+  vault: [1, 3],
 }
 
 /** Whole number of rows of a surface on a roof this deep. */
 export function rowCount(surface: RoofSurface, depth: number): number {
   return IN_ROWS.includes(surface.form) ? Math.max(1, Math.round(depth / (surface.row ?? DEFAULT.row))) : 1
+}
+
+/** One petal, from the side under its neighbor (x = 0) to the side over the next one (x = 1). */
+function petalHeight(surface: RoofSurface, x: number, v: number): number {
+  const curl = surface.curl ?? 0
+  const over = Math.min(1, v / (surface.grow ?? DEFAULT.grow)) * x ** 0.8
+  const tip = Math.max(0, (v - 0.4) / 0.6) ** 2 * Math.max(0, Math.sin(Math.PI * x)) ** 0.6
+  return (surface.rise ?? DEFAULT.rise) * ((1 - curl) * over + curl * tip)
 }
 
 /** Height over the underside line (meters) at (u, v); `rows` as in rowCount. */
@@ -78,6 +87,14 @@ export function surfaceHeight(surface: RoofSurface, u: number, v: number, rows: 
       return rise * Math.max(0, 1 - Math.hypot(x, z)) ** 1.8
     case 'pyramid':
       return rise * (1 - Math.max(Math.abs(x), Math.abs(z)))
+    case 'vault':
+    case 'facet':
+      // Steeper at the back, so it reads as a dome from the outside.
+      return rise * Math.max(0, Math.sin(Math.PI * Math.min(1, v) ** 0.8))
+    case 'petal': {
+      const s = u - (surface.twist ?? 0) * v
+      return petalHeight(surface, s - Math.floor(s), v)
+    }
     case 'sail': {
       // A twisted sheet: one front corner of each bay is up and the next one down.
       const side = Math.floor(u) % 2 === 0 ? (x + 1) / 2 : (1 - x) / 2
@@ -93,14 +110,14 @@ export function surfaceTop(surface: RoofSurface, v: number, depth: number): numb
   const rows = rowCount(surface, depth)
   let top = 0
   for (let k = 0; k < 16; k++) top = Math.max(top, surfaceHeight(surface, k / 8, v, rows))
-  return top
+  return surface.form === 'petal' ? Math.max(top, petalHeight(surface, 1, v)) : top
 }
 
-/** Highest point of the whole roof over the underside line, posts and pieces included. */
-export function designTop({ surface, frame, pieces }: RoofDesign): number {
+/** Highest point of the whole roof over the underside line, posts, pieces and bars included (not the tall structure of roofCrown.ts). */
+export function designTop({ surface, frame, pieces, bars }: RoofDesign): number {
   const own = surface.form === 'slab' ? (surface.thickness ?? DEFAULT.thickness) : surface.form === 'open' ? 0 : (surface.rise ?? DEFAULT.rise)
   const over = (pieces ?? []).map((p) => p.height + Math.abs(Math.sin(((p.tilt ?? 0) * Math.PI) / 180)) * p.length)
-  return own + Math.max(frame?.posts ?? 0, 0, ...over)
+  return own + Math.max(frame?.posts ?? 0, 0, ...over, ...(bars ?? []).map((b) => b.height * 1.6))
 }
 
 /**
@@ -209,6 +226,99 @@ function buildField(out: TriangleBuilder, surface: RoofSurface, line: RoofLine, 
   }
 }
 
+type Place = [number, number]
+
+/**
+ * The triangles of a facet surface over one piece of roof, and the bars between them: places (u, v).
+ * Every other row is moved by half a triangle. `whole` is false for the halves at the ends of the piece
+ * (the other half is on the next one, so they can not have a color of their own).
+ */
+export function facetGrid(bays: number, rows: number): { triangles: { corners: [Place, Place, Place]; bay: number; row: number; side: 0 | 1; whole: boolean }[]; edges: [Place, Place][] } {
+  const nodes = (j: number): Place[] => {
+    const us = j % 2 === 0 ? Array.from({ length: bays + 1 }, (_, i) => i) : [0, ...Array.from({ length: bays }, (_, i) => i + 0.5), bays]
+    return us.map((u) => [u, j / rows])
+  }
+  const triangles: ReturnType<typeof facetGrid>['triangles'] = []
+  const edges: [Place, Place][] = []
+  // Not along the joint with the next piece: there is no bar there, only half a triangle on each side.
+  const edge = (a: Place, b: Place) => {
+    if (a[0] !== b[0] || (a[0] !== 0 && a[0] !== bays)) edges.push([a, b])
+  }
+  for (let j = 0; j <= rows; j++) {
+    const row = nodes(j)
+    for (let i = 1; i < row.length; i++) edge(row[i - 1], row[i])
+    if (j === rows) break
+    // Between two rows: one triangle for each step along either of them, the nearest step first.
+    const [even, odd] = j % 2 === 0 ? [row, nodes(j + 1)] : [nodes(j + 1), row]
+    let [i, k] = [0, 0]
+    while (i < even.length - 1 || k < odd.length - 1) {
+      const onEven = k === odd.length - 1 || (i < even.length - 1 && even[i + 1][0] <= odd[k + 1][0])
+      const corners: [Place, Place, Place] = onEven ? [even[i], even[i + 1], odd[k]] : [odd[k], odd[k + 1], even[i]]
+      const long = corners[1][0] - corners[0][0]
+      triangles.push({ corners, bay: onEven ? i : k, row: j, side: onEven === (j % 2 === 0) ? 0 : 1, whole: long === 1 })
+      if (onEven) i++
+      else k++
+      edge(even[i], odd[k])
+    }
+  }
+  return { triangles, edges }
+}
+
+/** The petals: the grid follows the joints, and at each joint the higher petal ends in a small wall. */
+function buildPetals(out: TriangleBuilder, surface: RoofSurface, line: RoofLine, path: PlanPath, bays: number, paint: (bay: number, row: number) => void) {
+  const twist = Math.round(surface.twist ?? 0)
+  const inBay = 12
+  const along = bays * inBay
+  const depth = line.back - line.dFront
+  // With a twist a joint goes one step sideways in each row, so it always runs along the grid.
+  const across = twist > 0 ? twist * inBay : Math.max(10, Math.ceil(depth / GRID_STEP))
+  const ground = Array.from({ length: across + 1 }, (_, j) => {
+    const d = line.back - (depth * j) / across
+    const points = path(d)
+    return Array.from({ length: along + 1 }, (_, i): Vec3 => {
+      const [x, z] = pointAtFraction(points, i / along).point
+      return [x, lineAt(line, d), z]
+    })
+  })
+  const steps = (i: number, j: number) => (twist > 0 ? i - j : i)
+  const corner = (i: number, j: number, petal: number): Vec3 => {
+    const p = ground[j][i]
+    return [p[0], p[1] + petalHeight(surface, steps(i, j) / inBay - petal, j / across), p[2]]
+  }
+  const cell = (places: [number, number][]) => {
+    const petal = Math.floor(Math.min(...places.map(([i, j]) => steps(i, j))) / inBay)
+    const [a, b, c] = places.map(([i, j]) => corner(i, j, petal))
+    face(out, a, b, c)
+    paint(petal, 0)
+  }
+  for (let j = 0; j < across; j++) {
+    for (let i = 0; i < along; i++) {
+      cell([[i, j], [i + 1, j], [i + 1, j + 1]])
+      cell([[i, j], [i + 1, j + 1], [i, j + 1]])
+    }
+    // The walls: from the top of a petal down to the start of the next one.
+    for (let i = 0; i <= along; i++) {
+      const i2 = twist > 0 ? i + 1 : i
+      if (steps(i, j) % inBay !== 0 || i2 > along) continue
+      const petal = steps(i, j) / inBay
+      const [low, low2, high, high2] = [corner(i, j, petal), corner(i2, j + 1, petal), corner(i, j, petal - 1), corner(i2, j + 1, petal - 1)]
+      const run: Vec3 = [low2[0] - low[0], 0, low2[2] - low[2]]
+      const size = Math.hypot(run[0], run[2])
+      if (size < 1e-3) continue
+      // It looks at the lower petal, which lies farther along the path.
+      const normal: Vec3 = [run[2] / size, 0, -run[0] / size]
+      const ahead = ground[j][Math.min(along, i + 1)]
+      const behind = ground[j][Math.max(0, i - 1)]
+      if (normal[0] * (ahead[0] - behind[0]) + normal[2] * (ahead[2] - behind[2]) < 0) normal.forEach((n, axis) => (normal[axis] = -n))
+      for (const [a, b, c] of [[low, low2, high2], [low, high2, high]]) {
+        const n = cross([b[0] - a[0], b[1] - a[1], b[2] - a[2]], [c[0] - a[0], c[1] - a[1], c[2] - a[2]])
+        if (Math.hypot(n[0], n[1], n[2]) > 1e-4) out.triangle(a, b, c, normal)
+      }
+      paint(petal - 1, 0)
+    }
+  }
+}
+
 /** The surface, frame and edge of a design over one piece of roof. */
 export function buildRoofDesign(design: RoofDesign, line: RoofLine, path: PlanPath): DesignParts {
   const { surface, frame: steel, edge: band } = design
@@ -219,7 +329,9 @@ export function buildRoofDesign(design: RoofDesign, line: RoofLine, path: PlanPa
   const out = new TriangleBuilder()
   const tones: number[] = []
   const paint = (bay: number, row: number, side = 0) => {
-    const tone = pickColor(surface, bay, row, side)
+    // Petals count from the piece before: every piece has an even number of bays, so -1 is the last one there.
+    const count = surface.colors?.length ?? 1
+    const tone = pickColor(surface, surface.pick === 'random' ? bay : bay + 2 * count, row, side)
     while (tones.length < out.positions.length / 3) tones.push(tone)
   }
 
@@ -242,6 +354,14 @@ export function buildRoofDesign(design: RoofDesign, line: RoofLine, path: PlanPa
       pathSurface(out, path, high, low, [(high[1] - low[1]) / run, (far - near) / run])
       pathSurface(out, path, [near, lineAt(line, near)], high, [-1, 0])
       paint(0, j)
+    }
+  } else if (surface.form === 'petal') {
+    buildPetals(out, surface, line, path, bays, paint)
+  } else if (surface.form === 'facet') {
+    for (const { corners, bay, row, side, whole } of facetGrid(bays, rows).triangles) {
+      const [a, b, c] = corners.map(([u, v]) => placeOn(path, line, u / bays, v, surfaceHeight(surface, u, v, rows)))
+      face(out, a, b, c)
+      paint(whole ? bay : -1, row, side)
     }
   } else if (surface.form !== 'open') {
     buildField(out, surface, line, path, bays, rows, paint)

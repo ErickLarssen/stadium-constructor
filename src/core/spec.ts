@@ -10,7 +10,7 @@ import { OVAL_EXPONENT } from './superellipse'
 import { z } from 'zod'
 import { benchIssues, MAX_BENCH_SEATS, MIN_BENCH_SEATS } from './benches'
 import { isFacadeDesign } from './catalog/facades'
-import { isRoofDesign } from './catalog/roofs'
+import { hasCrown, isRoofDesign } from './catalog/roofs'
 import { FIELD_LENGTH, FIELD_RUNOFF, FIELD_WIDTH } from './constants'
 
 /** Farthest a free plan control point can be from the center of the field (meters). */
@@ -455,6 +455,9 @@ export const stadiumSpecSchema = z.object({
   // A roof of the catalogue names its design; the other styles have none (phase 30).
   if ((spec.roof.style === 'catalog') !== (spec.roof.design !== undefined)) {
     ctx.addIssue({ code: 'custom', path: ['roof'], message: 'A cobertura do catálogo precisa de um modelo.' })
+  }
+  if (spec.roof.retractable && hasCrown(spec.roof)) {
+    ctx.addIssue({ code: 'custom', path: ['roof'], message: 'A estrutura alta desta cobertura ocupa o lugar dos painéis retráteis: escolha só um.' })
   }
   // Tier levels must be 0, 1, 2… in sequence, without repeats or gaps,
   // because each upper tier starts where the one below ends.

@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest'
+import { stadiumBounds } from '../cameraFraming'
 import { checkRoofShape } from '../feasibility'
+import { roofSystem } from '../roofLimits'
 import { densePath, roofWarp } from '../roofShape'
 import { BACK_WALL_THICKNESS, buildSectionRoofParts, ROOF_CLEARANCE, roofTopHeight, stadiumRoofSpans } from '../roofGeometry'
 import { allTrianglesFaceTheirNormals } from '../meshTestUtils'
@@ -10,8 +12,11 @@ import { createDefaultSpec, type StadiumShape, type StadiumSpec } from '../spec'
 import { createFromTemplate, STADIUM_TEMPLATES } from '../templates'
 import { createLargeStadiumSpec } from '../testStadiums'
 import { resolveTiers } from '../tierLayout'
+import { buildRoofBars } from './roofBars'
+import { buildRoofCrown, stadiumOutline } from './roofCrown'
 import { buildRoofPieces } from './roofPieces'
 import { buildRoofDesign, designTop, rowCount, surfaceHeight } from './roofSurface'
+import { roofSheets } from './roofSheets'
 import { roofLook, ROOFS } from './roofs'
 import { MAX_ROOF_RISE, type RoofDesign, type RoofSurface } from './roofTypes'
 import { shapeTriangles } from './shapes'
@@ -44,6 +49,10 @@ const FORMS: RoofSurface[] = [
   { form: 'peak', bay: 16, row: 16, rise: 7 },
   { form: 'pyramid', bay: 12, row: 12, rise: 3 },
   { form: 'sail', bay: 20, rise: 6 },
+  { form: 'vault', bay: 8, row: 7, rise: 6 },
+  { form: 'facet', bay: 8, row: 7, rise: 7 },
+  { form: 'petal', bay: 26, rise: 4, twist: 1 },
+  { form: 'petal', bay: 24, rise: 7, curl: 0.75, grow: 0.5 },
 ]
 
 describe('rows of data', () => {
@@ -183,6 +192,135 @@ it('pyramids have flat faces on a deep roof with long corners too: their ridges 
     const height = surfaceHeight(surface, (at(0) / (10 + at(2) * 2)) * bays, 1 - at(2) / 40, rows)
     expect(Math.abs(at(1) - height)).toBeLessThan(0.15)
   }
+})
+
+/** Ends of the bar whose matrix starts at i. */
+function ends(m: Float32Array, i: number) {
+  const end = (s: number) => [0, 1, 2].map((axis) => m[i + 12 + axis] + (m[i + 8 + axis] + s * m[i + 4 + axis]) / 2)
+  return [end(-1), end(1)]
+}
+
+describe('bars and tall structures', () => {
+  const SPECS = SHAPES.flatMap((shape) => [undefined, POINTS].map((points) => ({ shape, points })))
+  const BARRED = ROOFS.filter((d) => d.bars)
+  const CROWNED = ROOFS.filter((d) => d.crown)
+
+  for (const { id, name, bars } of BARRED) {
+    it(`${id} ${name}: bars on the surface, from the back wall to the front, not too many`, () => {
+      for (const { shape, points } of SPECS) {
+        const spec = large(id, shape, points)
+        const layers = buildRoofBars(spec)
+        expect(layers).toHaveLength(bars!.length)
+        const lowest = Math.min(...roofSheets(spec).flatMap((s) => [0, 0.25, 0.5, 0.75, 1].flatMap((f) => [0, 1].map((v) => s.at(f, v, 0)[1]))))
+        for (const { layer, pieces } of layers) {
+          const m = pieces.matrices
+          expect(m.length / 16).toBeGreaterThan(100)
+          expect(m.length / 16).toBeLessThanOrEqual(MAX_PIECES)
+          expect(m.every(Number.isFinite)).toBe(true)
+          let longest = 0
+          for (let i = 0; i < m.length; i += 16) {
+            const [a, b] = ends(m, i)
+            longest = Math.max(longest, Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]))
+            expect(Math.min(a[1], b[1])).toBeGreaterThan(lowest - 0.5)
+          }
+          // No bar jumps over the field or from one end of the ring to the other.
+          expect(longest).toBeLessThan(30)
+          expect(layer.colors.length).toBeGreaterThan(Math.max(...pieces.tones) - 1e-6)
+        }
+      }
+    })
+  }
+
+  for (const design of CROWNED) {
+    it(`${design.id} ${design.name}: over the roof or outside the stadium, inside its own extent`, () => {
+      for (const { shape, points } of SPECS) {
+        const spec = large(design.id, shape, points)
+        const crown = buildRoofCrown(spec)!
+        const sheets = roofSheets(spec)
+        const outline = stadiumOutline(spec, sheets).map(([x, z]) => Math.hypot(x, z))
+        const edge = Math.min(...sheets.flatMap((s) => [0, 0.5, 1].flatMap((f) => [0, 1].map((v) => s.at(f, v, 0)[1]))))
+        const m = crown.pieces.matrices
+        expect(m.length / 16).toBeLessThanOrEqual(MAX_PIECES)
+        for (let i = 0; i < m.length; i += 16) {
+          for (const [x, y, z] of ends(m, i)) {
+            expect(y).toBeLessThanOrEqual(crown.top + 1e-3)
+            expect(Math.abs(x)).toBeLessThanOrEqual(crown.halfX + 1e-3)
+            expect(Math.abs(z)).toBeLessThanOrEqual(crown.halfZ + 1e-3)
+            // Anything under the roof stands outside the stadium.
+            if (y < edge - 1.5) expect(Math.hypot(x, z)).toBeGreaterThan(Math.min(...outline))
+          }
+        }
+        expect(stadiumBounds(spec).height).toBeGreaterThanOrEqual(crown.top)
+      }
+    })
+  }
+
+  it('the cables stay over the roof of the same design', () => {
+    for (const { id } of CROWNED) {
+      const spec = large(id)
+      const m = buildRoofCrown(spec)!.pieces.matrices
+      for (const sheet of roofSheets(spec).filter((s) => s.placement.kind === 'side')) {
+        const inside = (x: number, z: number) => {
+          // The place of the sheet under (x, z): the sides of this stadium are straight.
+          const [a, b, c] = [sheet.at(0, 0, 0), sheet.at(1, 0, 0), sheet.at(0, 1, 0)]
+          const along = Math.abs(b[0] - a[0]) > Math.abs(b[2] - a[2]) ? (x - a[0]) / (b[0] - a[0]) : (z - a[2]) / (b[2] - a[2])
+          const deep = Math.abs(c[2] - a[2]) > Math.abs(c[0] - a[0]) ? (z - a[2]) / (c[2] - a[2]) : (x - a[0]) / (c[0] - a[0])
+          return along > 0 && along < 1 && deep > 0.02 && deep < 0.98 ? sheet.at(along, deep, 0)[1] : null
+        }
+        for (let i = 0; i < m.length; i += 16) {
+          const [a, b] = ends(m, i)
+          for (let k = 0; k <= 10; k++) {
+            const p = a.map((v, axis) => v + ((b[axis] - v) * k) / 10)
+            const under = inside(p[0], p[2])
+            if (under !== null) expect(p[1]).toBeGreaterThan(under)
+          }
+        }
+      }
+    }
+  })
+
+  it('an arch stands on two pillars; without the long sides there is none', () => {
+    const spec = large('c29')
+    const crown = buildRoofCrown(spec)!
+    expect(crown.span).toBeGreaterThan(200)
+    spec.roof.sectionCoverage = { east: 'none', west: 'none' }
+    expect(buildRoofCrown(spec)!.pieces.tones).toHaveLength(0)
+  })
+
+  it('no template and no shape of the large stadium gets a roof that can not be built', () => {
+    for (const { id } of ROOFS) {
+      for (const shape of SHAPES) expect(checkRoofShape(large(id, shape)).filter((r) => r.level === 'block')).toEqual([])
+    }
+  })
+
+  it('the retractable roof does not go with a tall structure', () => {
+    const spec = large('c29')
+    spec.roof.retractable = { closed: true }
+    expect(specFromJson(specToJson(spec)).ok).toBe(false)
+    spec.roof.design = 'c31'
+    expect(specFromJson(specToJson(spec)).ok).toBe(true)
+  })
+})
+
+describe('systems (REFERENCIAS.md §5)', () => {
+  it('the design or the added structure, whichever reaches farther', () => {
+    expect(roofSystem({ style: 'flat' })).toBe('none')
+    expect(roofSystem({ style: 'catalog', design: 'c28' })).toBe('masts')
+    expect(roofSystem({ style: 'catalog', design: 'c28', structure: 'truss' })).toBe('truss')
+    expect(roofSystem({ style: 'catalog', design: 'c36', structure: 'masts' })).toBe('iris')
+    expect(roofSystem({ style: 'catalog', design: 'c26', structure: 'truss' })).toBe('wheel')
+  })
+
+  it('a wheel is measured by its diameter, an arch by its span', () => {
+    for (const [id, text] of [['c26', 'de diâmetro'], ['c29', 'de vão']] as const) {
+      const spec = large(id)
+      expect(checkRoofShape(spec)).toEqual([])
+      spec.field = { ...spec.field, length: 250 }
+      const [result] = checkRoofShape(spec)
+      expect(result).toMatchObject({ id: 'roof-span' })
+      expect(result.message).toContain(text)
+    }
+  })
 })
 
 describe('choices of the user', () => {

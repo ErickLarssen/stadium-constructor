@@ -4,7 +4,7 @@
 
 import { useState } from 'react'
 import type { FreeMirror } from '../core/freePlan'
-import type { RoofLimit } from '../core/roofLimits'
+import { type RoofLimit, roofSystem } from '../core/roofLimits'
 import { defaultRoofPoints, independentRoofPoints, isPlainRoof, ROOF_POINT_RANGES, type RoofPointKind } from '../core/roofShape'
 import { useStadiumStore } from '../store/useStadiumStore'
 import { useViewStore } from '../store/useViewStore'
@@ -48,7 +48,7 @@ export default function RoofPointControls() {
   const setRoofPoint = useStadiumStore((state) => state.setRoofPoint)
   const setRoofMirror = useStadiumStore((state) => state.setRoofMirror)
   const resetRoofPoints = useStadiumStore((state) => state.resetRoofPoints)
-  const structure = useStadiumStore((state) => state.spec.roof.structure)
+  const system = useStadiumStore((state) => roofSystem(state.spec.roof))
   const editing = useViewStore((state) => state.editingRoof)
   const setEditing = useViewStore((state) => state.setEditingRoof)
   const [kind, setKind] = useState<RoofPointKind>('inner')
@@ -100,7 +100,7 @@ export default function RoofPointControls() {
             const reason = setRoofPoint(kind, index, value)
             setStopped(reason && { slider: `${kind}${index}`, reason })
           }}
-          hint={stopped?.slider === `${kind}${index}` ? roofLimitText(stopped.reason, structure) : undefined}
+          hint={stopped?.slider === `${kind}${index}` ? roofLimitText(stopped.reason, system) : undefined}
         />
       ))}
       <div className="choice-rows">

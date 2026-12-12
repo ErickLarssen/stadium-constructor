@@ -2,13 +2,13 @@
 
 import { LONGEST_BUILT, lockedSpan, MAX_EDGE_SLOPE, type RoofLimit } from '../core/roofLimits'
 import { ROOF_CLEARANCE } from '../core/roofGeometry'
-import type { Roof } from '../core/spec'
+import type { RoofSystem } from '../core/catalog/roofTypes'
 import { formatMeters } from './format'
 
-export function roofLimitText(reason: RoofLimit, structure: Roof['structure']): string {
+export function roofLimitText(reason: RoofLimit, system: RoofSystem): string {
   switch (reason) {
     case 'span':
-      return `Limite do balanço: ${formatMeters(lockedSpan(structure))}. A maior cobertura real desse tipo tem ${LONGEST_BUILT[structure ?? 'none']} m.${structure === 'truss' ? '' : ' Com treliças, ela alcança mais longe.'}`
+      return `Limite do balanço: ${formatMeters(lockedSpan(system))}. A maior cobertura real desse tipo tem ${LONGEST_BUILT[system]} m.${system === 'truss' ? '' : ' Com treliças, ela alcança mais longe.'}`
     case 'steep':
       return `Mais que isso, a borda passa de ${MAX_EDGE_SLOPE}° até o ponto vizinho. Mova o vizinho também.`
     case 'clearance':

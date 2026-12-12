@@ -29,11 +29,12 @@ export type WallProfile = 'straight' | 'flare' | 'taper' | 'belly' | 'waist' | '
  * box, dome (inflated square), diamond (inflated rhombus), hex (hexagon plate), pyramid, triangle
  * (triangular plate), triangleDown, scale (plate with a round lower edge), disc (round plate),
  * column (half cylinder), wedge (buttress: deep at the bottom, thin at the top), archRound and
- * archPointed (a panel with an arch cut out of it), bush (rounded plant).
+ * archPointed (a panel with an arch cut out of it), bush (rounded plant). Closed on every side, for the
+ * bars over a roof: beam (box), rod (round).
  */
 export type PieceShape =
   | 'box' | 'dome' | 'diamond' | 'hex' | 'pyramid' | 'triangle' | 'triangleDown' | 'scale'
-  | 'disc' | 'column' | 'wedge' | 'archRound' | 'archPointed' | 'bush'
+  | 'disc' | 'column' | 'wedge' | 'archRound' | 'archPointed' | 'bush' | 'beam' | 'rod'
 
 /**
  * Which color of the list each piece gets: cycle (one after the other), random, checker, rows,

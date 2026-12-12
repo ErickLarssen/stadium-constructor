@@ -19,7 +19,9 @@ import type { SectionPlacement, StadiumSpec, Tier } from './spec'
 import { applyTransform, sectionTransform } from './standGeometry'
 import { type RakeTier, resolveTiers, rowRise, type ResolvedTier, tierAt, tierBackEdge, tierVersions } from './tierLayout'
 import { freePlanProblems } from './freePlan'
-import { LONGEST_BUILT, lockedSpan, MAX_EDGE_SLOPE, roofExtremes, roofMeasure, roofPointsOf } from './roofLimits'
+import { buildRoofCrown, roofDiameter } from './catalog/roofCrown'
+import type { RoofSystem } from './catalog/roofTypes'
+import { LONGEST_BUILT, lockedSpan, MAX_EDGE_SLOPE, roofExtremes, roofMeasure, roofPointsOf, roofSystem } from './roofLimits'
 import { type Range, stepAngleDegrees, TIER_LIMITS } from './tierLimits'
 
 export type FeasibilityLevel = 'block' | 'warning' | 'info'
@@ -172,11 +174,14 @@ export function checkFreePlan(spec: StadiumSpec): FeasibilityResult[] {
 }
 
 /** The structure of the roof in the messages, and what reaches farther than it. */
-const ROOF_SYSTEMS = {
+const ROOF_SYSTEMS: Record<RoofSystem, { name: string; farther: string }> = {
   none: { name: 'sem estrutura aparente', farther: ' Treliças alcançam mais longe.' },
   truss: { name: 'em treliça', farther: '' },
   masts: { name: 'com mastros e cabos', farther: ' Treliças alcançam mais longe.' },
-} as const
+  iris: { name: 'em pétalas', farther: ' Treliças alcançam mais longe.' },
+  wheel: { name: 'em roda de cabos', farther: '' },
+  arch: { name: 'presa em arco', farther: '' },
+}
 
 /**
  * Roof (phase 30, step 2): how far it reaches from the back wall against the longest real one of its
@@ -185,17 +190,21 @@ const ROOF_SYSTEMS = {
 export function checkRoofShape(spec: StadiumSpec): FeasibilityResult[] {
   const measure = roofMeasure(spec)
   if (!measure) return []
-  const { span, slope } = roofExtremes(measure, roofPointsOf(spec))
+  const { span: reach, slope } = roofExtremes(measure, roofPointsOf(spec))
   const results: FeasibilityResult[] = []
-  const record = LONGEST_BUILT[spec.roof.structure ?? 'none']
-  const lock = lockedSpan(spec.roof.structure)
+  const system = roofSystem(spec.roof)
+  const record = LONGEST_BUILT[system]
+  const lock = lockedSpan(system)
+  // A wheel and an arch are measured whole (roofLimits.ts).
+  const span = system === 'wheel' ? roofDiameter(spec) : system === 'arch' ? (buildRoofCrown(spec)?.span ?? 0) : reach
+  const measured = system === 'wheel' ? 'de diâmetro' : system === 'arch' ? 'de vão' : 'em balanço'
   if (span > record + EPSILON) {
-    const { name, farther } = ROOF_SYSTEMS[spec.roof.structure ?? 'none']
+    const { name, farther } = ROOF_SYSTEMS[system]
     const blocked = span > lock + EPSILON
     results.push({
       id: 'roof-span',
       level: blocked ? 'block' : 'warning',
-      message: `Cobertura ${name} com ${formatNumber(span, 0)} m em balanço: ${blocked ? `passa do limite de ${formatNumber(lock, 0)} m do editor` : 'nunca foi construída uma assim'}. A maior real tem ${record} m.${farther}`,
+      message: `Cobertura ${name} com ${formatNumber(span, 0)} m ${measured}: ${blocked ? `passa do limite de ${formatNumber(lock, 0)} m do editor` : 'nunca foi construída uma assim'}. A maior real tem ${record} m.${farther}`,
       source: 'Maiores coberturas reais (REFERENCIAS.md §5)',
       norm: false,
       excess: span - record,

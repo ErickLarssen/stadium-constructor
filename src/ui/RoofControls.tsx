@@ -2,7 +2,7 @@
 // coverage of each section ("Escolher por setor") and color.
 // It only changes the spec through the store actions.
 
-import { roofLook, roofPalette, ROOFS } from '../core/catalog/roofs'
+import { hasCrown, roofLook, roofPalette, ROOFS } from '../core/catalog/roofs'
 import { hasRetractableSupport } from '../core/retractableRoof'
 import { ALL_PLACEMENTS, stadiumRoofSpans } from '../core/roofGeometry'
 import { resolveTiers } from '../core/tierLayout'
@@ -65,6 +65,7 @@ export default function RoofControls() {
   const retractableSupported = hasRetractableSupport(
     stadiumRoofSpans(resolveTiers(tiers), roof, resolvePlanLayout({ layout: layoutSpec, tiers, field })),
   )
+  const crowned = hasCrown(roof)
   // Roof per tier: with 2 tiers, "all" or "only the upper one"; with 3, also "upper and middle".
   // A reach as big as the number of tiers means all of them.
   const reach = roof.reach !== undefined && roof.reach < tiers.length ? roof.reach : null
@@ -230,7 +231,7 @@ export default function RoofControls() {
               <input
                 type="checkbox"
                 checked={roof.retractable !== undefined}
-                disabled={!retractableSupported && roof.retractable === undefined}
+                disabled={(!retractableSupported || crowned) && roof.retractable === undefined}
                 onChange={(event) => setRetractable(event.target.checked)}
               />
               Cobertura retrátil sobre o campo
@@ -252,7 +253,9 @@ export default function RoofControls() {
             </div>
           )}
           <p className="slider-control__hint">
-            {retractableSupported
+            {crowned
+              ? 'A estrutura alta deste modelo ocupa o lugar dos painéis retráteis.'
+              : retractableSupported
               ? 'Dois painéis deslizam sobre trilhos apoiados nas coberturas das laterais leste e oeste.'
               : 'Para a cobertura retrátil, as laterais leste e oeste precisam ter cobertura: os trilhos se apoiam nelas.'}
           </p>

@@ -9,7 +9,7 @@ import { useThree } from '@react-three/fiber'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { type Camera, Color, type InstancedMesh, Object3D, Raycaster, SphereGeometry, Vector2, Vector3 } from 'three'
 import type { Vec3 } from '../core/meshBuilder'
-import { alongLine, limitRoofMove, roofEdgeLines, type RoofHandle, roofHandles, type RoofLimit, roofMeasure, roofPointsOf } from '../core/roofLimits'
+import { alongLine, limitRoofMove, roofEdgeLines, type RoofHandle, roofHandles, type RoofLimit, roofMeasure, roofPointsOf, roofSystem } from '../core/roofLimits'
 import { moveRoofPoint } from '../core/roofShape'
 import { useSeatViewStore } from '../store/useSeatViewStore'
 import { useStadiumStore } from '../store/useStadiumStore'
@@ -172,7 +172,7 @@ function Handles({ measure }: { measure: NonNullable<ReturnType<typeof roofMeasu
         <Html position={handles[drag.which].at} style={{ pointerEvents: 'none' }}>
           <div className={`curve-limit${drag.reason ? '' : ' curve-limit--free'}`}>
             {`${drag.value > 0 ? '+' : ''}${drag.value.toLocaleString('pt-BR', { minimumFractionDigits: 1 })} m`}
-            {drag.reason && ` · ${roofLimitText(drag.reason, roof.structure)}`}
+            {drag.reason && ` · ${roofLimitText(drag.reason, roofSystem(roof))}`}
           </div>
         </Html>
       )}

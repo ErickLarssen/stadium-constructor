@@ -14,7 +14,7 @@
 // center of the field, computed by the material.
 
 import { DECORATION_OFFSET } from './decorations'
-import { facadeSkin, type SkinSpec, SKIN_BOTTOM, skinMesh } from './facadeSkin'
+import { facadeSkin, SKIN_BOTTOM, skinMesh } from './facadeSkin'
 import type { MeshData } from './meshBuilder'
 import type { StadiumSpec } from './spec'
 
@@ -38,7 +38,7 @@ export interface FacadeMesh extends MeshData {
 export const CREST_SPACING = 2.5
 
 /** The LED skin of a stadium (empty when the facade is off). World coordinates. */
-export function buildLedFacade(spec: SkinSpec & Pick<StadiumSpec, 'lighting' | 'facade'> & Partial<Pick<StadiumSpec, 'decoration'>>): FacadeMesh {
+export function buildLedFacade(spec: Pick<StadiumSpec, 'tiers' | 'field' | 'layout' | 'roof' | 'lighting' | 'facade'> & Partial<Pick<StadiumSpec, 'decoration'>>): FacadeMesh {
   if (!spec.lighting?.facade) return { positions: new Float32Array(), normals: new Float32Array(), heights: new Float32Array(), crest: new Float32Array() }
   const { positions, normals, heights, crest } = skinMesh(facadeSkin(spec, ledOffset(spec)))
   return { positions, normals, heights, crest }

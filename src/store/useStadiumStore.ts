@@ -16,7 +16,7 @@ import { checkFeasibility, normBreaks } from '../core/feasibility'
 import { useFeasibilityStore } from './useFeasibilityStore'
 import { useNoticeStore } from './useNoticeStore'
 import { createHistory, recordChange, redo, undo, type History } from '../core/history'
-import { createDefaultSpec, type EndStyle, type PlacementKey, type Roof, type SeatModel, type SeatPattern, type TierBoxes, type RoofCoverage, type RoofStyle, type Section, type SectionBoxWall, type SectionOverride, type StadiumEnd, type StadiumShape, type StadiumSpec, type Tier, DEFAULT_GOALS, type GoalNetStyle, type Goals, type GrassPattern, type ExitKind, type FloodlightKind, type FacadePattern, type FacadeStyle, type EnvelopeShape, ENVELOPE_GAP, type TowerStyle, type DecorationChoice, type SignChoice, type StandFinish, type SeatText, SEAT_TEXT_MAX, SIGN_TEXT_MAX, FREE_PLAN_REACH, isFullRoof } from '../core/spec'
+import { createDefaultSpec, type EndStyle, type PlacementKey, type Roof, type SeatModel, type SeatPattern, type TierBoxes, type RoofCoverage, type RoofStyle, type Section, type SectionBoxWall, type SectionOverride, type StadiumEnd, type StadiumShape, type StadiumSpec, type Tier, DEFAULT_GOALS, type GoalNetStyle, type Goals, type GrassPattern, type ExitKind, type FloodlightKind, type FacadePattern, type FacadeStyle, type TowerStyle, type DecorationChoice, type SignChoice, type StandFinish, type SeatText, SEAT_TEXT_MAX, SIGN_TEXT_MAX, FREE_PLAN_REACH, isFullRoof } from '../core/spec'
 import { type Benches, type BenchStyle, benchesToTurnOn, withFittedBenches } from '../core/benches'
 import { cleanInitials, type Crest, crestColors, defaultCrest } from '../core/crest'
 import { createLowerTier, createUpperTier, MAX_TIERS, nextTierId } from '../core/tierLimits'
@@ -70,10 +70,6 @@ interface StadiumState {
   setFloodlights: (floodlights: FloodlightKind) => void
   setFacadePattern: (pattern: FacadePattern) => void
   setFacadeStyle: (style: FacadeStyle) => void
-  /** Envelope (phase 29): its shape ('none': the facade follows the stands again), circulation gap and how square it is. */
-  setEnvelopeShape: (shape: EnvelopeShape) => void
-  setEnvelopeGap: (meters: number) => void
-  setEnvelopeExponent: (exponent: number) => void
   setTowerStyle: (style: TowerStyle) => void
   setDecoration: (theme: DecorationChoice) => void
   setSign: (sides: SignChoice) => void
@@ -407,28 +403,6 @@ export const useStadiumStore = create<StadiumState>()((set, get) => {
       const { facade: old, ...rest } = spec
       // The chosen color stays when the style changes.
       commit(style === 'none' ? rest : { ...rest, facade: { style, ...(old?.color ? { color: old.color } : {}) } }, null)
-    },
-
-    setEnvelopeShape: (shape) => {
-      const { spec } = get()
-      if ((spec.envelope?.shape ?? 'none') === shape) return
-      const { envelope: old, ...rest } = spec
-      // The gap (and how square it is) stays when the shape changes.
-      commit(shape === 'none' ? rest : { ...rest, envelope: { gap: ENVELOPE_GAP.default, ...old, shape } }, null)
-    },
-
-    setEnvelopeGap: (meters) => {
-      const { spec } = get()
-      if (!spec.envelope) return
-      const gap = Math.min(ENVELOPE_GAP.max, Math.max(ENVELOPE_GAP.min, meters))
-      if (gap !== spec.envelope.gap) commit({ ...spec, envelope: { ...spec.envelope, gap } }, 'envelope:gap')
-    },
-
-    setEnvelopeExponent: (value) => {
-      const { spec } = get()
-      if (spec.envelope?.shape !== 'superellipse') return
-      const exponent = Math.min(OVAL_EXPONENT.max, Math.max(OVAL_EXPONENT.ellipse, value))
-      if (exponent !== spec.envelope.exponent) commit({ ...spec, envelope: { ...spec.envelope, exponent } }, 'envelope:exponent')
     },
 
     createCrest: () => {

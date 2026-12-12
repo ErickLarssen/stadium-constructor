@@ -9,7 +9,6 @@ import { BACK_WALL_THICKNESS, roofTopHeight, stadiumRoofSpans } from './roofGeom
 import { placementBoxWall, SIDE_PLACEMENTS } from './boxWall'
 import { BACKSTAY_LENGTH, MAST_OFFSET, mastTopHeight } from './roofStructure'
 import { buildRetractableRoof } from './retractableRoof'
-import { ENVELOPE_THICKNESS, envelopeReach, stadiumEnvelope } from './envelope'
 import type { StadiumSpec } from './spec'
 import { isSectionBuilt, resolvePlanLayout } from './sectionPlan'
 import { resolveTiers, tierBackEdge, tierTopHeight, tierVersions } from './tierLayout'
@@ -24,8 +23,6 @@ const VIEW_DIRECTION: Vec3 = [90, 70, 110]
  * Chosen by eye: the default stadium opens at ~175 m and the biggest ones keep a margin.
  */
 const FIT_FACTOR = 0.82
-/** The same for an envelope: its exact reach is known (no empty corners of a box), so it needs more margin. */
-const ENVELOPE_FIT_FACTOR = 0.95
 /** The automatic framing never puts the camera closer than this. */
 export const MIN_CAMERA_DISTANCE = 20
 /**
@@ -42,8 +39,6 @@ export interface StadiumBounds {
   halfWidth: number
   /** Highest point (top step or roof). */
   height: number
-  /** Farthest point from the center, seen from above, when it is known to be nearer than the corner of the box (an envelope). */
-  radius?: number
 }
 
 /** How far the stadium reaches. Only tiers with at least one side/corner turned on count. */
@@ -84,12 +79,7 @@ export function stadiumBounds(spec: StadiumSpec): StadiumBounds {
   }
   // An oval reaches farther: its ellipses are pushed out by the oval offsets.
   const { oval } = layout
-  const halfLength = field.length / 2 + depth + oval.x
-  const halfWidth = field.width / 2 + depth + oval.z
-  // The envelope (phase 29) is outside everything.
-  const envelope = stadiumEnvelope(spec)
-  if (!envelope) return { halfLength, halfWidth, height }
-  return { halfLength: Math.max(halfLength, envelope.a + ENVELOPE_THICKNESS), halfWidth: Math.max(halfWidth, envelope.b + ENVELOPE_THICKNESS), height: Math.max(height, envelope.top), radius: envelopeReach(envelope) }
+  return { halfLength: field.length / 2 + depth + oval.x, halfWidth: field.width / 2 + depth + oval.z, height }
 }
 
 export interface FramingView {
@@ -106,13 +96,13 @@ export interface FramingView {
  */
 export function framingView(bounds: StadiumBounds, fovDegrees: number, aspect: number): FramingView {
   // Radius of a ball around the whole stadium.
-  const radius = Math.hypot(bounds.radius ?? Math.hypot(bounds.halfLength, bounds.halfWidth), bounds.height / 2)
+  const radius = Math.hypot(bounds.halfLength, bounds.halfWidth, bounds.height / 2)
   // The narrowest side of the screen limits what fits.
   const halfVertical = (fovDegrees * Math.PI) / 360
   const halfHorizontal = Math.atan(Math.tan(halfVertical) * aspect)
   const halfAngle = Math.min(halfVertical, halfHorizontal)
 
-  const distance = Math.max(MIN_CAMERA_DISTANCE, (radius / Math.tan(halfAngle)) * (bounds.radius === undefined ? FIT_FACTOR : ENVELOPE_FIT_FACTOR))
+  const distance = Math.max(MIN_CAMERA_DISTANCE, (radius / Math.tan(halfAngle)) * FIT_FACTOR)
   const length = Math.hypot(...VIEW_DIRECTION)
   const position = VIEW_DIRECTION.map((v) => (v / length) * distance) as Vec3
   return { position, distance, maxDistance: Math.max(BASE_MAX_DISTANCE, distance * 1.5) }

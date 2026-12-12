@@ -3,12 +3,10 @@
 // when the stadium changes; textures are made once.
 
 import { useEffect, useLayoutEffect, useMemo, useRef } from 'react'
-import { BoxGeometry, BufferAttribute, BufferGeometry, DoubleSide, FrontSide, type InstancedMesh, SphereGeometry } from 'three'
+import { BoxGeometry, BufferAttribute, BufferGeometry, type InstancedMesh, SphereGeometry } from 'three'
 import { buildFacadePieces, facadeColor } from '../core/facadeStyles'
-import { envelopeWall, skinMesh } from '../core/facadeSkin'
+import { skinMesh } from '../core/facadeSkin'
 import { useStadiumStore } from '../store/useStadiumStore'
-import { useSkinSpec } from './useSkinSpec'
-import { toBufferGeometry } from './toBufferGeometry'
 import { concreteTexture, metalTexture } from './facadeTextures'
 
 const UNIT_BOX = new BoxGeometry(1, 1, 1)
@@ -17,11 +15,14 @@ const FRAME_COLOR = '#3a3f46'
 const DARK_WALL = '#2b2e33'
 
 export default function Facade() {
-  const skinSpec = useSkinSpec()
+  const tiers = useStadiumStore((state) => state.spec.tiers)
+  const field = useStadiumStore((state) => state.spec.field)
+  const layout = useStadiumStore((state) => state.spec.layout)
+  const roof = useStadiumStore((state) => state.spec.roof)
   const facade = useStadiumStore((state) => state.spec.facade)
   const colors = useStadiumStore((state) => state.spec.meta.colors)
 
-  const data = useMemo(() => buildFacadePieces({ ...skinSpec, facade }), [skinSpec, facade])
+  const data = useMemo(() => buildFacadePieces({ tiers, field, layout, roof, facade }), [tiers, field, layout, roof, facade])
   const skin = useMemo(() => {
     if (data.sections.length === 0) return null
     const mesh = skinMesh(data.sections)
@@ -33,16 +34,6 @@ export default function Facade() {
     return geometry
   }, [data])
   useEffect(() => () => skin?.dispose(), [skin])
-
-  // The envelope wall (phase 29): it stands on its own, so it is seen from the inside too. A glass
-  // one has no wall behind the glass.
-  const glass = facade?.style === 'glass'
-  const wall = useMemo(() => {
-    if (!skinSpec.envelope || glass) return null
-    const mesh = envelopeWall(skinSpec)
-    return mesh.positions.length === 0 ? null : toBufferGeometry(mesh)
-  }, [skinSpec, glass])
-  useEffect(() => () => wall?.dispose(), [wall])
 
   const concrete = useMemo(() => concreteTexture(), [])
   const metal = useMemo(() => metalTexture(), [])
@@ -63,24 +54,17 @@ export default function Facade() {
     mesh.computeBoundingSphere()
   }, [data])
 
-  // Without a style, the envelope is painted in the club primary color, like the wall of the stands.
-  const wallMesh = wall && (
-    <mesh geometry={wall}>
-      <meshLambertMaterial color={facade ? facadeColor(facade, colors) : colors.primary} />
-    </mesh>
-  )
-  if (!facade || !skin) return wallMesh
+  if (!facade || !skin) return null
   const color = facadeColor(facade, colors)
   const count = data.pieces.length / 16
   return (
     <group>
-      {wallMesh}
       <mesh geometry={skin}>
         {facade.style === 'concrete' && <meshLambertMaterial key="concrete" map={concrete} color={color} />}
         {facade.style === 'metal' && <meshLambertMaterial key="metal" map={metal} color={color} />}
         {facade.style === 'cushions' && <meshLambertMaterial key="cushions" color={FRAME_COLOR} />}
         {facade.style === 'truss' && <meshLambertMaterial key="truss" color={DARK_WALL} />}
-        {facade.style === 'glass' && <meshLambertMaterial key="glass" color={color} transparent opacity={0.55} depthWrite={false} side={skinSpec.envelope ? DoubleSide : FrontSide} />}
+        {facade.style === 'glass' && <meshLambertMaterial key="glass" color={color} transparent opacity={0.55} depthWrite={false} />}
       </mesh>
       {count > 0 && (
         <instancedMesh key={`${facade.style}${count}`} ref={piecesRef} args={[facade.style === 'cushions' ? CUSHION : UNIT_BOX, undefined, count]}>

@@ -12,7 +12,7 @@
 // The sign follows the curve of the wall (a strip on the skin, not a flat board), outside the LED
 // facade, the facade style and the decorative theme, so it can always be read.
 
-import { facadeSkin, type SkinSpec, type SkinSection, skinLength, skinPoint } from './facadeSkin'
+import { facadeSkin, type SkinSection, skinLength, skinPoint } from './facadeSkin'
 import { ledOffset } from './ledFacade'
 import type { Vec3 } from './meshBuilder'
 import type { SectionPlacement, StadiumSpec } from './spec'
@@ -28,7 +28,7 @@ export const SIGN_MARGIN = 1.2
 export const SIGN_GAP = 0.15
 const STEP = 1
 
-type SignSpec = SkinSpec & Pick<StadiumSpec, 'sign' | 'facade' | 'decoration'>
+type SignSpec = Pick<StadiumSpec, 'tiers' | 'field' | 'layout' | 'roof' | 'sign' | 'facade' | 'decoration'>
 type Side = Extract<SectionPlacement, { kind: 'side' }>['side']
 /** A side of the stadium that can carry a sign. */
 export type SignSide = Side
@@ -126,7 +126,7 @@ export function buildStadiumSign(spec: SignSpec, aspect: number, tall = 1, only?
 }
 
 /** Whether the main side (west) is built, so the sign has a wall to go on. */
-export function hasMainWall(spec: SkinSpec): boolean {
+export function hasMainWall(spec: Pick<StadiumSpec, 'tiers' | 'field' | 'layout' | 'roof'>): boolean {
   return facadeSkin(spec, 0).some((s) => s.placement.kind === 'side' && s.placement.side === 'west')
 }
 

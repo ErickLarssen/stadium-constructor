@@ -12,7 +12,6 @@ import { type Crest, crestColors } from '../core/crest'
 import { buildStadiumSign, type SignSide, signPictureLayout, signTexts } from '../core/stadiumSign'
 import { useCrestImageStore } from '../store/useCrestImageStore'
 import { useStadiumStore } from '../store/useStadiumStore'
-import { useSkinSpec } from './useSkinSpec'
 import { drawCrestOnCanvas } from './crestCanvas'
 import { nightAmount } from './nightAmount'
 
@@ -99,7 +98,10 @@ export default function StadiumSign() {
 
 /** The sign of one side: its own picture (its own text, so its own shape) and strip. */
 function OneSideSign({ side, text: words }: { side: SignSide; text: string }) {
-  const skinSpec = useSkinSpec()
+  const tiers = useStadiumStore((state) => state.spec.tiers)
+  const field = useStadiumStore((state) => state.spec.field)
+  const layout = useStadiumStore((state) => state.spec.layout)
+  const roof = useStadiumStore((state) => state.spec.roof)
   const facade = useStadiumStore((state) => state.spec.facade)
   const decoration = useStadiumStore((state) => state.spec.decoration)
   const sign = useStadiumStore((state) => state.spec.sign)
@@ -117,7 +119,7 @@ function OneSideSign({ side, text: words }: { side: SignSide; text: string }) {
 
   const geometry = useMemo(() => {
     if (!text || !sign) return null
-    const mesh = buildStadiumSign({ ...skinSpec, sign, facade, decoration }, text.aspect, text.tall, side)
+    const mesh = buildStadiumSign({ tiers, field, layout, roof, sign, facade, decoration }, text.aspect, text.tall, side)
     if (mesh.positions.length === 0) return null
     const result = new BufferGeometry()
     result.setAttribute('position', new BufferAttribute(mesh.positions, 3))
@@ -125,7 +127,7 @@ function OneSideSign({ side, text: words }: { side: SignSide; text: string }) {
     result.setAttribute('uv', new BufferAttribute(mesh.uvs, 2))
     result.computeBoundingSphere()
     return result
-  }, [text, skinSpec, sign, facade, decoration, side])
+  }, [text, tiers, field, layout, roof, sign, facade, decoration, side])
   useEffect(() => () => geometry?.dispose(), [geometry])
 
   const material = useRef<MeshLambertMaterial>(null)

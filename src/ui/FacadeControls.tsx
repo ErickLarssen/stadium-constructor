@@ -2,10 +2,6 @@
 // reads and changes the StadiumSpec through the store.
 
 import { facadeColor } from '../core/facadeStyles'
-import { ENVELOPE_EXPONENT, ENVELOPE_GAP, type EnvelopeShape } from '../core/spec'
-import { exponentFromPercent, percentFromExponent } from '../core/superellipse'
-import { formatMeters } from './format'
-import SliderControl from './SliderControl'
 import type { DecorationChoice, FacadeStyle, SignChoice, TowerStyle } from '../core/spec'
 import { hasMainWall, signSides } from '../core/stadiumSign'
 import { SIGN_TEXT_MAX } from '../core/spec'
@@ -22,13 +18,6 @@ const STYLES: { value: FacadeStyle; label: string; hint: string }[] = [
   { value: 'cushions', label: 'Almofadas de membrana', hint: 'Almofadas infladas, translúcidas, em fileiras desencontradas.' },
   { value: 'truss', label: 'Treliça', hint: 'Estrutura de barras em X na frente de uma parede escura.' },
   { value: 'glass', label: 'Vidro', hint: 'Pele de vidro com montantes e travessas metálicas.' },
-]
-
-const ENVELOPES: { value: EnvelopeShape; label: string; hint: string }[] = [
-  { value: 'none', label: 'Junto à arquibancada', hint: 'A fachada segue o formato da arquibancada.' },
-  { value: 'circle', label: 'Círculo', hint: 'Uma casca redonda em volta do estádio. É a que mais avança atrás das laterais, porque o campo é comprido.' },
-  { value: 'oval', label: 'Oval', hint: 'Uma casca oval, na proporção do estádio.' },
-  { value: 'superellipse', label: 'Superelipse', hint: 'Uma casca entre o oval e o retângulo de cantos arredondados.' },
 ]
 
 const TOWERS: { value: TowerStyle; label: string }[] = [
@@ -74,48 +63,9 @@ export default function FacadeControls() {
   const setTowerStyle = useStadiumStore((state) => state.setTowerStyle)
   const towerStyle: TowerStyle = towers?.style ?? 'none'
 
-  const envelope = useStadiumStore((state) => state.spec.envelope)
-  const setEnvelopeShape = useStadiumStore((state) => state.setEnvelopeShape)
-  const setEnvelopeGap = useStadiumStore((state) => state.setEnvelopeGap)
-  const setEnvelopeExponent = useStadiumStore((state) => state.setEnvelopeExponent)
-  const envelopeShape: EnvelopeShape = envelope?.shape ?? 'none'
-
   return (
     <section className="panel-section">
       <h2 className="editor-panel__title">Fachada</h2>
-      <div className="choice-rows">
-        <label className="choice-rows__row">
-          <span>Formato da fachada</span>
-          <select value={envelopeShape} onChange={(event) => setEnvelopeShape(event.target.value as EnvelopeShape)}>
-            {ENVELOPES.map((option) => (
-              <option key={option.value} value={option.value}>
-                {option.label}
-              </option>
-            ))}
-          </select>
-        </label>
-      </div>
-      <p className="slider-control__hint">{ENVELOPES.find((option) => option.value === envelopeShape)?.hint}</p>
-      {envelope?.shape === 'superellipse' && (
-        <SliderControl
-          label="Cantos: do oval ao retângulo"
-          value={Math.round(percentFromExponent(envelope.exponent ?? ENVELOPE_EXPONENT))}
-          range={{ min: 0, max: 100, step: 1 }}
-          format={(percent) => (percent === 0 ? 'Oval' : `${percent}%`)}
-          hint="0% é o oval; 100% é quase um retângulo de cantos arredondados."
-          onChange={(percent) => setEnvelopeExponent(exponentFromPercent(percent))}
-        />
-      )}
-      {envelope && (
-        <SliderControl
-          label="Espaço para circulação"
-          value={envelope.gap}
-          range={{ min: ENVELOPE_GAP.min, max: ENVELOPE_GAP.max, step: 0.1 }}
-          format={formatMeters}
-          hint="Distância livre entre a fachada e o que fica dentro dela (arquibancada, cobertura, escadas, rampas e torres). O tamanho da fachada é automático. Mínimo de 1,8 m: dois cadeirantes se cruzam."
-          onChange={setEnvelopeGap}
-        />
-      )}
       <div className="choice-rows">
         <label className="choice-rows__row">
           <span>Estilo</span>

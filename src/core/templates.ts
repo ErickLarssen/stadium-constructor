@@ -3,9 +3,10 @@
 // shared link shows the stadium, never "the template". Every name here is fictitious.
 
 import { DEFAULT_BENCHES } from './benches'
+import { defaultFreePoints } from './freePlan'
 import { createDefaultSpec, createTierSections, type StadiumSpec, type Tier } from './spec'
 
-export type TemplateId = 'oval-cauldron' | 'compact-arena' | 'classic-columns' | 'modern-arena' | 'olympic' | 'desert' | 'd-stand'
+export type TemplateId = 'oval-cauldron' | 'compact-arena' | 'classic-columns' | 'modern-arena' | 'olympic' | 'desert' | 'd-stand' | 'cove'
 
 export interface StadiumTemplate {
   id: TemplateId
@@ -176,6 +177,33 @@ function dStand(): StadiumSpec {
   return spec
 }
 
+/**
+ * Phase 28: a free plan. The main side (west) is long and straight; the other side and the ends make an
+ * open curve, like a shell facing the field. The ends mirror each other.
+ */
+function cove(): StadiumSpec {
+  const spec = base('Estádio da Enseada', 'Sport Clube Maré Alta', '#0f5c6e', '#f4c542')
+  const points = defaultFreePoints(spec.field)
+  // West (slots 8, 9, 10): on one straight line. East (slots 2, 3, 4): pushed out, a gentle bulge.
+  const west = points[9][1]
+  for (const i of [8, 10]) points[i] = [points[i][0] * COVE_WEST_STRETCH, west]
+  for (const i of [2, 3, 4]) points[i] = [points[i][0], points[i][1] + COVE_EAST_BULGE]
+  spec.layout = { ...spec.layout, shape: 'free', free: { points, mirror: 'ends' } }
+  spec.tiers = [tier(0, 24, { rake: 'progressive', topRiserHeight: 0.5 }), tier(1, 16, { riserHeight: 0.5, topRiserHeight: 0.55, rake: 'progressive' })]
+  spec.roof = { coverage: 'full', style: 'metal', color: '#dfe3e6' }
+  spec.lighting = { floodlights: 'roof-edge' }
+  spec.pitch = { pattern: 'stripes' }
+  spec.benches = { ...DEFAULT_BENCHES }
+  spec.exits = 'stairs'
+  spec.sign = { sides: 'main' }
+  spec.surroundings = { environment: 'city', elements: ['plaza', 'streets', 'trees'] }
+  return spec
+}
+
+/** The cove's shape (a look, not a rule): how much the straight west side reaches toward the corners, and the east bulge (m). */
+const COVE_WEST_STRETCH = 1.05
+const COVE_EAST_BULGE = 8
+
 export const STADIUM_TEMPLATES: readonly StadiumTemplate[] = [
   { id: 'oval-cauldron', name: 'Caldeirão Oval', description: 'Oval de dois anéis bem inclinados, sem cobertura, com barras de luz sobre as laterais.', colors: ['#b3221e', '#1a1a1a'], create: ovalCauldron },
   { id: 'compact-arena', name: 'Arena Compacta', description: 'Um anel só, cantos arredondados e cobertura completa.', colors: ['#1f7a3e', '#ffffff'], create: compactArena },
@@ -183,6 +211,7 @@ export const STADIUM_TEMPLATES: readonly StadiumTemplate[] = [
   { id: 'modern-arena', name: 'Arena Moderna', description: 'Três anéis, cobertura translúcida, fachada de LED e telões nos cantos.', colors: ['#5b2a86', '#f5c400'], create: modernArena },
   { id: 'olympic', name: 'Estádio Olímpico', description: 'Oval com pista de atletismo e cobertura em arco nas laterais, num parque.', colors: ['#0f5c8c', '#ffffff'], create: olympic },
   { id: 'desert', name: 'Estádio do Deserto', description: 'Quadrado, com decoração de dunas e fachada cor de areia, no deserto.', colors: ['#c8781e', '#3b2a1a'], create: desert },
+  { id: 'cove', name: 'Estádio da Enseada', description: 'Planta livre: a lateral principal reta e o resto numa curva aberta, como uma concha virada para o campo.', colors: ['#0f5c6e', '#f4c542'], create: cove },
   { id: 'd-stand', name: 'Estádio em D', description: 'Três lados íngremes de três anéis e um lado reto, baixo, com um paredão de camarotes.', colors: ['#7a1f3d', '#f2e6c9'], create: dStand },
 ]
 

@@ -1,16 +1,14 @@
 import { describe, expect, it } from 'vitest'
 import { buildExitRamps, RAMP_OUTER_RADIUS, RAMP_SLOPE, rampCenter, rampTurns } from './exitRamps'
-import { buildStairTowers, exitAnchors } from './exitStairs'
+import { exitAnchors } from './exitAnchors'
 import { allTrianglesFaceTheirNormals, meshBounds } from './meshTestUtils'
 import { createDefaultSpec, stadiumSpecSchema } from './spec'
 import { createLargeStadiumSpec } from './testStadiums'
 
 describe('helical ramps', () => {
-  it('none unless chosen; stairs and ramps never together', () => {
+  it('none unless chosen', () => {
     const spec = createLargeStadiumSpec()
     expect(buildExitRamps(spec).positions.length).toBe(0)
-    expect(buildExitRamps({ ...spec, exits: 'stairs' }).positions.length).toBe(0)
-    expect(buildStairTowers({ ...spec, exits: 'ramps' }).concrete.length).toBe(0)
   })
 
   it('from the ground to the top of the stand, faces outward', () => {

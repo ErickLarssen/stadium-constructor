@@ -1,9 +1,9 @@
 // Circulation (phase 14): how people get in and out. Vomitories and the outside exits
-// (stair towers or helical ramps). It only reads and changes the StadiumSpec through the store.
+// (helical ramps). It only reads and changes the StadiumSpec through the store.
 
 import { useMemo } from 'react'
 import { computeCapacity } from '../core/capacity'
-import { exitAnchors } from '../core/exitStairs'
+import { exitAnchors } from '../core/exitAnchors'
 import type { ExitKind } from '../core/spec'
 import { resolveTiers } from '../core/tierLayout'
 import { VOMITORY_MIN_ROWS, vomitoryRows } from '../core/vomitoryGeometry'
@@ -13,7 +13,6 @@ import { formatInteger } from './format'
 
 const EXIT_OPTIONS: { value: ExitKind; label: string }[] = [
   { value: 'none', label: 'Nenhuma' },
-  { value: 'stairs', label: 'Escadas' },
   { value: 'ramps', label: 'Rampas helicoidais' },
 ]
 
@@ -22,8 +21,8 @@ export default function CirculationControls() {
   const setVomitories = useStadiumStore((state) => state.setVomitories)
   const setExits = useStadiumStore((state) => state.setExits)
   const exits: ExitKind = spec.exits ?? 'none'
-  // Corners where a tower fits (the stand there is tall enough).
-  const towers = useMemo(() => exitAnchors(spec).length, [spec])
+  // Corners where a ramp fits (the stand there is tall enough).
+  const corners = useMemo(() => exitAnchors(spec).length, [spec])
   const on = spec.tiers.length > 0 && spec.tiers.every((tier) => tier.vomitories)
 
   // Seats the vomitories take, and the tiers too short to have them.
@@ -69,12 +68,10 @@ export default function CirculationControls() {
       </div>
       <p className="slider-control__hint">
         {exits === 'none'
-          ? 'Torres de escada ou rampas em espiral por fora do estádio, nas quatro quinas.'
-          : towers < 4
-            ? `Em ${towers} de 4 quinas (as outras não têm arquibancada alta o bastante).`
-            : exits === 'stairs'
-              ? 'Uma torre de escada em cada quina, por fora, até o alto da arquibancada.'
-              : 'Uma rampa em espiral em cada quina (inclinação acessível, 8,3%), até o alto da arquibancada.'}
+          ? 'Rampas em espiral por fora do estádio, nas quatro quinas.'
+          : corners < 4
+            ? `Em ${corners} de 4 quinas (as outras não têm arquibancada alta o bastante).`
+            : 'Uma rampa em espiral em cada quina (inclinação acessível, 8,3%), até o alto da arquibancada.'}
       </p>
     </section>
   )

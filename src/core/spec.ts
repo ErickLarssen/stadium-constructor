@@ -394,8 +394,8 @@ export const stadiumSpecSchema = z.object({
       content: z.enum(['score', 'name', 'crest', 'rotate']),
     })
     .optional(),
-  /** Outside exits (phase 14): stair towers or helical ramps at the four outer corners. Without it, none. */
-  exits: z.enum(['stairs', 'ramps']).optional(),
+  /** Outside exits (phase 14): helical ramps at the four outer corners. Without it, none. */
+  exits: z.enum(['ramps']).optional(),
   /**
    * Surroundings (phase 20): the environment around the stadium (ground and sky; core/surroundings.ts).
    * Without it, the plain neutral ground of before.

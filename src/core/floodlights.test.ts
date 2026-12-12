@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { exitAnchors } from './exitStairs'
+import { exitAnchors } from './exitAnchors'
 import { stadiumBounds } from './cameraFraming'
 import { insideOutline } from './stadiumFloor'
 import {

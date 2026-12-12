@@ -25,7 +25,7 @@ import CameraZoom from './CameraZoom'
 import SeatCamera from './SeatCamera'
 import { useSeatViewStore } from '../store/useSeatViewStore'
 import AdBoards from './AdBoards'
-import ExitStairs from './ExitStairs'
+import ExitRamps from './ExitRamps'
 import Benches from './Benches'
 import Decorations from './Decorations'
 import Facade from './Facade'
@@ -161,7 +161,7 @@ export default function StadiumCanvas() {
       <Track />
       <Stands />
       <FeasibilityHighlight />
-      <ExitStairs />
+      <ExitRamps />
       <Roof />
       <RetractableRoof />
       <Screens />

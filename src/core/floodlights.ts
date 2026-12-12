@@ -15,7 +15,7 @@
 // quarter of the stadium gets one mast, at the point of its stands farthest along the diagonal:
 // on the corner stand where there is one, else at the end of a side stand.
 
-import { exitAnchors } from './exitStairs'
+import { exitAnchors } from './exitAnchors'
 import { placementBoxWall } from './boxWall'
 import { cross, type MeshData, type PlanPoint, pointAtFraction, TriangleBuilder, type Vec3 } from './meshBuilder'
 import { roofTopAt, roofTopHeight, roofUnderside, stadiumRoofSpans } from './roofGeometry'

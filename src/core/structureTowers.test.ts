@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { exitAnchors, TOWER_GAP, towerFootprint } from './exitStairs'
+import { exitAnchors } from './exitAnchors'
 import { RAMP_INNER_RADIUS, rampCenter } from './exitRamps'
 import { buildFloodlights, HEAD_ON_TOWER, HEAD_HEIGHT, mastFeet } from './floodlights'
 import { createDefaultSpec, stadiumSpecSchema, type StadiumShape, type StadiumSpec } from './spec'
@@ -41,14 +41,6 @@ for (const shape of ['rounded', 'oval', 'square', 'rectangular'] as StadiumShape
         expect(Math.hypot(tower.x, tower.z) - TOWER_RADIUS).toBeGreaterThan(Math.hypot(anchors[i].x, anchors[i].z))
       })
       expect(TOWER_RADIUS).toBeLessThan(RAMP_INNER_RADIUS)
-    })
-
-    it('does not touch the stair towers (they stand between the stand and it)', () => {
-      const stairsEnd = TOWER_GAP + towerFootprint().depth
-      for (const [i, tower] of towers.entries()) {
-        const along = (tower.x - anchors[i].x) * anchors[i].ux + (tower.z - anchors[i].z) * anchors[i].uz
-        expect(along - TOWER_RADIUS).toBeGreaterThan(stairsEnd)
-      }
     })
 
     it('taller than the stadium; beams from its top to the roof', () => {

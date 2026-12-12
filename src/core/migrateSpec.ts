@@ -25,6 +25,16 @@ function fromV1(spec: Data): Data {
   return { ...spec, version: 2, layout: createDefaultLayout(), tiers }
 }
 
+/**
+ * Options the owner took out on 2026-12-12 (outside stairs; the separate envelope): an old stadium that
+ * has them opens without them.
+ */
+function withoutRetired(spec: Data): Data {
+  if (!('envelope' in spec) && spec.exits !== 'stairs') return spec
+  const { envelope: _envelope, exits, ...rest } = spec
+  return exits === undefined || exits === 'stairs' ? rest : { ...rest, exits }
+}
+
 /** Steps from each old version to the next one. */
 const STEPS: Record<number, (spec: Data) => Data> = {
   1: fromV1,
@@ -40,5 +50,5 @@ export function migrateSpec(data: unknown): unknown {
   while (typeof spec.version === 'number' && spec.version < SPEC_VERSION && STEPS[spec.version]) {
     spec = STEPS[spec.version](spec)
   }
-  return spec
+  return withoutRetired(spec)
 }

@@ -10,10 +10,9 @@
 //              corner          14) is centered          ││
 //
 // The tower stands on the diagonal of the corner, centered where the helical ramp of phase 14 is
-// (rampCenter): with ramps, the ramp winds around it; with stair towers, the stairs stay between
-// the stand and the tower. It needs a roof somewhere (it is there to hold it up).
+// (rampCenter): with ramps, the ramp winds around it. It needs a roof somewhere (it is there to hold it up).
 
-import { exitAnchors } from './exitStairs'
+import { exitAnchors } from './exitAnchors'
 import { placementBoxWall, SIDE_PLACEMENTS } from './boxWall'
 import { RAMP_INNER_RADIUS, rampCenter } from './exitRamps'
 import { cross, pointAtFraction, type Vec3 } from './meshBuilder'

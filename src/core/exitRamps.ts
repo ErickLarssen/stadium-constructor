@@ -1,5 +1,5 @@
-// Helical ramps (rampas helicoidais, phase 14, step 4): the other choice of outside exit. At
-// each of the four outer corners (same places as the stair towers, exitAnchors), a concrete
+// Helical ramps (rampas helicoidais, phase 14, step 4): the outside exits of the stadium. At
+// each of the four outer corners (exitAnchors), a concrete
 // ramp winds up around a column from the ground to the top of the stand there, and a bridge
 // joins its top to the back of the stand. Pure functions: no React, no three.js.
 //
@@ -13,7 +13,7 @@
 // The ramp is built in short straight pieces (blocks): slab, a low wall on both edges.
 
 import { type MeshData, TriangleBuilder, block, type Vec3 } from './meshBuilder'
-import { exitAnchors, TOWER_GAP, type ExitAnchor } from './exitStairs'
+import { exitAnchors, TOWER_GAP, type ExitAnchor } from './exitAnchors'
 import type { StadiumSpec } from './spec'
 
 /** Inner and outer radius of the ramp, slope (rise / run, on its middle line). */

@@ -678,9 +678,9 @@ describe('vomitories', () => {
 describe('outside exits', () => {
   beforeEach(() => store().setSpec(createDefaultSpec()))
 
-  it('stairs, then none removes the field', () => {
-    store().setExits('stairs')
-    expect(store().spec.exits).toBe('stairs')
+  it('ramps, then none removes the field', () => {
+    store().setExits('ramps')
+    expect(store().spec.exits).toBe('ramps')
     store().setExits('none')
     expect('exits' in store().spec).toBe(false)
   })

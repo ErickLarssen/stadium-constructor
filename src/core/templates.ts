@@ -75,7 +75,6 @@ function compactArena(): StadiumSpec {
   spec.sign = { sides: 'main' }
   spec.pitch = { pattern: 'checker' }
   spec.benches = { ...DEFAULT_BENCHES }
-  spec.exits = 'stairs'
   spec.surroundings = { environment: 'city', elements: ['plaza', 'parking', 'streets', 'trees'] }
   return spec
 }
@@ -90,7 +89,6 @@ function classicColumns(): StadiumSpec {
   spec.facade = { style: 'concrete' }
   spec.sign = { sides: 'main' }
   spec.benches = { ...DEFAULT_BENCHES, style: 'sunken' }
-  spec.exits = 'stairs'
   spec.surroundings = { environment: 'park', elements: ['plaza', 'parking', 'trees'] }
   return spec
 }
@@ -142,7 +140,6 @@ function desert(): StadiumSpec {
   spec.decoration = { theme: 'dune' }
   spec.sign = { sides: 'main' }
   spec.benches = { ...DEFAULT_BENCHES }
-  spec.exits = 'stairs'
   spec.surroundings = { environment: 'desert', elements: ['plaza', 'parking', 'streets'] }
   return spec
 }
@@ -172,7 +169,6 @@ function dStand(): StadiumSpec {
   spec.lighting = { floodlights: 'roof-edge' }
   spec.pitch = { pattern: 'stripes' }
   spec.benches = { ...DEFAULT_BENCHES }
-  spec.exits = 'stairs'
   spec.surroundings = { environment: 'city', elements: ['plaza', 'streets', 'trees'] }
   return spec
 }
@@ -194,7 +190,6 @@ function cove(): StadiumSpec {
   spec.lighting = { floodlights: 'roof-edge' }
   spec.pitch = { pattern: 'stripes' }
   spec.benches = { ...DEFAULT_BENCHES }
-  spec.exits = 'stairs'
   spec.sign = { sides: 'main' }
   spec.surroundings = { environment: 'city', elements: ['plaza', 'streets', 'trees'] }
   return spec

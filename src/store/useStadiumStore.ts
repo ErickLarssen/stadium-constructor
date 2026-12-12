@@ -61,7 +61,7 @@ interface StadiumState {
   /** Video screens: size and what they show. */
   setScreenSize: (size: ScreenSize) => void
   setScreenContent: (content: ScreenContent) => void
-  /** Outside exits at the four corners: none or stair towers. */
+  /** Outside exits at the four corners: none or helical ramps. */
   setExits: (exits: ExitKind) => void
   /** Surroundings (phase 20): the environment around the stadium; 'none' takes the surroundings out. */
   setEnvironment: (environment: EnvironmentChoice) => void

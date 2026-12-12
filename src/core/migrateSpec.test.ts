@@ -4,7 +4,7 @@ import { specFromLinkData } from '../persistence/shareLink'
 import { specFromJson } from '../persistence/specJson'
 import { computeCapacity } from './capacity'
 import { migrateSpec } from './migrateSpec'
-import { SPEC_VERSION, stadiumSpecSchema } from './spec'
+import { createDefaultSpec, SPEC_VERSION, stadiumSpecSchema } from './spec'
 
 /** The default stadium exactly as version 1 saved it (before phase 10). */
 const V1_DEFAULT = {
@@ -81,5 +81,15 @@ describe('migrateSpec', () => {
   it('an old browser save (version 1) still opens', () => {
     const result = specFromJson(JSON.stringify(V1_DEFAULT))
     expect(result.ok).toBe(true)
+  })
+})
+
+describe('options taken out on 2026-12-12', () => {
+  it('a stadium with outside stairs or an envelope still opens, without them; ramps stay', () => {
+    const base = createDefaultSpec()
+    const old = specFromJson(JSON.stringify({ ...base, exits: 'stairs', envelope: { shape: 'circle', gap: 6 } }))
+    expect(old).toEqual({ ok: true, spec: base })
+    const ramps = specFromJson(JSON.stringify({ ...base, exits: 'ramps' }))
+    expect(ramps.ok && ramps.spec.exits).toBe('ramps')
   })
 })

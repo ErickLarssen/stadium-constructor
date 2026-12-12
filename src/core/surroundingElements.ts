@@ -13,7 +13,7 @@
 
 import { stadiumBounds } from './cameraFraming'
 import { RAMP_OUTER_RADIUS } from './exitRamps'
-import { exitAnchors, TOWER_GAP } from './exitStairs'
+import { exitAnchors, TOWER_GAP } from './exitAnchors'
 import { LANDSCAPE_INNER, type LandscapePiece, randomSequence } from './landscape'
 import type { StadiumSpec } from './spec'
 import type { Environment } from './surroundings'

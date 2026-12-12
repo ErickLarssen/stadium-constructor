@@ -2,12 +2,14 @@
 // coverage of each section ("Escolher por setor") and color.
 // It only changes the spec through the store actions.
 
-import { hasCrown, roofLook, roofPalette, ROOFS } from '../core/catalog/roofs'
+import { hasAnyRoof, roofEntry, roofEntryId } from '../core/catalog/roofEntries'
+import { hasCrown, roofLook, roofPalette } from '../core/catalog/roofs'
 import { hasRetractableSupport } from '../core/retractableRoof'
 import { ALL_PLACEMENTS, stadiumRoofSpans } from '../core/roofGeometry'
 import { resolveTiers } from '../core/tierLayout'
 import { isSectionBuilt, resolvePlanLayout, sectionsLayout } from '../core/sectionPlan'
-import { placementKey, type Roof, type PlainRoofStyle, type RoofCoverage } from '../core/spec'
+import { placementKey, type Roof, type RoofCoverage } from '../core/spec'
+import { useGalleryStore } from '../store/useGalleryStore'
 import { useStadiumStore } from '../store/useStadiumStore'
 import ColorField from './ColorField'
 import { sectionName } from './labels'
@@ -27,13 +29,6 @@ const HINTS: Record<Roof['coverage'], string> = {
 
 const LABELS: Record<RoofCoverage, string> = { none: 'Nenhuma', partial: 'Parcial', full: 'Total' }
 
-const STYLE_OPTIONS: { value: PlainRoofStyle; label: string; hint: string }[] = [
-  { value: 'flat', label: 'Laje plana', hint: 'Laje de concreto, levemente inclinada para o campo.' },
-  { value: 'metal', label: 'Metálica', hint: 'Chapa fina de aço, com a borda da frente dobrada (calha).' },
-  { value: 'membrane', label: 'Membrana tensionada', hint: 'Lona esticada entre nervuras de aço, em ondas.' },
-  { value: 'arch', label: 'Em arco', hint: 'Cobertura curva, mais alta no meio.' },
-]
-
 const STRUCTURE_OPTIONS: { value: 'none' | 'truss' | 'masts'; label: string; hint: string }[] = [
   { value: 'none', label: 'Nenhuma', hint: 'A parede atrás da última fileira segura a cobertura.' },
   { value: 'truss', label: 'Treliças', hint: 'Vigas de aço em treliça embaixo da cobertura, uma a cada 8 m.' },
@@ -47,8 +42,7 @@ export default function RoofControls() {
   const setRoofCoverage = useStadiumStore((state) => state.setRoofCoverage)
   const setSectionRoofCoverage = useStadiumStore((state) => state.setSectionRoofCoverage)
   const setRoofColor = useStadiumStore((state) => state.setRoofColor)
-  const setRoofStyle = useStadiumStore((state) => state.setRoofStyle)
-  const setRoofDesign = useStadiumStore((state) => state.setRoofDesign)
+  const openGallery = useGalleryStore((state) => state.show)
   const updateRoofDesign = useStadiumStore((state) => state.updateRoofDesign)
   const colors = useStadiumStore((state) => state.spec.meta.colors)
   const setRoofMaterial = useStadiumStore((state) => state.setRoofMaterial)
@@ -57,6 +51,7 @@ export default function RoofControls() {
   const setRetractable = useStadiumStore((state) => state.setRetractable)
   const setRoofClosed = useStadiumStore((state) => state.setRoofClosed)
   const field = useStadiumStore((state) => state.spec.field)
+  const entry = roofEntry(roofEntryId(roof))
   // A roof of the catalogue (phase 30), or null for the plain styles.
   const look = roofLook(roof)
   const design = typeof look === 'string' ? null : look
@@ -84,7 +79,7 @@ export default function RoofControls() {
   )
   const own = roof.sectionCoverage ?? {}
   const hasOwn = Object.keys(own).length > 0
-  const anyRoof = roof.coverage !== 'none' || Object.values(own).some((coverage) => coverage !== 'none')
+  const anyRoof = hasAnyRoof(roof)
 
   return (
     <section className="panel-section">
@@ -140,6 +135,12 @@ export default function RoofControls() {
         </details>
       )}
 
+      <button type="button" className="button gallery-button" onClick={() => openGallery('roof')}>
+        <span>{anyRoof ? entry?.name : 'Modelos de cobertura'}</span>
+        <span>Ver todas</span>
+      </button>
+      {anyRoof && <p className="slider-control__hint">{entry?.hint}</p>}
+
       {anyRoof && (
         <>
           {tiers.length >= 2 && (
@@ -166,35 +167,6 @@ export default function RoofControls() {
               </p>
             </>
           )}
-          <div className="choice-rows">
-            <label className="choice-rows__row">
-              <span>Estilo</span>
-              <select
-                value={roof.design ?? roof.style}
-                onChange={(event) => {
-                  const value = event.target.value
-                  if (ROOFS.some((option) => option.id === value)) setRoofDesign(value)
-                  else setRoofStyle(value as PlainRoofStyle)
-                }}
-              >
-                <optgroup label="Básicas">
-                  {STYLE_OPTIONS.map((option) => (
-                    <option key={option.value} value={option.value}>
-                      {option.label}
-                    </option>
-                  ))}
-                </optgroup>
-                <optgroup label="Catálogo">
-                  {ROOFS.map((option) => (
-                    <option key={option.id} value={option.id}>
-                      {option.name}
-                    </option>
-                  ))}
-                </optgroup>
-              </select>
-            </label>
-          </div>
-          <p className="slider-control__hint">{design?.hint ?? STYLE_OPTIONS.find((option) => option.value === roof.style)?.hint}</p>
           {!design && (
           <div className="segmented" role="group" aria-label="Material da cobertura">
             {(['opaque', 'translucent'] as const).map((material) => (

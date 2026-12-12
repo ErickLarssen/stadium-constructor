@@ -1158,7 +1158,7 @@
   border-radius: 50%;
 }
 
-/* Facade gallery (phase 29): on the left, over the scene, so the stadium stays in view */
+/* Gallery of the catalogue (phases 29 and 30): on the left, over the scene, so the stadium stays in view */
 .gallery {
   position: fixed;
   top: 12px;
@@ -1253,7 +1253,27 @@
   height: 100%;
 }
 
-.facade-controls__current {
+/* The facade or the roof that goes well with the chosen one */
+.gallery__match {
+  display: grid;
+  grid-template-columns: 130px 1fr;
+  align-items: center;
+  gap: 12px;
+  padding-top: 10px;
+  border-top: 1px solid #3a4250;
+  font-size: 13px;
+}
+
+.gallery__match p {
+  margin: 0 0 8px;
+}
+
+.gallery__match .gallery__picture {
+  overflow: hidden;
+  border-radius: 6px;
+}
+
+.gallery-button {
   width: 100%;
   display: flex;
   justify-content: space-between;

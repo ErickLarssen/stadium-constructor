@@ -9,7 +9,7 @@ Você preenche **linhas de dados** do catálogo. O código dos motores já exist
 
 ## O que ler (só isto, para gastar pouco)
 1. As linhas pedidas em `docs/CATALOGO.md`: use Grep pelos ids do lote, não leia o arquivo inteiro.
-2. O arquivo de tipos do catálogo (`src/core/catalog/types.ts`).
+2. O arquivo de tipos do catálogo (`src/core/catalog/types.ts`; para coberturas, `src/core/catalog/roofTypes.ts`).
 3. Um exemplo pronto da mesma família no arquivo de dados que você vai editar.
 
 Não leia `ARQUITETURA.md`, `ROADMAP.md`, `PLANO-V2.md` nem a cena.

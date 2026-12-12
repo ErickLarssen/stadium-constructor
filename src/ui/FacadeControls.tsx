@@ -13,7 +13,7 @@ import { SIGN_TEXT_MAX } from '../core/spec'
 import { sectionName } from './labels'
 import NameField from './NameField'
 import { towersBlocker } from '../core/structureTowers'
-import { useFacadeGalleryStore } from '../store/useFacadeGalleryStore'
+import { useGalleryStore } from '../store/useGalleryStore'
 import { useStadiumStore } from '../store/useStadiumStore'
 import ColorField from './ColorField'
 import SliderControl from './SliderControl'
@@ -54,7 +54,7 @@ export default function FacadeControls() {
   const colors = useStadiumStore((state) => state.spec.meta.colors)
   const ledOn = useStadiumStore((state) => state.spec.lighting?.facade !== undefined)
   const updateFacade = useStadiumStore((state) => state.updateFacade)
-  const openGallery = useFacadeGalleryStore((state) => state.show)
+  const openGallery = useGalleryStore((state) => state.show)
   const setFacadeColor = useStadiumStore((state) => state.setFacadeColor)
   const design = facadeDesign(facade?.design)
   const current = design ?? STYLE_ENTRIES.find((entry) => entry.style === (facade?.style ?? 'none'))
@@ -78,7 +78,7 @@ export default function FacadeControls() {
   return (
     <section className="panel-section">
       <h2 className="editor-panel__title">Fachada</h2>
-      <button type="button" className="button facade-controls__current" onClick={openGallery}>
+      <button type="button" className="button gallery-button" onClick={() => openGallery('facade')}>
         <span>{current?.name ?? 'Parede pintada'}</span>
         <span>Ver todas</span>
       </button>

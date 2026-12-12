@@ -311,7 +311,7 @@ A antiga Fase 29 (envoltória separada) foi **cancelada e retirada** pelo dono e
 - [x] **Etapa 2 — Arrastar e travar:** folga sobre as cadeiras, vão máximo por sistema (`REFERENCIAS.md` §5) e inclinação, com o motivo na tela. Vão: aviso de "nunca construído" acima do maior exemplo real e trava 25% acima dele; subida da borda de até 30° entre pontos (decisões de 2026-12-12)
 - [x] **Etapa 3 — Motores** de laje, dobras, ondas e tendas, com 8 coberturas de exemplo (`core/catalog/roofs.ts`)
 - [x] **Etapa 4 — Motores** de cabos, arcos, malha, pétalas e trama, com mais 10 coberturas de exemplo e o limite de vão de cada sistema
-- [ ] **Etapa 5 — As 44 coberturas** em lotes, com o agente, e o "combina com" nas duas galerias
+- [x] **Etapa 5 — As 44 coberturas** em lotes, com o agente, a galeria de coberturas e o "combina com" nas duas galerias
 - [ ] **Etapa 6 — Fechamento**
 
 **Pronto quando:** qualquer arrasto termina numa cobertura possível, cada sistema tem o seu limite testado e as 44 coberturas funcionam com telões, refletores e chuva por cadeira.

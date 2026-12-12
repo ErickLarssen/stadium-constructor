@@ -14,13 +14,14 @@ import { floodlightTowersBlocker, lightBarsBlocker } from '../core/floodlights'
 import { create } from 'zustand'
 import { checkFeasibility, normBreaks } from '../core/feasibility'
 import { useFeasibilityStore } from './useFeasibilityStore'
+import { applyRoofEntry, hasAnyRoof, roofEntryId } from '../core/catalog/roofEntries'
 import { hasCrown } from '../core/catalog/roofs'
 import { useNoticeStore } from './useNoticeStore'
 import { createHistory, recordChange, redo, undo, type History } from '../core/history'
 import type { WallProfile } from '../core/catalog/types'
 import { limitRoofMove, type RoofLimit, roofMeasure, roofPointsOf } from '../core/roofLimits'
 import { defaultRoofPoints, mirrorRoofPoints, moveRoofPoint, type RoofPointKind } from '../core/roofShape'
-import { createDefaultSpec, type EndStyle, type PlacementKey, type Roof, type SeatModel, type SeatPattern, type TierBoxes, type RoofCoverage, type PlainRoofStyle, type Section, type SectionBoxWall, type SectionOverride, type StadiumEnd, type StadiumShape, type StadiumSpec, type Tier, DEFAULT_GOALS, type GoalNetStyle, type Goals, type GrassPattern, type ExitKind, type FloodlightKind, type FacadePattern, type FacadeStyle, type TowerStyle, type DecorationChoice, type SignChoice, type StandFinish, type SeatText, SEAT_TEXT_MAX, SIGN_TEXT_MAX, FREE_PLAN_REACH, isFullRoof } from '../core/spec'
+import { createDefaultSpec, type EndStyle, type PlacementKey, type Roof, type SeatModel, type SeatPattern, type TierBoxes, type RoofCoverage, type Section, type SectionBoxWall, type SectionOverride, type StadiumEnd, type StadiumShape, type StadiumSpec, type Tier, DEFAULT_GOALS, type GoalNetStyle, type Goals, type GrassPattern, type ExitKind, type FloodlightKind, type FacadePattern, type FacadeStyle, type TowerStyle, type DecorationChoice, type SignChoice, type StandFinish, type SeatText, SEAT_TEXT_MAX, SIGN_TEXT_MAX, FREE_PLAN_REACH, isFullRoof } from '../core/spec'
 import { type Benches, type BenchStyle, benchesToTurnOn, withFittedBenches } from '../core/benches'
 import { cleanInitials, type Crest, crestColors, defaultCrest } from '../core/crest'
 import { createLowerTier, createUpperTier, MAX_TIERS, nextTierId } from '../core/tierLimits'
@@ -150,9 +151,8 @@ interface StadiumState {
   /** Coverage of one section (e.g. "south"); null = follow the whole-stadium coverage again. */
   setSectionRoofCoverage: (key: PlacementKey, coverage: RoofCoverage | null) => void
   /** Roof style. Choosing the membrane with the default grey turns the roof white (fabric). */
-  setRoofStyle: (style: PlainRoofStyle) => void
-  /** A roof of the catalogue (phase 30), with its own colors; then updateRoofDesign changes them (null = back to the design). */
-  setRoofDesign: (design: string) => void
+  /** A roof of the gallery, by its id (core/catalog/roofEntries.ts). updateRoofDesign changes the colors of a design (null = back to its own). */
+  pickRoof: (id: string) => void
   updateRoofDesign: (change: { main?: string | null; accent?: string | null }) => void
   /** Roof material: opaque or translucent. */
   setRoofMaterial: (material: 'opaque' | 'translucent') => void
@@ -255,8 +255,6 @@ function withGoals(spec: StadiumSpec, goals: Goals): StadiumSpec {
 }
 
 /** The default roof color (grey) and the color a membrane roof gets instead (white fabric). */
-const DEFAULT_ROOF_COLOR = '#d9d9d9'
-const MEMBRANE_COLOR = '#f4f4f1'
 
 /** The tier with the highest level, or undefined if there are none. */
 /** Applies a change to one section of one tier, keeping everything else. */
@@ -731,25 +729,15 @@ export const useStadiumStore = create<StadiumState>()((set, get) => {
       )
     },
 
-    setRoofStyle: (style) => {
+    pickRoof: (id) => {
       const { spec } = get()
-      if (spec.roof.style === style) return
-      const color = style === 'membrane' && spec.roof.color === DEFAULT_ROOF_COLOR ? MEMBRANE_COLOR : spec.roof.color
-      const { design: _design, main: _main, accent: _accent, ...roof } = spec.roof
-      commit({ ...spec, roof: { ...roof, style, color } }, null)
-    },
-
-    setRoofDesign: (design) => {
-      const { spec } = get()
-      if (spec.roof.design === design) return
-      // Opaque or translucent is part of each design.
-      const { main: _main, accent: _accent, material: _material, ...roof } = spec.roof
-      const next: StadiumSpec['roof'] = { ...roof, style: 'catalog', design }
-      if (next.retractable && hasCrown(next)) {
-        delete next.retractable
+      if (hasAnyRoof(spec.roof) && roofEntryId(spec.roof) === id) return
+      const roof = applyRoofEntry(spec.roof, id)
+      if (roof === spec.roof) return
+      if (spec.roof.retractable && hasCrown(roof)) {
         useNoticeStore.getState().show({ message: 'A cobertura retrátil saiu: a estrutura alta deste modelo ocupa o lugar dela.', tone: 'info', autoHideMs: NORM_NOTICE_MS })
       }
-      commit({ ...spec, roof: next }, null)
+      commit({ ...spec, roof }, null)
     },
 
     updateRoofDesign: (change) => {

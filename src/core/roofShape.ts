@@ -154,6 +154,8 @@ export interface SpanWarp {
   lift: (p: Vec3) => Vec3
   /** The span of the roof as it is at an angle. */
   spanAt: (angle: number) => RoofSpan
+  /** How far from the center of the field the plain front edge and the back wall are, at an angle. */
+  radius: (angle: number) => { front: number; back: number }
   /**
    * The place of the plain roof that ends up at (x, z): its distance from the field line, and how much
    * higher the roof is now there.
@@ -180,7 +182,11 @@ export function angleAt(x: number, z: number): number {
 /** The warp of a stadium's roof, or null when its points change nothing. */
 export function roofWarp(spec: Pick<StadiumSpec, 'tiers' | 'field' | 'layout'> & { roof: Pick<Roof, 'points'> }): RoofWarp | null {
   const { points } = spec.roof
-  if (!points || isPlainRoof(points)) return null
+  return !points || isPlainRoof(points) ? null : roofWarper(spec)(points)
+}
+
+/** The warp of a stadium's roof for any points: the outlines are measured once (dragging tries many points). */
+export function roofWarper(spec: Pick<StadiumSpec, 'tiers' | 'field' | 'layout'>): (points: RoofPoints) => RoofWarp {
   const layout = resolvePlanLayout(spec)
   const outlines = new Map<number, (angle: number) => number>()
   const outline = (d: number) => {
@@ -188,7 +194,7 @@ export function roofWarp(spec: Pick<StadiumSpec, 'tiers' | 'field' | 'layout'> &
     if (!found) outlines.set(d, (found = outlineRadius(ALL, layout, spec.field, d)))
     return found
   }
-  const over = (span: RoofSpan): SpanWarp => {
+  const over = (points: RoofPoints, span: RoofSpan): SpanWarp => {
     const front = outline(span.dFront)
     const back = outline(span.dBack)
     const slope = (span.heightFront - span.heightBack) / (span.dBack - span.dFront)
@@ -213,6 +219,7 @@ export function roofWarp(spec: Pick<StadiumSpec, 'tiers' | 'field' | 'layout'> &
         const up = height(angle)
         return { ...span, dFront: span.dFront - slide, heightFront: span.heightFront + up + slope * slide, heightBack: span.heightBack + up }
       },
+      radius: (angle) => ({ front: front(angle), back: back(angle) }),
       source: (x, z) => {
         const angle = angleAt(x, z)
         const rFront = front(angle)
@@ -223,14 +230,14 @@ export function roofWarp(spec: Pick<StadiumSpec, 'tiers' | 'field' | 'layout'> &
       },
     }
   }
-  return {
+  return (points) => ({
     points,
-    over,
+    over: (span) => over(points, span),
     outer: (angle) => roofPointValue(points.outer, angle),
     minInner: Math.min(...points.inner),
     minHeight: Math.min(...points.height),
     maxHeight: Math.max(...points.height),
-  }
+  })
 }
 
 /** How much higher than the plain roof the highest point of a roof with points can be. */
@@ -263,17 +270,44 @@ export function densePath(path: PlanPath, reference: number, step = ROOF_WARP_ST
   }
 }
 
-/** A mesh with every vertex moved; each triangle gets the normal of where it ended up. */
+/** Faces that were nearly in line before the move (cos of the angle between them) share their light after it. */
+const SMOOTH_COS = 0.9
+
+/**
+ * A mesh with every vertex moved. The light stays smooth: the two triangles of a bent piece do not face
+ * the same way, and with a normal each the roof would look striped. So each vertex gets the average of
+ * the triangles that meet there and were in line before; real edges (top, front, underside) stay sharp.
+ */
 export function moveMesh(mesh: MeshData, move: (p: Vec3) => Vec3): MeshData {
-  const positions = new Float32Array(mesh.positions.length)
-  for (let i = 0; i < positions.length; i += 3) positions.set(move([mesh.positions[i], mesh.positions[i + 1], mesh.positions[i + 2]]), i)
-  const normals = new Float32Array(mesh.normals)
+  const { positions: from, normals: old } = mesh
+  const positions = new Float32Array(from.length)
+  for (let i = 0; i < positions.length; i += 3) positions.set(move([from[i], from[i + 1], from[i + 2]]), i)
+  // The normal of each triangle where it ended up, as long as the triangle is big (so big ones count more).
+  const faces = new Float32Array(positions.length / 3)
+  const meeting = new Map<string, number[]>()
   for (let i = 0; i < positions.length; i += 9) {
     const at = (k: number, axis: number) => positions[i + k * 3 + axis] - positions[i + axis]
-    const n = [at(1, 1) * at(2, 2) - at(1, 2) * at(2, 1), at(1, 2) * at(2, 0) - at(1, 0) * at(2, 2), at(1, 0) * at(2, 1) - at(1, 1) * at(2, 0)]
-    const size = Math.hypot(n[0], n[1], n[2])
-    if (size < 1e-9) continue
-    for (let k = 0; k < 3; k++) normals.set([n[0] / size, n[1] / size, n[2] / size], i + k * 3)
+    const n = cross([at(1, 0), at(1, 1), at(1, 2)], [at(2, 0), at(2, 1), at(2, 2)])
+    faces.set(n, i / 3)
+    for (let v = i; v < i + 9; v += 3) {
+      const key = `${Math.round(from[v] * 1000)},${Math.round(from[v + 1] * 1000)},${Math.round(from[v + 2] * 1000)}`
+      const list = meeting.get(key)
+      if (list) list.push(v)
+      else meeting.set(key, [v])
+    }
+  }
+  const normals = new Float32Array(old)
+  for (const list of meeting.values()) {
+    for (const v of list) {
+      const sum = [0, 0, 0]
+      for (const w of list) {
+        if (old[v] * old[w] + old[v + 1] * old[w + 1] + old[v + 2] * old[w + 2] < SMOOTH_COS) continue
+        const face = Math.floor(w / 9) * 3
+        for (let axis = 0; axis < 3; axis++) sum[axis] += faces[face + axis]
+      }
+      const size = Math.hypot(sum[0], sum[1], sum[2])
+      if (size > 1e-9) normals.set([sum[0] / size, sum[1] / size, sum[2] / size], v)
+    }
   }
   return { positions, normals }
 }

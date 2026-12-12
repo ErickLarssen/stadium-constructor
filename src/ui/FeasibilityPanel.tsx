@@ -119,9 +119,9 @@ export default function FeasibilityPanel() {
     return () => window.removeEventListener('keydown', onKey)
   }, [highlight, clear])
 
-  /** "Anel superior · Canto nordeste", "Anel inferior" or "Campo". */
+  /** "Anel superior · Canto nordeste", "Anel inferior", "Cobertura" or "Campo". */
   function where(result: FeasibilityResult): string {
-    if (!result.target) return 'Campo'
+    if (!result.target) return result.id.startsWith('roof-') ? 'Cobertura' : 'Campo'
     const tier = spec.tiers.find((t) => t.id === result.target?.tierId)
     const name = tier ? tierName(tier.level, spec.tiers.length) : 'Anel'
     return result.target.placement ? `${name} · ${sectionName(result.target.placement)}` : name

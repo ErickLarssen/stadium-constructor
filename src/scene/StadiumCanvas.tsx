@@ -48,6 +48,7 @@ import Roof from './Roof'
 import RoofCrest from './RoofCrest'
 import Stand from './Stand'
 import FreeCurveEditor from './FreeCurveEditor'
+import RoofPointEditor from './RoofPointEditor'
 import { DEFAULT_CONCRETE_COLOR } from '../core/constants'
 import Track from './Track'
 
@@ -178,6 +179,7 @@ export default function StadiumCanvas() {
       <PhotoCapture />
       <PhotoShadows />
       <FreeCurveEditor />
+      <RoofPointEditor />
 
       <OrbitControls
         target={[0, 0, 0]}

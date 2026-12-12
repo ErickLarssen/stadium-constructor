@@ -1290,3 +1290,16 @@ describe('free plan points (phase 28, step 2)', () => {
     expect(store().spec).toBe(free)
   })
 })
+
+describe('limits of the roof points', () => {
+  it('the point stops at the limit, the answer says why, and it is one undo step', () => {
+    const spec = createDefaultSpec()
+    store().setSpec({ ...spec, roof: { ...spec.roof, coverage: 'full' } })
+    expect(store().setRoofPoint('inner', 3, 2)).toBeNull()
+    expect(store().setRoofPoint('height', 3, -4)).toBe('clearance')
+    expect(store().setRoofPoint('height', 3, 30)).toBe('steep')
+    expect(store().spec.roof.points?.height[3]).toBeLessThan(30)
+    store().undo()
+    expect(store().spec.roof.points?.height[3]).toBe(0)
+  })
+})

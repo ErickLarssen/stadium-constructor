@@ -19,6 +19,7 @@ import type { SectionPlacement, StadiumSpec, Tier } from './spec'
 import { applyTransform, sectionTransform } from './standGeometry'
 import { type RakeTier, resolveTiers, rowRise, type ResolvedTier, tierAt, tierBackEdge, tierVersions } from './tierLayout'
 import { freePlanProblems } from './freePlan'
+import { LONGEST_BUILT, lockedSpan, MAX_EDGE_SLOPE, roofExtremes, roofMeasure, roofPointsOf } from './roofLimits'
 import { type Range, stepAngleDegrees, TIER_LIMITS } from './tierLimits'
 
 export type FeasibilityLevel = 'block' | 'warning' | 'info'
@@ -170,6 +171,49 @@ export function checkFreePlan(spec: StadiumSpec): FeasibilityResult[] {
   })
 }
 
+/** The structure of the roof in the messages, and what reaches farther than it. */
+const ROOF_SYSTEMS = {
+  none: { name: 'sem estrutura aparente', farther: ' Treliças alcançam mais longe.' },
+  truss: { name: 'em treliça', farther: '' },
+  masts: { name: 'com mastros e cabos', farther: ' Treliças alcançam mais longe.' },
+} as const
+
+/**
+ * Roof (phase 30, step 2): how far it reaches from the back wall against the longest real one of its
+ * structure, and how steep its front edge is (numbers in core/roofLimits.ts).
+ */
+export function checkRoofShape(spec: StadiumSpec): FeasibilityResult[] {
+  const measure = roofMeasure(spec)
+  if (!measure) return []
+  const { span, slope } = roofExtremes(measure, roofPointsOf(spec))
+  const results: FeasibilityResult[] = []
+  const record = LONGEST_BUILT[spec.roof.structure ?? 'none']
+  const lock = lockedSpan(spec.roof.structure)
+  if (span > record + EPSILON) {
+    const { name, farther } = ROOF_SYSTEMS[spec.roof.structure ?? 'none']
+    const blocked = span > lock + EPSILON
+    results.push({
+      id: 'roof-span',
+      level: blocked ? 'block' : 'warning',
+      message: `Cobertura ${name} com ${formatNumber(span, 0)} m em balanço: ${blocked ? `passa do limite de ${formatNumber(lock, 0)} m do editor` : 'nunca foi construída uma assim'}. A maior real tem ${record} m.${farther}`,
+      source: 'Maiores coberturas reais (REFERENCIAS.md §5)',
+      norm: false,
+      excess: span - record,
+    })
+  }
+  if (slope > MAX_EDGE_SLOPE + EPSILON) {
+    results.push({
+      id: 'roof-slope',
+      level: 'warning',
+      message: `A borda da cobertura sobe com ${formatNumber(slope, 0)}° em algum trecho: acima de ${MAX_EDGE_SLOPE}°. Aproxime as alturas dos pontos vizinhos.`,
+      source: 'Escolha do projeto',
+      norm: false,
+      excess: slope - MAX_EDGE_SLOPE,
+    })
+  }
+  return results
+}
+
 /** How far out the stands reach from the base curve (the farthest back edge of any tier): the free plan limit. */
 export function freePlanDepth(spec: Pick<StadiumSpec, 'tiers'>): number {
   return Math.max(0, ...resolveTiers(spec.tiers).flatMap((tier) => tierVersions(tier).map((own) => tierBackEdge(own))))
@@ -297,6 +341,7 @@ export function checkFeasibility(spec: StadiumSpec): FeasibilityResult[] {
     ...checkRunoff(spec.field),
     ...checkStanding(spec),
     ...checkFreePlan(spec),
+    ...checkRoofShape(spec),
   ]
   return results.sort((a, b) => LEVEL_ORDER[a.level] - LEVEL_ORDER[b.level])
 }

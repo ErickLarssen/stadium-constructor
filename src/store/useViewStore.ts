@@ -30,6 +30,9 @@ interface ViewState {
   /** Free plan (phase 28, step 2): the control points are shown and can be dragged. Not remembered. */
   editingCurve: boolean
   setEditingCurve: (editing: boolean) => void
+  /** Roof points (phase 30, step 2): shown on the roof and draggable. Not remembered; never at the same time as the curve. */
+  editingRoof: boolean
+  setEditingRoof: (editing: boolean) => void
 }
 
 export const useViewStore = create<ViewState>()((set) => ({
@@ -40,7 +43,9 @@ export const useViewStore = create<ViewState>()((set) => ({
   seatMap: 'off',
   setSeatMap: (seatMap) => set({ seatMap }),
   editingCurve: false,
-  setEditingCurve: (editingCurve) => set({ editingCurve }),
+  setEditingCurve: (editingCurve) => set(editingCurve ? { editingCurve, editingRoof: false } : { editingCurve }),
+  editingRoof: false,
+  setEditingRoof: (editingRoof) => set(editingRoof ? { editingRoof, editingCurve: false } : { editingRoof }),
   setQuality: (quality) => {
     try {
       localStorage.setItem(QUALITY_KEY, quality)

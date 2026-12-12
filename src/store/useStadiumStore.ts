@@ -17,6 +17,7 @@ import { useFeasibilityStore } from './useFeasibilityStore'
 import { useNoticeStore } from './useNoticeStore'
 import { createHistory, recordChange, redo, undo, type History } from '../core/history'
 import type { WallProfile } from '../core/catalog/types'
+import { limitRoofMove, type RoofLimit, roofMeasure, roofPointsOf } from '../core/roofLimits'
 import { defaultRoofPoints, mirrorRoofPoints, moveRoofPoint, type RoofPointKind } from '../core/roofShape'
 import { createDefaultSpec, type EndStyle, type PlacementKey, type Roof, type SeatModel, type SeatPattern, type TierBoxes, type RoofCoverage, type RoofStyle, type Section, type SectionBoxWall, type SectionOverride, type StadiumEnd, type StadiumShape, type StadiumSpec, type Tier, DEFAULT_GOALS, type GoalNetStyle, type Goals, type GrassPattern, type ExitKind, type FloodlightKind, type FacadePattern, type FacadeStyle, type TowerStyle, type DecorationChoice, type SignChoice, type StandFinish, type SeatText, SEAT_TEXT_MAX, SIGN_TEXT_MAX, FREE_PLAN_REACH, isFullRoof } from '../core/spec'
 import { type Benches, type BenchStyle, benchesToTurnOn, withFittedBenches } from '../core/benches'
@@ -161,9 +162,10 @@ interface StadiumState {
   setRoofStructure: (structure: 'none' | 'truss' | 'masts') => void
   /**
    * Phase 30: one point of the roof (inner edge, eaves or height), in meters from the plain roof; its
-   * mirror points follow. Moving one slider is one undo step.
+   * mirror points follow. It stops at the limit of a real roof: the answer says which one stopped it.
+   * Moving one slider is one undo step.
    */
-  setRoofPoint: (kind: RoofPointKind, index: number, value: number) => void
+  setRoofPoint: (kind: RoofPointKind, index: number, value: number) => RoofLimit | null
   /** Symmetry of the roof points; null = each point alone. */
   setRoofMirror: (mirror: FreeMirror | null) => void
   /** Back to the plain roof. */
@@ -763,10 +765,13 @@ export const useStadiumStore = create<StadiumState>()((set, get) => {
 
     setRoofPoint: (kind, index, value) => {
       const { spec } = get()
-      const before = spec.roof.points ?? defaultRoofPoints()
-      const points = moveRoofPoint(before, kind, index, value)
-      if (points[kind].every((v, i) => v === before[kind][i])) return
-      commit({ ...spec, roof: { ...spec.roof, points } }, `roof:points:${kind}:${index}`)
+      const before = roofPointsOf(spec)
+      // Step 2: the point stops at the limit of a real roof (core/roofLimits.ts).
+      const measure = roofMeasure(spec)
+      const limited = measure ? limitRoofMove(measure, before, kind, index, value) : { value, reason: null }
+      const points = moveRoofPoint(before, kind, index, limited.value)
+      if (points[kind].some((v, i) => v !== before[kind][i])) commit({ ...spec, roof: { ...spec.roof, points } }, `roof:points:${kind}:${index}`)
+      return limited.reason
     },
 
     setRoofMirror: (mirror) => {

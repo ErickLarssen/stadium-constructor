@@ -1144,6 +1144,20 @@
   border-left: 3px solid #e5484d;
 }
 
+/* While a roof point follows the pointer: only its value, no limit reached. */
+.curve-limit--free {
+  border-left-color: #ffd23f;
+}
+
+/* The color of the roof handles, beside their names. */
+.handle-dot {
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  margin-right: 6px;
+  border-radius: 50%;
+}
+
 /* Facade gallery (phase 29): on the left, over the scene, so the stadium stays in view */
 .gallery {
   position: fixed;

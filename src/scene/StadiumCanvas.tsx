@@ -46,6 +46,7 @@ import Screens from './Screens'
 import Roof from './Roof'
 import RoofCrest from './RoofCrest'
 import Stand from './Stand'
+import FreeCurveEditor from './FreeCurveEditor'
 import { DEFAULT_CONCRETE_COLOR } from '../core/constants'
 import Track from './Track'
 
@@ -64,10 +65,11 @@ function Stands() {
   const resolved = useMemo(() => resolveTiers(tiers), [tiers])
   // Shape and, for an oval, where its ellipses go (depends on the lower tier and the field).
   // Only the numbers are dependencies: moving an upper tier slider does not rebuild every stand.
-  const { oval, ends, endOffset, exponent } = resolvePlanLayout({ layout: layoutSpec, tiers, field })
+  // Free plan (phase 28): its curve too (the same object while the points stay the same: it is cached).
+  const { oval, ends, endOffset, exponent, free } = resolvePlanLayout({ layout: layoutSpec, tiers, field })
   const layout = useMemo(
-    () => shapeLayout(shape, { x: oval.x, z: oval.z }, { north: ends.north, south: ends.south }, endOffset, exponent),
-    [shape, oval.x, oval.z, ends.north, ends.south, endOffset, exponent],
+    () => ({ ...shapeLayout(shape, { x: oval.x, z: oval.z }, { north: ends.north, south: ends.south }, endOffset, exponent), ...(free ? { free } : {}) }),
+    [shape, oval.x, oval.z, ends.north, ends.south, endOffset, exponent, free],
   )
 
   // Boxes (camarotes): which sections get them. The others get their tier WITHOUT the box band,
@@ -138,6 +140,7 @@ export default function StadiumCanvas() {
   const photo = usePhotoStore((state) => state.active)
   // "Câmera sentada" (phase 24): from a seat, dragging turns the head (no zoom, no panning).
   const seated = useSeatViewStore((state) => state.seat !== null)
+  const editingCurve = useViewStore((state) => state.editingCurve)
   return (
     <Canvas
       dpr={QUALITY[quality].dpr}
@@ -172,6 +175,7 @@ export default function StadiumCanvas() {
       <FpsWatch />
       <PhotoCapture />
       <PhotoShadows />
+      <FreeCurveEditor />
 
       <OrbitControls
         target={[0, 0, 0]}
@@ -184,6 +188,8 @@ export default function StadiumCanvas() {
         minDistance={seated ? 0 : MIN_ZOOM_DISTANCE}
         enableZoom={!seated}
         enablePan={!seated}
+        // Free plan editing (phase 28, step 2): the left button drags the curve points, not the camera.
+        enableRotate={!editingCurve}
         // Seated, the camera turns around a point just in front of the eye: a negative speed makes
         // dragging feel like turning the head (the view follows the mouse).
         rotateSpeed={seated ? -0.4 : 1}

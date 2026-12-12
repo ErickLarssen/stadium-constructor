@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest'
 import { computeCapacity } from './capacity'
 import { checkFeasibility } from './feasibility'
-import { defaultFreePoints, FREE_POINT_COUNT, freeCurve, freeGoesRound, freeInwardBend } from './freePlan'
+import { clampFreePoint, defaultFreePoints, FREE_POINT_COUNT, freeCurve, freeGoesRound, freeInwardBend, groundPoint } from './freePlan'
 import { legPointAt, legRow, rowPieces, sectionAisleRules } from './rowLayout'
 import { sectionRowGaps } from './rowGaps'
 import { MATRIX_SIZE, sectionSeatMatrices } from './seatLayout'
@@ -148,5 +148,14 @@ describe('free plan (phase 28, step 1)', () => {
     const rounded = { ...spec, layout: { ...spec.layout, shape: 'rounded' as const } }
     expect(stadiumSpecSchema.safeParse(rounded).success).toBe(true)
     expect(stadiumSpecSchema.safeParse({ ...spec, layout: { ...spec.layout, free: undefined } }).success).toBe(false)
+  })
+
+  it('a pointer ray meets the ground where it should (step 2); points stay within reach', () => {
+    expect(groundPoint([0, 100, 0], [0, -1, 0])).toEqual([0, 0])
+    const p = groundPoint([10, 50, -20], [0.6, -0.8, 0])!
+    expect(p[0]).toBeCloseTo(10 + 37.5, 9)
+    expect(p[1]).toBeCloseTo(-20, 9)
+    expect(groundPoint([0, 10, 0], [1, 0.1, 0])).toBeNull()
+    expect(clampFreePoint([250, -300], 200)).toEqual([200, -200])
   })
 })

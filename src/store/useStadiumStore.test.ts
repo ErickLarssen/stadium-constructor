@@ -1213,3 +1213,32 @@ describe('fit to norms (phase 27, step 7)', () => {
     expect(store().spec).toBe(broken)
   })
 })
+
+describe('free plan points (phase 28, step 2)', () => {
+  beforeEach(() => store().setSpec(createDefaultSpec()))
+
+  it('moves one point (kept within reach) as one undo step; reset brings the start back', () => {
+    store().setStadiumShape('free')
+    const start = store().spec.layout.free!.points
+    store().moveFreePoint(3, [10, 60])
+    const moved = store().spec.layout.free!.points
+    expect(moved[3]).toEqual([10, 60])
+    expect(moved.filter((_, i) => i !== 3)).toEqual(start.filter((_, i) => i !== 3))
+    store().moveFreePoint(3, [10, 999])
+    expect(store().spec.layout.free!.points[3]).toEqual([10, 200])
+    store().undo()
+    expect(store().spec.layout.free!.points).toEqual(moved)
+    store().resetFreePoints()
+    expect(store().spec.layout.free!.points).toEqual(start)
+  })
+
+  it('ignores a point that does not exist, and a stadium without a free plan', () => {
+    const before = store().spec
+    store().moveFreePoint(0, [1, 1])
+    expect(store().spec).toBe(before)
+    store().setStadiumShape('free')
+    const free = store().spec
+    store().moveFreePoint(12, [1, 1])
+    expect(store().spec).toBe(free)
+  })
+})

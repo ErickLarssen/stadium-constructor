@@ -27,6 +27,9 @@ interface ViewState {
   /** Map painted on the seats; starts off and is not remembered. */
   seatMap: SeatMap
   setSeatMap: (seatMap: SeatMap) => void
+  /** Free plan (phase 28, step 2): the control points are shown and can be dragged. Not remembered. */
+  editingCurve: boolean
+  setEditingCurve: (editing: boolean) => void
 }
 
 export const useViewStore = create<ViewState>()((set) => ({
@@ -36,6 +39,8 @@ export const useViewStore = create<ViewState>()((set) => ({
   quality: storedQuality(),
   seatMap: 'off',
   setSeatMap: (seatMap) => set({ seatMap }),
+  editingCurve: false,
+  setEditingCurve: (editingCurve) => set({ editingCurve }),
   setQuality: (quality) => {
     try {
       localStorage.setItem(QUALITY_KEY, quality)

@@ -4,7 +4,7 @@
 // Every action creates new objects instead of editing the old ones
 // (immutable updates), so React knows exactly what changed.
 
-import { defaultFreePoints } from '../core/freePlan'
+import { clampFreePoint, defaultFreePoints } from '../core/freePlan'
 import { fitToNorms as fitSpecToNorms, type NormFit } from '../core/normFix'
 import { OVAL_EXPONENT } from '../core/superellipse'
 import { type BoardKind, DEFAULT_BOARDS, MAX_BOARD_TEXT_LENGTH, MAX_BOARD_TEXTS } from '../core/adBoards'
@@ -16,7 +16,7 @@ import { checkFeasibility, normBreaks } from '../core/feasibility'
 import { useFeasibilityStore } from './useFeasibilityStore'
 import { useNoticeStore } from './useNoticeStore'
 import { createHistory, recordChange, redo, undo, type History } from '../core/history'
-import { createDefaultSpec, type EndStyle, type PlacementKey, type Roof, type SeatModel, type SeatPattern, type TierBoxes, type RoofCoverage, type RoofStyle, type Section, type SectionBoxWall, type SectionOverride, type StadiumEnd, type StadiumShape, type StadiumSpec, type Tier, DEFAULT_GOALS, type GoalNetStyle, type Goals, type GrassPattern, type ExitKind, type FloodlightKind, type FacadePattern, type FacadeStyle, type TowerStyle, type DecorationChoice, type SignChoice, type StandFinish, type SeatText, SEAT_TEXT_MAX, SIGN_TEXT_MAX, isFullRoof } from '../core/spec'
+import { createDefaultSpec, type EndStyle, type PlacementKey, type Roof, type SeatModel, type SeatPattern, type TierBoxes, type RoofCoverage, type RoofStyle, type Section, type SectionBoxWall, type SectionOverride, type StadiumEnd, type StadiumShape, type StadiumSpec, type Tier, DEFAULT_GOALS, type GoalNetStyle, type Goals, type GrassPattern, type ExitKind, type FloodlightKind, type FacadePattern, type FacadeStyle, type TowerStyle, type DecorationChoice, type SignChoice, type StandFinish, type SeatText, SEAT_TEXT_MAX, SIGN_TEXT_MAX, FREE_PLAN_REACH, isFullRoof } from '../core/spec'
 import { type Benches, type BenchStyle, benchesToTurnOn, withFittedBenches } from '../core/benches'
 import { cleanInitials, type Crest, crestColors, defaultCrest } from '../core/crest'
 import { createLowerTier, createUpperTier, MAX_TIERS, nextTierId } from '../core/tierLimits'
@@ -119,6 +119,12 @@ interface StadiumState {
   removeTopTier: () => void
   /** Shape of the whole stadium (all tiers): rounded, rectangular or square corners. */
   setStadiumShape: (shape: StadiumShape) => void
+  /**
+   * Free plan (phase 28, step 2): one control point moved (kept within reach), as one undo step
+   * (the scene calls it once, when a drag ends). resetFreePoints: back to the starting points.
+   */
+  moveFreePoint: (index: number, point: readonly [number, number]) => void
+  resetFreePoints: () => void
   /** Oval only: extra meters behind the goals ("Espaço atrás dos gols"). Dragging the slider is one undo step. */
   setOvalEndSpace: (meters: number) => void
   /** Oval only (phase 25): exponent of the rings, 2 (ellipse) to 6; at 2 the field is removed (the oval of before). */
@@ -596,6 +602,24 @@ export const useStadiumStore = create<StadiumState>()((set, get) => {
       // The free plan (phase 28) starts from the field outline the first time (its points are kept after).
       const free = shape === 'free' && !spec.layout.free ? { free: { points: defaultFreePoints(spec.field) } } : {}
       commit({ ...spec, layout: { ...spec.layout, shape, ...free } }, null)
+    },
+
+    moveFreePoint: (index, point) => {
+      const { spec } = get()
+      const points = spec.layout.free?.points
+      if (!points || index < 0 || index >= points.length) return
+      const next = clampFreePoint(point, FREE_PLAN_REACH)
+      if (points[index][0] === next[0] && points[index][1] === next[1]) return
+      const moved = points.map((p, i) => (i === index ? next : p))
+      commit({ ...spec, layout: { ...spec.layout, free: { points: moved } } }, null)
+    },
+
+    resetFreePoints: () => {
+      const { spec } = get()
+      if (!spec.layout.free) return
+      const points = defaultFreePoints(spec.field)
+      if (JSON.stringify(points) === JSON.stringify(spec.layout.free.points)) return
+      commit({ ...spec, layout: { ...spec.layout, free: { points } } }, null)
     },
 
     setOvalEndSpace: (meters) => {

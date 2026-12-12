@@ -264,3 +264,19 @@ export function freeGoesRound(curve: FreeCurve): boolean {
   }
   return Math.abs(turned - 2 * Math.PI) < 1e-6
 }
+
+/**
+ * Phase 28, step 2: where a pointer ray (origin, direction; world) meets the ground (y = 0), as
+ * [x, z]; null when the ray never goes down to it.
+ */
+export function groundPoint(origin: readonly [number, number, number], direction: readonly [number, number, number]): PlanPoint | null {
+  if (direction[1] >= -1e-9) return null
+  const t = -origin[1] / direction[1]
+  if (t < 0) return null
+  return [origin[0] + direction[0] * t, origin[2] + direction[2] * t]
+}
+
+/** A control point kept within the reach of the schema (FREE_PLAN_REACH meters from the center, each axis). */
+export function clampFreePoint(point: readonly [number, number], reach: number): [number, number] {
+  return [Math.max(-reach, Math.min(reach, point[0])), Math.max(-reach, Math.min(reach, point[1]))]
+}

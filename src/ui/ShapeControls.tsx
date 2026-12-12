@@ -6,6 +6,7 @@ import { resolvePlanLayout } from '../core/sectionPlan'
 import { exponentFromPercent, percentFromExponent } from '../core/superellipse'
 import type { EndStyle, StadiumEnd, StadiumShape } from '../core/spec'
 import { useStadiumStore } from '../store/useStadiumStore'
+import { useViewStore } from '../store/useViewStore'
 import { formatMeters } from './format'
 import ColorField from './ColorField'
 import SliderControl from './SliderControl'
@@ -23,7 +24,7 @@ const HINTS: Record<StadiumShape, string> = {
   square: 'Cantos fechados em ângulo reto, sem curva.',
   rectangular: 'Quatro arquibancadas retas separadas, com os cantos abertos.',
   oval: 'Anel contínuo em elipse, com mais espaço atrás dos gols.',
-  free: 'Anel contínuo que segue uma curva livre em volta do campo. Começa como um anel arredondado; arrastar os pontos da curva chega na próxima etapa. Sem pista de atletismo e sem fundo reto.',
+  free: 'Anel contínuo que segue uma curva livre em volta do campo, desenhada por 12 pontos. Começa como um anel arredondado. Sem pista de atletismo e sem fundo reto.',
 }
 
 const END_ROWS: { end: StadiumEnd; label: string }[] = [
@@ -48,6 +49,10 @@ export default function ShapeControls() {
   const setEndStyle = useStadiumStore((state) => state.setEndStyle)
   const ends = spec.layout.ends ?? { north: 'same', south: 'same' }
   const shape = spec.layout.shape
+  // Free plan (phase 28, step 2): drag the control points in the 3D view.
+  const editingCurve = useViewStore((state) => state.editingCurve)
+  const setEditingCurve = useViewStore((state) => state.setEditingCurve)
+  const resetFreePoints = useStadiumStore((state) => state.resetFreePoints)
 
   // Oval: the slider shows the real distance from the goal line to the first row
   // (first row distance + extra end space); the touchline distance follows automatically.
@@ -92,6 +97,23 @@ export default function ShapeControls() {
           hint="0% é a elipse; 100% é quase um retângulo de cantos arredondados. Cantos mais cheios, mais lugares."
           onChange={(percent) => setOvalExponent(exponentFromPercent(percent))}
         />
+      )}
+      {shape === 'free' && (
+        <div className="tier-card__group">
+          <div className="choice-rows">
+            <button type="button" className={`button${editingCurve ? ' button--primary' : ''}`} onClick={() => setEditingCurve(!editingCurve)}>
+              {editingCurve ? 'Concluir' : 'Editar a curva'}
+            </button>
+            <button type="button" className="button" onClick={resetFreePoints}>
+              Voltar ao início
+            </button>
+          </div>
+          <p className="slider-control__hint">
+            {editingCurve
+              ? 'Arraste os pontos amarelos (vista de cima). A arquibancada se ajusta ao soltar; cada arrasto se desfaz com "Desfazer". Esc ou "Concluir" termina.'
+              : '"Editar a curva" mostra os 12 pontos da curva para arrastar.'}
+          </p>
+        </div>
       )}
       {shape !== 'free' && (
       <details className="tier-card__more">

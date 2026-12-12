@@ -32,7 +32,7 @@ Registrado em 2026-12-05 (bancos de reservas acrescentados em 2026-12-06). Detal
 - **Setores:** populares, VIP, tribuna de honra, camarotes; modelos e cores de cadeira por setor
 - **Coberturas:** vários estilos, materiais e estruturas
 - **Dentro do campo:** redes do gol (retangular, véu de noiva), túneis de vestiário, placas de publicidade, padrão do gramado
-- **Circulação:** estilos de saídas de emergência, escadas e rampas
+- **Circulação:** estilos de saídas de emergência e rampas (escadas externas retiradas em 2026-12-12)
 - **Telões e placar**
 - **Iluminação:** refletores, modo noite, LED na fachada e na cobertura
 - **Fachada e estrutura externa:** estilos, colunas e torres estruturais, temas decorativos de inspiração cultural e de paisagem
@@ -64,9 +64,9 @@ Registrado em 2026-12-05 (bancos de reservas acrescentados em 2026-12-06). Detal
 
 ## Versão 2: realismo e liberdade (aprovada em 2026-12-08)
 
-Pedido do dono: estádios super realistas, com medidas reais, e poder de criação ultra detalhado (um lado diferente dos outros, cobertura com formato próprio, arquiteturas futuristas, entorno funcionando, foto o mais realista possível). Fases 23 a 35 do `ROADMAP.md`; números em `docs/REFERENCIAS.md`; proposta original em `docs/PLANO-V2.md`.
+Pedido do dono: estádios super realistas, com medidas reais, e poder de criação ultra detalhado (um lado diferente dos outros, cobertura com formato próprio, arquiteturas futuristas, entorno funcionando, foto o mais realista possível). Fases 23 a 36 do `ROADMAP.md`; números em `docs/REFERENCIAS.md`; plano e revisão de 2026-12-12 em `docs/PLANO-V2.md`; opções de arquitetura em `docs/CATALOGO.md`.
 
-- **Liberdade com dados:** formas livres vêm de **pontos de controle e parâmetros** do `StadiumSpec` (superelipse — feita na Fase 25 —, curva com pontos arrastáveis, lados com medidas próprias, envoltória separada), nunca de deformar a malha à mão.
+- **Liberdade com dados:** formas livres vêm de **pontos de controle e parâmetros** do `StadiumSpec` (superelipse — feita na Fase 25 —, curva com pontos arrastáveis, lados com medidas próprias, cobertura com pontos arrastáveis), nunca de deformar a malha à mão.
 - **Bloquear só o impossível:** normas e recordes viram avisos; quem quiser realismo estrito liga "Seguir normas FIFA/UEFA". (feito na Fase 23: semáforo de viabilidade, avisos com fonte e números do estádio)
 - **"Plausível", não "aprovado":** o app não faz cálculo estrutural e nunca diz que um estádio é "seguro".
 - **O básico continua simples:** modelo pronto + poucas escolhas; o resto em "mais opções".

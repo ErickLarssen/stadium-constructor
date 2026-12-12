@@ -1,5 +1,66 @@
 # Plano da versão 2: realismo e liberdade total
 
+## Revisão de 2026-12-12: arquitetura livre (proposta, esperando aprovação)
+
+Novas diretrizes do dono do projeto. Esta seção vale sobre a proposta original abaixo.
+
+### O que mudou
+1. **Saíram de vez** as escadas externas (Fase 14) e a envoltória separada (Fase 29 antiga, com colunata, vaso e pódio), por serem incomuns no futebol mundial. Já retiradas do código; estádios e links antigos abrem sem elas. As rampas em espiral ficaram.
+2. **Pontos arrastáveis também na cobertura**, com trava no que seria absurdo.
+3. **Mais de 100 opções** de fachada e cobertura, das simples às tecnológicas, que combinam ou contrastam, e **muitos animais**. A lista completa, com 140 opções, está em `docs/CATALOGO.md`.
+4. Inspiração em estádios reais, **sem cópia** (continua valendo o "Fora do projeto" do `VISAO.md`).
+
+### A ideia central: poucos motores, muitas linhas de dados
+Programar 140 desenhos um a um seria caro e impossível de manter. Em vez disso:
+- **7 motores de fachada, 9 de cobertura e 1 de peças de animais** são código, com testes.
+- Cada opção do catálogo é **uma linha de dados** com os parâmetros do motor.
+- O `StadiumSpec` guarda só o `id` da opção e o que o usuário mudou (cor, intensidade, tamanho). O link continua curto.
+- Desenhos finos (furos, renda, rosetas, listras) são **texturas geradas por código**, não geometria. É o que permite rodar na GPU integrada.
+
+### Cobertura com pontos arrastáveis
+- **12 pontos na borda de dentro** (quanto a cobertura avança sobre o campo), **12 na borda de fora** (o beiral) e **12 de altura** (onde ela sobe e desce).
+- Cada ponto anda só na sua direção: para dentro e para fora, ou para cima e para baixo. Assim a borda nunca se cruza, qualquer que seja o arrasto.
+- Mesma simetria da planta livre: nos dois, laterais, fundos ou livre.
+- **O ponto trava e diz o motivo** quando:
+  - a cobertura encostaria nas cadeiras (a folga livre já usada hoje, 3,5 m);
+  - o vão passaria do que o sistema aguenta. Recordes em `REFERENCIAS.md` §5: 73 m em balanço, 58 m com mastros, 307 m com roda de cabos, 315 m com arco. Acima do recorde, aviso de "nunca construído"; a folga até o bloqueio se decide na etapa;
+  - a inclinação ficaria absurda entre dois pontos vizinhos.
+
+### Animais
+Pele na fachada + cobertura + peças esculpidas por fora (cabeça, orelhas, juba, cauda, asas, chifres). As peças nunca tapam a visão do campo, e a pele pode ser usada sozinha. O estilo é estilizado, em formas simples, e não realista: cabe melhor no navegador e fica com cara de arquitetura.
+
+### Fases (detalhe no `ROADMAP.md`)
+| Fase | Conteúdo |
+|---|---|
+| **29** | Fachadas: motores, galeria e 60 opções |
+| **30** | Coberturas: pontos arrastáveis, vão máximo por sistema, motores e 44 opções |
+| **31** | Animais: motor de peças e 36 conjuntos |
+| 32 a 36 | Terreno, entorno, cidade, materiais e foto realista (eram 31 a 35) |
+
+A antiga Fase 30 (sistemas estruturais de cobertura) entrou na nova Fase 30: roda de cabos, arco e íris viraram opções do catálogo. A cobertura independente, apoiada em poucos pontos, volta para "Outras ideias".
+
+### Economia de tokens
+1. **Dividir por dificuldade.** A conversa principal faz os motores, a interface e as decisões. O agente `catalogo-arquitetura` (`.claude/agents/`, modelo Sonnet, mais barato) só preenche linhas de dados, em lotes de até 15.
+2. **Contexto pequeno.** O agente lê as linhas do lote, os tipos e um exemplo. Não lê a arquitetura nem o roadmap, e responde em até 15 linhas.
+3. **Teste no lugar de inspeção.** Um teste só percorre o catálogo inteiro: peças dentro da área permitida, frente das peças visível, limite de peças e triângulos, ids únicos, textos preenchidos e link de ida e volta. Uma linha nova já nasce testada.
+4. **Folha de contato.** A conferência visual é uma imagem com 12 opções juntas, e não uma imagem por opção.
+5. **Uma conversa nova por etapa.** Cada etapa termina com commit e ROADMAP em dia, então dá para usar `/clear` e recomeçar sem arrastar o histórico, que é o maior gasto de uma conversa longa.
+6. **Aprovar por fase, não por lote.** Os motores continuam com plano e aprovação. Os lotes de dados seguem o `CATALOGO.md` já aprovado, sem um plano novo para cada um.
+
+### Desempenho
+- Só uma fachada e uma cobertura ficam montadas na cena. As miniaturas da galeria são desenhos 2D, sem 3D.
+- Limite de peças e triângulos por opção: definido no primeiro motor, medindo contra as almofadas, que são a fachada mais pesada de hoje (77 fps no estádio grande, em 2026-12-12).
+- Abaixo de 30 fps, a etapa para e o dono é avisado.
+
+### Riscos
+- **Semelhança com estádio real:** nomes genéricos e combinações sugeridas diferentes das reais.
+- **Opções parecidas demais:** a folha de contato existe para pegar isso; o que não se distinguir sai ou muda.
+- **Painel confuso:** a galeria terá filtros por nível (simples, médio, sofisticado) e por tema, e mostrará primeiro as simples.
+
+---
+
+# Proposta original (2026-12-08)
+
 Proposta escrita em 2026-12-08, a partir do pedido do dono do projeto e da pesquisa em `docs/REFERENCIAS.md`.
 **Aprovada em 2026-12-08, com ajustes.** O plano final está no `ROADMAP.md` (Fases 23 a 34): câmera sentada na Fase 24, superelipse (25) antes da assimetria (26), pausa para teste com pessoas reais depois da 26, planta livre na 27, imagem por IA fora das fases ("Outras ideias"). Este arquivo fica como registro da proposta original.
 

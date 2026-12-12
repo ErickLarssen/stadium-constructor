@@ -371,7 +371,7 @@ As Fases 10 a 21 do `ROADMAP.md` acrescentam muitas partes novas (formato dos an
 | Textos dizem "plausível" ou "fora da norma", nunca "seguro" | O app não faz cálculo estrutural; aprovado em 2026-12-08 |
 | Números de limites e padrões citam a seção do `docs/REFERENCIAS.md` em comentário | Rastrear de onde vem cada número; pedido do dono em 2026-12-08 |
 | Partes da versão 2 entram como campos/blocos opcionais, sem subir a `version` | Links antigos continuam válidos sem conversão; se um campo existente mudar de sentido, sobe a versão com passo em `migrateSpec.ts` e teste com link antigo; aprovado em 2026-12-08 |
-| Estádio rebaixado (Fase 31): o gramado fica em y = 0 e o nível da rua sobe | Arquibancada, cobertura e câmera não mudam; só chão de fora, entorno e saídas; aprovado em 2026-12-08 |
+| Estádio rebaixado (Fase 32): o gramado fica em y = 0 e o nível da rua sobe | Arquibancada, cobertura e câmera não mudam; só chão de fora, entorno e saídas; aprovado em 2026-12-08 |
 | Materiais realistas só no modo foto; ambiente gerado por código | O PBR pesa numa GPU integrada; céus prontos do drei seriam baixados de servidor externo; aprovado em 2026-12-08 |
 | oxlint em vez de ESLint | Padrão do modelo atual do Vite; 1 dependência só, mais rápido, sem atrito com o TypeScript 7 |
 

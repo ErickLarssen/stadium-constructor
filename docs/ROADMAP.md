@@ -292,26 +292,37 @@ Origem: `docs/PLANO-V2.md` (proposta) e `docs/REFERENCIAS.md` (números com font
 
 **Pronto quando:** dá para chegar a um oval, a um quase retângulo e a uma forma livre sem bloqueios falsos, e a capacidade bate.
 
-## Fase 29 — Envoltória separada
-- [ ] **Etapa 1 — Formato da envoltória** (círculo, oval, superelipse) e a regra "contém a arquibancada + circulação"
-- [ ] **Etapa 2 — Colunata**
-- [ ] **Etapa 3 — Vaso** (fachada que segue o corte da arquibancada)
-- [ ] **Etapa 4 — Pódio** de acesso
-- [ ] **Etapa 5 — Fechamento**
+## Fase 29 — Fachadas livres (proposta de 2026-12-12; catálogo em `docs/CATALOGO.md`)
+A antiga Fase 29 (envoltória separada) foi **cancelada e retirada** pelo dono em 2026-12-12.
+- [x] **Etapa 1 — Limpeza:** escadas externas e envoltória retiradas; estádios e links antigos abrem sem elas
+- [ ] **Etapa 2 — Base do catálogo:** tipos, `facade.design` no spec, teste que percorre o catálogo inteiro, motores de painéis e mosaico, perfis (reto, abre, fecha, barriga, cintura, ondulado), limite de peças medido
+- [ ] **Etapa 3 — Galeria:** miniaturas 2D, filtros por nível e tema, "combina com"
+- [ ] **Etapa 4 — Motores** de barras e recortes
+- [ ] **Etapa 5 — Motores** de dobras, linhas e arcos
+- [ ] **Etapa 6 — As 60 fachadas** em lotes, com o agente `catalogo-arquitetura`
+- [ ] **Etapa 7 — Fechamento**
 
-**Pronto quando:** um campo retangular dentro de uma colunata circular funciona com fachada e cobertura coerentes.
+**Pronto quando:** as 60 fachadas abrem em todos os formatos de planta, se distinguem na folha de contato e nenhuma deixa o estádio grande abaixo de 30 fps.
 
-## Fase 30 — Sistemas estruturais de cobertura
-- [ ] **Etapa 1 — Vão máximo plausível por sistema** (`REFERENCIAS.md` §5)
-- [ ] **Etapa 2 — Roda de bicicleta** (anéis de compressão e tração com cabos)
-- [ ] **Etapa 3 — Arco único**
-- [ ] **Etapa 4 — Cobertura independente**
-- [ ] **Etapa 5 — Retrátil tipo íris**
+## Fase 30 — Coberturas livres (proposta de 2026-12-12)
+- [ ] **Etapa 1 — Pontos da cobertura:** borda de dentro, beiral e altura como dados, com simetria
+- [ ] **Etapa 2 — Arrastar e travar:** folga sobre as cadeiras, vão máximo por sistema (`REFERENCIAS.md` §5) e inclinação, com o motivo na tela
+- [ ] **Etapa 3 — Motores** de laje, dobras, ondas e tendas
+- [ ] **Etapa 4 — Motores** de cabos, arcos, malha, pétalas e trama
+- [ ] **Etapa 5 — As 44 coberturas** em lotes, com o agente
 - [ ] **Etapa 6 — Fechamento**
 
-**Pronto quando:** cada sistema tem o seu limite testado e um modelo pronto que o usa.
+**Pronto quando:** qualquer arrasto termina numa cobertura possível, cada sistema tem o seu limite testado e as 44 coberturas funcionam com telões, refletores e chuva por cadeira.
 
-## Fase 31 — Terreno e implantação
+## Fase 31 — Animais (proposta de 2026-12-12)
+- [ ] **Etapa 1 — Motor de peças:** cabeça, orelhas, juba, chifres, cauda, asas e espinhos, fora da visão do campo
+- [ ] **Etapa 2 — Peles:** pelo, escamas, penas, listras, rosetas e placas
+- [ ] **Etapa 3 — Os 36 animais** em lotes, com o agente
+- [ ] **Etapa 4 — Fechamento**
+
+**Pronto quando:** cada animal é reconhecível na vista de fora, nenhuma cadeira perde a visão do campo e o estádio grande fica acima de 30 fps.
+
+## Fase 32 — Terreno e implantação
 - [ ] **Etapa 1 — Lote** com limite; o estádio precisa caber
 - [ ] **Etapa 2 — Balanço sobre a rua**, com aviso
 - [ ] **Etapa 3 — Estádio rebaixado:** o gramado fica em y = 0 e o nível da rua sobe
@@ -319,7 +330,7 @@ Origem: `docs/PLANO-V2.md` (proposta) e `docs/REFERENCIAS.md` (números com font
 
 **Pronto quando:** o lote bloqueia o que não cabe e o estádio rebaixado tem entrada pelo meio da arquibancada.
 
-## Fase 32 — Entorno operacional
+## Fase 33 — Entorno operacional
 - [ ] **Etapa 1 — Grade e catracas** calculadas (`REFERENCIAS.md` §3 e §4)
 - [ ] **Etapa 2 — Portões** de torcida e saídas
 - [ ] **Etapa 3 — Ônibus dos times** e zona mista
@@ -329,23 +340,24 @@ Origem: `docs/PLANO-V2.md` (proposta) e `docs/REFERENCIAS.md` (números com font
 
 **Pronto quando:** cada elemento aparece na cena e entra no relatório de viabilidade (ex.: "faltam 12 catracas").
 
-## Fase 33 — Cidade ao redor
+## Fase 34 — Cidade ao redor
 - [ ] Orçamento de fps definido antes de começar; quadras, ruas, prédios, praças e árvores instanciados, com menos detalhe de longe
 
 **Pronto quando:** cidade densa ao redor do estádio grande sem cair abaixo de 45 fps na qualidade Alta.
 
-## Fase 34 — Materiais realistas (só no modo foto)
+## Fase 35 — Materiais realistas (só no modo foto)
 - [ ] Texturas geradas por código, ambiente gerado por código (sem baixar céu de servidor externo), oclusão de ambiente e brilho; qualquer dependência nova só com aprovação
 
 **Pronto quando:** o editor mantém o fps atual e o modo foto fica visivelmente melhor.
 
-## Fase 35 — Foto realista (path tracing)
+## Fase 36 — Foto realista (path tracing)
 - [ ] **Etapa 1 — Teste curto:** memória e tempo no notebook com cadeiras simplificadas; decidir com o dono se a fase segue e aprovar a dependência (`three-gpu-pathtracer`)
 - [ ] Etapas seguintes definidas depois do teste (barra de progresso, botão de parar)
 
 **Pronto quando:** uma foto do estádio grande termina no notebook em tempo aceitável (meta definida no teste curto).
 
 ## Outras ideias
+- Cobertura independente, apoiada em poucos pontos, cobrindo também uma praça (`REFERENCIAS.md` §5)
 - Desempenho: arrastar rápido um slider que reconstrói a geometria do oval grande (Fileiras, Cantos) fica perto de 30 fps, e o das fileiras do anel de baixo de um estádio de 3 anéis, perto de 20 (Fase 26); reconstruir só os setores que mudaram, ou esperar o arrasto terminar para refazer as cadeiras
 - Aviso de chuva no quadro de viabilidade (ex.: "40% das cadeiras com pouca proteção")
 - Câmera sentada: andar de cadeira em cadeira com as setas do teclado

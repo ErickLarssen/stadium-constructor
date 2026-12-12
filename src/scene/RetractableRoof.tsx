@@ -10,6 +10,7 @@ import { stadiumRoofSpans } from '../core/roofGeometry'
 import { roofWarp } from '../core/roofShape'
 import { resolvePlanLayout } from '../core/sectionPlan'
 import { resolveTiers } from '../core/tierLayout'
+import { roofLook, roofPalette } from '../core/catalog/roofs'
 import { useStadiumStore } from '../store/useStadiumStore'
 import { toBufferGeometry } from './toBufferGeometry'
 
@@ -25,7 +26,13 @@ export default function RetractableRoof() {
   const style = useStadiumStore((state) => state.spec.roof.style)
   const on = useStadiumStore((state) => state.spec.roof.retractable !== undefined)
   const closed = useStadiumStore((state) => state.spec.roof.retractable?.closed ?? false)
-  const color = useStadiumStore((state) => state.spec.roof.color)
+  const design = useStadiumStore((state) => state.spec.roof.design)
+  const look = roofLook({ style, design })
+  // With a roof of the catalogue, the panels have its main color.
+  const color = useStadiumStore(({ spec }) => {
+    const own = roofLook(spec.roof)
+    return typeof own === 'string' ? spec.roof.color : roofPalette(own, spec.roof, spec.meta.colors).main
+  })
   const translucent = useStadiumStore((state) => state.spec.roof.material === 'translucent')
 
   const points = useStadiumStore((state) => state.spec.roof.points)
@@ -34,7 +41,7 @@ export default function RetractableRoof() {
     if (!on) return null
     const layout = resolvePlanLayout({ layout: layoutSpec, tiers, field })
     const spans = stadiumRoofSpans(resolveTiers(tiers), { coverage, sectionCoverage, reach }, layout)
-    const data = buildRetractableRoof(spans, field, layout, style, roofWarp({ tiers, field, layout: layoutSpec, roof: { points } }))
+    const data = buildRetractableRoof(spans, field, layout, look, roofWarp({ tiers, field, layout: layoutSpec, roof: { points, style, design } }))
     if (!data) return null
     return {
       rails: toBufferGeometry(data.rails),
@@ -43,7 +50,7 @@ export default function RetractableRoof() {
       skirts: toBufferGeometry(data.skirts),
       slide: data.slide,
     }
-  }, [on, tiers, field, layoutSpec, coverage, sectionCoverage, reach, style, points])
+  }, [on, tiers, field, layoutSpec, coverage, sectionCoverage, reach, style, design, look, points])
   useEffect(
     () => () => {
       parts?.rails.dispose()

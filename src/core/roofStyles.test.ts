@@ -13,11 +13,11 @@ import {
   ROOF_STYLE_THICKNESS,
 } from './roofGeometry'
 import { resolvePlanLayout } from './sectionPlan'
-import { createDefaultSpec, type RoofStyle, stadiumSpecSchema, type StadiumShape } from './spec'
+import { createDefaultSpec, type PlainRoofStyle, stadiumSpecSchema, type StadiumShape } from './spec'
 import { createLargeStadiumSpec } from './testStadiums'
 import { resolveTiers } from './tierLayout'
 
-const STYLES: RoofStyle[] = ['flat', 'metal', 'membrane', 'arch']
+const STYLES: PlainRoofStyle[] = ['flat', 'metal', 'membrane', 'arch']
 const spec = createLargeStadiumSpec()
 const tiers = resolveTiers(spec.tiers)
 const east = { kind: 'side', side: 'east' } as const
@@ -85,9 +85,10 @@ describe('metal roof ribs (painted)', () => {
   })
 
   it('follows a bent edge (measured along it)', () => {
-    const uvs = alongEdgeUVs(new Float32Array([10, 0, 5, 12, 0, 10]), [[0, 0], [10, 0], [10, 10]])
+    const uvs = alongEdgeUVs(new Float32Array([10, 0, 5, 12, 0, 10, 12, 0, 6]), [[0, 0], [10, 0], [10, 10]])
     expect(uvs[0]).toBeCloseTo(15 / METAL_RIB_PERIOD)
     expect(uvs[2]).toBeCloseTo(20 / METAL_RIB_PERIOD)
+    expect(uvs[4]).toBeCloseTo(16 / METAL_RIB_PERIOD)
   })
 
   it('only the metal roof gets them, one pair per vertex', () => {

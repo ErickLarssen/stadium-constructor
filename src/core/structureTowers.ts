@@ -16,7 +16,8 @@ import { exitAnchors } from './exitAnchors'
 import { placementBoxWall, SIDE_PLACEMENTS } from './boxWall'
 import { RAMP_INNER_RADIUS, rampCenter } from './exitRamps'
 import { cross, pointAtFraction, type Vec3 } from './meshBuilder'
-import { roofTopAt, roofTopHeight, stadiumRoofSpans } from './roofGeometry'
+import { roofLook } from './catalog/roofs'
+import { roofSeatAt, roofTopHeight, stadiumRoofSpans } from './roofGeometry'
 import { roofWarp, warpRise } from './roofShape'
 import { samePlacement } from './screens'
 import { resolvePlanLayout, sectionPlan } from './sectionPlan'
@@ -62,7 +63,7 @@ export function stadiumTop(spec: Pick<StadiumSpec, 'tiers' | 'field' | 'layout' 
   const stands = Math.max(0, ...walls, ...tiers.flatMap(tierVersions).map((tier) => tierTopHeight(tier)))
   const spans = stadiumRoofSpans(tiers, spec.roof, layout)
   const warp = roofWarp(spec)
-  return Math.max(stands, ...spans.map(({ span }) => roofTopHeight(span, spec.roof.style) + (warp ? warpRise(warp, span) : 0)))
+  return Math.max(stands, ...spans.map(({ span }) => roofTopHeight(span, roofLook(spec.roof)) + (warp ? warpRise(warp, span) : 0)))
 }
 
 /** The sides and the corner that meet at the corner (sx, sz) of the field. */
@@ -94,7 +95,7 @@ export function structureTowers(spec: TowersSpec): StructureTower[] {
       const path = sectionPlan(placement, layout, spec.field).path(d)
       const world = (fraction: number): Vec3 => {
         const [px, pz] = pointAtFraction(path, fraction).point
-        const point = applyTransform(transform, [px, roofTopAt(span, spec.roof.style, d), pz])
+        const point = applyTransform(transform, [px, roofSeatAt(span, roofLook(spec.roof), d), pz])
         return warp ? warp.over(span).move(point) : point
       }
       let end: Vec3

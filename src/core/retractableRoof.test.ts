@@ -4,7 +4,7 @@ import { allTrianglesFaceTheirNormals, meshBounds } from './meshTestUtils'
 import { buildRetractableRoof, hasRetractableSupport, PANEL_OVERLAP } from './retractableRoof'
 import { roofTopAt, roofTopHeight, stadiumRoofSpans } from './roofGeometry'
 import { resolvePlanLayout } from './sectionPlan'
-import { createDefaultSpec, type RoofStyle, stadiumSpecSchema, type StadiumShape } from './spec'
+import { createDefaultSpec, type PlainRoofStyle, stadiumSpecSchema, type StadiumShape } from './spec'
 import { createLargeStadiumSpec } from './testStadiums'
 import { resolveTiers } from './tierLayout'
 
@@ -19,7 +19,7 @@ describe('retractable roof', () => {
   })
 
   for (const shape of ['rounded', 'square', 'oval'] as StadiumShape[]) {
-    for (const style of ['flat', 'arch', 'membrane'] as RoofStyle[]) {
+    for (const style of ['flat', 'arch', 'membrane'] as PlainRoofStyle[]) {
       it(`${shape} / ${style}: closed panels cover the opening above every roof; open, they go back over the side roofs`, () => {
         const layout = resolvePlanLayout({ ...spec, layout: { ...spec.layout, shape } })
         const spans = stadiumRoofSpans(tiers, { coverage: 'full' }, layout)
@@ -63,7 +63,7 @@ describe('retractable roof', () => {
 })
 
 describe('retractable roof skirts', () => {
-  for (const style of ['flat', 'metal', 'arch', 'membrane'] as RoofStyle[]) {
+  for (const style of ['flat', 'metal', 'arch', 'membrane'] as PlainRoofStyle[]) {
     it(`${style}: hang from the closed panels down into the roofs under their edges`, () => {
       const layout = resolvePlanLayout(spec)
       const spans = stadiumRoofSpans(tiers, { coverage: 'full' }, layout)

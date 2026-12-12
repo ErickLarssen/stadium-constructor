@@ -309,7 +309,7 @@ A antiga Fase 29 (envoltória separada) foi **cancelada e retirada** pelo dono e
 ## Fase 30 — Coberturas livres (aprovada em 2026-12-12)
 - [x] **Etapa 1 — Pontos da cobertura:** borda de dentro, beiral e altura como dados, com simetria (painel "Forma da cobertura")
 - [x] **Etapa 2 — Arrastar e travar:** folga sobre as cadeiras, vão máximo por sistema (`REFERENCIAS.md` §5) e inclinação, com o motivo na tela. Vão: aviso de "nunca construído" acima do maior exemplo real e trava 25% acima dele; subida da borda de até 30° entre pontos (decisões de 2026-12-12)
-- [ ] **Etapa 3 — Motores** de laje, dobras, ondas e tendas
+- [x] **Etapa 3 — Motores** de laje, dobras, ondas e tendas, com 8 coberturas de exemplo (`core/catalog/roofs.ts`)
 - [ ] **Etapa 4 — Motores** de cabos, arcos, malha, pétalas e trama
 - [ ] **Etapa 5 — As 44 coberturas** em lotes, com o agente, e o "combina com" nas duas galerias
 - [ ] **Etapa 6 — Fechamento**

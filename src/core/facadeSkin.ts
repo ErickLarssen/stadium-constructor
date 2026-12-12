@@ -15,6 +15,7 @@ import type { WallProfile } from './catalog/types'
 import { profileAt, profileDepth } from './catalog/wallProfile'
 import { cross, type Vec3 } from './meshBuilder'
 import { placementBoxWall } from './boxWall'
+import { roofLook } from './catalog/roofs'
 import { ALL_PLACEMENTS, BACK_WALL_THICKNESS, roofTopAt, stadiumRoofSpans } from './roofGeometry'
 import { samePlacement } from './screens'
 import { isSectionBuilt, resolvePlanLayout, sectionPlan } from './sectionPlan'
@@ -85,7 +86,7 @@ export function facadeSkin(spec: SkinSpec, offset: number): SkinSection[] {
     const span = spans.find((s) => samePlacement(s.placement, placement))?.span
     if (span) {
       d = Math.max(d, span.dBack + BACK_WALL_THICKNESS)
-      top = Math.max(top, roofTopAt(span, spec.roof.style, span.dBack))
+      top = Math.max(top, roofTopAt(span, roofLook(spec.roof), span.dBack))
     }
     d += offset
     if (top <= SKIN_BOTTOM + 0.5) continue

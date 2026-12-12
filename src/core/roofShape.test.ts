@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { roofLook } from './catalog/roofs'
 import { pointAtFraction } from './meshBuilder'
 import { buildFloodlights } from './floodlights'
 import { haloOutline } from './halo'
@@ -8,14 +9,14 @@ import { BACK_WALL_THICKNESS, buildSectionRoofGeometry, buildSectionRoofParts, s
 import { angleAt, defaultRoofPoints, independentRoofPoints, isPlainRoof, localWarp, mirrorRoofPoints, moveRoofPoint, roofPointValue, roofWarp } from './roofShape'
 import { buildRoofStructure } from './roofStructure'
 import { resolvePlanLayout, sectionPlan } from './sectionPlan'
-import { type RoofPoints, type RoofStyle, stadiumSpecSchema, type StadiumShape, type StadiumSpec } from './spec'
+import { type RoofPoints, type PlainRoofStyle, stadiumSpecSchema, type StadiumShape, type StadiumSpec } from './spec'
 import { applyTransform, sectionTransform } from './standGeometry'
 import { createLargeStadiumSpec } from './testStadiums'
 import { resolveTiers } from './tierLayout'
 import { allTrianglesFaceTheirNormals } from './meshTestUtils'
 
 const SHAPES: StadiumShape[] = ['rounded', 'square', 'rectangular', 'oval']
-const STYLES: RoofStyle[] = ['flat', 'metal', 'membrane', 'arch']
+const STYLES: PlainRoofStyle[] = ['flat', 'metal', 'membrane', 'arch']
 
 /** Uneven on purpose: no symmetry, edges in and out, eaves and heights that change a lot. */
 const WILD: RoofPoints = {
@@ -24,7 +25,7 @@ const WILD: RoofPoints = {
   height: [0, 4, 8, 12, 6, 2, 0, 3, 9, 15, 5, 1],
 }
 
-function withPoints(points: RoofPoints | undefined, shape: StadiumShape = 'rounded', style: RoofStyle = 'flat'): StadiumSpec {
+function withPoints(points: RoofPoints | undefined, shape: StadiumShape = 'rounded', style: PlainRoofStyle = 'flat'): StadiumSpec {
   const spec = createLargeStadiumSpec()
   spec.layout = { ...spec.layout, shape }
   spec.roof = { ...spec.roof, coverage: 'full', style, ...(points ? { points } : {}) }
@@ -38,7 +39,7 @@ function pieces(spec: StadiumSpec) {
     const transform = sectionTransform(placement, spec.field)
     const world = (positions: ArrayLike<number>) =>
       Array.from({ length: positions.length / 3 }, (_, i) => applyTransform(transform, [positions[i * 3], positions[i * 3 + 1], positions[i * 3 + 2]]))
-    return { placement, span, layout, warp, transform, world, parts: buildSectionRoofParts(placement, span, spec.field, layout, spec.roof.style, warp) }
+    return { placement, span, layout, warp, transform, world, parts: buildSectionRoofParts(placement, span, spec.field, layout, roofLook(spec.roof), warp) }
   })
 }
 

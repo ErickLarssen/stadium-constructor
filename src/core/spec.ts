@@ -10,6 +10,7 @@ import { OVAL_EXPONENT } from './superellipse'
 import { z } from 'zod'
 import { benchIssues, MAX_BENCH_SEATS, MIN_BENCH_SEATS } from './benches'
 import { isFacadeDesign } from './catalog/facades'
+import { isRoofDesign } from './catalog/roofs'
 import { FIELD_LENGTH, FIELD_RUNOFF, FIELD_WIDTH } from './constants'
 
 /** Farthest a free plan control point can be from the center of the field (meters). */
@@ -182,9 +183,14 @@ export const roofSchema = z.object({
   sectionCoverage: z.partialRecord(placementKeySchema, roofCoverageSchema).optional(),
   /**
    * Roof style (phase 12): flat (concrete slab), metal (thin steel sheet with a folded front edge),
-   * membrane (fabric stretched between steel ribs), arch (curved, rising in the middle).
+   * membrane (fabric stretched between steel ribs), arch (curved, rising in the middle), or
+   * catalog (phase 30): the design of the catalogue named in `design` (core/catalog/roofs.ts).
    */
-  style: z.enum(['flat', 'metal', 'membrane', 'arch']),
+  style: z.enum(['flat', 'metal', 'membrane', 'arch', 'catalog']),
+  /** Only with style 'catalog': which design, and its two colors when the user changed them (`color` stays for the other styles). */
+  design: z.string().refine(isRoofDesign, { message: 'Esta cobertura não existe no catálogo.' }).optional(),
+  main: hexColor.optional(),
+  accent: hexColor.optional(),
   /** Material (phase 12): opaque, or translucent (polycarbonate, lets light through). Without it, opaque. */
   material: z.enum(['opaque', 'translucent']).optional(),
   /**
@@ -446,6 +452,10 @@ export const stadiumSpecSchema = z.object({
     })
     .optional(),
 }).superRefine((spec, ctx) => {
+  // A roof of the catalogue names its design; the other styles have none (phase 30).
+  if ((spec.roof.style === 'catalog') !== (spec.roof.design !== undefined)) {
+    ctx.addIssue({ code: 'custom', path: ['roof'], message: 'A cobertura do catálogo precisa de um modelo.' })
+  }
   // Tier levels must be 0, 1, 2… in sequence, without repeats or gaps,
   // because each upper tier starts where the one below ends.
   const levels = spec.tiers.map((tier) => tier.level).sort((a, b) => a - b)
@@ -508,6 +518,8 @@ export type RoofPoints = z.infer<typeof roofPointsSchema>
 export type Roof = z.infer<typeof roofSchema>
 export type RoofCoverage = z.infer<typeof roofCoverageSchema>
 export type RoofStyle = Roof['style']
+/** The styles of phase 12, without the catalogue. */
+export type PlainRoofStyle = Exclude<RoofStyle, 'catalog'>
 export type PlacementKey = z.infer<typeof placementKeySchema>
 /** A side's own rows, rake and setback (phase 26). */
 export type SectionOverride = NonNullable<z.infer<typeof sectionSchema>['override']>

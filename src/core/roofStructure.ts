@@ -15,8 +15,9 @@
 //   mast:  x = 0 at the back of the roof (dBack + BACK_WALL_THICKNESS)
 
 import { block, type MeshData, type PlanPath, type PlanPoint, pointAtFraction, polylineLength, TriangleBuilder, type Vec3 } from './meshBuilder'
-import { BACK_WALL_THICKNESS, type RoofSpan, roofTopHeight, roofUnderside } from './roofGeometry'
-import type { Roof, RoofStyle } from './spec'
+import { BACK_WALL_THICKNESS, type RoofSpan, roofThickness, roofTopHeight, roofUnderside } from './roofGeometry'
+import type { RoofLook } from './catalog/roofs'
+import type { Roof } from './spec'
 
 export type RoofStructureKind = NonNullable<Roof['structure']>
 
@@ -67,7 +68,7 @@ function undersideAt(line: readonly PlanPoint[], d: number): number {
 }
 
 /** One truss of a roof piece, in its unit frame (x = 0 at the front of the roof). */
-export function buildTrussUnit(span: RoofSpan, style: RoofStyle): MeshData {
+export function buildTrussUnit(span: RoofSpan, style: RoofLook): MeshData {
   const out = new TriangleBuilder()
   const line = roofUnderside(span, style)
   const length = span.dBack + BACK_WALL_THICKNESS - span.dFront
@@ -91,19 +92,21 @@ export function buildTrussUnit(span: RoofSpan, style: RoofStyle): MeshData {
 }
 
 /** Height of the mast tops of a roof piece. */
-export function mastTopHeight(span: RoofSpan, style: RoofStyle): number {
+export function mastTopHeight(span: RoofSpan, style: RoofLook): number {
   return roofTopHeight(span, style) + MAST_ABOVE
 }
 
 /** One mast with its cables, in its unit frame (x = 0 at the back of the roof). */
-export function buildMastUnit(span: RoofSpan, style: RoofStyle): MeshData {
+export function buildMastUnit(span: RoofSpan, style: RoofLook): MeshData {
   const out = new TriangleBuilder()
   const back = span.dBack + BACK_WALL_THICKNESS
   const line = roofUnderside(span, style)
   const top = mastTopHeight(span, style)
   const head: PlanPoint = [MAST_OFFSET, top - 0.5]
   // Where the cables hold the roof: its top surface at the front and in the middle.
-  const roofTopAt = (d: number) => undersideAt(line, d) + roofTopHeight(span, style) - Math.max(...line.map((p) => p[1]))
+  // (a catalogue design is held at its frame, between the folds)
+  const thickness = typeof style === 'string' ? roofTopHeight(span, style) - Math.max(...line.map((p) => p[1])) : roofThickness(style)
+  const roofTopAt = (d: number) => undersideAt(line, d) + thickness
   const front = span.dFront + 0.3
   const middle = (span.dFront + back) / 2
   member(out, [MAST_OFFSET, 0], [MAST_OFFSET, top], MAST) // the mast
@@ -171,7 +174,7 @@ export function buildRoofStructure(
   kind: RoofStructureKind,
   span: RoofSpan,
   path: PlanPath,
-  style: RoofStyle,
+  style: RoofLook,
   move?: (p: Vec3) => Vec3,
 ): RoofStructureParts {
   const back = span.dBack + BACK_WALL_THICKNESS

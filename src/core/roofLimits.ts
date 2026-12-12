@@ -123,8 +123,8 @@ function beyond(measure: RoofMeasure, points: RoofPoints): Record<Breakable, num
   measure.nearest.forEach((plain, i) => {
     // The warp itself never goes past these two: what it did not follow is how far beyond the point is.
     const followed = plain.dFront - warp.over(plain).spanAt(pointAngle(i)).dFront
-    center = Math.max(center, points.inner[i] - followed)
-    shallow = Math.max(shallow, followed - points.inner[i])
+    center = Math.max(center, warp.points.inner[i] - followed)
+    shallow = Math.max(shallow, followed - warp.points.inner[i])
   })
   return { span: Math.max(0, span - measure.lock), steep: Math.max(0, slope - MAX_EDGE_SLOPE), center, shallow }
 }

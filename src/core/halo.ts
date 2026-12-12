@@ -18,6 +18,7 @@
 // The screens show the same picture as every video screen, in 16:9 panels along the band.
 
 import { cross, type MeshData, TriangleBuilder, type Vec3 } from './meshBuilder'
+import { roofLook } from './catalog/roofs'
 import { roofUnderside, stadiumRoofSpans } from './roofGeometry'
 import { narrowestSpan, roofWarp } from './roofShape'
 import { HEADROOM, MIN_SCREEN_HEIGHT, profileAt, samePlacement, SCREEN_ASPECT, type ScreenSize, standHeightAt } from './screens'
@@ -85,7 +86,7 @@ export function haloOutline(spec: HaloSpec): HaloOutline | null {
   let seats = 0
   for (const { placement, span } of spans) {
     const d = span.dFront + HALO_INSET
-    roofY = Math.min(roofY, profileAt(roofUnderside(span, spec.roof.style) as [number, number][], d))
+    roofY = Math.min(roofY, profileAt(roofUnderside(span, roofLook(spec.roof)) as [number, number][], d))
     const built = tiers.filter((tier) => tier.sections.some((s) => isSectionBuilt(s, layout) && samePlacement(s.placement, placement))).map((tier) => tierAt(tier, placement))
     seats = Math.max(seats, standHeightAt(built, d))
   }

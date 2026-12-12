@@ -18,10 +18,11 @@
 // Rule (approved with the owner): it needs a roof on BOTH touchline sides, where the rails rest.
 
 import { block, type MeshData, type PlanPoint, pointAtFraction, TriangleBuilder } from './meshBuilder'
-import { BACK_WALL_THICKNESS, ROOF_STYLE_THICKNESS, type RoofSpan, roofTopAt, roofTopHeight } from './roofGeometry'
+import { BACK_WALL_THICKNESS, roofSeatAt, type RoofSpan, roofThickness, roofTopHeight } from './roofGeometry'
 import { narrowestSpan, ROOF_WARP_STEP, type RoofWarp, warpRise } from './roofShape'
 import { type PlanLayout, ROUNDED_LAYOUT, sectionPlan } from './sectionPlan'
-import type { RoofStyle, SectionPlacement, StadiumSpec } from './spec'
+import type { SectionPlacement, StadiumSpec } from './spec'
+import type { RoofLook } from './catalog/roofs'
 
 /** How far above the highest roof the rails run. */
 export const RAIL_CLEARANCE = 2
@@ -99,7 +100,7 @@ export function buildRetractableRoof(
   spans: readonly PieceSpan[],
   field: StadiumSpec['field'],
   layout: PlanLayout = ROUNDED_LAYOUT,
-  style: RoofStyle = 'flat',
+  style: RoofLook = 'flat',
   warp: RoofWarp | null = null,
 ): RetractableRoofParts | null {
   const plainWest = spans.find((piece) => isSide(piece, 'west'))
@@ -111,10 +112,10 @@ export function buildRetractableRoof(
   const east = widest(plainEast)
   // Top of the roof over one side: at the distance d, or with roof points at a world point.
   const roofOver = (piece: PieceSpan, d: number, x: number, z: number) => {
-    if (!warp) return roofTopAt(piece.span, style, d)
+    if (!warp) return roofSeatAt(piece.span, style, d)
     const plain = spans.find((s) => s.placement === piece.placement)!.span
     const { d: source, up } = warp.over(plain).source(x, z)
-    return roofTopAt(plain, style, source) + up
+    return roofSeatAt(plain, style, source) + up
   }
   const halfWidth = field.width / 2
 
@@ -194,7 +195,7 @@ export function buildRetractableRoof(
   for (const x of [-railX, railX]) {
     cuboid(rails, x - RAIL_WIDTH / 2, x + RAIL_WIDTH / 2, railY, railY + RAIL_HEIGHT, railStart, railEnd)
     // With roof points, each leg stands on the roof under it.
-    const foot = (piece: PieceSpan, plain: number, z: number) => (warp ? roofOver(piece, 0, x, z) - ROOF_STYLE_THICKNESS[style] : plain)
+    const foot = (piece: PieceSpan, plain: number, z: number) => (warp ? roofOver(piece, 0, x, z) - roofThickness(style) : plain)
     const legs: [number, number][] = [
       [westFront, foot(west, west.span.heightFront, westFront)],
       [westBack, foot(west, west.span.heightBack, westBack)],

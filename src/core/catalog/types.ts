@@ -41,7 +41,7 @@ export type PieceShape =
  */
 export type ColorPick = 'cycle' | 'random' | 'checker' | 'rows' | 'columns' | 'up' | 'patches' | 'diagonal'
 
-interface LayerColors {
+export interface LayerColors {
   colors: Tone[]
   pick?: ColorPick
   /** Random light and shade between pieces, 0 (none) to 0.4. */

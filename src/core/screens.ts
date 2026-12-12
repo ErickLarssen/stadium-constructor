@@ -17,6 +17,7 @@
 import { type MeshData, pointAtFraction, TriangleBuilder, type Vec3 } from './meshBuilder'
 import { placementBoxWall } from './boxWall'
 import { buildBandPanels, type StripPanel } from './tierStrips'
+import { roofLook } from './catalog/roofs'
 import { ALL_PLACEMENTS, roofUnderside, stadiumRoofSpans } from './roofGeometry'
 import { middleAngle, moveMesh, roofWarp } from './roofShape'
 import { isSectionBuilt, type PlanLayout, resolvePlanLayout, sectionPlan } from './sectionPlan'
@@ -165,7 +166,7 @@ function sectionSlot(
   const here = roofWarp(spec)?.over(span).spanAt(middleAngle(placement, layout, spec.field, span.dFront)) ?? span
   const front = Math.max(span.dFront, here.dFront)
   const up = here.heightBack - span.heightBack
-  const underside = roofUnderside(span, spec.roof.style).map(([d, y]) => [d, y + up]) as [number, number][]
+  const underside = roofUnderside(span, roofLook(spec.roof)).map(([d, y]) => [d, y + up]) as [number, number][]
   let best = { d: 0, room: -Infinity, top: 0 }
   for (let d = front + 1; d <= span.dBack - 1; d += 0.5) {
     const top = profileAt(underside, d) - CABLE_GAP
@@ -199,7 +200,7 @@ function roofAnchors(spec: ScreensSpec, context: { layout: PlanLayout; spans: Re
     const span = context.spans.find((s) => samePlacement(s.placement, placement))!.span
     const [px, pz] = pointAtFraction(sectionPlan(placement, context.layout, spec.field).path(span.dFront), 0.5).point
     const [x, , z] = applyTransform(sectionTransform(placement, spec.field), [px, 0, pz])
-    const edge: Vec3 = [x, roofUnderside(span, spec.roof.style)[0][1], z]
+    const edge: Vec3 = [x, roofUnderside(span, roofLook(spec.roof))[0][1], z]
     const at = warp ? warp.over(span).move(edge) : edge
     return { x: at[0], z: at[2], y: at[1] }
   })
@@ -403,7 +404,7 @@ export function ringLayout(spec: ScreensSpec): RingMesh {
     const span = spans.find((s) => samePlacement(s.placement, placement))?.span
     let band: { d: number; bottom: number; top: number }
     if (span) {
-      const top = roofUnderside(span, spec.roof.style)[0][1] - 0.05
+      const top = roofUnderside(span, roofLook(spec.roof))[0][1] - 0.05
       band = { d: span.dFront - RING_OUT, bottom: top - RING_HEIGHT, top }
     } else {
       const outer = built.reduce((a, b) => (tierBackEdge(b) > tierBackEdge(a) ? b : a))

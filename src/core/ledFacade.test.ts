@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { roofLook } from './catalog/roofs'
 import { allTrianglesFaceTheirNormals } from './meshTestUtils'
 import { facadeSkin, hasFold, MAX_SKIN_CREST, skinMesh } from './facadeSkin'
 import { aroundAt, buildLedFacade, CREST_SPACING, FACADE_BOTTOM, ledCrestPoint, ledOffset, ledPatternAt, PULSE_LOW, STRIPES, type LedPattern } from './ledFacade'
@@ -41,7 +42,7 @@ for (const shape of ['rounded', 'oval', 'square', 'rectangular'] as StadiumShape
         expect(skin.heights.length).toBe(skin.positions.length / 3)
         const tiers = resolveTiers(spec.tiers)
         const spans = stadiumRoofSpans(tiers, spec.roof, resolvePlanLayout(spec))
-        const top = Math.max(...tiers.map((t) => tierTopHeight(t)), ...spans.map(({ span }) => roofTopHeight(span, spec.roof.style)))
+        const top = Math.max(...tiers.map((t) => tierTopHeight(t)), ...spans.map(({ span }) => roofTopHeight(span, roofLook(spec.roof))))
         let highest = 0
         for (let i = 0; i < skin.positions.length; i += 3) {
           const [x, y, z] = [skin.positions[i], skin.positions[i + 1], skin.positions[i + 2]]

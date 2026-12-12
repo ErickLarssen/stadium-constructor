@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { roofLook } from './catalog/roofs'
 import { buildHalo, HALO_DEPTH, HALO_HEIGHTS, HALO_INSET, HALO_TILT, haloBlocker, haloOutline, outlinePath, TRUSS_GAP } from './halo'
 import { allTrianglesFaceTheirNormals } from './meshTestUtils'
 import { roofUnderside, stadiumRoofSpans } from './roofGeometry'
@@ -83,7 +84,7 @@ for (const shape of ['rounded', 'oval', 'square', 'rectangular'] as StadiumShape
     })
 
     it('hung TRUSS_GAP under the roof, the chosen height, with room over the seats', () => {
-      const roofY = Math.min(...spans.map(({ span }) => roofUnderside(span, spec.roof.style)[0][1]))
+      const roofY = Math.min(...spans.map(({ span }) => roofUnderside(span, roofLook(spec.roof))[0][1]))
       expect(outline.top).toBeLessThanOrEqual(roofY - TRUSS_GAP + 1e-6)
       expect(outline.top - outline.bottom).toBeLessThanOrEqual(HALO_HEIGHTS.medium + 1e-9)
       expect(outline.bottom).toBeGreaterThan(HEADROOM)

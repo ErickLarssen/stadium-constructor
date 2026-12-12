@@ -5,6 +5,7 @@
 // tilted like the roof (the roof rises toward the field). It reads upright from above, for
 // someone over the west side looking at the field: the top of the crest points to the field (+z).
 
+import { roofLook } from './catalog/roofs'
 import { RIB_HEIGHT, roofTopAt, stadiumRoofSpans } from './roofGeometry'
 import { middleAngle, roofWarp } from './roofShape'
 import { resolvePlanLayout, sectionPlan } from './sectionPlan'
@@ -55,7 +56,7 @@ export function roofCrest(spec: RoofCrestSpec): RoofCrest | null {
   // With roof points (phase 30): the roof as it is in the middle of the side.
   const over = roofWarp(spec)?.over(plain)
   const span = over?.spanAt(middleAngle(WEST, layout, spec.field, plain.dFront)) ?? plain
-  const style = spec.roof.style
+  const style = roofLook(spec.roof)
   const extra = style === 'membrane' ? RIB_HEIGHT : 0
   const top = (d: number) => roofTopAt(span, style, d) + extra
   const plan = sectionPlan(WEST, layout, spec.field)

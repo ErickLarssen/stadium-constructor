@@ -18,6 +18,7 @@
 import { exitAnchors } from './exitAnchors'
 import { placementBoxWall } from './boxWall'
 import { cross, type MeshData, type PlanPoint, pointAtFraction, TriangleBuilder, type Vec3 } from './meshBuilder'
+import { roofLook } from './catalog/roofs'
 import { roofTopAt, roofTopHeight, roofUnderside, stadiumRoofSpans } from './roofGeometry'
 import { densePath, roofWarp, warpRise } from './roofShape'
 import { profileAt, samePlacement } from './screens'
@@ -122,7 +123,7 @@ export function mastFeet(spec: Pick<StadiumSpec, 'tiers' | 'field' | 'layout' | 
         // The ends of a side stand: MAST_INSET in along it.
         const inset = corner ? 0 : MAST_INSET / length
         const span = spans.find((s) => samePlacement(s.placement, section.placement))
-        const y = Math.max(tierTopHeight(tier), wall?.top ?? 0, span ? roofTopHeight(span.span, spec.roof.style) + (warp ? warpRise(warp, span.span) : 0) : 0)
+        const y = Math.max(tierTopHeight(tier), wall?.top ?? 0, span ? roofTopHeight(span.span, roofLook(spec.roof)) + (warp ? warpRise(warp, span.span) : 0) : 0)
         for (let k = 0; k <= 32; k++) {
           const [px, pz] = pointAtFraction(path, inset + ((1 - 2 * inset) * k) / 32).point
           const [x, , z] = applyTransform(transform, [px, 0, pz])
@@ -368,7 +369,7 @@ export function buildFloodlights(spec: LightingSpec): Floodlights {
 
   // On the roof: every section with a roof. The cones of light come from the middle of each side.
   const layout = resolvePlanLayout(spec)
-  const style = spec.roof.style
+  const style = roofLook(spec.roof)
   const warp = roofWarp(spec)
   for (const { placement, span } of stadiumRoofSpans(resolveTiers(spec.tiers), spec.roof, layout)) {
     const transform = sectionTransform(placement, spec.field)

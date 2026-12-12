@@ -5,6 +5,7 @@
 // 2. framingView(): from that size, how far away the camera must be. The camera always
 //    looks at the center of the field from the same direction (front-right, from above).
 
+import { roofLook } from './catalog/roofs'
 import { BACK_WALL_THICKNESS, roofTopHeight, stadiumRoofSpans } from './roofGeometry'
 import { roofWarp, warpRise } from './roofShape'
 import { placementBoxWall, SIDE_PLACEMENTS } from './boxWall'
@@ -67,16 +68,16 @@ export function stadiumBounds(spec: StadiumSpec): StadiumBounds {
   for (const { span } of stadiumRoofSpans(tiers, spec.roof, layout)) {
     const rise = warp ? warpRise(warp, span) : 0
     depth = Math.max(depth, span.dBack + BACK_WALL_THICKNESS + eaves)
-    height = Math.max(height, roofTopHeight(span, spec.roof.style) + rise)
+    height = Math.max(height, roofTopHeight(span, roofLook(spec.roof)) + rise)
     if (spec.roof.structure === 'masts') {
       // Masts stand behind the stands and rise above the roof; their back-stays reach farther out.
       depth = Math.max(depth, span.dBack + BACK_WALL_THICKNESS + MAST_OFFSET + BACKSTAY_LENGTH)
-      height = Math.max(height, mastTopHeight(span, spec.roof.style) * (1 + rise / span.heightBack))
+      height = Math.max(height, mastTopHeight(span, roofLook(spec.roof)) * (1 + rise / span.heightBack))
     }
   }
   if (spec.roof.retractable) {
     // The rails run over the side roofs, above everything; the open panels can stick out past them.
-    const retractable = buildRetractableRoof(stadiumRoofSpans(tiers, spec.roof, layout), field, layout, spec.roof.style, warp)
+    const retractable = buildRetractableRoof(stadiumRoofSpans(tiers, spec.roof, layout), field, layout, roofLook(spec.roof), warp)
     if (retractable) {
       height = Math.max(height, retractable.top)
       depth = Math.max(depth, retractable.reachZ - field.width / 2 - layout.oval.z)

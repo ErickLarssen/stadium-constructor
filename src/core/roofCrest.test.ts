@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { ROOF_CREST_LIFT, ROOF_CREST_MAX, roofCrest } from './roofCrest'
 import { RIB_HEIGHT, roofTopAt, stadiumRoofSpans } from './roofGeometry'
 import { resolvePlanLayout } from './sectionPlan'
-import type { Roof, StadiumShape, StadiumSpec } from './spec'
+import type { PlainRoofStyle, Roof, StadiumShape, StadiumSpec } from './spec'
 import { createLargeStadiumSpec } from './testStadiums'
 import { resolveTiers } from './tierLayout'
 
@@ -18,7 +18,7 @@ describe('crest on the roof', () => {
   })
 
   for (const shape of ['rounded', 'oval', 'square', 'rectangular'] as StadiumShape[]) {
-    for (const style of ['flat', 'metal', 'arch', 'membrane'] as Roof['style'][]) {
+    for (const style of ['flat', 'metal', 'arch', 'membrane'] as PlainRoofStyle[]) {
       it(`${shape}, ${style}: over the west roof, in the middle, within its depth, on top of it`, () => {
         const spec = withRoof({ style }, shape)
         const crest = roofCrest(spec)!

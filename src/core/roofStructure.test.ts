@@ -4,11 +4,11 @@ import { pointAtFraction } from './meshBuilder'
 import { BACK_WALL_THICKNESS, roofSpan, roofTopHeight, roofUnderside } from './roofGeometry'
 import { buildRoofStructure, MAST_ABOVE, MAST_OFFSET, TRUSS_SPACING } from './roofStructure'
 import { resolvePlanLayout, sectionPlan } from './sectionPlan'
-import { createDefaultSpec, type RoofStyle, stadiumSpecSchema, type StadiumShape } from './spec'
+import { createDefaultSpec, type PlainRoofStyle, stadiumSpecSchema, type StadiumShape } from './spec'
 import { createLargeStadiumSpec } from './testStadiums'
 import { resolveTiers } from './tierLayout'
 
-const STYLES: RoofStyle[] = ['flat', 'metal', 'membrane', 'arch']
+const STYLES: PlainRoofStyle[] = ['flat', 'metal', 'membrane', 'arch']
 const spec = createLargeStadiumSpec()
 const tiers = resolveTiers(spec.tiers)
 const placements = [

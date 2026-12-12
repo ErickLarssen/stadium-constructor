@@ -2,11 +2,12 @@
 // coverage of each section ("Escolher por setor") and color.
 // It only changes the spec through the store actions.
 
+import { roofLook, roofPalette, ROOFS } from '../core/catalog/roofs'
 import { hasRetractableSupport } from '../core/retractableRoof'
 import { ALL_PLACEMENTS, stadiumRoofSpans } from '../core/roofGeometry'
 import { resolveTiers } from '../core/tierLayout'
 import { isSectionBuilt, resolvePlanLayout, sectionsLayout } from '../core/sectionPlan'
-import { placementKey, type Roof, type RoofCoverage, type RoofStyle } from '../core/spec'
+import { placementKey, type Roof, type PlainRoofStyle, type RoofCoverage } from '../core/spec'
 import { useStadiumStore } from '../store/useStadiumStore'
 import ColorField from './ColorField'
 import { sectionName } from './labels'
@@ -26,7 +27,7 @@ const HINTS: Record<Roof['coverage'], string> = {
 
 const LABELS: Record<RoofCoverage, string> = { none: 'Nenhuma', partial: 'Parcial', full: 'Total' }
 
-const STYLE_OPTIONS: { value: RoofStyle; label: string; hint: string }[] = [
+const STYLE_OPTIONS: { value: PlainRoofStyle; label: string; hint: string }[] = [
   { value: 'flat', label: 'Laje plana', hint: 'Laje de concreto, levemente inclinada para o campo.' },
   { value: 'metal', label: 'Metálica', hint: 'Chapa fina de aço, com a borda da frente dobrada (calha).' },
   { value: 'membrane', label: 'Membrana tensionada', hint: 'Lona esticada entre nervuras de aço, em ondas.' },
@@ -47,12 +48,19 @@ export default function RoofControls() {
   const setSectionRoofCoverage = useStadiumStore((state) => state.setSectionRoofCoverage)
   const setRoofColor = useStadiumStore((state) => state.setRoofColor)
   const setRoofStyle = useStadiumStore((state) => state.setRoofStyle)
+  const setRoofDesign = useStadiumStore((state) => state.setRoofDesign)
+  const updateRoofDesign = useStadiumStore((state) => state.updateRoofDesign)
+  const colors = useStadiumStore((state) => state.spec.meta.colors)
   const setRoofMaterial = useStadiumStore((state) => state.setRoofMaterial)
   const setRoofStructure = useStadiumStore((state) => state.setRoofStructure)
   const setRoofReach = useStadiumStore((state) => state.setRoofReach)
   const setRetractable = useStadiumStore((state) => state.setRetractable)
   const setRoofClosed = useStadiumStore((state) => state.setRoofClosed)
   const field = useStadiumStore((state) => state.spec.field)
+  // A roof of the catalogue (phase 30), or null for the plain styles.
+  const look = roofLook(roof)
+  const design = typeof look === 'string' ? null : look
+  const palette = design && roofPalette(design, roof, colors)
   // The retractable roof rests on the roofs of both touchline sides (east and west).
   const retractableSupported = hasRetractableSupport(
     stadiumRoofSpans(resolveTiers(tiers), roof, resolvePlanLayout({ layout: layoutSpec, tiers, field })),
@@ -160,16 +168,33 @@ export default function RoofControls() {
           <div className="choice-rows">
             <label className="choice-rows__row">
               <span>Estilo</span>
-              <select value={roof.style} onChange={(event) => setRoofStyle(event.target.value as RoofStyle)}>
-                {STYLE_OPTIONS.map((option) => (
-                  <option key={option.value} value={option.value}>
-                    {option.label}
-                  </option>
-                ))}
+              <select
+                value={roof.design ?? roof.style}
+                onChange={(event) => {
+                  const value = event.target.value
+                  if (ROOFS.some((option) => option.id === value)) setRoofDesign(value)
+                  else setRoofStyle(value as PlainRoofStyle)
+                }}
+              >
+                <optgroup label="Básicas">
+                  {STYLE_OPTIONS.map((option) => (
+                    <option key={option.value} value={option.value}>
+                      {option.label}
+                    </option>
+                  ))}
+                </optgroup>
+                <optgroup label="Catálogo">
+                  {ROOFS.map((option) => (
+                    <option key={option.id} value={option.id}>
+                      {option.name}
+                    </option>
+                  ))}
+                </optgroup>
               </select>
             </label>
           </div>
-          <p className="slider-control__hint">{STYLE_OPTIONS.find((option) => option.value === roof.style)?.hint}</p>
+          <p className="slider-control__hint">{design?.hint ?? STYLE_OPTIONS.find((option) => option.value === roof.style)?.hint}</p>
+          {!design && (
           <div className="segmented" role="group" aria-label="Material da cobertura">
             {(['opaque', 'translucent'] as const).map((material) => (
               <button
@@ -183,6 +208,7 @@ export default function RoofControls() {
               </button>
             ))}
           </div>
+          )}
           <div className="choice-rows">
             <label className="choice-rows__row">
               <span>Estrutura aparente</span>
@@ -231,7 +257,21 @@ export default function RoofControls() {
               : 'Para a cobertura retrátil, as laterais leste e oeste precisam ter cobertura: os trilhos se apoiam nelas.'}
           </p>
           <RoofPointControls />
-          <ColorField label="Cor da cobertura" value={roof.color} onChange={setRoofColor} />
+          {palette ? (
+            <>
+              <ColorField label="Cor principal da cobertura" value={palette.main} onChange={(main) => updateRoofDesign({ main })} />
+              <ColorField label="Segunda cor da cobertura" value={palette.accent} onChange={(accent) => updateRoofDesign({ accent })} />
+              {(roof.main || roof.accent) && (
+                <div className="choice-rows">
+                  <button type="button" className="button" onClick={() => updateRoofDesign({ main: null, accent: null })}>
+                    Voltar às cores do modelo
+                  </button>
+                </div>
+              )}
+            </>
+          ) : (
+            <ColorField label="Cor da cobertura" value={roof.color} onChange={setRoofColor} />
+          )}
         </>
       )}
     </section>

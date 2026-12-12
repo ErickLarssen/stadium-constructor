@@ -22,6 +22,7 @@
 // same warp, so it always follows.
 
 import { cross, type PlanPath, type PlanPoint, polylineLength, type MeshData, pointAtFraction, TriangleBuilder, type Vec3 } from './meshBuilder'
+import { roofLook } from './catalog/roofs'
 import { mirrorPartners, type FreeMirror } from './freePlan'
 import type { RoofSpan } from './roofGeometry'
 import { type PlanLayout, resolvePlanLayout, sectionPlan } from './sectionPlan'
@@ -179,14 +180,26 @@ export function angleAt(x: number, z: number): number {
   return Math.atan2(z, x)
 }
 
-/** The warp of a stadium's roof, or null when its points change nothing. */
-export function roofWarp(spec: Pick<StadiumSpec, 'tiers' | 'field' | 'layout'> & { roof: Pick<Roof, 'points'> }): RoofWarp | null {
-  const { points } = spec.roof
-  return !points || isPlainRoof(points) ? null : roofWarper(spec)(points)
+/** What the shape of a roof depends on besides the stands: its points and its catalogue design. */
+export type ShapedRoof = Pick<Roof, 'points' | 'style' | 'design'>
+
+/** The points of the user plus the ones of the catalogue design (phase 30, step 3). */
+function withDesign(points: RoofPoints, roof: ShapedRoof): RoofPoints {
+  const look = roofLook(roof)
+  if (typeof look === 'string' || !look.shape) return points
+  const { shape } = look
+  const add = (kind: RoofPointKind) => (shape[kind] ? points[kind].map((value, i) => value + shape[kind]![i]) : points[kind])
+  return { ...points, inner: add('inner'), outer: add('outer'), height: add('height') }
 }
 
-/** The warp of a stadium's roof for any points: the outlines are measured once (dragging tries many points). */
-export function roofWarper(spec: Pick<StadiumSpec, 'tiers' | 'field' | 'layout'>): (points: RoofPoints) => RoofWarp {
+/** The warp of a stadium's roof, or null when its points (and its design) change nothing. */
+export function roofWarp(spec: Pick<StadiumSpec, 'tiers' | 'field' | 'layout'> & { roof: ShapedRoof }): RoofWarp | null {
+  const points = spec.roof.points ?? defaultRoofPoints()
+  return isPlainRoof(withDesign(points, spec.roof)) ? null : roofWarper(spec)(points)
+}
+
+/** The warp of a stadium's roof for any points of the user (the ones of its design are added): the outlines are measured once (dragging tries many points). */
+export function roofWarper(spec: Pick<StadiumSpec, 'tiers' | 'field' | 'layout'> & { roof: ShapedRoof }): (points: RoofPoints) => RoofWarp {
   const layout = resolvePlanLayout(spec)
   const outlines = new Map<number, (angle: number) => number>()
   const outline = (d: number) => {
@@ -230,14 +243,17 @@ export function roofWarper(spec: Pick<StadiumSpec, 'tiers' | 'field' | 'layout'>
       },
     }
   }
-  return (points) => ({
+  return (own) => {
+    const points = withDesign(own, spec.roof)
+    return {
     points,
     over: (span) => over(points, span),
     outer: (angle) => roofPointValue(points.outer, angle),
     minInner: Math.min(...points.inner),
     minHeight: Math.min(...points.height),
     maxHeight: Math.max(...points.height),
-  })
+    }
+  }
 }
 
 /** How much higher than the plain roof the highest point of a roof with points can be. */

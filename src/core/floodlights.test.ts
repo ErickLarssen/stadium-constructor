@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { roofLook } from './catalog/roofs'
 import { exitAnchors } from './exitAnchors'
 import { stadiumBounds } from './cameraFraming'
 import { insideOutline } from './stadiumFloor'
@@ -141,7 +142,7 @@ describe('masts and the roof', () => {
     spec.roof = { ...spec.roof, coverage: 'full' }
     const spans = stadiumRoofSpans(resolveTiers(spec.tiers), spec.roof, resolvePlanLayout(spec))
     expect(spans.length).toBeGreaterThan(0)
-    const roofTop = Math.max(...spans.map((s) => roofTopHeight(s.span, spec.roof.style)))
+    const roofTop = Math.max(...spans.map((s) => roofTopHeight(s.span, roofLook(spec.roof))))
     for (const foot of mastFeet(spec)) expect(foot.y).toBeCloseTo(roofTop)
   })
 
@@ -209,7 +210,7 @@ describe('on the roof', () => {
       const fixtures = lights.steel.length / 16
       expect(fixtures).toBeGreaterThan(40)
       expect(lights.lamps.length / 16).toBe(fixtures * 2)
-      const roofTop = Math.max(...spans.map(({ span }) => roofTopHeight(span, spec.roof.style)))
+      const roofTop = Math.max(...spans.map(({ span }) => roofTopHeight(span, roofLook(spec.roof))))
       for (let i = 0; i < lights.steel.length; i += 16) {
         // Above the roof surface, not floating far above it.
         expect(lights.steel[i + 13]).toBeGreaterThan(0)
@@ -245,7 +246,7 @@ describe('on the roof', () => {
     expect(lights.strip.normals.filter((_, i) => i % 3 === 1 && lights.strip.normals[i] === 0).length).toBeGreaterThan(0)
     // Every corner of the strip is under the roof (below its top) and above the stands.
     const spans = stadiumRoofSpans(resolveTiers(spec.tiers), spec.roof, resolvePlanLayout(spec))
-    const lowestFront = Math.min(...spans.map(({ span }) => roofUnderside(span, spec.roof.style)[0][1]))
+    const lowestFront = Math.min(...spans.map(({ span }) => roofUnderside(span, roofLook(spec.roof))[0][1]))
     for (let i = 1; i < lights.strip.positions.length; i += 3) expect(lights.strip.positions[i]).toBeGreaterThan(lowestFront - 2)
     // It goes all around: points in every quarter.
     const quarters = new Set<string>()

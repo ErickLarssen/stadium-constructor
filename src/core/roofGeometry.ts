@@ -25,9 +25,11 @@ import {
   type Vec3,
 } from './meshBuilder'
 import { isSectionBuilt, type PlanLayout, ROUNDED_LAYOUT, sectionPlan } from './sectionPlan'
-import { type Corner, placementKey, type Roof, type RoofStyle, type SectionPlacement, type Side, type StadiumShape, type StadiumSpec, type Tier } from './spec'
+import { type Corner, placementKey, type PlainRoofStyle, type Roof, type SectionPlacement, type Side, type StadiumShape, type StadiumSpec, type Tier } from './spec'
 import { tierBackEdge, tierTopHeight, tierAt, type ResolvedTier } from './tierLayout'
 import { placementBoxWall } from './boxWall'
+import { buildRoofDesign, designTop, surfaceTop } from './catalog/roofSurface'
+import type { RoofLook } from './catalog/roofs'
 import { buildEaves, densePath, localWarp, moveMesh, type RoofWarp } from './roofShape'
 
 /** Free height between the top step and the roof, at the back. */
@@ -127,12 +129,20 @@ function roofSpanOf(
 }
 
 /** Roof styles (phase 12): thickness of the roof surface of each style. */
-export const ROOF_STYLE_THICKNESS: Record<RoofStyle, number> = {
+export const ROOF_STYLE_THICKNESS: Record<PlainRoofStyle, number> = {
   flat: ROOF_THICKNESS,
   metal: 0.15,
   arch: 0.35,
   membrane: 0,
 }
+/** Catalogue designs: what stands on the roof (not on its highest folds) stands this much over the underside. */
+const DESIGN_THICKNESS = 0.2
+
+/** Thickness of the roof where something stands on it or hangs from it. */
+export function roofThickness(look: RoofLook): number {
+  return typeof look === 'string' ? ROOF_STYLE_THICKNESS[look] : DESIGN_THICKNESS
+}
+
 /** Arch: how much the middle rises above the straight line, as a share of the depth (at most ARCH_MAX_RISE). */
 export const ARCH_RISE_FRACTION = 0.12
 export const ARCH_MAX_RISE = 6
@@ -148,9 +158,9 @@ export const RIB_HEIGHT = 0.4
 
 /**
  * The underside of a roof piece seen from the side, from the front edge to the back (over the
- * back wall). Straight for every style except the arch, which bulges up in the middle.
+ * back wall). Straight for every style (and every design of the catalogue) except the arch, which bulges up in the middle.
  */
-export function roofUnderside(span: RoofSpan, style: RoofStyle): ProfilePoint[] {
+export function roofUnderside(span: RoofSpan, style: RoofLook): ProfilePoint[] {
   const back = span.dBack + BACK_WALL_THICKNESS
   if (style !== 'arch') {
     return [
@@ -170,10 +180,18 @@ export function roofUnderside(span: RoofSpan, style: RoofStyle): ProfilePoint[] 
   return points
 }
 
-/** Height of the TOP of the roof at a distance d from the field line (clamped to the roof). */
-export function roofTopAt(span: RoofSpan, style: RoofStyle, d: number): number {
+/** Height of the TOP of the roof at a distance d from the field line (clamped to the roof): over the folds of a catalogue design. */
+export function roofTopAt(span: RoofSpan, style: RoofLook, d: number): number {
+  if (typeof style === 'string') return roofSeatAt(span, style, d)
+  const depth = span.dBack + BACK_WALL_THICKNESS - span.dFront
+  const v = Math.min(1, Math.max(0, (span.dBack + BACK_WALL_THICKNESS - d) / depth))
+  return roofSeatAt(span, style, d) - DESIGN_THICKNESS + surfaceTop(style.surface, v, depth)
+}
+
+/** Where a leg or a beam meets the roof at a distance d: its top, or between the folds of a catalogue design. */
+export function roofSeatAt(span: RoofSpan, style: RoofLook, d: number): number {
   const line = roofUnderside(span, style)
-  const thickness = ROOF_STYLE_THICKNESS[style]
+  const thickness = roofThickness(style)
   if (d <= line[0][0]) return line[0][1] + thickness
   for (let i = 1; i < line.length; i++) {
     const [d0, y0] = line[i - 1]
@@ -189,7 +207,8 @@ export const METAL_RIB_PERIOD = 0.6
 /**
  * Texture coordinates for the corrugated look of the metal roof: u = distance ALONG the roof
  * edge (in METAL_RIB_PERIOD units), so the ribs run from the front of the roof to the back,
- * also around curved corners. Every vertex is measured at its closest point of `edge`.
+ * also around curved corners. Each triangle is measured along the piece of `edge` nearest to it, so
+ * both triangles of a face agree: the ribs are parallel inside a face and meet at its joints.
  */
 export function alongEdgeUVs(positions: Float32Array, edge: readonly PlanPoint[], period = METAL_RIB_PERIOD): Float32Array {
   const starts: number[] = [0]
@@ -197,11 +216,11 @@ export function alongEdgeUVs(positions: Float32Array, edge: readonly PlanPoint[]
     starts.push(starts[i - 1] + Math.hypot(edge[i][0] - edge[i - 1][0], edge[i][1] - edge[i - 1][1]))
   }
   const uvs = new Float32Array((positions.length / 3) * 2)
-  for (let v = 0; v < positions.length / 3; v++) {
-    const x = positions[v * 3]
-    const z = positions[v * 3 + 2]
+  for (let v = 0; v < positions.length / 3; v += 3) {
+    const x = (positions[v * 3] + positions[v * 3 + 3] + positions[v * 3 + 6]) / 3
+    const z = (positions[v * 3 + 2] + positions[v * 3 + 5] + positions[v * 3 + 8]) / 3
     let best = Infinity
-    let along = 0
+    let piece = 1
     for (let i = 1; i < edge.length; i++) {
       const [ax, az] = edge[i - 1]
       const dx = edge[i][0] - ax
@@ -211,18 +230,23 @@ export function alongEdgeUVs(positions: Float32Array, edge: readonly PlanPoint[]
       const distance = (ax + t * dx - x) ** 2 + (az + t * dz - z) ** 2
       if (distance < best) {
         best = distance
-        along = starts[i - 1] + t * Math.sqrt(size)
+        piece = i
       }
     }
-    uvs[v * 2] = along / period
-    uvs[v * 2 + 1] = 0.5
+    const [ax, az] = edge[piece - 1]
+    const size = Math.hypot(edge[piece][0] - ax, edge[piece][1] - az) || 1
+    const [ux, uz] = [(edge[piece][0] - ax) / size, (edge[piece][1] - az) / size]
+    for (let k = v; k < v + 3; k++) {
+      uvs[k * 2] = (starts[piece - 1] + (positions[k * 3] - ax) * ux + (positions[k * 3 + 2] - az) * uz) / period
+      uvs[k * 2 + 1] = 0.5
+    }
   }
   return uvs
 }
 
 /** The highest point of a roof piece (for the camera framing). */
-export function roofTopHeight(span: RoofSpan, style: RoofStyle = 'flat'): number {
-  const thickness = style === 'membrane' ? RIB_HEIGHT : ROOF_STYLE_THICKNESS[style]
+export function roofTopHeight(span: RoofSpan, style: RoofLook = 'flat'): number {
+  const thickness = typeof style !== 'string' ? designTop(style) : style === 'membrane' ? RIB_HEIGHT : ROOF_STYLE_THICKNESS[style]
   return Math.max(...roofUnderside(span, style).map((p) => p[1])) + thickness
 }
 
@@ -338,8 +362,11 @@ export interface RoofParts {
   slab: MeshData
   backWall: MeshData
   frame: MeshData
-  /** Metal only: texture coordinates of the slab for the painted ribs (alongEdgeUVs). */
+  /** Metal, and designs with ribs: texture coordinates of the slab for the painted ribs (alongEdgeUVs). */
   slabUVs?: Float32Array
+  /** Catalogue designs: which color of the surface each vertex of the slab has, and the band along the front edge. */
+  tones?: Float32Array
+  edge?: MeshData
 }
 
 /** Triangles of one roof piece, by part, in the section's local frame (see standGeometry.ts). */
@@ -348,7 +375,7 @@ export function buildSectionRoofParts(
   span: RoofSpan,
   field: StadiumSpec['field'],
   layout: PlanLayout = ROUNDED_LAYOUT,
-  style: RoofStyle = 'flat',
+  style: RoofLook = 'flat',
   warp: RoofWarp | null = null,
 ): RoofParts {
   // The roof follows the same plan as the stands under it (in shorter pieces when its points bend it).
@@ -358,9 +385,13 @@ export function buildSectionRoofParts(
   const frame = new TriangleBuilder()
   const backWall = new TriangleBuilder()
   sweepAlongPath(backWall, roofProfiles(span).backWall, path)
+  const design =
+    typeof style === 'string'
+      ? null
+      : buildRoofDesign(style, { dFront: span.dFront, back: span.dBack + BACK_WALL_THICKNESS, heightFront: span.heightFront, heightBack: span.heightBack }, path)
   if (style === 'membrane') {
     buildMembrane(slab, frame, span, path)
-  } else {
+  } else if (typeof style === 'string') {
     sweepBand(slab, path, roofUnderside(span, style), ROOF_STYLE_THICKNESS[style])
     if (style === 'metal') {
       // Folded edge at the front, like the gutter of a metal roof.
@@ -372,9 +403,16 @@ export function buildSectionRoofParts(
       ], path)
     }
   }
-  const built = slab.build()
-  const slabUVs = style === 'metal' ? alongEdgeUVs(built.positions, path(span.dFront)) : undefined
-  const parts: RoofParts = { slab: built, backWall: backWall.build(), frame: frame.build(), ...(slabUVs ? { slabUVs } : {}) }
+  const built = design?.surface ?? slab.build()
+  const ribs = typeof style !== 'string' ? style.surface.ribs : style === 'metal' ? METAL_RIB_PERIOD : undefined
+  const slabUVs = ribs ? alongEdgeUVs(built.positions, path(span.dBack), ribs) : undefined
+  const parts: RoofParts = {
+    slab: built,
+    backWall: backWall.build(),
+    frame: design?.frame ?? frame.build(),
+    ...(slabUVs ? { slabUVs } : {}),
+    ...(design ? { tones: design.tones, edge: design.edge } : {}),
+  }
   if (!warp) return parts
   // Phase 30: the points of the roof. The surface slides and rises; the wall only grows at its top.
   const over = warp.over(span)
@@ -382,6 +420,7 @@ export function buildSectionRoofParts(
   const lift = localWarp(over.lift, placement, field)
   parts.slab = moveMesh(parts.slab, move)
   parts.frame = moveMesh(parts.frame, move)
+  if (parts.edge) parts.edge = moveMesh(parts.edge, move)
   parts.backWall = moveMesh(parts.backWall, (p) => (p[1] > span.standTop + 1e-3 ? lift(p) : p))
   const top = roofTopAt(span, style, span.dBack) + (style === 'membrane' ? RIB_HEIGHT : 0) + EAVES_LIFT
   const bottom = Math.min(span.heightBack, top - EAVES_MIN_THICKNESS)
@@ -390,11 +429,17 @@ export function buildSectionRoofParts(
   if (eaves) {
     parts.slab = mergeMeshData([parts.slab, eaves])
     if (parts.slabUVs) {
-      const uvs = alongEdgeUVs(eaves.positions, path(back))
+      const uvs = alongEdgeUVs(eaves.positions, path(back), ribs)
       const all = new Float32Array(parts.slabUVs.length + uvs.length)
       all.set(parts.slabUVs)
       all.set(uvs, parts.slabUVs.length)
       parts.slabUVs = all
+    }
+    if (parts.tones) {
+      // The eaves have the first color of the design.
+      const all = new Float32Array(parts.slab.positions.length / 3)
+      all.set(parts.tones)
+      parts.tones = all
     }
   }
   return parts
@@ -406,11 +451,11 @@ export function buildSectionRoofGeometry(
   span: RoofSpan,
   field: StadiumSpec['field'],
   layout: PlanLayout = ROUNDED_LAYOUT,
-  style: RoofStyle = 'flat',
+  style: RoofLook = 'flat',
   warp: RoofWarp | null = null,
 ): MeshData {
   const parts = buildSectionRoofParts(placement, span, field, layout, style, warp)
-  return mergeMeshData([parts.slab, parts.backWall, parts.frame])
+  return mergeMeshData([parts.slab, parts.backWall, parts.frame, ...(parts.edge ? [parts.edge] : [])])
 }
 
 /** The roof choices: the whole-stadium coverage and the sections with their own. */

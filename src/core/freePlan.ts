@@ -280,3 +280,59 @@ export function groundPoint(origin: readonly [number, number, number], direction
 export function clampFreePoint(point: readonly [number, number], reach: number): [number, number] {
   return [Math.max(-reach, Math.min(reach, point[0])), Math.max(-reach, Math.min(reach, point[1]))]
 }
+
+/**
+ * Symmetry of a free plan (phase 28, step 3), for dragging: 'sides' = the touchline sides mirror each
+ * other (east <-> west, z -> -z), 'ends' = the ends mirror each other (north <-> south, x -> -x),
+ * 'both' = all four quarters. Without one, each point moves alone.
+ */
+export type FreeMirror = 'sides' | 'ends' | 'both'
+
+/** Angle of the slot of point i (the points start at equal angles; their order never changes). */
+function slotAngle(i: number, count: number): number {
+  return (2 * Math.PI * i) / count
+}
+
+/** The points that mirror point i (not i itself). */
+export function mirrorPartners(i: number, mirror: FreeMirror | undefined, count = FREE_POINT_COUNT): number[] {
+  if (!mirror) return []
+  const sides = (j: number) => (count - j) % count
+  const ends = (j: number) => (count / 2 - j + count) % count
+  const partners = mirror === 'sides' ? [sides(i)] : mirror === 'ends' ? [ends(i)] : [sides(i), ends(i), ends(sides(i))]
+  return [...new Set(partners)].filter((j) => j !== i)
+}
+
+/**
+ * The points after point \`index\` moves to \`at\`, with its mirror points following. With a symmetry, the
+ * half (or quarter) of the moved point rules: every point of it is mirrored onto its partners, so a
+ * crooked curve becomes symmetric at the first drag. Points on a mirror axis stay on it.
+ */
+export function moveFreePoints(points: readonly (readonly [number, number])[], index: number, at: readonly [number, number], mirror?: FreeMirror): [number, number][] {
+  const count = points.length
+  const result = points.map(([x, z]) => [x, z] as [number, number])
+  const onSidesAxis = (j: number) => Math.abs(Math.sin(slotAngle(j, count))) < 1e-9
+  const onEndsAxis = (j: number) => Math.abs(Math.cos(slotAngle(j, count))) < 1e-9
+  const keepOnAxis = (j: number, p: [number, number]): [number, number] => [
+    (mirror === 'ends' || mirror === 'both') && onEndsAxis(j) ? 0 : p[0],
+    (mirror === 'sides' || mirror === 'both') && onSidesAxis(j) ? 0 : p[1],
+  ]
+  result[index] = keepOnAxis(index, [at[0], at[1]])
+  if (!mirror) return result
+  // The points of the moved point's half or quarter (by the side of each axis its slot is on).
+  const sideOf = (j: number) => Math.sign(Math.round(Math.sin(slotAngle(j, count)) * 1e6))
+  const endOf = (j: number) => Math.sign(Math.round(Math.cos(slotAngle(j, count)) * 1e6))
+  const together = (a: number, b: number) => a === 0 || b === 0 || a === b
+  const sameHalf = (j: number) =>
+    (mirror === 'ends' || together(sideOf(j), sideOf(index))) && (mirror === 'sides' || together(endOf(j), endOf(index)))
+  const source = result.map((_, j) => j).filter(sameHalf)
+  // The moved point first, so it wins over a neighbor it mirrors onto.
+  for (const j of [...source.filter((j) => j !== index), index]) {
+    const [x, z] = result[j] = keepOnAxis(j, result[j])
+    for (const q of mirrorPartners(j, mirror, count)) {
+      const sides = (count - j) % count === q
+      const ends = (count / 2 - j + count) % count === q
+      result[q] = keepOnAxis(q, sides && !ends ? [x, -z] : ends && !sides ? [-x, z] : [-x, -z])
+    }
+  }
+  return result
+}

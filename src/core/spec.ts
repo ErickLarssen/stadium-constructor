@@ -206,7 +206,11 @@ export const layoutSchema = z.object({
    * gives the same curve. Required with shape 'free' (checked below).
    */
   free: z
-    .object({ points: z.array(z.tuple([z.number().min(-FREE_PLAN_REACH).max(FREE_PLAN_REACH), z.number().min(-FREE_PLAN_REACH).max(FREE_PLAN_REACH)])).length(12) })
+    .object({
+      points: z.array(z.tuple([z.number().min(-FREE_PLAN_REACH).max(FREE_PLAN_REACH), z.number().min(-FREE_PLAN_REACH).max(FREE_PLAN_REACH)])).length(12),
+      /** Symmetry used when dragging (step 3): sides (east = west), ends (north = south), both. Without it, free. */
+      mirror: z.enum(['sides', 'ends', 'both']).optional(),
+    })
     .optional(),
   /** Oval only: extra distance behind the goals, in meters (a minimum is applied so the ellipse clears the field). */
   ovalEndSpace: z.number().min(0).max(100),

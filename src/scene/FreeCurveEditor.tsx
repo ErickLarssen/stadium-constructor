@@ -8,7 +8,7 @@ import { useThree } from '@react-three/fiber'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { type Camera, type InstancedMesh, Object3D, type PerspectiveCamera, Raycaster, SphereGeometry, Vector2, Vector3 } from 'three'
 import { framingView, stadiumBounds } from '../core/cameraFraming'
-import { defaultFreePoints, freeCurve, groundPoint } from '../core/freePlan'
+import { defaultFreePoints, freeCurve, groundPoint, moveFreePoints } from '../core/freePlan'
 import { useStadiumStore } from '../store/useStadiumStore'
 import { useViewStore } from '../store/useViewStore'
 
@@ -76,13 +76,15 @@ export default function FreeCurveEditor() {
 function Handles() {
   const field = useStadiumStore((state) => state.spec.field)
   const saved = useStadiumStore((state) => state.spec.layout.free?.points)
+  const mirror = useStadiumStore((state) => state.spec.layout.free?.mirror)
   const moveFreePoint = useStadiumStore((state) => state.moveFreePoint)
   const getScene = useThree((state) => state.get)
   const points = useMemo(() => saved ?? defaultFreePoints(field), [saved, field])
 
   // The point being dragged and where it is now (only on screen until it is let go).
   const [drag, setDrag] = useState<{ index: number; at: [number, number] } | null>(null)
-  const shown = useMemo(() => (drag ? points.map((p, i) => (i === drag.index ? drag.at : p)) : points), [points, drag])
+  // The mirror points follow live, with the same function the store uses (step 3).
+  const shown = useMemo(() => (drag ? moveFreePoints(points, drag.index, drag.at, mirror) : points), [points, drag, mirror])
 
   // The curve line, from the same function the stands use.
   const line = useMemo(() => {

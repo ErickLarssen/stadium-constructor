@@ -4,7 +4,7 @@
 // Every action creates new objects instead of editing the old ones
 // (immutable updates), so React knows exactly what changed.
 
-import { clampFreePoint, defaultFreePoints } from '../core/freePlan'
+import { clampFreePoint, defaultFreePoints, type FreeMirror, moveFreePoints } from '../core/freePlan'
 import { fitToNorms as fitSpecToNorms, type NormFit } from '../core/normFix'
 import { OVAL_EXPONENT } from '../core/superellipse'
 import { type BoardKind, DEFAULT_BOARDS, MAX_BOARD_TEXT_LENGTH, MAX_BOARD_TEXTS } from '../core/adBoards'
@@ -125,6 +125,8 @@ interface StadiumState {
    */
   moveFreePoint: (index: number, point: readonly [number, number]) => void
   resetFreePoints: () => void
+  /** Symmetry of the free plan for dragging (step 3); null = free. One undo step. */
+  setFreeMirror: (mirror: FreeMirror | null) => void
   /** Oval only: extra meters behind the goals ("Espaço atrás dos gols"). Dragging the slider is one undo step. */
   setOvalEndSpace: (meters: number) => void
   /** Oval only (phase 25): exponent of the rings, 2 (ellipse) to 6; at 2 the field is removed (the oval of before). */
@@ -600,7 +602,8 @@ export const useStadiumStore = create<StadiumState>()((set, get) => {
       if (spec.layout.shape === shape) return
       // Only the shape changes: corner on/off choices are kept, so going back restores them.
       // The free plan (phase 28) starts from the field outline the first time (its points are kept after).
-      const free = shape === 'free' && !spec.layout.free ? { free: { points: defaultFreePoints(spec.field) } } : {}
+      // New free plans start symmetric in both directions (step 3).
+      const free = shape === 'free' && !spec.layout.free ? { free: { points: defaultFreePoints(spec.field), mirror: 'both' as const } } : {}
       commit({ ...spec, layout: { ...spec.layout, shape, ...free } }, null)
     },
 
@@ -609,9 +612,11 @@ export const useStadiumStore = create<StadiumState>()((set, get) => {
       const points = spec.layout.free?.points
       if (!points || index < 0 || index >= points.length) return
       const next = clampFreePoint(point, FREE_PLAN_REACH)
-      if (points[index][0] === next[0] && points[index][1] === next[1]) return
-      const moved = points.map((p, i) => (i === index ? next : p))
-      commit({ ...spec, layout: { ...spec.layout, free: { points: moved } } }, null)
+      // With a symmetry (step 3), its mirror points follow.
+      const mirror = spec.layout.free?.mirror
+      const moved = moveFreePoints(points, index, next, mirror)
+      if (JSON.stringify(moved) === JSON.stringify(points)) return
+      commit({ ...spec, layout: { ...spec.layout, free: { ...spec.layout.free, points: moved } } }, null)
     },
 
     resetFreePoints: () => {
@@ -619,7 +624,15 @@ export const useStadiumStore = create<StadiumState>()((set, get) => {
       if (!spec.layout.free) return
       const points = defaultFreePoints(spec.field)
       if (JSON.stringify(points) === JSON.stringify(spec.layout.free.points)) return
-      commit({ ...spec, layout: { ...spec.layout, free: { points } } }, null)
+      commit({ ...spec, layout: { ...spec.layout, free: { ...spec.layout.free, points } } }, null)
+    },
+
+    setFreeMirror: (mirror) => {
+      const { spec } = get()
+      const free = spec.layout.free
+      if (!free || (free.mirror ?? null) === mirror) return
+      const { mirror: _old, ...rest } = free
+      commit({ ...spec, layout: { ...spec.layout, free: mirror ? { ...rest, mirror } : rest } }, null)
     },
 
     setOvalEndSpace: (meters) => {

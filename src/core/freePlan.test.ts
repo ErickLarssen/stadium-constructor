@@ -2,6 +2,7 @@
 import { describe, expect, it } from 'vitest'
 import { computeCapacity } from './capacity'
 import { checkFeasibility } from './feasibility'
+import { mirrorPartners, moveFreePoints } from './freePlan'
 import { clampFreePoint, defaultFreePoints, FREE_POINT_COUNT, freeCurve, freeGoesRound, freeInwardBend, groundPoint } from './freePlan'
 import { legPointAt, legRow, rowPieces, sectionAisleRules } from './rowLayout'
 import { sectionRowGaps } from './rowGaps'
@@ -157,5 +158,51 @@ describe('free plan (phase 28, step 1)', () => {
     expect(p[1]).toBeCloseTo(-20, 9)
     expect(groundPoint([0, 10, 0], [1, 0.1, 0])).toBeNull()
     expect(clampFreePoint([250, -300], 200)).toEqual([200, -200])
+  })
+
+  it('symmetry (step 3): the right partners move; points on an axis stay on it; free moves one', () => {
+    expect(mirrorPartners(1, 'sides')).toEqual([11])
+    expect(mirrorPartners(1, 'ends')).toEqual([5])
+    expect(mirrorPartners(1, 'both').sort((a, b) => a - b)).toEqual([5, 7, 11])
+    expect(mirrorPartners(0, 'both')).toEqual([6])
+    expect(mirrorPartners(1, undefined)).toEqual([])
+    const start = defaultFreePoints({ length: 105, width: 68 })
+    const free = moveFreePoints(start, 2, [30, 50])
+    expect(free.filter((p, i) => p[0] !== start[i][0] || p[1] !== start[i][1])).toHaveLength(1)
+    // A point on the north-south axis (slot 0) keeps z = 0 with side symmetry.
+    expect(moveFreePoints(start, 0, [70, 9], 'sides')[0]).toEqual([70, 0])
+    expect(moveFreePoints(start, 3, [9, 50], 'ends')[3]).toEqual([0, 50])
+  })
+
+  it('symmetry: a crooked curve becomes symmetric at the first drag, and so does the stadium', () => {
+    const base = createLargeStadiumSpec()
+    const crookedPoints = crooked(base).layout.free!.points
+    const points = moveFreePoints(crookedPoints, 2, [crookedPoints[2][0], crookedPoints[2][1] + 3], 'both')
+    for (let i = 0; i < FREE_POINT_COUNT; i++) {
+      const [x, z] = points[i]
+      const sidesMirror = points[(FREE_POINT_COUNT - i) % FREE_POINT_COUNT]
+      const endsMirror = points[(FREE_POINT_COUNT / 2 - i + FREE_POINT_COUNT) % FREE_POINT_COUNT]
+      expect(sidesMirror[0]).toBeCloseTo(x, 9)
+      expect(sidesMirror[1]).toBeCloseTo(-z, 9)
+      expect(endsMirror[0]).toBeCloseTo(-x, 9)
+      expect(endsMirror[1]).toBeCloseTo(z, 9)
+    }
+    // Mirrored sections hold the same people.
+    const spec = freeOf(base, points)
+    const layout = resolvePlanLayout(spec)
+    const tier = resolveTiers(spec.tiers)[0]
+    const seats = (placement: SectionPlacement) =>
+      sectionSeatMatrices(placement, tierAt(tier, placement), spec.field, layout, tier.sections.find((s) => JSON.stringify(s.placement) === JSON.stringify(placement))).length
+    expect(seats({ kind: 'side', side: 'east' })).toBe(seats({ kind: 'side', side: 'west' }))
+    expect(seats({ kind: 'corner', corner: 'ne' })).toBe(seats({ kind: 'corner', corner: 'sw' }))
+  })
+
+  it('symmetry is kept in the link; old free plans without it stay free', () => {
+    const spec = freeOf(createDefaultSpec())
+    const withMirror = { ...spec, layout: { ...spec.layout, free: { ...spec.layout.free!, mirror: 'sides' as const } } }
+    const back = specFromLinkData(specToLinkData(withMirror))
+    expect(back.ok && back.spec.layout.free?.mirror).toBe('sides')
+    expect(stadiumSpecSchema.safeParse(spec).success).toBe(true)
+    expect(spec.layout.free?.mirror).toBeUndefined()
   })
 })

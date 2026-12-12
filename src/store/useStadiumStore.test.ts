@@ -1219,6 +1219,9 @@ describe('free plan points (phase 28, step 2)', () => {
 
   it('moves one point (kept within reach) as one undo step; reset brings the start back', () => {
     store().setStadiumShape('free')
+    // New free plans start symmetric in both directions; this test moves one point alone.
+    expect(store().spec.layout.free!.mirror).toBe('both')
+    store().setFreeMirror(null)
     const start = store().spec.layout.free!.points
     store().moveFreePoint(3, [10, 60])
     const moved = store().spec.layout.free!.points
@@ -1228,6 +1231,15 @@ describe('free plan points (phase 28, step 2)', () => {
     expect(store().spec.layout.free!.points[3]).toEqual([10, 200])
     store().undo()
     expect(store().spec.layout.free!.points).toEqual(moved)
+    store().resetFreePoints()
+    // Symmetry: its mirror points follow.
+    store().setFreeMirror('both')
+    store().moveFreePoint(1, [80, 60])
+    const both = store().spec.layout.free!.points
+    expect(both[1]).toEqual([80, 60])
+    expect(both[11]).toEqual([80, -60])
+    expect(both[5]).toEqual([-80, 60])
+    expect(both[7]).toEqual([-80, -60])
     store().resetFreePoints()
     expect(store().spec.layout.free!.points).toEqual(start)
   })

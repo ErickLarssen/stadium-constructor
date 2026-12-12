@@ -5,6 +5,7 @@ import { firstRowDistance, minOvalEndSpace, OVAL_MAX_END_SPACE, ovalExponent, ov
 import { resolvePlanLayout } from '../core/sectionPlan'
 import { exponentFromPercent, percentFromExponent } from '../core/superellipse'
 import type { EndStyle, StadiumEnd, StadiumShape } from '../core/spec'
+import type { FreeMirror } from '../core/freePlan'
 import { useStadiumStore } from '../store/useStadiumStore'
 import { useViewStore } from '../store/useViewStore'
 import { formatMeters } from './format'
@@ -26,6 +27,14 @@ const HINTS: Record<StadiumShape, string> = {
   oval: 'Anel contínuo em elipse, com mais espaço atrás dos gols.',
   free: 'Anel contínuo que segue uma curva livre em volta do campo, desenhada por 12 pontos. Começa como um anel arredondado. Sem pista de atletismo e sem fundo reto.',
 }
+
+/** Free plan symmetry (phase 28, step 3): which points move together when one is dragged. */
+const MIRRORS: { value: FreeMirror | 'free'; label: string; hint: string }[] = [
+  { value: 'both', label: 'Nos dois', hint: 'Arrastar um ponto move também os seus 3 espelhos: o estádio fica simétrico nos quatro quartos.' },
+  { value: 'sides', label: 'Laterais iguais', hint: 'A lateral leste espelha a oeste: arrastar um ponto move também o do outro lado do campo.' },
+  { value: 'ends', label: 'Fundos iguais', hint: 'O fundo norte espelha o sul: arrastar um ponto move também o de trás do outro gol.' },
+  { value: 'free', label: 'Livre', hint: 'Cada ponto se move sozinho: dá para fazer uma forma torta.' },
+]
 
 const END_ROWS: { end: StadiumEnd; label: string }[] = [
   { end: 'north', label: 'Fundo norte' },
@@ -53,6 +62,8 @@ export default function ShapeControls() {
   const editingCurve = useViewStore((state) => state.editingCurve)
   const setEditingCurve = useViewStore((state) => state.setEditingCurve)
   const resetFreePoints = useStadiumStore((state) => state.resetFreePoints)
+  const setFreeMirror = useStadiumStore((state) => state.setFreeMirror)
+  const mirror = spec.layout.free?.mirror ?? 'free'
 
   // Oval: the slider shows the real distance from the goal line to the first row
   // (first row distance + extra end space); the touchline distance follows automatically.
@@ -108,6 +119,19 @@ export default function ShapeControls() {
               Voltar ao início
             </button>
           </div>
+          <div className="choice-rows">
+            <label className="choice-rows__row">
+              <span>Simetria</span>
+              <select value={mirror} onChange={(event) => setFreeMirror(event.target.value === 'free' ? null : (event.target.value as FreeMirror))}>
+                {MIRRORS.map((option) => (
+                  <option key={option.value} value={option.value}>
+                    {option.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+          </div>
+          <p className="slider-control__hint">{MIRRORS.find((option) => option.value === mirror)?.hint}</p>
           <p className="slider-control__hint">
             {editingCurve
               ? 'Arraste os pontos amarelos (vista de cima). A arquibancada se ajusta ao soltar; cada arrasto se desfaz com "Desfazer". Esc ou "Concluir" termina.'

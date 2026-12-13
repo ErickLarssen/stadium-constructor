@@ -7,7 +7,7 @@ import { createFromTemplate } from '../core/templates'
 import { createLargeStadiumSpec } from '../core/testStadiums'
 import { useFeasibilityStore } from './useFeasibilityStore'
 import { useNoticeStore } from './useNoticeStore'
-import { stadiumExtents } from '../core/site'
+import { siteNeeds, stadiumExtents } from '../core/site'
 
 const store = () => useStadiumStore.getState()
 const capacity = () => computeCapacity(store().spec)
@@ -1375,5 +1375,28 @@ describe('lot actions (phase 32)', () => {
     expect(s().spec).toBe(before)
     s().updateSite({ length: site.length + 50 })
     expect(s().spec.site!.length).toBe(site.length + 50)
+  })
+})
+
+describe('streets along the lot (phase 32, step 2)', () => {
+  beforeEach(() => useStadiumStore.getState().setSpec(createLargeStadiumSpec()))
+
+  it('lets the lot shrink over a street, and keeps the street while the stadium hangs over it', () => {
+    const s = useStadiumStore.getState
+    s().setSite(true)
+    s().updateSite({ streets: ['north'] })
+    const need = siteNeeds(s().spec)
+    const all = stadiumExtents(s().spec)
+    const site = s().spec.site!
+    const south = site.length / 2 - site.offsetX
+    const north = Math.ceil(need.north) + 1
+    expect(north).toBeLessThan(all.north)
+    s().updateSite({ length: north + south, offsetX: (north - south) / 2 })
+    expect(s().spec.site!.length).toBe(north + south)
+    // Without the street the stadium would pass the lot: refused.
+    const before = s().spec
+    s().updateSite({ streets: undefined })
+    expect(s().spec).toBe(before)
+    expect(useNoticeStore.getState().current?.message).toContain('do lado norte')
   })
 })

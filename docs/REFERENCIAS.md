@@ -73,6 +73,7 @@ Observação: uma fonte secundária (Archgyan) cita 109 e 73 pessoas/m/min. **Va
 - **Vagas VIP** [Norma, UEFA]: 20 / 50 / 100 / **150** por categoria (1 a 4).
 - **Capacidade mínima sentada** [Norma, UEFA]: 200 / 1.500 / 4.500 / **8.000** (categorias 1 a 4).
 - **Iluminação para TV, categoria 4 UEFA** [Norma, regulamento de 2025]: **1.400 lux** no plano horizontal e **1.000 lux** no vertical.
+- **Altura livre sobre a rua** [Norma, DNER/DNIT, Manual de Projeto Geométrico de Rodovias Rurais, 5.5.4]: o gabarito vertical tradicional no Brasil é de **5,50 m**; em casos específicos pode cair a 4,50 m. No construtor, só o que fica acima de 5,50 m pode avançar do lote sobre a rua (Fase 32). Até onde pode avançar não tem norma nem medida publicada (nem da Bombonera): o limite é o outro lado da rua desenhada, decisão do dono em 2026-12-13.
 
 ## 5. Cobertura
 
@@ -159,6 +160,7 @@ Recomendação: path tracing como "Foto realista" (fiel) e IA, se um dia entrar,
 - Exemplo de cálculo do valor C, olho a 1,2 m do degrau: https://skill-lync.com/tools/stadium-seating-sightline-calculator e https://nrich.maths.org/problems/stadium-sightline
 - Inclinação de 34°: https://archgyan.com/how-to-design-a-stadium/ e https://sightlinecommercial.com/articles/bolstering-fan-engagement-through-structural-enhancements
 - La Bombonera (forma de D): https://www.elimparcial.com/deporte/2024/09/22/por-que-el-estadio-de-boca-tiene-la-forma-de-la-letra-d e https://trivela.com.br/america-do-sul/argentina/as-imagens-antigas-da-bombonera-a-caixa-de-bombons-que-alimenta-sonhos-e-pesadelos-ha-80-anos/
+- Gabarito vertical de 5,50 m: Manual de Projeto Geométrico de Rodovias Rurais (DNER/IPR), item 5.5.4, https://lief.if.ufrgs.br/pub/cref/pe_Goulart/Material_de_Apoio/Artigos%20Extras/Manual%20Projeto%20Geometrico%20-%20DNER.pdf ; e DAER/RS, Normas de Projetos Rodoviários, https://www.daer.rs.gov.br/upload/arquivos/201607/27143350-normas-projetos-geometrico.pdf
 - Mané Garrincha (colunas e cobertura): https://bmcnews.com.br/?p=388853 e https://jornaldebrasilia.com.br/brasilia/cobertura-do-estadio-nacional-de-brasilia-segue-em-ritmo-acelerado/
 - Mercedes-Benz Stadium: https://www.guinnessworldrecords.com/world-records/553692-largest-aperture-style-retractable-stadium-roof , https://hok.com/projects/view/mercedes-benz-stadium e https://www.aisc.org/modernsteel/news/2017/september/time-lapse-video-captures-mercedes-benz-stadium-construction/
 - SoFi Stadium: https://www.architecturalrecord.com/articles/15494-sofi-stadium-and-hollywood-park-by-hks-with-studio-mla , https://www.dezeen.com/?p=2342937 e https://issuu.com/iaks/docs/sb_2-2022_en_gesamt_upload/s/15596780

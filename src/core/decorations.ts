@@ -47,7 +47,7 @@ export const DUNE_COLORS: Vec3[] = [
   [0.93, 0.8, 0.56],
 ]
 
-type DecorSpec = Pick<StadiumSpec, 'tiers' | 'field' | 'layout' | 'roof' | 'decoration'> & Partial<Pick<StadiumSpec, 'facade'>>
+type DecorSpec = Pick<StadiumSpec, 'tiers' | 'field' | 'layout' | 'roof' | 'decoration'> & Partial<Pick<StadiumSpec, 'facade' | 'site'>>
 
 /**
  * Whether the geometric screen is solid at (u, v) meters (u along the outline, v up). Each tile

@@ -1,6 +1,8 @@
-// The lot (phase 32, step 1): a rectangle of ground, lined up with the field, that the stadium must fit
-// in. Everything that stands on the ground or hangs over it counts: stands and facade, roof eaves, mast
-// stays, outside ramps, structural towers, arches and the rails of a retractable roof. Pure functions.
+// The lot (phase 32): a rectangle of ground, lined up with the field, that the stadium must fit in.
+// Everything that stands on the ground or hangs over it counts: stands and facade, roof eaves, mast
+// stays, outside ramps, structural towers, arches and the rails of a retractable roof.
+// Step 2: over a side that faces a street, what is at least STREET_CLEARANCE high may pass the lot, up
+// to the far side of the street (STREET_REACH); what is lower must still be inside. Pure functions.
 
 import { facadeDepth, facadeProfile, STYLE_OFFSET } from './catalog/facadeDepth'
 import { buildRoofCrown } from './catalog/roofCrown'
@@ -10,20 +12,21 @@ import { profileDepth } from './catalog/wallProfile'
 import { facadeSkin } from './facadeSkin'
 import type { FeasibilityResult } from './feasibility'
 import { buildRetractableRoof } from './retractableRoof'
-import { BACK_WALL_THICKNESS, stadiumRoofSpans } from './roofGeometry'
+import { ALL_PLACEMENTS, BACK_WALL_THICKNESS, stadiumRoofSpans } from './roofGeometry'
 import { roofWarp } from './roofShape'
+import { placementBoxWall } from './boxWall'
 import { BACKSTAY_LENGTH, MAST_OFFSET } from './roofStructure'
-import { resolvePlanLayout, sectionPlan } from './sectionPlan'
-import { SITE_LIMITS } from './siteLimits'
-import type { StadiumSpec } from './spec'
-import { applyTransform, sectionTransform } from './standGeometry'
+import { isSectionBuilt, resolvePlanLayout, sectionPlan } from './sectionPlan'
+import { hasStreets, lotEdges } from './siteCut'
+import { SITE_LIMITS, SITE_SIDES, type SiteSide, STREET_CLEARANCE, STREET_REACH } from './siteLimits'
+import type { SectionPlacement, StadiumSpec } from './spec'
+import { applyTransform, buildStandColumns, sectionTransform } from './standGeometry'
 import { structureTowers, TOWER_RADIUS } from './structureTowers'
 import { exitReach } from './surroundingElements'
-import { resolveTiers } from './tierLayout'
+import { OVERHANG_THICKNESS, resolveTiers, tierAt } from './tierLayout'
 
 export type Site = NonNullable<StadiumSpec['site']>
-export type SiteSide = 'north' | 'south' | 'east' | 'west'
-export const SITE_SIDES: readonly SiteSide[] = ['north', 'south', 'east', 'west']
+export { SITE_SIDES, type SiteSide }
 
 /** Room on each side of the lot when it is turned on (a choice of the project). */
 export const SITE_START_MARGIN = 20
@@ -31,12 +34,10 @@ export const SITE_START_MARGIN = 20
 /** How far the stadium reaches from the center of the field, toward each side (meters). */
 export type Extents = Record<SiteSide, number>
 
-type SiteSpec = Pick<StadiumSpec, 'tiers' | 'field' | 'layout' | 'roof'> & Partial<Pick<StadiumSpec, 'facade' | 'exits' | 'towers'>>
+type SiteSpec = Pick<StadiumSpec, 'tiers' | 'field' | 'layout' | 'roof'> & Partial<Pick<StadiumSpec, 'facade' | 'exits' | 'towers' | 'site'>>
 
-/** The plan of the stadium: how far it reaches toward north (+X), south (-X), east (+Z) and west (-Z). */
-export function stadiumExtents(spec: SiteSpec): Extents {
-  const { field } = spec
-  // The field and its run-off area are always part of it.
+/** The field and its run-off area (always part of the stadium), and a function that widens it to a point. */
+function startExtents(field: StadiumSpec['field']): [Extents, (x: number, z: number) => void] {
   const ext: Extents = { north: field.length / 2 + field.runoff, south: field.length / 2 + field.runoff, east: field.width / 2 + field.runoff, west: field.width / 2 + field.runoff }
   const reach = (x: number, z: number) => {
     ext.north = Math.max(ext.north, x)
@@ -44,6 +45,31 @@ export function stadiumExtents(spec: SiteSpec): Extents {
     ext.east = Math.max(ext.east, z)
     ext.west = Math.max(ext.west, -z)
   }
+  return [ext, reach]
+}
+
+/** Widens the extents to the outline of a section at distance d from the field line. */
+function reachSection(spec: Pick<StadiumSpec, 'field'>, layout: ReturnType<typeof resolvePlanLayout>, placement: SectionPlacement, d: number, reach: (x: number, z: number) => void) {
+  const transform = sectionTransform(placement, spec.field)
+  for (const [x, z] of sectionPlan(placement, layout, spec.field).path(d)) {
+    const p = applyTransform(transform, [x, 0, z])
+    reach(p[0], p[2])
+  }
+}
+
+/** What stands on the ground whatever the lot: outside ramps, structural towers. */
+function reachGroundPieces(spec: SiteSpec, reach: (x: number, z: number) => void) {
+  if (spec.exits) for (const [x, z] of exitReach(spec)) reach(x, z)
+  for (const tower of structureTowers(spec)) {
+    reach(tower.x + TOWER_RADIUS, tower.z + TOWER_RADIUS)
+    reach(tower.x - TOWER_RADIUS, tower.z - TOWER_RADIUS)
+  }
+}
+
+/** The plan of the stadium: how far it reaches toward north (+X), south (-X), east (+Z) and west (-Z). */
+export function stadiumExtents(spec: SiteSpec): Extents {
+  const { field } = spec
+  const [ext, reach] = startExtents(field)
   // The outside wall, out to the farthest pieces of the facade.
   const { facade, ...plain } = spec
   const flat = skinRuns(facadeSkin(plain, 0))
@@ -56,12 +82,7 @@ export function stadiumExtents(spec: SiteSpec): Extents {
   const eaves = Math.max(0, ...(roofWarp(spec)?.points.outer ?? []))
   const spans = stadiumRoofSpans(resolveTiers(spec.tiers), spec.roof, layout)
   for (const { placement, span } of spans) {
-    const far = span.dBack + BACK_WALL_THICKNESS + Math.max(eaves, spec.roof.structure === 'masts' ? MAST_OFFSET + BACKSTAY_LENGTH : 0)
-    const transform = sectionTransform(placement, field)
-    for (const [x, z] of sectionPlan(placement, layout, field).path(far)) {
-      const p = applyTransform(transform, [x, 0, z])
-      reach(p[0], p[2])
-    }
+    reachSection(spec, layout, placement, span.dBack + BACK_WALL_THICKNESS + Math.max(eaves, spec.roof.structure === 'masts' ? MAST_OFFSET + BACKSTAY_LENGTH : 0), reach)
   }
   if (spec.roof.retractable) {
     const rails = buildRetractableRoof(spans, field, layout, roofLook(spec.roof), roofWarp(spec))
@@ -75,22 +96,65 @@ export function stadiumExtents(spec: SiteSpec): Extents {
     reach(crown.halfX, crown.halfZ)
     reach(-crown.halfX, -crown.halfZ)
   }
-  if (spec.exits) for (const [x, z] of exitReach(spec)) reach(x, z)
-  for (const tower of structureTowers(spec)) {
-    reach(tower.x + TOWER_RADIUS, tower.z + TOWER_RADIUS)
-    reach(tower.x - TOWER_RADIUS, tower.z - TOWER_RADIUS)
-  }
+  reachGroundPieces(spec, reach)
   return ext
+}
+
+/**
+ * What of the stadium is lower than STREET_CLEARANCE (it can not hang over a street): the rows whose
+ * underside would be lower than that, a wall of boxes, the stays of the masts, ramps and towers.
+ */
+export function groundExtents(spec: SiteSpec): Extents {
+  const [ext, reach] = startExtents(spec.field)
+  const layout = resolvePlanLayout(spec)
+  const tiers = resolveTiers(spec.tiers)
+  for (const tier of tiers) {
+    for (const section of tier.sections) {
+      if (!isSectionBuilt(section, layout)) continue
+      const own = tierAt(tier, section.placement)
+      const low = buildStandColumns(own).filter((column) => column.top - OVERHANG_THICKNESS < STREET_CLEARANCE)
+      if (low.length > 0) reachSection(spec, layout, section.placement, Math.max(...low.map((column) => column.dEnd)), reach)
+    }
+  }
+  // A wall of boxes (phase 26) stands on the ground.
+  for (const placement of ALL_PLACEMENTS) {
+    const wall = placementBoxWall(tiers, placement, layout)
+    if (wall) reachSection(spec, layout, placement, wall.to, reach)
+  }
+  if (spec.roof.structure === 'masts') {
+    for (const { placement, span } of stadiumRoofSpans(tiers, spec.roof, layout)) reachSection(spec, layout, placement, span.dBack + BACK_WALL_THICKNESS + MAST_OFFSET + BACKSTAY_LENGTH, reach)
+  }
+  reachGroundPieces(spec, reach)
+  return ext
+}
+
+/**
+ * What the edges of the lot must hold, side by side. Without a street it is the whole stadium. On a
+ * side with a street, the ground part must be inside and the rest may pass by up to STREET_REACH.
+ */
+export function siteNeeds(spec: SiteSpec): Extents {
+  const all = stadiumExtents(spec)
+  if (!hasStreets(spec.site)) return all
+  const streets = new Set(spec.site.streets)
+  const ground = groundExtents(spec)
+  const need = { ...all }
+  for (const side of SITE_SIDES) if (streets.has(side)) need[side] = Math.max(ground[side], all[side] - STREET_REACH)
+  return need
+}
+
+/** How far the stadium hangs past the lot over each street (0 where it does not). */
+export function streetOverhangs(spec: SiteSpec): Extents {
+  const none: Extents = { north: 0, south: 0, east: 0, west: 0 }
+  if (!hasStreets(spec.site)) return none
+  const edges = lotEdges(spec.site)
+  const all = stadiumExtents(spec)
+  for (const side of spec.site.streets ?? []) none[side] = Math.max(0, Math.min(all[side] - edges[side], STREET_REACH))
+  return none
 }
 
 /** The lot as edges from the center of the field (north and east positive, south and west as distances). */
 export function siteEdges(site: Site): Extents {
-  return {
-    north: site.offsetX + site.length / 2,
-    south: site.length / 2 - site.offsetX,
-    east: site.offsetZ + site.width / 2,
-    west: site.width / 2 - site.offsetZ,
-  }
+  return lotEdges(site)
 }
 
 /** Room left on each side between the stadium and the edge of the lot (negative: it does not fit). */
@@ -102,7 +166,7 @@ export function siteMargins(site: Site, extents: Extents): Extents {
 /** How much the stadium passes the lot, summed over the sides (0 when it fits). */
 export function siteOverflow(spec: SiteSpec & Pick<StadiumSpec, 'site'>): number {
   if (!spec.site) return 0
-  const margins = siteMargins(spec.site, stadiumExtents(spec))
+  const margins = siteMargins(spec.site, siteNeeds(spec))
   return SITE_SIDES.reduce((sum, side) => sum + Math.max(0, -margins[side]), 0)
 }
 
@@ -129,7 +193,7 @@ const clampOffset = (offset: number, size: number) => Math.max(-(SITE_LIMITS.rea
  * position moves only while the stadium still fits. A stadium that already passes the lot keeps the
  * current values as the limit (it can only get better).
  */
-export function siteRanges(site: Site, extents: Extents): Record<keyof Site, { min: number; max: number; step: number }> {
+export function siteRanges(site: Site, extents: Extents): Record<'length' | 'width' | 'offsetX' | 'offsetZ', { min: number; max: number; step: number }> {
   const step = SITE_LIMITS.step
   const sizeRange = (size: number, offset: number, far: number, near: number) => {
     const need = 2 * Math.max(far - offset, near + offset)
@@ -158,20 +222,38 @@ export function overflowText(margins: Extents): string {
   return parts.length <= 1 ? (parts[0] ?? '') : `${parts.slice(0, -1).join(', ')} e ${parts[parts.length - 1]}`
 }
 
-/** For the feasibility panel: the stadium passes its lot. */
+/** For the feasibility panel: the stadium passes its lot (block), or hangs over a street (warning). */
 export function checkSite(spec: StadiumSpec): FeasibilityResult[] {
   if (!spec.site) return []
-  const margins = siteMargins(spec.site, stadiumExtents(spec))
+  const results: FeasibilityResult[] = []
+  const margins = siteMargins(spec.site, siteNeeds(spec))
   const excess = SITE_SIDES.reduce((sum, side) => sum + Math.max(0, -margins[side]), 0)
-  if (excess <= 0.05) return []
-  return [
-    {
+  if (excess > 0.05) {
+    results.push({
       id: 'site-overflow',
       level: 'block',
-      message: `O estádio não cabe no lote: passa ${overflowText(margins)}.`,
+      message: `O estádio não cabe no lote: passa ${overflowText(margins)}.${hasStreets(spec.site) ? STREET_RULE : ''}`,
       source: 'Lote do projeto',
       norm: false,
       excess,
-    },
-  ]
+    })
+  }
+  const hang = streetOverhangs(spec)
+  const sides = SITE_SIDES.filter((side) => hang[side] > 0.05)
+  if (sides.length > 0) {
+    const parts = sides.map((side) => `${Math.ceil(hang[side])} m do lado ${SIDE_NAMES[side]}`)
+    const text = parts.length === 1 ? parts[0] : `${parts.slice(0, -1).join(', ')} e ${parts[parts.length - 1]}`
+    results.push({
+      id: 'site-street-overhang',
+      level: 'warning',
+      message: `A arquibancada avança sobre a rua: ${text}, sem apoio no chão e acima de ${STREET_CLEARANCE.toLocaleString('pt-BR')} m.`,
+      source: 'DNER/DNIT, gabarito vertical',
+      norm: false,
+      excess: sides.reduce((sum, side) => sum + hang[side], 0),
+    })
+  }
+  return results
 }
+
+/** Why a stadium over a street still does not fit (appended to the messages). */
+export const STREET_RULE = ` Sobre a rua só pode avançar o que fica acima de ${STREET_CLEARANCE.toLocaleString('pt-BR')} m, até o outro lado dela.`

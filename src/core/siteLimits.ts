@@ -4,12 +4,28 @@
 
 export const SITE_LIMITS = { min: 120, reach: 500, step: 5 }
 
+/**
+ * Over a street (phase 32, step 2): only what is at least this high may pass the lot. The usual
+ * vertical clearance over Brazilian roads, REFERENCIAS.md §4 (DNER/DNIT, Manual de Projeto Geométrico, 5.5.4).
+ */
+export const STREET_CLEARANCE = 5.5
+/** The street drawn past a side of the lot: sidewalk, road, sidewalk (a look; the road as wide as ROAD_WIDTH of the surroundings). */
+export const SIDEWALK_WIDTH = 3
+export const STREET_ROAD_WIDTH = 14
+/** How far past the lot the stadium may hang over a street: to the far side of it (the owner's choice, 2026-12-13). */
+export const STREET_REACH = 2 * SIDEWALK_WIDTH + STREET_ROAD_WIDTH
+
+export type SiteSide = 'north' | 'south' | 'east' | 'west'
+export const SITE_SIDES: readonly SiteSide[] = ['north', 'south', 'east', 'west']
+
 /** The four numbers of a lot: length along the field (X), width across it (Z), and where its center is. */
 export interface SiteSize {
   length: number
   width: number
   offsetX: number
   offsetZ: number
+  /** Sides that face a street (the stadium may hang over them, high enough). */
+  streets?: SiteSide[]
 }
 
 /** The lot is inside its limits. */

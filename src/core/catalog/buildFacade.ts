@@ -39,7 +39,7 @@ export function buildDesign(design: FacadeDesign, runs: readonly SkinRun[], size
 }
 
 /** The catalogue facade of a stadium, or null when it has another style (or no stands). */
-export function buildCatalogFacade(spec: Pick<StadiumSpec, 'tiers' | 'field' | 'layout' | 'roof' | 'facade'>): CatalogFacade | null {
+export function buildCatalogFacade(spec: Pick<StadiumSpec, 'tiers' | 'field' | 'layout' | 'roof' | 'facade'> & Partial<Pick<StadiumSpec, 'site'>>): CatalogFacade | null {
   const design = spec.facade?.style === 'catalog' ? facadeDesign(spec.facade.design) : undefined
   if (!design) return null
   const runs = skinRuns(facadeSkin(spec, STYLE_OFFSET))

@@ -25,10 +25,11 @@ export default function Decorations() {
   const roof = useStadiumStore((state) => state.spec.roof)
   const decoration = useStadiumStore((state) => state.spec.decoration)
   const facade = useStadiumStore((state) => state.spec.facade)
+  const site = useStadiumStore((state) => state.spec.site)
   const colors = useStadiumStore((state) => state.spec.meta.colors)
 
   const geometries = useMemo(() => {
-    const spec = { tiers, field, layout, roof, decoration, facade }
+    const spec = { tiers, field, layout, roof, decoration, facade, site }
     const screen = buildGeometricScreen(spec)
     const tent = buildTentCrown(spec)
     const dune = buildDuneBand(spec)
@@ -38,7 +39,7 @@ export default function Decorations() {
       tentColored: geometryOf(tent.colored.positions, tent.colored.normals),
       dune: geometryOf(dune.positions, dune.normals, { name: 'color', array: dune.colors, size: 3 }),
     }
-  }, [tiers, field, layout, roof, decoration, facade])
+  }, [tiers, field, layout, roof, decoration, facade, site])
   useEffect(() => () => Object.values(geometries).forEach((geometry) => geometry?.dispose()), [geometries])
 
   const pattern = useMemo(() => geometricTexture(), [])

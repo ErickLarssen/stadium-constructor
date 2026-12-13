@@ -458,7 +458,18 @@ export const stadiumSpecSchema = z.object({
    * Without it, no limit.
    */
   site: z
-    .object({ length: z.number(), width: z.number(), offsetX: z.number(), offsetZ: z.number() })
+    .object({
+      length: z.number(),
+      width: z.number(),
+      offsetX: z.number(),
+      offsetZ: z.number(),
+      // Step 2: sides that face a street; the stadium may hang over them, high enough.
+      streets: z
+        .array(z.enum(['north', 'south', 'east', 'west']))
+        .max(4)
+        .refine((list) => new Set(list).size === list.length, { message: 'Rua repetida no lote.' })
+        .optional(),
+    })
     .refine(siteInLimits, { message: 'O lote passa dos limites do terreno.' })
     .optional(),
 }).superRefine((spec, ctx) => {

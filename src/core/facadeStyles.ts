@@ -77,7 +77,7 @@ function writeBar(out: number[], p: Vec3, q: Vec3, normal: Vec3, thickness: numb
 const parts = (length: number, size: number) => Math.max(1, Math.round(length / size))
 
 /** The skin and the pieces of a facade style. Empty without a facade block. */
-export function buildFacadePieces(spec: Pick<StadiumSpec, 'tiers' | 'field' | 'layout' | 'roof' | 'facade'>): FacadePieces {
+export function buildFacadePieces(spec: Pick<StadiumSpec, 'tiers' | 'field' | 'layout' | 'roof' | 'facade'> & Partial<Pick<StadiumSpec, 'site'>>): FacadePieces {
   const out: number[] = []
   if (!spec.facade || spec.facade.style === 'catalog') return { sections: [], pieces: new Float32Array() }
   const sections = facadeSkin(spec, STYLE_OFFSET)

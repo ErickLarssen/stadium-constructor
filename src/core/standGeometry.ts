@@ -45,6 +45,8 @@ export type StepTier = Pick<Tier, 'rows' | 'rowDepth' | 'riserHeight' | 'rake' |
   supportFrom?: number
   /** Boxes under this tier: between `from` and `to` the concrete stops at `ceiling` (the box room is below). */
   boxBand?: Pick<BoxBand, 'from' | 'to' | 'ceiling'>
+  /** Over a street (phase 32): past this distance from the field line the rows hang (core/siteCut.ts). */
+  groundTo?: number
 }
 
 /** The stair profile: one step per row, starting at (setback, baseHeight). Step heights follow the rake (rowRise). */
@@ -112,7 +114,23 @@ export function buildStandColumns(tier: StepTier): StandColumn[] {
       columns.push({ dStart: support, dEnd: step.dEnd, top: step.y, bottom: 0 })
     }
   }
-  return tier.boxBand ? cutBoxBand(columns, tier.boxBand) : columns
+  const boxed = tier.boxBand ? cutBoxBand(columns, tier.boxBand) : columns
+  return tier.groundTo !== undefined && Number.isFinite(tier.groundTo) ? cutAtLot(boxed, tier.groundTo) : boxed
+}
+
+/**
+ * Over a street (phase 32): columns past `groundTo` (the lot line) leave the ground and hang, a slab
+ * OVERHANG_THICKNESS deep under each row. A column across the line is split there.
+ */
+function cutAtLot(columns: StandColumn[], groundTo: number): StandColumn[] {
+  const out: StandColumn[] = []
+  for (const column of columns) {
+    const pieces = column.dStart < groundTo && groundTo < column.dEnd ? [{ ...column, dEnd: groundTo }, { ...column, dStart: groundTo }] : [column]
+    for (const piece of pieces) {
+      out.push(piece.dStart >= groundTo - 1e-9 ? { ...piece, bottom: Math.max(piece.bottom, piece.top - OVERHANG_THICKNESS) } : piece)
+    }
+  }
+  return out
 }
 
 /**

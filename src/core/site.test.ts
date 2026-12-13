@@ -1,8 +1,13 @@
 import { describe, expect, it } from 'vitest'
 import { specFromLinkData, specToLinkData } from '../persistence/shareLink'
 import { checkFeasibility } from './feasibility'
-import { checkSite, overflowText, SITE_SIDES, siteEdges, siteMargins, siteOverflow, siteRanges, stadiumExtents, startingSite } from './site'
-import { SITE_LIMITS, siteInLimits } from './siteLimits'
+import { facadeSkin } from './facadeSkin'
+import { resolvePlanLayout } from './sectionPlan'
+import { checkSite, groundExtents, overflowText, SITE_SIDES, siteEdges, siteMargins, siteNeeds, siteOverflow, siteRanges, stadiumExtents, startingSite, streetOverhangs } from './site'
+import { groundLimit } from './siteCut'
+import { buildStandColumns } from './standGeometry'
+import { OVERHANG_THICKNESS, resolveTiers } from './tierLayout'
+import { SITE_LIMITS, siteInLimits, STREET_CLEARANCE, STREET_REACH } from './siteLimits'
 import { createDefaultSpec, stadiumSpecSchema, type StadiumSpec } from './spec'
 import { reservedBox } from './surroundingElements'
 import { createFromTemplate, STADIUM_TEMPLATES } from './templates'
@@ -106,5 +111,85 @@ describe('lot in the spec', () => {
     const wide = reservedBox({ ...spec, site: lot(2 * box.halfLength + 100, 2 * box.halfWidth + 60) })
     expect(wide.halfLength).toBeGreaterThan(box.halfLength + 40)
     expect(wide.halfWidth).toBeGreaterThan(box.halfWidth + 20)
+  })
+})
+
+describe('streets (phase 32, step 2)', () => {
+  const big = () => createLargeStadiumSpec()
+  /** A lot whose north edge is `north` meters from the center, with room elsewhere. */
+  const northAt = (spec: StadiumSpec, north: number, streets?: ('north' | 'south' | 'east' | 'west')[]) => {
+    const all = stadiumExtents(spec)
+    const south = Math.ceil(all.south) + 10
+    return { ...spec, site: { length: north + south, width: Math.ceil(all.east + all.west) + 20, offsetX: (north - south) / 2, offsetZ: Math.round((all.east - all.west) / 2), ...(streets ? { streets } : {}) } }
+  }
+
+  it('lets only what is high pass the lot over a street, up to its far side', () => {
+    const spec = big()
+    const all = stadiumExtents(spec)
+    const ground = groundExtents(spec)
+    expect(ground.north).toBeLessThan(all.north)
+    const need = siteNeeds({ ...spec, site: { ...lot(400, 400), streets: ['north'] } })
+    expect(need.north).toBeCloseTo(Math.max(ground.north, all.north - STREET_REACH))
+    expect(need.south).toBeCloseTo(all.south)
+  })
+
+  it('warns when the stadium hangs over the street, blocks without the street', () => {
+    const spec = big()
+    const north = Math.ceil(siteNeeds({ ...spec, site: { ...lot(400, 400), streets: ['north'] } }).north) + 1
+    const over = northAt(spec, north, ['north'])
+    const results = checkSite(over)
+    expect(results.map((r) => r.id)).toEqual(['site-street-overhang'])
+    expect(results[0].level).toBe('warning')
+    expect(results[0].message).toContain('do lado norte')
+    expect(streetOverhangs(over).north).toBeGreaterThan(0)
+    expect(streetOverhangs(over).north).toBeLessThanOrEqual(STREET_REACH)
+    const blocked = checkSite(northAt(spec, north))
+    expect(blocked[0].level).toBe('block')
+  })
+
+  it('still blocks what is too low to hang over the street', () => {
+    const spec = big()
+    const ground = groundExtents(spec)
+    const results = checkSite(northAt(spec, Math.floor(ground.north) - 3, ['north']))
+    expect(results.find((r) => r.level === 'block')?.message).toContain('acima de 5,5 m')
+  })
+
+  it('cuts the stand at the lot line: rows past it hang', () => {
+    const spec = big()
+    const tier = resolveTiers(spec.tiers)[0]
+    const plain = buildStandColumns(tier)
+    const line = (plain[0].dStart + plain[plain.length - 1].dEnd) / 2
+    const cut = buildStandColumns({ ...tier, groundTo: line })
+    for (const column of cut) {
+      if (column.dStart >= line - 1e-9) expect(column.bottom).toBeCloseTo(column.top - OVERHANG_THICKNESS)
+      else expect(column.dEnd).toBeLessThanOrEqual(line + 1e-9)
+    }
+    expect(cut.some((c) => Math.abs(c.dStart - line) < 1e-9)).toBe(true)
+  })
+
+  it('finds where a section leaves the lot only with a street', () => {
+    const spec = big()
+    const layout = resolvePlanLayout(spec)
+    const placement = spec.tiers[0].sections[0].placement
+    expect(groundLimit(placement, layout, spec.field, { ...lot(400, 400) })).toBe(Infinity)
+    const near = groundLimit(placement, layout, spec.field, { ...lot(300, 260), streets: ['north', 'south', 'east', 'west'] })
+    expect(near).toBeGreaterThan(0)
+    expect(near).toBeLessThan(200)
+  })
+
+  it('lifts the facade to the clearance where it hangs over a street', () => {
+    const spec = big()
+    const north = Math.ceil(siteNeeds({ ...spec, site: { ...lot(400, 400), streets: ['north'] } }).north) + 1
+    const over = northAt(spec, north, ['north'])
+    expect(facadeSkin(over, 1).every((section) => section.bottom === STREET_CLEARANCE)).toBe(true)
+    expect(facadeSkin(spec, 1).every((section) => section.bottom < 1)).toBe(true)
+  })
+
+  it('keeps the streets in the link and checks them', () => {
+    const spec = createDefaultSpec()
+    const site = { ...lot(400, 300), streets: ['north' as const, 'west' as const] }
+    const back = specFromLinkData(specToLinkData({ ...spec, site }))
+    expect(back.ok && back.spec.site).toEqual(site)
+    expect(stadiumSpecSchema.safeParse({ ...spec, site: { ...site, streets: ['north', 'north'] } }).success).toBe(false)
   })
 })

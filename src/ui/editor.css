@@ -1300,3 +1300,13 @@
   color: #ff8a80;
   font-weight: 600;
 }
+
+.site-margins__hang {
+  color: #ffd27a;
+  font-weight: 600;
+}
+
+.site-streets {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+}

@@ -21,6 +21,7 @@ import { buildSeatModel, SEAT_MODELS } from '../core/seatModels'
 import { type PlanLayout, sectionPlan } from '../core/sectionPlan'
 import type { SectionSeating } from '../core/seating'
 import type { RailingStyle, SeatModel, SeatPattern, SectionPlacement, StadiumSpec } from '../core/spec'
+import { groundLimit } from '../core/siteCut'
 import { buildSectionStandParts, type PlacementTransform, sectionTransform, type StandCut } from '../core/standGeometry'
 import { rowCValues, viewQualityColors } from '../core/viewQuality'
 import { rainColors, rainCover, rowRainAngles, seatRainAngles, seatRainColors, sectionRainSpan } from '../core/rainCover'
@@ -257,6 +258,9 @@ function Stand({
   const cutSeating = seating.seating
   const bench = useStandBenchCut(tier, placement)
   const cutTribune = seating.tribune?.width
+  // Over a street (phase 32): past the lot line the rows hang (core/siteCut.ts).
+  const site = useStadiumStore((state) => state.spec.site)
+  const groundTo = useMemo(() => groundLimit(placement, layout, field, site), [placement, layout, field, site])
   const parts = useMemo(() => {
     const vomitories = tier.vomitories
       ? sectionVomitoryCut(placement, tier, field, layout, {
@@ -268,13 +272,13 @@ function Stand({
     // The dressing-room tunnel is a trench cut into the front rows (core/tunnelGeometry.ts).
     const tunnel = tunnelCut(tier, placement, sectionPlan(placement, layout, field).path)
     const cuts = [vomitories, tunnel].filter((c): c is StandCut => c !== undefined)
-    const data = buildSectionStandParts(placement, tier, field, layout, cuts)
+    const data = buildSectionStandParts(placement, Number.isFinite(groundTo) ? { ...tier, groundTo } : tier, field, layout, cuts)
     return {
       steps: toBufferGeometry(data.steps),
       frontWall: toBufferGeometry(data.frontWall),
       backWall: toBufferGeometry(data.backWall),
     }
-  }, [placement, tier, field, layout, cutSeating, cutTribune, bench])
+  }, [placement, tier, field, layout, cutSeating, cutTribune, bench, groundTo])
   // Free the old geometries from GPU memory when they are replaced or removed.
   useEffect(
     () => () => {

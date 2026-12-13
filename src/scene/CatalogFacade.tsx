@@ -101,13 +101,15 @@ export default function CatalogFacade() {
   const layout = useStadiumStore((state) => state.spec.layout)
   const roof = useStadiumStore((state) => state.spec.roof)
   const facade = useStadiumStore((state) => state.spec.facade)
+  // Over a street (phase 32) the facade starts at the clearance height.
+  const site = useStadiumStore((state) => state.spec.site)
   const colors = useStadiumStore((state) => state.spec.meta.colors)
   const { style, design, profile, size } = facade ?? {}
 
   // Not the colors: they do not change the shapes.
   const built = useMemo(
-    () => (style === 'catalog' ? buildCatalogFacade({ tiers, field, layout, roof, facade: { style, design, profile, size } }) : null),
-    [tiers, field, layout, roof, style, design, profile, size],
+    () => (style === 'catalog' ? buildCatalogFacade({ tiers, field, layout, roof, site, facade: { style, design, profile, size } }) : null),
+    [tiers, field, layout, roof, site, style, design, profile, size],
   )
   const skin = useMemo(() => {
     if (!built) return null

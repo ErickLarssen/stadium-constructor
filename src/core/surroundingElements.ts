@@ -15,6 +15,7 @@ import { stadiumBounds } from './cameraFraming'
 import { RAMP_OUTER_RADIUS } from './exitRamps'
 import { exitAnchors, TOWER_GAP } from './exitAnchors'
 import { siteEdges } from './site'
+import { STREET_REACH } from './siteLimits'
 import { LANDSCAPE_INNER, type LandscapePiece, randomSequence } from './landscape'
 import type { StadiumSpec } from './spec'
 import type { Environment } from './surroundings'
@@ -107,10 +108,13 @@ export function reservedBox(spec: Omit<ElementsSpec, 'surroundings'>): { halfLen
   const farX = Math.max(bounds.halfLength, ...feet.map(([x]) => Math.abs(x)))
   const farZ = Math.max(bounds.halfWidth, ...feet.map(([, z]) => Math.abs(z)))
   // A lot (phase 32): what is around starts past it.
+  // With streets along it (step 2), past them.
   const lot = spec.site ? siteEdges(spec.site) : null
+  const streets = new Set(spec.site?.streets ?? [])
+  const past = (side: 'north' | 'south' | 'east' | 'west') => (lot ? lot[side] + (streets.has(side) ? STREET_REACH : 0) + 2 : 0)
   return {
-    halfLength: Math.max(farX + CLEARANCE, lot ? Math.max(lot.north, lot.south) + 2 : 0),
-    halfWidth: Math.max(farZ + CLEARANCE, lot ? Math.max(lot.east, lot.west) + 2 : 0),
+    halfLength: Math.max(farX + CLEARANCE, past('north'), past('south')),
+    halfWidth: Math.max(farZ + CLEARANCE, past('east'), past('west')),
   }
 }
 

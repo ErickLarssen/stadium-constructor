@@ -22,7 +22,9 @@ export default function Facade() {
   const facade = useStadiumStore((state) => state.spec.facade)
   const colors = useStadiumStore((state) => state.spec.meta.colors)
 
-  const data = useMemo(() => buildFacadePieces({ tiers, field, layout, roof, facade }), [tiers, field, layout, roof, facade])
+  // Over a street (phase 32) the facade starts at the clearance height.
+  const site = useStadiumStore((state) => state.spec.site)
+  const data = useMemo(() => buildFacadePieces({ tiers, field, layout, roof, facade, site }), [tiers, field, layout, roof, facade, site])
   const skin = useMemo(() => {
     if (data.sections.length === 0) return null
     const mesh = skinMesh(data.sections)

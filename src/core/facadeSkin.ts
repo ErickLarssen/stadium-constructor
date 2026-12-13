@@ -18,6 +18,8 @@ import { placementBoxWall } from './boxWall'
 import { roofLook } from './catalog/roofs'
 import { ALL_PLACEMENTS, BACK_WALL_THICKNESS, roofTopAt, stadiumRoofSpans } from './roofGeometry'
 import { samePlacement } from './screens'
+import { groundLimit } from './siteCut'
+import { STREET_CLEARANCE } from './siteLimits'
 import { isSectionBuilt, resolvePlanLayout, sectionPlan } from './sectionPlan'
 import type { SectionPlacement, StadiumSpec } from './spec'
 import { applyTransform, sectionTransform } from './standGeometry'
@@ -51,7 +53,7 @@ export interface SkinProfile {
 }
 
 /** With the facade, the skin follows its profile. Without it, the plain wall. */
-type SkinSpec = Pick<StadiumSpec, 'tiers' | 'field' | 'layout' | 'roof'> & Partial<Pick<StadiumSpec, 'facade'>>
+type SkinSpec = Pick<StadiumSpec, 'tiers' | 'field' | 'layout' | 'roof'> & Partial<Pick<StadiumSpec, 'facade' | 'site'>>
 
 /** Where to push every point of an outline (see SkinProfile.miters). `closed`: the last point is the first one. */
 export function outlineMiters(normals: readonly Vec3[], closed = false): Vec3[] {
@@ -74,6 +76,8 @@ export function facadeSkin(spec: SkinSpec, offset: number): SkinSection[] {
   const tiers = resolveTiers(spec.tiers)
   const spans = stadiumRoofSpans(tiers, spec.roof, layout)
   const sections: SkinSection[] = []
+  // Over a street (phase 32): where the skin passes the lot it can not reach the ground.
+  let hangs = false
   for (const placement of ALL_PLACEMENTS) {
     const built = tiers.filter((tier) => tier.sections.some((s) => isSectionBuilt(s, layout) && samePlacement(s.placement, placement))).map((tier) => tierAt(tier, placement))
     if (built.length === 0) continue
@@ -90,6 +94,7 @@ export function facadeSkin(spec: SkinSpec, offset: number): SkinSection[] {
     }
     d += offset
     if (top <= SKIN_BOTTOM + 0.5) continue
+    if (d > groundLimit(placement, layout, spec.field, spec.site) + 1e-6) hangs = true
     const transform = sectionTransform(placement, spec.field)
     // A corner ramp (phase 26): its plan moves the back edge onto the ramp.
     const plan = sectionPlan(placement, layout, spec.field)
@@ -115,9 +120,12 @@ export function facadeSkin(spec: SkinSpec, offset: number): SkinSection[] {
     if (normals.length === 0) continue
     sections.push({ placement, points, distances, normals, bottom: SKIN_BOTTOM, top })
   }
+  // The skin is joined into runs all the way round (catalog/skinRun.ts), so it starts at the same height
+  // everywhere: over a street, the whole facade starts at the clearance and the ground floor stays open.
+  if (hangs) for (const section of sections) section.bottom = Math.min(STREET_CLEARANCE, section.top - 0.5)
   const form = facadeProfile(spec.facade)
   if (form !== 'straight' && sections.length > 0) {
-    const height = Math.max(...sections.map((section) => section.top)) - SKIN_BOTTOM
+    const height = Math.max(...sections.map((section) => section.top)) - sections[0].bottom
     const depth = profileDepth(form, height)
     for (const section of sections) section.profile = { form, depth, height, miters: outlineMiters(section.normals) }
   }

@@ -470,7 +470,7 @@ export const stadiumSpecSchema = z.object({
         .refine((list) => new Set(list).size === list.length, { message: 'Rua repetida no lote.' })
         .optional(),
       // Step 3: the pitch `depth` meters below the street (REFERENCIAS.md §6, SoFi: 30 m), with a retaining wall or a slope.
-      sunken: z.object({ depth: z.number().min(SUNKEN_LIMITS.min).max(SUNKEN_LIMITS.max), edge: z.enum(['wall', 'slope']) }).optional(),
+      sunken: z.object({ depth: z.number().min(SUNKEN_LIMITS.min).max(SUNKEN_LIMITS.max), edge: z.enum(['wall', 'slope']), fill: z.enum(['ground', 'lake', 'hill']).optional() }).optional(),
     })
     .refine(siteInLimits, { message: 'O lote passa dos limites do terreno.' })
     .optional(),

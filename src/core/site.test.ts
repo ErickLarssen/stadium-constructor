@@ -3,12 +3,14 @@ import { specFromLinkData, specToLinkData } from '../persistence/shareLink'
 import { checkFeasibility } from './feasibility'
 import { facadeSkin } from './facadeSkin'
 import { resolvePlanLayout } from './sectionPlan'
-import { checkSite, groundExtents, maxSunkenDepth, overflowText, SITE_SIDES, siteEdges, siteMargins, siteNeeds, siteOverflow, siteRanges, stadiumExtents, startingSite, streetEntry, streetOverhangs } from './site'
+import { checkSite, groundExtents, maxSunkenDepth, standsTop, overflowText, SITE_SIDES, siteEdges, siteMargins, siteNeeds, siteOverflow, siteRanges, stadiumExtents, startingSite, streetEntry, streetOverhangs } from './site'
 import { groundLimit } from './siteCut'
 import { buildStandColumns } from './standGeometry'
 import { OVERHANG_THICKNESS, resolveTiers, tierTopHeight } from './tierLayout'
-import { ENTRY_HEAD, pitEdgeRun, RETAINING_WALL, SITE_LIMITS, siteInLimits, SLOPE_RUN, STREET_CLEARANCE, STREET_REACH, SUNKEN_LIMITS } from './siteLimits'
-import { footbridges, pitEdge } from './sunkenSite'
+import { type SunkenFill, sunkenFill, LAKE_FREEBOARD, ENTRY_HEAD, pitEdgeRun, RETAINING_WALL, SITE_LIMITS, siteInLimits, SLOPE_RUN, STREET_CLEARANCE, STREET_REACH, SUNKEN_LIMITS } from './siteLimits'
+import { fillFaces, footbridges, hillHeights, lakeLevel, pitEdge, stadiumFootprint, streetDoors, streetHole } from './sunkenSite'
+import { lotEdges } from './siteCut'
+import { insideOutline } from './stadiumFloor'
 import { createDefaultSpec, stadiumSpecSchema, type StadiumSpec } from './spec'
 import { reservedBox } from './surroundingElements'
 import { createFromTemplate, STADIUM_TEMPLATES } from './templates'
@@ -196,9 +198,9 @@ describe('streets (phase 32, step 2)', () => {
 })
 
 describe('sunken stadium (phase 32, step 3)', () => {
-  const sunk = (spec: StadiumSpec, depth: number, edge: 'wall' | 'slope', extra: Partial<NonNullable<StadiumSpec['site']>> = {}): StadiumSpec => ({
+  const sunk = (spec: StadiumSpec, depth: number, edge: 'wall' | 'slope', extra: Partial<NonNullable<StadiumSpec['site']>> = {}, fill: SunkenFill = 'lake'): StadiumSpec => ({
     ...spec,
-    site: { ...startingSite(stadiumExtents(spec)), sunken: { depth, edge }, ...extra },
+    site: { ...startingSite(stadiumExtents(spec)), sunken: { depth, edge, fill }, ...extra },
   })
 
   it('keeps the street below the top of the stands, at most 30 m', () => {
@@ -230,7 +232,10 @@ describe('sunken stadium (phase 32, step 3)', () => {
     const ground = groundExtents(spec)
     const need = siteNeeds(sunk(spec, 9, 'slope'))
     expect(need.north).toBeGreaterThanOrEqual(ground.north + 9 * SLOPE_RUN - 1e-9)
-    expect(pitEdgeRun({ sunken: { depth: 9, edge: 'wall' } })).toBe(RETAINING_WALL)
+    expect(pitEdgeRun({ sunken: { depth: 9, edge: 'wall', fill: 'lake' } })).toBe(RETAINING_WALL)
+    // Earth or a hill leave no open pit at the edge of the lot (and old links without a fill are earth).
+    expect(pitEdgeRun({ sunken: { depth: 9, edge: 'slope' } })).toBe(0)
+    expect(siteNeeds(sunk(spec, 9, 'slope', {}, 'hill'))).toEqual(siteNeeds({ ...spec, site: startingSite(stadiumExtents(spec)) }))
   })
 
   it('counts the clearance over a street from the street', () => {
@@ -261,6 +266,67 @@ describe('sunken stadium (phase 32, step 3)', () => {
     expect(stadiumSpecSchema.safeParse(spec).success).toBe(true)
     expect(stadiumSpecSchema.safeParse(sunk(createDefaultSpec(), 31, 'wall')).success).toBe(false)
     const back = specFromLinkData(specToLinkData(spec))
-    expect(back.ok && back.spec.site?.sunken).toEqual({ depth: 7.5, edge: 'wall' })
+    expect(back.ok && back.spec.site?.sunken).toEqual({ depth: 7.5, edge: 'wall', fill: 'lake' })
+    const old = { ...spec, site: { ...spec.site!, sunken: { depth: 7.5, edge: 'wall' as const } } }
+    expect(stadiumSpecSchema.safeParse(old).success).toBe(true)
+    expect(sunkenFill(old.site)).toBe('ground')
+  })
+
+  it('fills the ground up to the wall of the stadium, with doors at street level and no footbridges', () => {
+    const spec = sunk(createLargeStadiumSpec(), 12, 'wall', {}, 'ground')
+    const footprint = stadiumFootprint(spec)
+    const e = lotEdges(spec.site!)
+    for (const [x, z] of footprint) {
+      expect(x).toBeLessThanOrEqual(e.north + 1e-6)
+      expect(x).toBeGreaterThanOrEqual(-e.south - 1e-6)
+      expect(Math.abs(z)).toBeLessThanOrEqual(e.east + 1e-6)
+    }
+    // The field is inside the hole, the corner of the lot outside it.
+    expect(insideOutline(footprint, 0, 0)).toBe(true)
+    expect(insideOutline(footprint, e.north - 1, e.east - 1)).toBe(false)
+    expect(streetHole(spec)).toEqual(footprint)
+    expect(footbridges(spec)).toEqual([])
+    expect(pitEdge(spec.site!)).toBeNull()
+    expect(lakeLevel(spec.site)).toBeNull()
+    expect(streetDoors(spec).map((d) => d.side).sort()).toEqual(['east', 'north', 'south', 'west'])
+    const faces = fillFaces(spec)!
+    expect(faces.hill).toBeNull()
+    const ys = Array.from(faces.wall.positions).filter((_, i) => i % 3 === 1)
+    expect(Math.max(...ys)).toBe(12)
+    expect(checkSite(spec).find((r) => r.id === 'site-sunken')?.message).toContain('aterro')
+  })
+
+  it('puts a hill against the wall, lower where the lot has no room, open at the doors', () => {
+    const base = createLargeStadiumSpec()
+    const spec = sunk(base, 10, 'wall', {}, 'hill')
+    const wide = { ...spec, site: { ...spec.site!, length: spec.site!.length + 120, width: spec.site!.width + 120 } }
+    const top = standsTop(base) - ENTRY_HEAD - 10
+    const footprint = stadiumFootprint(wide)
+    const heights = hillHeights(wide, footprint)
+    expect(Math.max(...heights)).toBeCloseTo(top, 6)
+    expect(Math.min(...heights)).toBeGreaterThanOrEqual(0)
+    // At the doors (on the axes) the hill opens down to the street.
+    const door = footprint.reduce((best, p, i) => (Math.abs(p[1]) < Math.abs(footprint[best][1]) && p[0] > 0 ? i : best), 0)
+    expect(heights[door]).toBe(0)
+    // A tight lot: the foot of the hill never passes the lot.
+    const tight = hillHeights(spec, stadiumFootprint(spec))
+    expect(Math.max(...tight)).toBeLessThanOrEqual(Math.max(...heights))
+    const faces = fillFaces(spec)!
+    const e = lotEdges(spec.site!)
+    if (faces.hill) {
+      const pos = faces.hill.positions
+      for (let i = 0; i < pos.length; i += 3) {
+        expect(pos[i]).toBeLessThanOrEqual(e.north + 1e-3)
+        expect(pos[i + 2]).toBeLessThanOrEqual(e.east + 1e-3)
+      }
+    }
+  })
+
+  it('fills the lot with a lake under the street, crossed by footbridges', () => {
+    const spec = sunk(createLargeStadiumSpec(), 12, 'wall')
+    expect(lakeLevel(spec.site)).toBe(12 - LAKE_FREEBOARD)
+    expect(lakeLevel({ ...spec.site!, sunken: { depth: 2, edge: 'wall', fill: 'lake' } })).toBe(1)
+    expect(streetHole(spec)!.length).toBe(4)
+    expect(footbridges(spec).length).toBe(4)
   })
 })

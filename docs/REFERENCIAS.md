@@ -74,7 +74,7 @@ Observação: uma fonte secundária (Archgyan) cita 109 e 73 pessoas/m/min. **Va
 - **Capacidade mínima sentada** [Norma, UEFA]: 200 / 1.500 / 4.500 / **8.000** (categorias 1 a 4).
 - **Iluminação para TV, categoria 4 UEFA** [Norma, regulamento de 2025]: **1.400 lux** no plano horizontal e **1.000 lux** no vertical.
 - **Altura livre sobre a rua** [Norma, DNER/DNIT, Manual de Projeto Geométrico de Rodovias Rurais, 5.5.4]: o gabarito vertical tradicional no Brasil é de **5,50 m**; em casos específicos pode cair a 4,50 m. No construtor, só o que fica acima de 5,50 m pode avançar do lote sobre a rua (Fase 32). Até onde pode avançar não tem norma nem medida publicada (nem da Bombonera): o limite é o outro lado da rua desenhada, decisão do dono em 2026-12-13.
-- **Talude de corte em solo** [Secundária, DER-MG]: **1 (horizontal) : 1,5 (vertical)**; em rocha 1 : 8; aterros 3 : 2. No construtor, o talude da borda do estádio rebaixado usa a inclinação de corte em solo (Fase 32).
+- **Talude de corte em solo** [Secundária, DER-MG]: **1 (horizontal) : 1,5 (vertical)**; em rocha 1 : 8; aterros 3 : 2. No construtor, o talude da margem do lago do estádio rebaixado usa a inclinação de corte em solo, e a colina em volta do estádio usa a de aterro, 3 : 2 (Fase 32).
 
 ## 5. Cobertura
 
@@ -114,6 +114,10 @@ Isso pode virar um **mapa de calor "quem se molha"** e um aviso no relatório de
 | **Mané Garrincha** | Uma colunata circular de **288 colunas de 36 m** e uma cobertura circular com anel de compressão, ao redor de uma arquibancada que acompanha o campo retangular. | **Envoltória separada da arquibancada**: o formato da fachada/cobertura não precisa ser igual ao formato dos anéis |
 | **Mercedes-Benz Stadium** | Teto retrátil de pétalas e telão-halo de ~17 m de altura e ~335 m de volta, preso na borda da abertura. | Teto retrátil tipo íris; telão ligado à abertura do teto (o halo já existe na Fase 15) |
 | **SoFi Stadium** | Gramado **30 m abaixo do nível da rua** (restrição de altura por causa do aeroporto); cobertura de ETFE que não toca as paredes do estádio; telão oval de dupla face a **37 m** do campo, maior que o próprio campo. | **Estádio rebaixado** no terreno; **cobertura independente**; telão de dupla face |
+| **Olympiastadion (Berlim)** | Anel inferior **12 m abaixo do terreno**; a reforma de 2000–2004 baixou o campo mais **2,65 m**. Por fora a terra chega à parede, e o estádio parece baixo visto da rua. | **Estádio rebaixado** com **aterro** em volta, entrada no nível da rua |
+| **Michigan Stadium (Ann Arbor)** | Cavado no chão em 1926: o campo fica fundo e as arquibancadas sobem da escavação até o terreno, sem buraco em volta. | **Aterro** em volta |
+| **Quzhou Stadium (China, MAD)** | Abrigado na terra: arquibancadas sob colinas de grama suaves, o estádio parece uma cratera verde no parque. | **Colina** encostada na parede |
+| **Proposta do BIG para Washington (2016, não construída)** | Um fosso de água em volta do estádio, atravessado por pontes que o ligam aos parques. | **Lago** em volta, com passarelas |
 | **Lusail** | Arquibancada vista de fora como um "vaso" dourado; entradas sob a curva da fachada; estádio sobre um **pódio** largo. | Fachada que segue o corte da arquibancada; **pódio/plataforma** de acesso |
 | **Maracanã** | Cobertura de cabos com um anel de compressão sobre **60 pilares** e três anéis de tração. | Mesma "roda de bicicleta" com pilares visíveis por fora |
 
@@ -166,6 +170,10 @@ Recomendação: path tracing como "Foto realista" (fiel) e IA, se um dia entrar,
 - Mané Garrincha (colunas e cobertura): https://bmcnews.com.br/?p=388853 e https://jornaldebrasilia.com.br/brasilia/cobertura-do-estadio-nacional-de-brasilia-segue-em-ritmo-acelerado/
 - Mercedes-Benz Stadium: https://www.guinnessworldrecords.com/world-records/553692-largest-aperture-style-retractable-stadium-roof , https://hok.com/projects/view/mercedes-benz-stadium e https://www.aisc.org/modernsteel/news/2017/september/time-lapse-video-captures-mercedes-benz-stadium-construction/
 - SoFi Stadium: https://www.architecturalrecord.com/articles/15494-sofi-stadium-and-hollywood-park-by-hks-with-studio-mla , https://www.dezeen.com/?p=2342937 e https://issuu.com/iaks/docs/sb_2-2022_en_gesamt_upload/s/15596780
+- Olympiastadion de Berlim (12 m abaixo do terreno; campo baixado 2,65 m na reforma): https://en.wikipedia.org/wiki/Olympiastadion_(Berlin) e https://wsdg.com/projects-items/olympiastadion-berlin/
+- Michigan Stadium (escavação de 1926): https://record.umich.edu/articles/i/
+- Quzhou Stadium (MAD): https://www.i-mad.com/projects/quzhou-sports-park?page=2 e https://www.archipanic.com/quzhou-stadium/
+- Proposta do BIG com fosso e pontes: https://www.cladglobal.com/CLADnews/architecture_design/Bjarke-Ingels-BIG-NFL-Washington-Redskins-Washington-DC-stadium-design-architecture-American-football/322544
 - Lusail: https://www.dezeen.com/?p=1844284 e https://www.bdonline.co.uk/briefing/world-cup-qatar-2022-lusail-stadium-by-foster--partners/5120258.article
 - Allianz Arena: https://britannica.com/topic/Allianz-Arena e https://en.wikipedia.org/wiki/Allianz_Arena
 - Coberturas (recordes): https://www.thorntontomasetti.com/project/shanghai-stadium , https://www.guinnessworldrecords.com/world-records/114027-largest-stadium-tensile-roof , https://www.guinnessworldrecords.com/world-records/81251-longest-single-span-roof-structure , https://structurae.net/en/structures/guangdong-olympic-stadium

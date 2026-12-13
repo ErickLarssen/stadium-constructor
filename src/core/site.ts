@@ -18,7 +18,7 @@ import { placementBoxWall } from './boxWall'
 import { BACKSTAY_LENGTH, MAST_OFFSET } from './roofStructure'
 import { isSectionBuilt, resolvePlanLayout, sectionPlan } from './sectionPlan'
 import { hasStreets, lotEdges } from './siteCut'
-import { ENTRY_HEAD, pitEdgeRun, SITE_LIMITS, SITE_SIDES, type SiteSide, STREET_CLEARANCE, STREET_REACH, streetLevel, SUNKEN_LIMITS } from './siteLimits'
+import { ENTRY_HEAD, pitEdgeRun, SITE_LIMITS, SITE_SIDES, type SiteSide, STREET_CLEARANCE, STREET_REACH, streetLevel, sunkenFill, SUNKEN_LIMITS } from './siteLimits'
 import type { SectionPlacement, StadiumSpec } from './spec'
 import { applyTransform, buildStandColumns, sectionTransform } from './standGeometry'
 import { structureTowers, TOWER_RADIUS } from './structureTowers'
@@ -147,7 +147,7 @@ export function siteNeeds(spec: SiteSpec): Extents {
 }
 
 /** The top of the highest stand (meters above the pitch). */
-function standsTop(spec: Pick<StadiumSpec, 'tiers'>): number {
+export function standsTop(spec: Pick<StadiumSpec, 'tiers'>): number {
   return Math.max(0, ...resolveTiers(spec.tiers).map((tier) => tierTopHeight(tier)))
 }
 
@@ -299,14 +299,16 @@ export function checkSite(spec: StadiumSpec): FeasibilityResult[] {
     results.push({
       id: 'site-sunken',
       level: 'info',
-      message: `Gramado ${spec.site.sunken.depth.toLocaleString('pt-BR')} m abaixo da rua${entry ? `: o público entra pela fileira ${entry.row} do ${entry.tier}º anel` : ''}.`,
-      source: 'Caso real: SoFi Stadium (REFERENCIAS §6)',
+      message: `Gramado ${spec.site.sunken.depth.toLocaleString('pt-BR')} m abaixo da rua, ${FILL_TEXT[sunkenFill(spec.site)]}${entry ? `: o público entra pela fileira ${entry.row} do ${entry.tier}º anel` : ''}.`,
+      source: 'Casos reais: SoFi, Olympiastadion de Berlim, Quzhou (REFERENCIAS §6)',
       norm: false,
       excess: 0,
     })
   }
   return results
 }
+
+const FILL_TEXT = { ground: 'com aterro em volta', lake: 'com um lago em volta', hill: 'com uma colina em volta' } as const
 
 /** Why a stadium over a street still does not fit (appended to the messages). */
 export const STREET_RULE = ` Sobre a rua só pode avançar o que fica a mais de ${STREET_CLEARANCE.toLocaleString('pt-BR')} m da rua, até o outro lado dela.`

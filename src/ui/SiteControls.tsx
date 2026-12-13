@@ -3,13 +3,14 @@
 
 import { useMemo } from 'react'
 import { type Extents, maxSunkenDepth, type Site, SITE_SIDES, type SiteSide, siteMargins, siteNeeds, siteRanges, streetEntry, streetOverhangs } from '../core/site'
-import { type SiteSize, STREET_CLEARANCE, SUNKEN_LIMITS } from '../core/siteLimits'
+import { type SiteSize, STREET_CLEARANCE, SUNKEN_FILLS, type SunkenFill, sunkenFill, SUNKEN_LIMITS } from '../core/siteLimits'
 import { useStadiumStore } from '../store/useStadiumStore'
 import SliderControl from './SliderControl'
 
 const SIDE_LABELS: Record<SiteSide, string> = { north: 'Norte', south: 'Sul', east: 'Leste', west: 'Oeste' }
 const STREET_LABELS: Record<SiteSide, string> = { north: 'ao norte', south: 'ao sul', east: 'a leste', west: 'a oeste' }
 const meters = (value: number) => `${Math.round(value)} m`
+const FILL_LABELS: Record<SunkenFill, string> = { ground: 'Aterro', lake: 'Lago', hill: 'Colina' }
 /** Position: how much more room the lot has on one side than on the other. */
 const shift = (value: number, plus: string, minus: string) => (Math.round(value) === 0 ? 'no meio' : `${Math.abs(Math.round(value))} m mais ${value > 0 ? plus : minus}`)
 
@@ -95,11 +96,18 @@ function SiteFields({ site, needs, hang, onChange }: { site: Site; needs: Extent
   )
 }
 
+const FILL_HINTS: Record<SunkenFill, string> = {
+  ground: ' Em volta, a terra fica no nível da rua até a parede do estádio.',
+  lake: ' Em volta, um lago entre a borda do lote e a parede do estádio.',
+  hill: ' Em volta, uma colina de grama encostada na parede: 3 m para fora a cada 2 m de altura, mais baixa onde falta lote.',
+}
+
 /** Default depth when the user turns the sunken stadium on (a look: a ground floor and a half). */
 const START_DEPTH = 8
 
 function SunkenFields({ site, maxDepth, entry, onChange }: { site: Site; maxDepth: number; entry: { tier: number; row: number } | null; onChange: (change: Partial<SiteSize>) => void }) {
   const sunken = site.sunken
+  const lake = sunkenFill(site) === 'lake'
   return (
     <>
       <div className="choice-rows">
@@ -107,7 +115,7 @@ function SunkenFields({ site, maxDepth, entry, onChange }: { site: Site; maxDept
           <input
             type="checkbox"
             checked={sunken !== undefined}
-            onChange={(event) => onChange({ sunken: event.target.checked ? { depth: Math.min(START_DEPTH, maxDepth), edge: 'wall' } : undefined })}
+            onChange={(event) => onChange({ sunken: event.target.checked ? { depth: Math.min(START_DEPTH, maxDepth), edge: 'wall', fill: 'ground' } : undefined })}
           />
           Estádio rebaixado (gramado abaixo da rua)
         </label>
@@ -121,17 +129,27 @@ function SunkenFields({ site, maxDepth, entry, onChange }: { site: Site; maxDept
             format={(value) => `${value.toLocaleString('pt-BR')} m`}
             onChange={(depth) => onChange({ sunken: { ...sunken, depth } })}
           />
-          <div className="segmented" role="group" aria-label="Borda da escavação">
-            {(['wall', 'slope'] as const).map((edge) => (
-              <button key={edge} type="button" className="segmented__button" aria-pressed={sunken.edge === edge} onClick={() => onChange({ sunken: { ...sunken, edge } })}>
-                {edge === 'wall' ? 'Muro de arrimo' : 'Talude'}
+          <div className="segmented" role="group" aria-label="Preenchimento em volta do estádio">
+            {SUNKEN_FILLS.map((fill) => (
+              <button key={fill} type="button" className="segmented__button" aria-pressed={sunkenFill(site) === fill} onClick={() => onChange({ sunken: { ...sunken, fill } })}>
+                {FILL_LABELS[fill]}
               </button>
             ))}
           </div>
+          {lake && (
+            <div className="segmented" role="group" aria-label="Margem do lago">
+              {(['wall', 'slope'] as const).map((edge) => (
+                <button key={edge} type="button" className="segmented__button" aria-pressed={sunken.edge === edge} onClick={() => onChange({ sunken: { ...sunken, edge } })}>
+                  {edge === 'wall' ? 'Muro de arrimo' : 'Talude'}
+                </button>
+              ))}
+            </div>
+          )}
           <p className="slider-control__hint">
-            {entry ? `O público chega pela rua na fileira ${entry.row} do ${entry.tier}º anel, por passarelas no meio de cada lado.` : 'A rua fica acima de toda a arquibancada.'}
+            {entry ? `O público chega pela rua na fileira ${entry.row} do ${entry.tier}º anel, ${lake ? 'por passarelas sobre o lago' : 'por portas no nível da rua'} no meio de cada lado.` : 'A rua fica acima de toda a arquibancada.'}
             {` No máximo ${maxDepth.toLocaleString('pt-BR')} m: a rua precisa encontrar a arquibancada.`}
-            {sunken.edge === 'slope' && ' O talude ocupa a borda do lote: 1 m para dentro a cada 1,5 m de altura.'}
+            {FILL_HINTS[sunkenFill(site)]}
+            {lake && sunken.edge === 'slope' && ' O talude ocupa a borda do lote: 1 m para dentro a cada 1,5 m de altura.'}
           </p>
         </>
       )}

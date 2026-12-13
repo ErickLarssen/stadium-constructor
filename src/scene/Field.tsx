@@ -11,7 +11,8 @@ import { computeFieldLines, type FieldLine } from '../core/fieldLines'
 import { STADIUM_FLOOR_COLOR, stadiumFloorOutline } from '../core/stadiumFloor'
 import { environmentLook, GROUND_TILE } from '../core/surroundings'
 import { groundTexture, groundTint } from './groundTexture'
-import { lotEdges } from '../core/siteCut'
+import { streetHole } from '../core/sunkenSite'
+import { polygonPlane, rectPoints } from './polygonPlane'
 import { useStadiumStore } from '../store/useStadiumStore'
 
 // Flat things are stacked a few centimeters apart so they do not flicker
@@ -187,21 +188,23 @@ export default function Field() {
   useEffect(() => () => ground?.dispose(), [ground])
   const tint = useMemo(() => groundTint(look.groundColor, ground !== null), [look.groundColor, ground])
 
-  // A sunken stadium (phase 32, step 3): the ground around goes up to the street, holed where the lot
-  // (the pit) is; the bottom of the pit stays here, holed where the benches' pits are.
+  // A sunken stadium (phase 32, step 3): the ground around goes up to the street, holed where the
+  // stadium is (earth, hill) or where the lot is (lake); the bottom stays here, holed where the benches' pits are.
   const site = useStadiumStore((state) => state.spec.site)
+  const roof = useStadiumStore((state) => state.spec.roof)
+  const facade = useStadiumStore((state) => state.spec.facade)
   const pit = useMemo(() => {
-    if (!site?.sunken) return null
-    const e = lotEdges(site)
-    const lot: GroundRect = { xMin: -e.south, xMax: e.north, zNear: e.east, zFar: -e.west }
+    const hole = streetHole({ tiers, field, layout, roof, facade, site })
+    if (!site?.sunken || !hole) return null
+    const half = GROUND_SIZE / 2
     const shifted = holes.map((h) => ({ xMin: h.xMin - site.offsetX, xMax: h.xMax - site.offsetX, zNear: h.zNear - site.offsetZ, zFar: h.zFar - site.offsetZ }))
     return {
       depth: site.sunken.depth,
       center: [site.offsetX, site.offsetZ] as const,
-      around: holedPlane(GROUND_SIZE, GROUND_SIZE, [lot]),
+      around: polygonPlane(rectPoints(-half, half, -half, half), [hole], GROUND_SIZE),
       floor: holedPlane(site.length, site.width, shifted),
     }
-  }, [site, holes])
+  }, [tiers, field, layout, roof, facade, site, holes])
   useEffect(
     () => () => {
       pit?.around.dispose()

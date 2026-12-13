@@ -25,6 +25,20 @@ export const SUNKEN_LIMITS = { min: 1, max: 30, step: 0.5 }
  * (REFERENCIAS.md §4, [Secundária], DER-MG).
  */
 export const SLOPE_RUN = 1 / 1.5
+/**
+ * Fill of the ground around a sunken stadium (owner's request, 2026-12-13). Real sunken stadiums leave
+ * no open pit around them (REFERENCIAS.md §6): earth up to the outside wall (Berlin, Michigan), a hill
+ * against it (Quzhou) or a lake (the BIG proposal for Washington). Without the field, "ground".
+ */
+export type SunkenFill = 'ground' | 'lake' | 'hill'
+export const SUNKEN_FILLS: readonly SunkenFill[] = ['ground', 'lake', 'hill']
+/**
+ * Slope of a fill of earth (the hill): 3 m across for every 2 m up, the usual embankment
+ * (REFERENCIAS.md §4, [Secundária], DER-MG).
+ */
+export const HILL_RUN = 3 / 2
+/** The water of the lake this much below the street, at most half the depth (a look). */
+export const LAKE_FREEBOARD = 1.5
 /** A retaining wall at the edge of the pit, inside the lot (a look). */
 export const RETAINING_WALL = 0.6
 /** Room for a door where the street reaches the stand (a look): the street must be this much below its top. */
@@ -35,9 +49,14 @@ export function streetLevel(site: { sunken?: { depth: number } } | undefined): n
   return site?.sunken?.depth ?? 0
 }
 
-/** How far into the lot the edge of the pit reaches at its bottom: the slope, or the wall. */
-export function pitEdgeRun(site: { sunken?: { depth: number; edge: 'wall' | 'slope' } } | undefined): number {
-  if (!site?.sunken) return 0
+/** The fill of a sunken stadium (old links without it: earth). */
+export function sunkenFill(site: { sunken?: { depth: number; fill?: SunkenFill } } | undefined): SunkenFill {
+  return site?.sunken?.fill ?? 'ground'
+}
+
+/** How far into the lot the edge of the pit reaches at its bottom: the slope, or the wall. Only the lake leaves the pit open. */
+export function pitEdgeRun(site: { sunken?: { depth: number; edge: 'wall' | 'slope'; fill?: SunkenFill } } | undefined): number {
+  if (!site?.sunken || sunkenFill(site) !== 'lake') return 0
   return site.sunken.edge === 'slope' ? site.sunken.depth * SLOPE_RUN : RETAINING_WALL
 }
 
@@ -52,8 +71,8 @@ export interface SiteSize {
   offsetZ: number
   /** Sides that face a street (the stadium may hang over them, high enough). */
   streets?: SiteSide[]
-  /** Step 3: the pitch below the street, by `depth` meters, with a wall or a slope at the edge of the pit. */
-  sunken?: { depth: number; edge: 'wall' | 'slope' }
+  /** Step 3: the pitch below the street, by `depth` meters; the ground around filled with earth, a lake (wall or slope at its edge) or a hill. */
+  sunken?: { depth: number; edge: 'wall' | 'slope'; fill?: SunkenFill }
 }
 
 /** The lot is inside its limits. */

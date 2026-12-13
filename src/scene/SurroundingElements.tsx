@@ -8,7 +8,8 @@ import { pitHoles } from '../core/benchGeometry'
 import type { LandscapePiece } from '../core/landscape'
 import { buildSurroundingElements, type Car, type Mark, type Rect } from '../core/surroundingElements'
 import { GROUND_TILE } from '../core/surroundings'
-import { lotEdges } from '../core/siteCut'
+import { streetHole } from '../core/sunkenSite'
+import { type PlanPoint, rectPoints } from './polygonPlane'
 import { useStadiumStore } from '../store/useStadiumStore'
 import { groundTexture, groundTint } from './groundTexture'
 import { Pieces } from './InstancedPieces'
@@ -47,7 +48,7 @@ function carPieces(cars: readonly Car[]): { bodies: LandscapePiece[]; cabins: La
 }
 
 /** The plaza: a rounded rectangle, holed where the sunken benches' pits are. UVs in meters. */
-function plazaGeometry(halfLength: number, halfWidth: number, corner: number, holes: ReturnType<typeof pitHoles>): ShapeGeometry {
+function plazaGeometry(halfLength: number, halfWidth: number, corner: number, holes: readonly (readonly PlanPoint[])[]): ShapeGeometry {
   // Built in the plane's own frame (x, y); lying flat, world z = -y.
   const shape = new Shape()
   const [hx, hy, r] = [halfLength, halfWidth, corner]
@@ -62,10 +63,8 @@ function plazaGeometry(halfLength: number, halfWidth: number, corner: number, ho
   shape.absarc(-hx + r, -hy + r, r, Math.PI, (3 * Math.PI) / 2, false)
   for (const hole of holes) {
     const path = new Path()
-    path.moveTo(hole.xMin, -hole.zNear)
-    path.lineTo(hole.xMin, -hole.zFar)
-    path.lineTo(hole.xMax, -hole.zFar)
-    path.lineTo(hole.xMax, -hole.zNear)
+    path.moveTo(hole[0][0], -hole[0][1])
+    for (const [x, z] of hole.slice(1)) path.lineTo(x, -z)
     path.closePath()
     shape.holes.push(path)
   }
@@ -83,12 +82,12 @@ export default function SurroundingElements() {
   const benches = useStadiumStore((state) => state.spec.benches)
   // Rebuilt only when the stadium's outline or the surroundings change.
   const elements = useMemo(() => buildSurroundingElements({ facade, tiers, field, layout, roof, surroundings, site }), [facade, tiers, field, layout, roof, surroundings, site])
-  // A sunken stadium (phase 32, step 3): the plaza is at street level, open over the whole pit.
+  // A sunken stadium (phase 32): the plaza is at street level, open where the stadium (or the lake) is.
   const holes = useMemo(() => {
-    if (!site?.sunken) return pitHoles({ tiers, field, layout, benches })
-    const e = lotEdges(site)
-    return [{ xMin: -e.south, xMax: e.north, zNear: e.east, zFar: -e.west }]
-  }, [tiers, field, layout, benches, site])
+    const hole = streetHole({ tiers, field, layout, roof, facade, site })
+    if (hole) return [hole]
+    return pitHoles({ tiers, field, layout, benches }).map((h) => rectPoints(h.xMin, h.xMax, Math.min(h.zNear, h.zFar), Math.max(h.zNear, h.zFar)))
+  }, [tiers, field, layout, roof, facade, benches, site])
   const plaza = useMemo(
     () => (elements.plaza ? plazaGeometry(elements.plaza.halfLength, elements.plaza.halfWidth, elements.plaza.corner, holes) : null),
     [elements.plaza, holes],

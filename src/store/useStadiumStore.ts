@@ -734,8 +734,11 @@ export const useStadiumStore = create<StadiumState>()((set, get) => {
       if (hasAnyRoof(spec.roof) && roofEntryId(spec.roof) === id) return
       const roof = applyRoofEntry(spec.roof, id)
       if (roof === spec.roof) return
-      if (spec.roof.retractable && hasCrown(roof)) {
-        useNoticeStore.getState().show({ message: 'A cobertura retrátil saiu: a estrutura alta deste modelo ocupa o lugar dela.', tone: 'info', autoHideMs: NORM_NOTICE_MS })
+      if (spec.roof.retractable && !roof.retractable) {
+        const message = hasCrown(roof)
+          ? 'A cobertura retrátil saiu: a estrutura alta deste modelo ocupa o lugar dela.'
+          : 'A cobertura retrátil saiu com a troca de modelo. Para voltar, marque "Cobertura retrátil sobre o campo".'
+        useNoticeStore.getState().show({ message, tone: 'info', autoHideMs: NORM_NOTICE_MS })
       }
       commit({ ...spec, roof }, null)
     },

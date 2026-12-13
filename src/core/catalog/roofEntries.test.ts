@@ -49,6 +49,12 @@ describe('the gallery of roofs', () => {
     expect(applyRoofEntry(trussed, 'c01').structure).toBeUndefined()
   })
 
+  it('the panels of the retractable roof are only in their own entry', () => {
+    const panels = applyRoofEntry(plain, 'c38')
+    expect(panels.retractable).toEqual({ closed: true })
+    for (const id of ['c01', 'c05', 'c09', 'c44']) expect(applyRoofEntry(panels, id).retractable).toBeUndefined()
+  })
+
   it('an unknown id changes nothing', () => {
     expect(applyRoofEntry(plain, 'c99')).toBe(plain)
   })

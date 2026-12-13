@@ -58,13 +58,12 @@ export function applyRoofEntry(before: Roof, id: string): Roof {
   }
   if (!entry.preset) {
     const next: Roof = { ...roof, style: 'catalog', design: id }
-    // Opaque or translucent is part of each design.
+    // Opaque or translucent is part of each design, and the panels are an entry of their own (c38): the
+    // gallery gives what the picture shows. The checkbox of the panel adds them back.
     delete next.material
-    if (hasCrown(next)) {
-      // The tall structure stands where the panels would slide, and holds the roof by itself.
-      delete next.retractable
-      delete next.structure
-    }
+    delete next.retractable
+    // The tall structure holds the roof by itself.
+    if (hasCrown(next)) delete next.structure
     return next
   }
   const { style, structure, retractable } = entry.preset

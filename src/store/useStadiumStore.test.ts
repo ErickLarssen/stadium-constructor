@@ -561,6 +561,9 @@ describe('roof style and material', () => {
     store().pickRoof('c31')
     store().setRetractable(true)
     expect(store().spec.roof.retractable).toEqual({ closed: true })
+    // Another design of the gallery: what its picture shows, so without the panels.
+    store().pickRoof('c09')
+    expect(store().spec.roof.retractable).toBeUndefined()
   })
 
   it('translucent and back to opaque (field removed)', () => {

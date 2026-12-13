@@ -306,15 +306,17 @@ A antiga Fase 29 (envoltória separada) foi **cancelada e retirada** pelo dono e
 
 **Medido no estádio grande (78 mil lugares, notebook de desenvolvimento):** as 60 fachadas entre 76 e 91 fps; trocar de fachada leva de 63 a 174 ms.
 
-## Fase 30 — Coberturas livres (aprovada em 2026-12-12)
+## Fase 30 — Coberturas livres (concluída em 2026-12-13; catálogo em `docs/CATALOGO.md`)
 - [x] **Etapa 1 — Pontos da cobertura:** borda de dentro, beiral e altura como dados, com simetria (painel "Forma da cobertura")
 - [x] **Etapa 2 — Arrastar e travar:** folga sobre as cadeiras, vão máximo por sistema (`REFERENCIAS.md` §5) e inclinação, com o motivo na tela. Vão: aviso de "nunca construído" acima do maior exemplo real e trava 25% acima dele; subida da borda de até 30° entre pontos (decisões de 2026-12-12)
 - [x] **Etapa 3 — Motores** de laje, dobras, ondas e tendas, com 8 coberturas de exemplo (`core/catalog/roofs.ts`)
 - [x] **Etapa 4 — Motores** de cabos, arcos, malha, pétalas e trama, com mais 10 coberturas de exemplo e o limite de vão de cada sistema
 - [x] **Etapa 5 — As 44 coberturas** em lotes, com o agente, a galeria de coberturas e o "combina com" nas duas galerias
-- [ ] **Etapa 6 — Fechamento**
+- [x] **Etapa 6 — Fechamento:** escolher outro modelo na galeria tira a cobertura retrátil (ela tem a sua própria opção, c38), com um aviso de como religá-la
 
 **Pronto quando:** qualquer arrasto termina numa cobertura possível, cada sistema tem o seu limite testado e as 44 coberturas funcionam com telões, refletores e chuva por cadeira.
+
+**Medido no estádio grande (78 mil lugares, notebook de desenvolvimento), de noite, com halo de telões, refletores na borda e mapa de chuva:** as 44 coberturas entre 76 e 92 fps; trocar de cobertura leva de 90 a 330 ms. As 19 do último lote também nas plantas retangular, quadrada, oval e livre: entre 85 e 121 fps, sem erros.
 
 ## Fase 31 — Animais (aprovada em 2026-12-12)
 - [ ] **Etapa 1 — Motor de peças:** cabeça, orelhas, juba, chifres, cauda, asas e espinhos, fora da visão do campo

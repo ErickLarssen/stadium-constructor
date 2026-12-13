@@ -321,12 +321,12 @@ A antiga Fase 29 (envoltória separada) foi **cancelada e retirada** pelo dono e
 ## Fase 31 — Animais ❌ (cancelada)
 Cancelada em 2026-12-13 (decisão do dono): no teste no navegador, as peças estilizadas ficaram longe da qualidade realista que o projeto pede. Nada dela entrou no código.
 
-## Fase 32 — Terreno e implantação
+## Fase 32 — Terreno e implantação ✅ concluída
 - [x] **Etapa 1 — Lote** com limite; o estádio precisa caber
 - [x] **Etapa 2 — Balanço sobre a rua**, com aviso
 - [x] **Etapa 3 — Estádio rebaixado:** o gramado fica em y = 0 e o nível da rua sobe
   - Preenchimento em volta (pedido do dono, 2026-12-13): **aterro** (Berlim, Michigan), **lago** com passarelas (proposta do BIG) ou **colina** (Quzhou); a escavação aberta saiu.
-- [ ] **Etapa 4 — Fechamento**
+- [x] **Etapa 4 — Fechamento:** estádio grande com lote, rua ao norte e rebaixado de 10 m com colina: 81 a 86 fps; trocar o preenchimento leva cerca de 10 ms
 
 **Pronto quando:** o lote bloqueia o que não cabe e o estádio rebaixado tem entrada pelo meio da arquibancada.
 

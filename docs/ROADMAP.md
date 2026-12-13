@@ -318,13 +318,8 @@ A antiga Fase 29 (envoltória separada) foi **cancelada e retirada** pelo dono e
 
 **Medido no estádio grande (78 mil lugares, notebook de desenvolvimento), de noite, com halo de telões, refletores na borda e mapa de chuva:** as 44 coberturas entre 76 e 92 fps; trocar de cobertura leva de 90 a 330 ms. As 19 do último lote também nas plantas retangular, quadrada, oval e livre: entre 85 e 121 fps, sem erros.
 
-## Fase 31 — Animais (aprovada em 2026-12-12)
-- [ ] **Etapa 1 — Motor de peças:** cabeça, orelhas, juba, chifres, cauda, asas e espinhos, fora da visão do campo
-- [ ] **Etapa 2 — Peles:** pelo, escamas, penas, listras, rosetas e placas
-- [ ] **Etapa 3 — Os 36 animais** em lotes, com o agente
-- [ ] **Etapa 4 — Fechamento**
-
-**Pronto quando:** cada animal é reconhecível na vista de fora, nenhuma cadeira perde a visão do campo e o estádio grande fica acima de 30 fps.
+## Fase 31 — Animais ❌ (cancelada)
+Cancelada em 2026-12-13 (decisão do dono): no teste no navegador, as peças estilizadas ficaram longe da qualidade realista que o projeto pede. Nada dela entrou no código.
 
 ## Fase 32 — Terreno e implantação
 - [ ] **Etapa 1 — Lote** com limite; o estádio precisa caber

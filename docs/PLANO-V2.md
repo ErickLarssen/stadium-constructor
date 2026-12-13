@@ -7,12 +7,12 @@ Novas diretrizes do dono do projeto. Esta seção vale sobre a proposta original
 ### O que mudou
 1. **Saíram de vez** as escadas externas (Fase 14) e a envoltória separada (Fase 29 antiga, com colunata, vaso e pódio), por serem incomuns no futebol mundial. Já retiradas do código; estádios e links antigos abrem sem elas. As rampas em espiral ficaram.
 2. **Pontos arrastáveis também na cobertura**, com trava no que seria absurdo.
-3. **Mais de 100 opções** de fachada e cobertura, das simples às tecnológicas, que combinam ou contrastam, e **muitos animais**. A lista completa, com 140 opções, está em `docs/CATALOGO.md`.
+3. **Mais de 100 opções** de fachada e cobertura, das simples às tecnológicas, que combinam ou contrastam, A lista completa está em `docs/CATALOGO.md`. Os animais também estavam no pedido, mas a Fase 31 foi cancelada em 2026-12-13.
 4. Inspiração em estádios reais, **sem cópia** (continua valendo o "Fora do projeto" do `VISAO.md`).
 
 ### A ideia central: poucos motores, muitas linhas de dados
 Programar 140 desenhos um a um seria caro e impossível de manter. Em vez disso:
-- **7 motores de fachada, 9 de cobertura e 1 de peças de animais** são código, com testes.
+- **7 motores de fachada e 9 de cobertura** são código, com testes.
 - Cada opção do catálogo é **uma linha de dados** com os parâmetros do motor.
 - O `StadiumSpec` guarda só o `id` da opção e o que o usuário mudou (cor, intensidade, tamanho). O link continua curto.
 - Desenhos finos (furos, renda, rosetas, listras) são **texturas geradas por código**, não geometria. É o que permite rodar na GPU integrada.
@@ -26,15 +26,15 @@ Programar 140 desenhos um a um seria caro e impossível de manter. Em vez disso:
   - o vão passaria do que o sistema aguenta. Recordes em `REFERENCIAS.md` §5: 73 m em balanço, 58 m com mastros, 307 m com roda de cabos, 315 m com arco. Acima do recorde, aviso de "nunca construído"; a folga até o bloqueio se decide na etapa;
   - a inclinação ficaria absurda entre dois pontos vizinhos.
 
-### Animais
-Pele na fachada + cobertura + peças esculpidas por fora (cabeça, orelhas, juba, cauda, asas, chifres). As peças nunca tapam a visão do campo, e a pele pode ser usada sozinha. O estilo é estilizado, em formas simples, e não realista: cabe melhor no navegador e fica com cara de arquitetura.
+### Animais (cancelados)
+Cancelada em 2026-12-13 (decisão do dono): no teste no navegador, as peças estilizadas ficaram longe da qualidade realista que o projeto pede. Nada dela entrou no código.
 
 ### Fases (detalhe no `ROADMAP.md`)
 | Fase | Conteúdo |
 |---|---|
 | **29** | Fachadas: motores, galeria e 60 opções |
 | **30** | Coberturas: pontos arrastáveis, vão máximo por sistema, motores e 44 opções |
-| **31** | Animais: motor de peças e 36 conjuntos |
+| ~~31~~ | Animais: cancelada em 2026-12-13 |
 | 32 a 36 | Terreno, entorno, cidade, materiais e foto realista (eram 31 a 35) |
 
 A antiga Fase 30 (sistemas estruturais de cobertura) entrou na nova Fase 30: roda de cabos, arco e íris viraram opções do catálogo. A cobertura independente, apoiada em poucos pontos, volta para "Outras ideias".

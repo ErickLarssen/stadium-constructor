@@ -1,6 +1,6 @@
-# Catálogo de arquitetura: fachadas, coberturas e animais
+# Catálogo de arquitetura: fachadas e coberturas
 
-Lista das opções das Fases 29 a 31 (`ROADMAP.md`): **140 opções** (60 fachadas, 44 coberturas, 36 animais), das quais 13 já existem. Aprovado pelo dono em 2026-12-12. Cada linha vira **uma linha de dados** em `src/core/catalog/`, nunca um componente novo. Quem preenche é o agente `catalogo-arquitetura`.
+Lista das opções das Fases 29 a 31 (`ROADMAP.md`): **104 opções** (60 fachadas e 44 coberturas), todas feitas. Os 36 animais saíram com a Fase 31, cancelada em 2026-12-13. Aprovado pelo dono em 2026-12-12. Cada linha vira **uma linha de dados** em `src/core/catalog/`, nunca um componente novo. Quem preenche é o agente `catalogo-arquitetura`.
 
 **Regras**
 - Nomes e formas são originais. Estádios reais só inspiram uma ideia geral (malha, pregas, almofadas, escamas). Nada de réplica, nome, marca ou combinação que identifique um estádio real.
@@ -148,48 +148,9 @@ Toda fachada também escolhe um **perfil** visto de lado: reto, abre para fora, 
 | c43 | Estrela | b | vigas que formam uma estrela vista de cima | M | f22 |
 | c44 | Copa de árvore | b | galhos com folhas translúcidas | X | f28 |
 
-## Animais (36)
+## Animais (cancelados)
 
-Cada um é um **conjunto pronto**: pele na fachada + cobertura + peças esculpidas (cabeça, orelhas, juba, cauda, asas, chifres, espinhos). As peças saem de um motor só, com formas simples (elipsoide, cone, tubo curvo, lâmina), e ficam do lado de fora, sem tapar a visão do campo. Dá para usar a pele sem as peças.
-
-| id | Animal | Pele | Cobertura | Peças |
-|---|---|---|---|---|
-| a01 | Cachorro | pelo curto, manchas | orelhas caídas na borda | cabeça, orelhas, cauda |
-| a02 | Gato | listras finas | duas pontas de orelha | cabeça, orelhas em pé, cauda curva |
-| a03 | Cobra | escamas em losango | corpo enrolado em espiral | cabeça, língua, cauda |
-| a04 | Leão | pelo dourado | juba em lâminas em volta | cabeça, cauda com tufo |
-| a05 | Tigre | listras largas | listrada | cabeça, orelhas, cauda |
-| a06 | Onça-pintada | rosetas | rosetas | cabeça, cauda |
-| a07 | Lobo | pelo em camadas | pontas de pelo | cabeça, orelhas, cauda |
-| a08 | Raposa | duas cores | pontas | focinho, orelhas, cauda grande |
-| a09 | Urso | pelo grosso | arredondada | cabeça, orelhas redondas, patas |
-| a10 | Panda | preto e branco | branca com manchas | cabeça, orelhas |
-| a11 | Elefante | couro enrugado | duas orelhas largas | cabeça, tromba, presas |
-| a12 | Rinoceronte | placas de couro | placas | cabeça, dois chifres |
-| a13 | Touro | pelo liso | borda em chifres | cabeça, chifres, cauda |
-| a14 | Cavalo | pelo liso | crina em lâminas | cabeça, crina, cauda |
-| a15 | Zebra | listras verticais | crina curta | cabeça, orelhas |
-| a16 | Girafa | manchas poligonais | manchas | pescoço, cabeça |
-| a17 | Coelho | pelo claro | arredondada | duas orelhas altas |
-| a18 | Macaco | pelo | arredondada | cabeça, cauda enrolada |
-| a19 | Capivara | pelo castanho | baixa e lisa | cabeça |
-| a20 | Tatu | anéis de placas | gomos que se fecham | cabeça, cauda |
-| a21 | Porco-espinho | base lisa | espinhos para fora | focinho, espinhos |
-| a22 | Jacaré | placas em relevo | crista dupla | cabeça comprida, olhos, cauda |
-| a23 | Tartaruga | placas do casco | casco em domo | cabeça, patas |
-| a24 | Camaleão | degradê de cores | crista | cabeça, cauda em espiral |
-| a25 | Sapo | pele com pontos | arredondada | dois olhos altos |
-| a26 | Águia | penas | duas asas abertas | cabeça, bico |
-| a27 | Coruja | penas curtas | penas | dois olhos grandes, orelhas de pena |
-| a28 | Arara | penas de três cores | asas coloridas | bico, cauda longa |
-| a29 | Galo | penas | crista vermelha na borda | crista, bico, cauda em leque |
-| a30 | Pavão | penas com olhos | leque aberto num lado | pescoço, leque |
-| a31 | Tubarão | lisa, duas cores | lisa | barbatana, cauda, guelras |
-| a32 | Baleia | sulcos horizontais | lombo curvo | cauda |
-| a33 | Polvo | lisa com ventosas | domo macio | oito tentáculos em volta |
-| a34 | Caranguejo | casca | casca | duas garras, olhos |
-| a35 | Abelha | faixas amarelas e pretas | asas translúcidas | antenas, ferrão |
-| a36 | Dragão | escamas grandes | crista em espinhos | cabeça, asas, cauda |
+Cancelada em 2026-12-13 (decisão do dono): no teste no navegador, as peças estilizadas ficaram longe da qualidade realista que o projeto pede. Nada dela entrou no código.
 
 ## De onde vieram as ideias
 

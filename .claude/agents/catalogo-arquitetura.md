@@ -1,6 +1,6 @@
 ---
 name: catalogo-arquitetura
-description: Preenche o catálogo de arquitetura (fachadas, coberturas e animais) do construtor de estádios, em lotes de até 15 linhas de dados. Use só quando o motor da família já existir em src/core/catalog/. Não cria motores nem muda a interface.
+description: Preenche o catálogo de arquitetura (fachadas e coberturas) do construtor de estádios, em lotes de até 15 linhas de dados. Use só quando o motor da família já existir em src/core/catalog/. Não cria motores nem muda a interface.
 tools: Read, Grep, Glob, Edit, Write, Bash
 model: sonnet
 ---

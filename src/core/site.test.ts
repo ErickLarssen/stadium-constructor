@@ -3,11 +3,12 @@ import { specFromLinkData, specToLinkData } from '../persistence/shareLink'
 import { checkFeasibility } from './feasibility'
 import { facadeSkin } from './facadeSkin'
 import { resolvePlanLayout } from './sectionPlan'
-import { checkSite, groundExtents, overflowText, SITE_SIDES, siteEdges, siteMargins, siteNeeds, siteOverflow, siteRanges, stadiumExtents, startingSite, streetOverhangs } from './site'
+import { checkSite, groundExtents, maxSunkenDepth, overflowText, SITE_SIDES, siteEdges, siteMargins, siteNeeds, siteOverflow, siteRanges, stadiumExtents, startingSite, streetEntry, streetOverhangs } from './site'
 import { groundLimit } from './siteCut'
 import { buildStandColumns } from './standGeometry'
-import { OVERHANG_THICKNESS, resolveTiers } from './tierLayout'
-import { SITE_LIMITS, siteInLimits, STREET_CLEARANCE, STREET_REACH } from './siteLimits'
+import { OVERHANG_THICKNESS, resolveTiers, tierTopHeight } from './tierLayout'
+import { ENTRY_HEAD, pitEdgeRun, RETAINING_WALL, SITE_LIMITS, siteInLimits, SLOPE_RUN, STREET_CLEARANCE, STREET_REACH, SUNKEN_LIMITS } from './siteLimits'
+import { footbridges, pitEdge } from './sunkenSite'
 import { createDefaultSpec, stadiumSpecSchema, type StadiumSpec } from './spec'
 import { reservedBox } from './surroundingElements'
 import { createFromTemplate, STADIUM_TEMPLATES } from './templates'
@@ -151,7 +152,7 @@ describe('streets (phase 32, step 2)', () => {
     const spec = big()
     const ground = groundExtents(spec)
     const results = checkSite(northAt(spec, Math.floor(ground.north) - 3, ['north']))
-    expect(results.find((r) => r.level === 'block')?.message).toContain('acima de 5,5 m')
+    expect(results.find((r) => r.level === 'block')?.message).toContain('a mais de 5,5 m da rua')
   })
 
   it('cuts the stand at the lot line: rows past it hang', () => {
@@ -191,5 +192,75 @@ describe('streets (phase 32, step 2)', () => {
     const back = specFromLinkData(specToLinkData({ ...spec, site }))
     expect(back.ok && back.spec.site).toEqual(site)
     expect(stadiumSpecSchema.safeParse({ ...spec, site: { ...site, streets: ['north', 'north'] } }).success).toBe(false)
+  })
+})
+
+describe('sunken stadium (phase 32, step 3)', () => {
+  const sunk = (spec: StadiumSpec, depth: number, edge: 'wall' | 'slope', extra: Partial<NonNullable<StadiumSpec['site']>> = {}): StadiumSpec => ({
+    ...spec,
+    site: { ...startingSite(stadiumExtents(spec)), sunken: { depth, edge }, ...extra },
+  })
+
+  it('keeps the street below the top of the stands, at most 30 m', () => {
+    const spec = createLargeStadiumSpec()
+    const top = Math.max(...resolveTiers(spec.tiers).map((tier) => tierTopHeight(tier)))
+    const max = maxSunkenDepth(spec)
+    expect(max).toBeLessThanOrEqual(SUNKEN_LIMITS.max)
+    expect(max).toBeLessThanOrEqual(top - ENTRY_HEAD)
+    expect(siteOverflow(sunk(spec, max, 'wall'))).toBe(0)
+    const small = createDefaultSpec()
+    const deep = sunk(small, maxSunkenDepth(small) + 2, 'wall')
+    expect(siteOverflow(deep)).toBeGreaterThan(0)
+    expect(checkSite(deep)[0].message).toContain('de rebaixo')
+  })
+
+  it('tells which row the street reaches', () => {
+    const spec = createLargeStadiumSpec()
+    const entry = streetEntry(sunk(spec, 12, 'wall'))
+    expect(entry).not.toBeNull()
+    const tier = resolveTiers(spec.tiers)[entry!.tier - 1]
+    const columns = buildStandColumns(tier)
+    expect(columns[entry!.row - 1].top).toBeGreaterThanOrEqual(12)
+    expect(streetEntry(spec)).toBeNull()
+    expect(checkSite(sunk(spec, 12, 'wall')).find((r) => r.id === 'site-sunken')?.message).toContain(`fileira ${entry!.row}`)
+  })
+
+  it('makes room in the lot for the slope', () => {
+    const spec = createDefaultSpec()
+    const ground = groundExtents(spec)
+    const need = siteNeeds(sunk(spec, 9, 'slope'))
+    expect(need.north).toBeGreaterThanOrEqual(ground.north + 9 * SLOPE_RUN - 1e-9)
+    expect(pitEdgeRun({ sunken: { depth: 9, edge: 'wall' } })).toBe(RETAINING_WALL)
+  })
+
+  it('counts the clearance over a street from the street', () => {
+    const spec = createLargeStadiumSpec()
+    const flat = groundExtents(spec)
+    const deep = groundExtents(sunk(spec, 10, 'wall'))
+    expect(deep.north).toBeGreaterThanOrEqual(flat.north)
+  })
+
+  it('builds the edge of the pit and a footbridge on each side to the wall', () => {
+    const spec = sunk(createLargeStadiumSpec(), 12, 'slope')
+    const edge = pitEdge(spec.site!)!
+    expect(edge.positions.length).toBe(4 * 6 * 3)
+    const ys = Array.from(edge.positions).filter((_, i) => i % 3 === 1)
+    expect(Math.max(...ys)).toBe(12)
+    expect(Math.min(...ys)).toBe(0)
+    const bridges = footbridges(spec)
+    expect(bridges.map((b) => b.side).sort()).toEqual(['east', 'north', 'south', 'west'])
+    for (const bridge of bridges) {
+      expect(bridge.y).toBe(12)
+      expect(bridge.to).toBeLessThan(bridge.from)
+    }
+    expect(footbridges(createLargeStadiumSpec())).toEqual([])
+  })
+
+  it('is checked in the spec and goes through the link', () => {
+    const spec = sunk(createDefaultSpec(), 7.5, 'wall')
+    expect(stadiumSpecSchema.safeParse(spec).success).toBe(true)
+    expect(stadiumSpecSchema.safeParse(sunk(createDefaultSpec(), 31, 'wall')).success).toBe(false)
+    const back = specFromLinkData(specToLinkData(spec))
+    expect(back.ok && back.spec.site?.sunken).toEqual({ depth: 7.5, edge: 'wall' })
   })
 })

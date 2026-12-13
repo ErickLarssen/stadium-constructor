@@ -12,7 +12,7 @@ import { benchIssues, MAX_BENCH_SEATS, MIN_BENCH_SEATS } from './benches'
 import { isFacadeDesign } from './catalog/facades'
 import { hasCrown, isRoofDesign } from './catalog/roofs'
 import { FIELD_LENGTH, FIELD_RUNOFF, FIELD_WIDTH } from './constants'
-import { siteInLimits } from './siteLimits'
+import { siteInLimits, SUNKEN_LIMITS } from './siteLimits'
 
 /** Farthest a free plan control point can be from the center of the field (meters). */
 export const FREE_PLAN_REACH = 200
@@ -469,6 +469,8 @@ export const stadiumSpecSchema = z.object({
         .max(4)
         .refine((list) => new Set(list).size === list.length, { message: 'Rua repetida no lote.' })
         .optional(),
+      // Step 3: the pitch `depth` meters below the street (REFERENCIAS.md §6, SoFi: 30 m), with a retaining wall or a slope.
+      sunken: z.object({ depth: z.number().min(SUNKEN_LIMITS.min).max(SUNKEN_LIMITS.max), edge: z.enum(['wall', 'slope']) }).optional(),
     })
     .refine(siteInLimits, { message: 'O lote passa dos limites do terreno.' })
     .optional(),

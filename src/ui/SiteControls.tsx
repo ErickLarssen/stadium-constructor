@@ -2,8 +2,8 @@
 // and (step 2) which sides face a street. It only reads and changes the StadiumSpec through the store.
 
 import { useMemo } from 'react'
-import { type Extents, type Site, SITE_SIDES, type SiteSide, siteMargins, siteNeeds, siteRanges, streetOverhangs } from '../core/site'
-import { type SiteSize, STREET_CLEARANCE } from '../core/siteLimits'
+import { type Extents, maxSunkenDepth, type Site, SITE_SIDES, type SiteSide, siteMargins, siteNeeds, siteRanges, streetEntry, streetOverhangs } from '../core/site'
+import { type SiteSize, STREET_CLEARANCE, SUNKEN_LIMITS } from '../core/siteLimits'
 import { useStadiumStore } from '../store/useStadiumStore'
 import SliderControl from './SliderControl'
 
@@ -27,7 +27,7 @@ export default function SiteControls() {
   const measures = useMemo(() => {
     if (!site) return null
     const spec = { tiers, field, layout, roof, facade, exits, towers, site }
-    return { needs: siteNeeds(spec), hang: streetOverhangs(spec) }
+    return { needs: siteNeeds(spec), hang: streetOverhangs(spec), maxDepth: maxSunkenDepth(spec), entry: streetEntry(spec) }
   }, [site, tiers, field, layout, roof, facade, exits, towers])
 
   return (
@@ -42,7 +42,10 @@ export default function SiteControls() {
       {!site || !measures ? (
         <p className="slider-control__hint">Sem lote, o estádio pode crescer à vontade.</p>
       ) : (
-        <SiteFields site={site} needs={measures.needs} hang={measures.hang} onChange={updateSite} />
+        <>
+          <SiteFields site={site} needs={measures.needs} hang={measures.hang} onChange={updateSite} />
+          <SunkenFields site={site} maxDepth={measures.maxDepth} entry={measures.entry} onChange={updateSite} />
+        </>
       )}
     </section>
   )
@@ -88,6 +91,50 @@ function SiteFields({ site, needs, hang, onChange }: { site: Site; needs: Extent
         Conta tudo o que ocupa o chão ou passa por cima dele: arquibancadas, fachada, beiral, mastros, rampas e torres.
         {streets.size > 0 && ` Sobre a rua pode avançar só o que fica acima de ${STREET_CLEARANCE.toLocaleString('pt-BR')} m, até o outro lado dela; ali a fachada começa a essa altura.`}
       </p>
+    </>
+  )
+}
+
+/** Default depth when the user turns the sunken stadium on (a look: a ground floor and a half). */
+const START_DEPTH = 8
+
+function SunkenFields({ site, maxDepth, entry, onChange }: { site: Site; maxDepth: number; entry: { tier: number; row: number } | null; onChange: (change: Partial<SiteSize>) => void }) {
+  const sunken = site.sunken
+  return (
+    <>
+      <div className="choice-rows">
+        <label className="choice-rows__check">
+          <input
+            type="checkbox"
+            checked={sunken !== undefined}
+            onChange={(event) => onChange({ sunken: event.target.checked ? { depth: Math.min(START_DEPTH, maxDepth), edge: 'wall' } : undefined })}
+          />
+          Estádio rebaixado (gramado abaixo da rua)
+        </label>
+      </div>
+      {sunken && (
+        <>
+          <SliderControl
+            label="Gramado abaixo da rua"
+            value={sunken.depth}
+            range={{ min: SUNKEN_LIMITS.min, max: Math.max(sunken.depth, maxDepth), step: SUNKEN_LIMITS.step }}
+            format={(value) => `${value.toLocaleString('pt-BR')} m`}
+            onChange={(depth) => onChange({ sunken: { ...sunken, depth } })}
+          />
+          <div className="segmented" role="group" aria-label="Borda da escavação">
+            {(['wall', 'slope'] as const).map((edge) => (
+              <button key={edge} type="button" className="segmented__button" aria-pressed={sunken.edge === edge} onClick={() => onChange({ sunken: { ...sunken, edge } })}>
+                {edge === 'wall' ? 'Muro de arrimo' : 'Talude'}
+              </button>
+            ))}
+          </div>
+          <p className="slider-control__hint">
+            {entry ? `O público chega pela rua na fileira ${entry.row} do ${entry.tier}º anel, por passarelas no meio de cada lado.` : 'A rua fica acima de toda a arquibancada.'}
+            {` No máximo ${maxDepth.toLocaleString('pt-BR')} m: a rua precisa encontrar a arquibancada.`}
+            {sunken.edge === 'slope' && ' O talude ocupa a borda do lote: 1 m para dentro a cada 1,5 m de altura.'}
+          </p>
+        </>
+      )}
     </>
   )
 }

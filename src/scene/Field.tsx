@@ -11,6 +11,7 @@ import { computeFieldLines, type FieldLine } from '../core/fieldLines'
 import { STADIUM_FLOOR_COLOR, stadiumFloorOutline } from '../core/stadiumFloor'
 import { environmentLook, GROUND_TILE } from '../core/surroundings'
 import { groundTexture, groundTint } from './groundTexture'
+import { lotEdges } from '../core/siteCut'
 import { useStadiumStore } from '../store/useStadiumStore'
 
 // Flat things are stacked a few centimeters apart so they do not flicker
@@ -26,6 +27,7 @@ const LINES_Y = 0.04
 const FLAT: [number, number, number] = [-Math.PI / 2, 0, 0]
 
 const GROUND_SIZE = 12000
+const PIT_SHADE = 0.85
 
 const GRASS_COLOR = '#3f8a36'
 /** The lighter shade of the mowing pattern. */
@@ -185,13 +187,45 @@ export default function Field() {
   useEffect(() => () => ground?.dispose(), [ground])
   const tint = useMemo(() => groundTint(look.groundColor, ground !== null), [look.groundColor, ground])
 
+  // A sunken stadium (phase 32, step 3): the ground around goes up to the street, holed where the lot
+  // (the pit) is; the bottom of the pit stays here, holed where the benches' pits are.
+  const site = useStadiumStore((state) => state.spec.site)
+  const pit = useMemo(() => {
+    if (!site?.sunken) return null
+    const e = lotEdges(site)
+    const lot: GroundRect = { xMin: -e.south, xMax: e.north, zNear: e.east, zFar: -e.west }
+    const shifted = holes.map((h) => ({ xMin: h.xMin - site.offsetX, xMax: h.xMax - site.offsetX, zNear: h.zNear - site.offsetZ, zFar: h.zFar - site.offsetZ }))
+    return {
+      depth: site.sunken.depth,
+      center: [site.offsetX, site.offsetZ] as const,
+      around: holedPlane(GROUND_SIZE, GROUND_SIZE, [lot]),
+      floor: holedPlane(site.length, site.width, shifted),
+    }
+  }, [site, holes])
+  useEffect(
+    () => () => {
+      pit?.around.dispose()
+      pit?.floor.dispose()
+    },
+    [pit],
+  )
+  const pitTexture = useMemo(() => (site?.sunken ? groundTexture(look.groundKind, Math.max(site.length, site.width) / GROUND_TILE) : null), [site, look.groundKind])
+  useEffect(() => () => pitTexture?.dispose(), [pitTexture])
+  // The bottom of the pit a little darker than the street around, so the depth reads from above (a look).
+  const pitTint = useMemo(() => tint.clone().multiplyScalar(PIT_SHADE), [tint])
+
   return (
     <group>
       {/* Large ground, so the field does not look like it is floating. */}
-      <mesh position={[0, GROUND_Y, 0]} rotation={FLAT} geometry={holed?.ground}>
-        {!holed && <planeGeometry args={[GROUND_SIZE, GROUND_SIZE]} />}
+      <mesh position={[0, GROUND_Y + (pit?.depth ?? 0), 0]} rotation={FLAT} geometry={pit?.around ?? holed?.ground}>
+        {!pit && !holed && <planeGeometry args={[GROUND_SIZE, GROUND_SIZE]} />}
         <meshLambertMaterial key={ground ? look.groundKind : 'plain'} color={tint} map={ground} />
       </mesh>
+      {pit && (
+        <mesh position={[pit.center[0], GROUND_Y, pit.center[1]]} rotation={FLAT} geometry={pit.floor}>
+          <meshLambertMaterial key={pitTexture ? look.groundKind : 'plain'} color={pitTint} map={pitTexture} />
+        </mesh>
+      )}
 
       {floor && (
         <mesh position={[0, FLOOR_Y, 0]} rotation={FLAT} geometry={floor}>

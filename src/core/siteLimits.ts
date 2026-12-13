@@ -15,6 +15,32 @@ export const STREET_ROAD_WIDTH = 14
 /** How far past the lot the stadium may hang over a street: to the far side of it (the owner's choice, 2026-12-13). */
 export const STREET_REACH = 2 * SIDEWALK_WIDTH + STREET_ROAD_WIDTH
 
+/**
+ * Sunken stadium (phase 32, step 3): the pitch stays at y = 0 and the street is this many meters up.
+ * Up to 30 m, the SoFi case (REFERENCIAS.md §6: pitch 30 m below street level).
+ */
+export const SUNKEN_LIMITS = { min: 1, max: 30, step: 0.5 }
+/**
+ * Slope of the earth at the edge of the pit: 1 m across for every 1.5 m down, the usual cut in soil
+ * (REFERENCIAS.md §4, [Secundária], DER-MG).
+ */
+export const SLOPE_RUN = 1 / 1.5
+/** A retaining wall at the edge of the pit, inside the lot (a look). */
+export const RETAINING_WALL = 0.6
+/** Room for a door where the street reaches the stand (a look): the street must be this much below its top. */
+export const ENTRY_HEAD = 3
+
+/** Height of the street above the pitch (0 when the stadium is not sunken). */
+export function streetLevel(site: { sunken?: { depth: number } } | undefined): number {
+  return site?.sunken?.depth ?? 0
+}
+
+/** How far into the lot the edge of the pit reaches at its bottom: the slope, or the wall. */
+export function pitEdgeRun(site: { sunken?: { depth: number; edge: 'wall' | 'slope' } } | undefined): number {
+  if (!site?.sunken) return 0
+  return site.sunken.edge === 'slope' ? site.sunken.depth * SLOPE_RUN : RETAINING_WALL
+}
+
 export type SiteSide = 'north' | 'south' | 'east' | 'west'
 export const SITE_SIDES: readonly SiteSide[] = ['north', 'south', 'east', 'west']
 
@@ -26,6 +52,8 @@ export interface SiteSize {
   offsetZ: number
   /** Sides that face a street (the stadium may hang over them, high enough). */
   streets?: SiteSide[]
+  /** Step 3: the pitch below the street, by `depth` meters, with a wall or a slope at the edge of the pit. */
+  sunken?: { depth: number; edge: 'wall' | 'slope' }
 }
 
 /** The lot is inside its limits. */

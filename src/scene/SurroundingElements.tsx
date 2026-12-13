@@ -8,6 +8,7 @@ import { pitHoles } from '../core/benchGeometry'
 import type { LandscapePiece } from '../core/landscape'
 import { buildSurroundingElements, type Car, type Mark, type Rect } from '../core/surroundingElements'
 import { GROUND_TILE } from '../core/surroundings'
+import { lotEdges } from '../core/siteCut'
 import { useStadiumStore } from '../store/useStadiumStore'
 import { groundTexture, groundTint } from './groundTexture'
 import { Pieces } from './InstancedPieces'
@@ -82,7 +83,12 @@ export default function SurroundingElements() {
   const benches = useStadiumStore((state) => state.spec.benches)
   // Rebuilt only when the stadium's outline or the surroundings change.
   const elements = useMemo(() => buildSurroundingElements({ facade, tiers, field, layout, roof, surroundings, site }), [facade, tiers, field, layout, roof, surroundings, site])
-  const holes = useMemo(() => pitHoles({ tiers, field, layout, benches }), [tiers, field, layout, benches])
+  // A sunken stadium (phase 32, step 3): the plaza is at street level, open over the whole pit.
+  const holes = useMemo(() => {
+    if (!site?.sunken) return pitHoles({ tiers, field, layout, benches })
+    const e = lotEdges(site)
+    return [{ xMin: -e.south, xMax: e.north, zNear: e.east, zFar: -e.west }]
+  }, [tiers, field, layout, benches, site])
   const plaza = useMemo(
     () => (elements.plaza ? plazaGeometry(elements.plaza.halfLength, elements.plaza.halfWidth, elements.plaza.corner, holes) : null),
     [elements.plaza, holes],

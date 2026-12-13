@@ -14,7 +14,7 @@ import { floodlightTowersBlocker, lightBarsBlocker } from '../core/floodlights'
 import { create } from 'zustand'
 import { checkFeasibility, normBreaks } from '../core/feasibility'
 import { useFeasibilityStore } from './useFeasibilityStore'
-import { overflowText, siteMargins, siteNeeds, siteOverflow, stadiumExtents, startingSite, STREET_RULE } from '../core/site'
+import { siteBlockText, siteOverflow, stadiumExtents, startingSite, STREET_RULE } from '../core/site'
 import { siteInLimits, type SiteSize } from '../core/siteLimits'
 import { applyRoofEntry, hasAnyRoof, roofEntryId } from '../core/catalog/roofEntries'
 import { hasCrown } from '../core/catalog/roofs'
@@ -309,10 +309,9 @@ export const useStadiumStore = create<StadiumState>()((set, get) => {
     if (fixed.site) {
       const after = siteOverflow(fixed)
       if (after > 0.05 && after > siteOverflow(spec) + 0.05) {
-        const margins = siteMargins(fixed.site, siteNeeds(fixed))
         const rule = fixed.site.streets?.length ? STREET_RULE : ''
         useNoticeStore.getState().show({
-          message: `Não cabe no lote: passaria ${overflowText(margins)}.${rule} Aumente o lote ou mude a posição do estádio na seção Terreno.`,
+          message: `Não cabe no lote: ${siteBlockText(fixed)}.${rule} Aumente o lote ou mude a posição do estádio na seção Terreno.`,
           tone: 'warning',
           autoHideMs: NORM_NOTICE_MS,
         })

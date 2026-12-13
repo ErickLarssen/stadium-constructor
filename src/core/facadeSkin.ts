@@ -19,7 +19,7 @@ import { roofLook } from './catalog/roofs'
 import { ALL_PLACEMENTS, BACK_WALL_THICKNESS, roofTopAt, stadiumRoofSpans } from './roofGeometry'
 import { samePlacement } from './screens'
 import { groundLimit } from './siteCut'
-import { STREET_CLEARANCE } from './siteLimits'
+import { STREET_CLEARANCE, streetLevel } from './siteLimits'
 import { isSectionBuilt, resolvePlanLayout, sectionPlan } from './sectionPlan'
 import type { SectionPlacement, StadiumSpec } from './spec'
 import { applyTransform, sectionTransform } from './standGeometry'
@@ -122,7 +122,9 @@ export function facadeSkin(spec: SkinSpec, offset: number): SkinSection[] {
   }
   // The skin is joined into runs all the way round (catalog/skinRun.ts), so it starts at the same height
   // everywhere: over a street, the whole facade starts at the clearance and the ground floor stays open.
-  if (hangs) for (const section of sections) section.bottom = Math.min(STREET_CLEARANCE, section.top - 0.5)
+  // A sunken stadium (step 3): the clearance counts from the street.
+  const clearance = streetLevel(spec.site) + STREET_CLEARANCE
+  if (hangs) for (const section of sections) section.bottom = Math.min(clearance, section.top - 0.5)
   const form = facadeProfile(spec.facade)
   if (form !== 'straight' && sections.length > 0) {
     const height = Math.max(...sections.map((section) => section.top)) - sections[0].bottom

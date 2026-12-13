@@ -30,6 +30,8 @@ import Benches from './Benches'
 import Decorations from './Decorations'
 import CatalogFacade from './CatalogFacade'
 import SiteBoundary from './SiteBoundary'
+import StreetLevel from './StreetLevel'
+import SunkenSite from './SunkenSite'
 import Facade from './Facade'
 import FeasibilityHighlight from './FeasibilityHighlight'
 import CornerFlags from './CornerFlags'
@@ -154,8 +156,12 @@ export default function StadiumCanvas() {
       <SceneLighting />
 
       <Field />
-      <Landscape />
-      <SurroundingElements />
+      <StreetLevel>
+        <Landscape />
+        <SurroundingElements />
+        <SiteBoundary />
+      </StreetLevel>
+      <SunkenSite />
       <GoalEndCrests />
       <CornerFlags />
       <RoofCrest />
@@ -172,7 +178,6 @@ export default function StadiumCanvas() {
       <Benches />
       <Facade />
       <CatalogFacade />
-      <SiteBoundary />
       <StructureTowers />
       <Decorations />
       <StadiumSign />

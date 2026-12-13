@@ -7,7 +7,7 @@ import { createFromTemplate } from '../core/templates'
 import { createLargeStadiumSpec } from '../core/testStadiums'
 import { useFeasibilityStore } from './useFeasibilityStore'
 import { useNoticeStore } from './useNoticeStore'
-import { siteNeeds, stadiumExtents } from '../core/site'
+import { maxSunkenDepth, siteNeeds, stadiumExtents } from '../core/site'
 
 const store = () => useStadiumStore.getState()
 const capacity = () => computeCapacity(store().spec)
@@ -1398,5 +1398,25 @@ describe('streets along the lot (phase 32, step 2)', () => {
     s().updateSite({ streets: undefined })
     expect(s().spec).toBe(before)
     expect(useNoticeStore.getState().current?.message).toContain('do lado norte')
+  })
+})
+
+describe('sunken stadium (phase 32, step 3)', () => {
+  beforeEach(() => useStadiumStore.getState().setSpec(createDefaultSpec()))
+
+  it('takes a depth up to where the street still meets the stands', () => {
+    const s = useStadiumStore.getState
+    s().setSite(true)
+    const max = maxSunkenDepth(s().spec)
+    s().updateSite({ sunken: { depth: max, edge: 'wall' } })
+    expect(s().spec.site!.sunken).toEqual({ depth: max, edge: 'wall' })
+    const before = s().spec
+    if (max + 1 <= 30) {
+      s().updateSite({ sunken: { depth: max + 1, edge: 'wall' } })
+      expect(s().spec).toBe(before)
+      expect(useNoticeStore.getState().current?.message).toContain('de rebaixo')
+    }
+    s().updateSite({ sunken: undefined })
+    expect(s().spec.site!.sunken).toBeUndefined()
   })
 })

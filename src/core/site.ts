@@ -18,12 +18,12 @@ import { placementBoxWall } from './boxWall'
 import { BACKSTAY_LENGTH, MAST_OFFSET } from './roofStructure'
 import { isSectionBuilt, resolvePlanLayout, sectionPlan } from './sectionPlan'
 import { hasStreets, lotEdges } from './siteCut'
-import { SITE_LIMITS, SITE_SIDES, type SiteSide, STREET_CLEARANCE, STREET_REACH } from './siteLimits'
+import { ENTRY_HEAD, pitEdgeRun, SITE_LIMITS, SITE_SIDES, type SiteSide, STREET_CLEARANCE, STREET_REACH, streetLevel, SUNKEN_LIMITS } from './siteLimits'
 import type { SectionPlacement, StadiumSpec } from './spec'
 import { applyTransform, buildStandColumns, sectionTransform } from './standGeometry'
 import { structureTowers, TOWER_RADIUS } from './structureTowers'
 import { exitReach } from './surroundingElements'
-import { OVERHANG_THICKNESS, resolveTiers, tierAt } from './tierLayout'
+import { OVERHANG_THICKNESS, resolveTiers, tierAt, tierTopHeight } from './tierLayout'
 
 export type Site = NonNullable<StadiumSpec['site']>
 export { SITE_SIDES, type SiteSide }
@@ -108,11 +108,13 @@ export function groundExtents(spec: SiteSpec): Extents {
   const [ext, reach] = startExtents(spec.field)
   const layout = resolvePlanLayout(spec)
   const tiers = resolveTiers(spec.tiers)
+  // A sunken stadium (step 3): the clearance counts from the street.
+  const clearance = streetLevel(spec.site) + STREET_CLEARANCE
   for (const tier of tiers) {
     for (const section of tier.sections) {
       if (!isSectionBuilt(section, layout)) continue
       const own = tierAt(tier, section.placement)
-      const low = buildStandColumns(own).filter((column) => column.top - OVERHANG_THICKNESS < STREET_CLEARANCE)
+      const low = buildStandColumns(own).filter((column) => column.top - OVERHANG_THICKNESS < clearance)
       if (low.length > 0) reachSection(spec, layout, section.placement, Math.max(...low.map((column) => column.dEnd)), reach)
     }
   }
@@ -134,12 +136,43 @@ export function groundExtents(spec: SiteSpec): Extents {
  */
 export function siteNeeds(spec: SiteSpec): Extents {
   const all = stadiumExtents(spec)
-  if (!hasStreets(spec.site)) return all
-  const streets = new Set(spec.site.streets)
+  const run = pitEdgeRun(spec.site)
+  if (!hasStreets(spec.site) && run === 0) return all
+  const streets = new Set(spec.site?.streets ?? [])
   const ground = groundExtents(spec)
   const need = { ...all }
-  for (const side of SITE_SIDES) if (streets.has(side)) need[side] = Math.max(ground[side], all[side] - STREET_REACH)
+  // Sunken (step 3): what stands on the bottom of the pit must clear its wall or slope.
+  for (const side of SITE_SIDES) need[side] = Math.max(ground[side] + run, streets.has(side) ? all[side] - STREET_REACH : all[side])
   return need
+}
+
+/** The top of the highest stand (meters above the pitch). */
+function standsTop(spec: Pick<StadiumSpec, 'tiers'>): number {
+  return Math.max(0, ...resolveTiers(spec.tiers).map((tier) => tierTopHeight(tier)))
+}
+
+/** Deepest the pitch can go: the street must meet the stands, ENTRY_HEAD below their top, and at most SUNKEN_LIMITS.max. */
+export function maxSunkenDepth(spec: Pick<StadiumSpec, 'tiers'>): number {
+  return Math.max(SUNKEN_LIMITS.min, Math.min(SUNKEN_LIMITS.max, Math.floor((standsTop(spec) - ENTRY_HEAD) / SUNKEN_LIMITS.step) * SUNKEN_LIMITS.step))
+}
+
+/** Where the street reaches the stands: the tier (1 = lowest) and its row at street level. */
+export function streetEntry(spec: Pick<StadiumSpec, 'tiers' | 'site'>): { tier: number; row: number } | null {
+  const level = streetLevel(spec.site)
+  if (level <= 0) return null
+  const tiers = resolveTiers(spec.tiers)
+  for (let i = 0; i < tiers.length; i++) {
+    const columns = buildStandColumns(tiers[i])
+    const k = columns.findIndex((column) => column.top >= level)
+    if (k >= 0) return { tier: i + 1, row: Math.min(tiers[i].rows, k + 1) }
+  }
+  return null
+}
+
+/** How much the street of a sunken stadium is above where it can be (0 when it is fine). */
+function sunkenExcess(spec: SiteSpec): number {
+  const level = streetLevel(spec.site)
+  return level > 0 ? Math.max(0, level - maxSunkenDepth(spec)) : 0
 }
 
 /** How far the stadium hangs past the lot over each street (0 where it does not). */
@@ -167,7 +200,17 @@ export function siteMargins(site: Site, extents: Extents): Extents {
 export function siteOverflow(spec: SiteSpec & Pick<StadiumSpec, 'site'>): number {
   if (!spec.site) return 0
   const margins = siteMargins(spec.site, siteNeeds(spec))
-  return SITE_SIDES.reduce((sum, side) => sum + Math.max(0, -margins[side]), 0)
+  return SITE_SIDES.reduce((sum, side) => sum + Math.max(0, -margins[side]), 0) + sunkenExcess(spec)
+}
+
+/** Why the stadium does not fit its lot, in words (for the notices). Empty when it fits. */
+export function siteBlockText(spec: SiteSpec): string {
+  if (!spec.site) return ''
+  const parts: string[] = []
+  const sides = overflowText(siteMargins(spec.site, siteNeeds(spec)))
+  if (sides) parts.push(`passaria ${sides}${spec.site.sunken ? ' (no fundo, conta o ' + (spec.site.sunken.edge === 'slope' ? 'talude' : 'muro') + ')' : ''}`)
+  if (sunkenExcess(spec) > 0) parts.push(`a rua ficaria a menos de ${ENTRY_HEAD} m do topo da arquibancada (no máximo ${maxSunkenDepth(spec).toLocaleString('pt-BR')} m de rebaixo)`)
+  return parts.join('; ')
 }
 
 const round = (value: number, step: number) => Math.ceil(value / step - 1e-9) * step
@@ -226,13 +269,12 @@ export function overflowText(margins: Extents): string {
 export function checkSite(spec: StadiumSpec): FeasibilityResult[] {
   if (!spec.site) return []
   const results: FeasibilityResult[] = []
-  const margins = siteMargins(spec.site, siteNeeds(spec))
-  const excess = SITE_SIDES.reduce((sum, side) => sum + Math.max(0, -margins[side]), 0)
+  const excess = siteOverflow(spec)
   if (excess > 0.05) {
     results.push({
       id: 'site-overflow',
       level: 'block',
-      message: `O estádio não cabe no lote: passa ${overflowText(margins)}.${hasStreets(spec.site) ? STREET_RULE : ''}`,
+      message: `O estádio não cabe no lote: ${siteBlockText(spec)}.${hasStreets(spec.site) ? STREET_RULE : ''}`,
       source: 'Lote do projeto',
       norm: false,
       excess,
@@ -246,14 +288,25 @@ export function checkSite(spec: StadiumSpec): FeasibilityResult[] {
     results.push({
       id: 'site-street-overhang',
       level: 'warning',
-      message: `A arquibancada avança sobre a rua: ${text}, sem apoio no chão e acima de ${STREET_CLEARANCE.toLocaleString('pt-BR')} m.`,
+      message: `A arquibancada avança sobre a rua: ${text}, sem apoio no chão e a mais de ${STREET_CLEARANCE.toLocaleString('pt-BR')} m da rua.`,
       source: 'DNER/DNIT, gabarito vertical',
       norm: false,
       excess: sides.reduce((sum, side) => sum + hang[side], 0),
+    })
+  }
+  const entry = streetEntry(spec)
+  if (spec.site.sunken) {
+    results.push({
+      id: 'site-sunken',
+      level: 'info',
+      message: `Gramado ${spec.site.sunken.depth.toLocaleString('pt-BR')} m abaixo da rua${entry ? `: o público entra pela fileira ${entry.row} do ${entry.tier}º anel` : ''}.`,
+      source: 'Caso real: SoFi Stadium (REFERENCIAS §6)',
+      norm: false,
+      excess: 0,
     })
   }
   return results
 }
 
 /** Why a stadium over a street still does not fit (appended to the messages). */
-export const STREET_RULE = ` Sobre a rua só pode avançar o que fica acima de ${STREET_CLEARANCE.toLocaleString('pt-BR')} m, até o outro lado dela.`
+export const STREET_RULE = ` Sobre a rua só pode avançar o que fica a mais de ${STREET_CLEARANCE.toLocaleString('pt-BR')} m da rua, até o outro lado dela.`

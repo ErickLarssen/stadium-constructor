@@ -324,7 +324,7 @@ Cancelada em 2026-12-13 (decisão do dono): no teste no navegador, as peças est
 ## Fase 32 — Terreno e implantação
 - [x] **Etapa 1 — Lote** com limite; o estádio precisa caber
 - [x] **Etapa 2 — Balanço sobre a rua**, com aviso
-- [ ] **Etapa 3 — Estádio rebaixado:** o gramado fica em y = 0 e o nível da rua sobe
+- [x] **Etapa 3 — Estádio rebaixado:** o gramado fica em y = 0 e o nível da rua sobe
 - [ ] **Etapa 4 — Fechamento**
 
 **Pronto quando:** o lote bloqueia o que não cabe e o estádio rebaixado tem entrada pelo meio da arquibancada.

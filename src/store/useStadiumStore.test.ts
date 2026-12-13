@@ -7,6 +7,7 @@ import { createFromTemplate } from '../core/templates'
 import { createLargeStadiumSpec } from '../core/testStadiums'
 import { useFeasibilityStore } from './useFeasibilityStore'
 import { useNoticeStore } from './useNoticeStore'
+import { stadiumExtents } from '../core/site'
 
 const store = () => useStadiumStore.getState()
 const capacity = () => computeCapacity(store().spec)
@@ -1338,5 +1339,41 @@ describe('limits of the roof points', () => {
     expect(store().spec.roof.points?.height[3]).toBeLessThan(30)
     store().undo()
     expect(store().spec.roof.points?.height[3]).toBe(0)
+  })
+})
+
+describe('lot actions (phase 32)', () => {
+  beforeEach(() => {
+    useStadiumStore.getState().setSpec(createDefaultSpec())
+    useNoticeStore.getState().dismiss()
+  })
+
+  it('turns the lot on around the stadium and off again, one undo step each', () => {
+    const s = useStadiumStore.getState
+    s().setSite(true)
+    expect(s().spec.site).toBeDefined()
+    expect(stadiumSpecSchema.safeParse(s().spec).success).toBe(true)
+    s().setSite(false)
+    expect(s().spec.site).toBeUndefined()
+    s().undo()
+    expect(s().spec.site).toBeDefined()
+  })
+
+  it('refuses a change that makes the stadium pass the lot, with a notice', () => {
+    const s = useStadiumStore.getState
+    s().setSite(true)
+    const site = s().spec.site!
+    // A lot that only just holds the stadium: more rows no longer fit.
+    const ext = stadiumExtents(s().spec)
+    s().updateSite({ length: Math.ceil(ext.north + ext.south) + 2, offsetX: Math.round((ext.north - ext.south) / 2) })
+    const before = s().spec
+    s().updateTier(before.tiers[0].id, { rows: before.tiers[0].rows + 8 })
+    expect(s().spec).toBe(before)
+    expect(useNoticeStore.getState().current?.message).toContain('Não cabe no lote')
+    // Shrinking the lot past the stadium is refused too; growing it is fine.
+    s().updateSite({ length: 120 })
+    expect(s().spec).toBe(before)
+    s().updateSite({ length: site.length + 50 })
+    expect(s().spec.site!.length).toBe(site.length + 50)
   })
 })

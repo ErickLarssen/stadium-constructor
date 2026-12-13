@@ -19,6 +19,7 @@ import type { SectionPlacement, StadiumSpec, Tier } from './spec'
 import { applyTransform, sectionTransform } from './standGeometry'
 import { type RakeTier, resolveTiers, rowRise, type ResolvedTier, tierAt, tierBackEdge, tierVersions } from './tierLayout'
 import { freePlanProblems } from './freePlan'
+import { checkSite } from './site'
 import { buildRoofCrown, roofDiameter } from './catalog/roofCrown'
 import type { RoofSystem } from './catalog/roofTypes'
 import { LONGEST_BUILT, lockedSpan, MAX_EDGE_SLOPE, roofExtremes, roofMeasure, roofPointsOf, roofSystem } from './roofLimits'
@@ -351,6 +352,7 @@ export function checkFeasibility(spec: StadiumSpec): FeasibilityResult[] {
     ...checkStanding(spec),
     ...checkFreePlan(spec),
     ...checkRoofShape(spec),
+    ...checkSite(spec),
   ]
   return results.sort((a, b) => LEVEL_ORDER[a.level] - LEVEL_ORDER[b.level])
 }

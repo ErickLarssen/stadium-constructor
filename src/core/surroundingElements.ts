@@ -14,6 +14,7 @@
 import { stadiumBounds } from './cameraFraming'
 import { RAMP_OUTER_RADIUS } from './exitRamps'
 import { exitAnchors, TOWER_GAP } from './exitAnchors'
+import { siteEdges } from './site'
 import { LANDSCAPE_INNER, type LandscapePiece, randomSequence } from './landscape'
 import type { StadiumSpec } from './spec'
 import type { Environment } from './surroundings'
@@ -86,7 +87,7 @@ export interface SurroundingLayout {
   crowns: LandscapePiece[]
 }
 
-type ElementsSpec = Pick<StadiumSpec, 'tiers' | 'field' | 'layout' | 'roof' | 'surroundings'> & Partial<Pick<StadiumSpec, 'facade'>>
+type ElementsSpec = Pick<StadiumSpec, 'tiers' | 'field' | 'layout' | 'roof' | 'surroundings'> & Partial<Pick<StadiumSpec, 'facade' | 'site'>>
 
 /** How far the widest outside exit (a helical ramp) reaches out from its corner of the stand. */
 export const EXIT_REACH = TOWER_GAP + 2 * RAMP_OUTER_RADIUS
@@ -105,7 +106,12 @@ export function reservedBox(spec: Omit<ElementsSpec, 'surroundings'>): { halfLen
   const feet = exitReach(spec)
   const farX = Math.max(bounds.halfLength, ...feet.map(([x]) => Math.abs(x)))
   const farZ = Math.max(bounds.halfWidth, ...feet.map(([, z]) => Math.abs(z)))
-  return { halfLength: farX + CLEARANCE, halfWidth: farZ + CLEARANCE }
+  // A lot (phase 32): what is around starts past it.
+  const lot = spec.site ? siteEdges(spec.site) : null
+  return {
+    halfLength: Math.max(farX + CLEARANCE, lot ? Math.max(lot.north, lot.south) + 2 : 0),
+    halfWidth: Math.max(farZ + CLEARANCE, lot ? Math.max(lot.east, lot.west) + 2 : 0),
+  }
 }
 
 const CAR_COLORS = ['#e8e8e6', '#1f2226', '#8d9196', '#b3221e', '#24457a', '#c9c5bb', '#5a5f66', '#2f5e3a']

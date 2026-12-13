@@ -30,6 +30,7 @@ import PitchControls from './PitchControls'
 import RoofControls from './RoofControls'
 import ShapeControls from './ShapeControls'
 import ShareControls from './ShareControls'
+import SiteControls from './SiteControls'
 import SurroundingsControls from './SurroundingsControls'
 import TierControls from './TierControls'
 
@@ -172,6 +173,7 @@ export default function EditorPanel() {
         <LightingControls />
         <FacadeControls />
         <SurroundingsControls />
+        <SiteControls />
         <QualityControls />
       </div>
     </aside>

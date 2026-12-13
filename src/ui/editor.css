@@ -1279,3 +1279,24 @@
   justify-content: space-between;
   gap: 8px;
 }
+
+/* Room left on each side of the lot (phase 32) */
+.site-margins {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 4px 16px;
+  margin: 0 0 8px;
+  padding: 0;
+  list-style: none;
+  font-size: 13px;
+}
+
+.site-margins li {
+  display: flex;
+  justify-content: space-between;
+}
+
+.site-margins__over {
+  color: #ff8a80;
+  font-weight: 600;
+}

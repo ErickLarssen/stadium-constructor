@@ -78,9 +78,10 @@ export default function SurroundingElements() {
   const layout = useStadiumStore((state) => state.spec.layout)
   const roof = useStadiumStore((state) => state.spec.roof)
   const surroundings = useStadiumStore((state) => state.spec.surroundings)
+  const site = useStadiumStore((state) => state.spec.site)
   const benches = useStadiumStore((state) => state.spec.benches)
   // Rebuilt only when the stadium's outline or the surroundings change.
-  const elements = useMemo(() => buildSurroundingElements({ facade, tiers, field, layout, roof, surroundings }), [facade, tiers, field, layout, roof, surroundings])
+  const elements = useMemo(() => buildSurroundingElements({ facade, tiers, field, layout, roof, surroundings, site }), [facade, tiers, field, layout, roof, surroundings, site])
   const holes = useMemo(() => pitHoles({ tiers, field, layout, benches }), [tiers, field, layout, benches])
   const plaza = useMemo(
     () => (elements.plaza ? plazaGeometry(elements.plaza.halfLength, elements.plaza.halfWidth, elements.plaza.corner, holes) : null),

@@ -14,6 +14,8 @@ import { floodlightTowersBlocker, lightBarsBlocker } from '../core/floodlights'
 import { create } from 'zustand'
 import { checkFeasibility, normBreaks } from '../core/feasibility'
 import { useFeasibilityStore } from './useFeasibilityStore'
+import { overflowText, siteMargins, siteOverflow, stadiumExtents, startingSite } from '../core/site'
+import { siteInLimits, type SiteSize } from '../core/siteLimits'
 import { applyRoofEntry, hasAnyRoof, roofEntryId } from '../core/catalog/roofEntries'
 import { hasCrown } from '../core/catalog/roofs'
 import { useNoticeStore } from './useNoticeStore'
@@ -70,6 +72,10 @@ interface StadiumState {
   setExits: (exits: ExitKind) => void
   /** Surroundings (phase 20): the environment around the stadium; 'none' takes the surroundings out. */
   setEnvironment: (environment: EnvironmentChoice) => void
+  /** The lot (phase 32): on with the stadium plan plus some room, or off. */
+  setSite: (on: boolean) => void
+  /** Sizes and position of the lot; a slider drag is one undo step. */
+  updateSite: (change: Partial<SiteSize>) => void
   /** Turns one element around the stadium (plaza, parking, streets, trees) on or off. */
   setSurroundingElement: (element: SurroundingElement, on: boolean) => void
   setFloodlights: (floodlights: FloodlightKind) => void
@@ -298,6 +304,20 @@ export const useStadiumStore = create<StadiumState>()((set, get) => {
   function commit(next: StadiumSpec, key: string | null, free = false) {
     const { spec, history } = get()
     const { spec: fixed, dropped } = withFittedBenches(withoutBrokenFloodlights(withoutBrokenHalo(next)))
+    // The lot (phase 32): a change that makes the stadium pass it is not made (one that already
+    // passes it can only get better).
+    if (fixed.site) {
+      const after = siteOverflow(fixed)
+      if (after > 0.05 && after > siteOverflow(spec) + 0.05) {
+        const margins = siteMargins(fixed.site, stadiumExtents(fixed))
+        useNoticeStore.getState().show({
+          message: `Não cabe no lote: passaria ${overflowText(margins)}. Aumente o lote ou mude a posição do estádio na seção Terreno.`,
+          tone: 'warning',
+          autoHideMs: NORM_NOTICE_MS,
+        })
+        return
+      }
+    }
     if (!free && useFeasibilityStore.getState().followNorms) {
       const [broken] = normBreaks(checkFeasibility(spec), checkFeasibility(fixed))
       if (broken) {
@@ -386,6 +406,25 @@ export const useStadiumStore = create<StadiumState>()((set, get) => {
       if ((spec.exits ?? 'none') === exits) return
       const { exits: _old, ...rest } = spec
       commit(exits === 'none' ? rest : { ...rest, exits }, null)
+    },
+
+    setSite: (on) => {
+      const { spec } = get()
+      if (on === (spec.site !== undefined)) return
+      if (on) {
+        commit({ ...spec, site: startingSite(stadiumExtents(spec)) }, null)
+      } else {
+        const { site: _site, ...rest } = spec
+        commit(rest, null)
+      }
+    },
+
+    updateSite: (change) => {
+      const { spec } = get()
+      if (!spec.site) return
+      const site = { ...spec.site, ...change }
+      if (!siteInLimits(site) || JSON.stringify(site) === JSON.stringify(spec.site)) return
+      commit({ ...spec, site }, `site:${Object.keys(change).join()}`)
     },
 
     setEnvironment: (environment) => {

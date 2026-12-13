@@ -12,6 +12,7 @@ import { benchIssues, MAX_BENCH_SEATS, MIN_BENCH_SEATS } from './benches'
 import { isFacadeDesign } from './catalog/facades'
 import { hasCrown, isRoofDesign } from './catalog/roofs'
 import { FIELD_LENGTH, FIELD_RUNOFF, FIELD_WIDTH } from './constants'
+import { siteInLimits } from './siteLimits'
 
 /** Farthest a free plan control point can be from the center of the field (meters). */
 export const FREE_PLAN_REACH = 200
@@ -450,6 +451,15 @@ export const stadiumSpecSchema = z.object({
         .refine((list) => new Set(list).size === list.length, { message: 'Elemento do entorno repetido.' })
         .optional(),
     })
+    .optional(),
+  /**
+   * Lot (phase 32): a rectangle lined up with the field that the stadium must fit in (core/site.ts).
+   * length along the field (X), width across it (Z), offsetX/offsetZ = where its center is, in meters.
+   * Without it, no limit.
+   */
+  site: z
+    .object({ length: z.number(), width: z.number(), offsetX: z.number(), offsetZ: z.number() })
+    .refine(siteInLimits, { message: 'O lote passa dos limites do terreno.' })
     .optional(),
 }).superRefine((spec, ctx) => {
   // A roof of the catalogue names its design; the other styles have none (phase 30).

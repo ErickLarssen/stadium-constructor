@@ -322,7 +322,7 @@ A antiga Fase 29 (envoltória separada) foi **cancelada e retirada** pelo dono e
 Cancelada em 2026-12-13 (decisão do dono): no teste no navegador, as peças estilizadas ficaram longe da qualidade realista que o projeto pede. Nada dela entrou no código.
 
 ## Fase 32 — Terreno e implantação
-- [ ] **Etapa 1 — Lote** com limite; o estádio precisa caber
+- [x] **Etapa 1 — Lote** com limite; o estádio precisa caber
 - [ ] **Etapa 2 — Balanço sobre a rua**, com aviso
 - [ ] **Etapa 3 — Estádio rebaixado:** o gramado fica em y = 0 e o nível da rua sobe
 - [ ] **Etapa 4 — Fechamento**

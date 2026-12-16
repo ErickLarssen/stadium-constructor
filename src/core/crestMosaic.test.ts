@@ -1,11 +1,12 @@
 import { describe, expect, it } from 'vitest'
-import { MOSAIC_MIN_ROWS, MOSAIC_ROW_MARGIN, mosaicFrame, type MosaicPicture, mosaicPoint, mosaicTiers, paintCrestMosaic } from './crestMosaic'
+import { MOSAIC_MIN_ROWS, MOSAIC_ROW_MARGIN, mosaicAisles, mosaicFrame, opaqueSpan, type MosaicPicture, mosaicPoint, mosaicTiers, paintCrestMosaic, snapToAisles } from './crestMosaic'
+import { sectionAisleStairs } from './aisleStairs'
 import { MATRIX_SIZE, sectionSeatGroups } from './seatLayout'
 import { hexToLinear, seatColors } from './seatPattern'
 import { resolvePlanLayout, sectionPlan } from './sectionPlan'
 import type { SectionPlacement, StadiumShape } from './spec'
 import { createLargeStadiumSpec } from './testStadiums'
-import { resolveTiers } from './tierLayout'
+import { resolveTiers, tierAt } from './tierLayout'
 
 const RED = hexToLinear('#ff0000')
 const BLUE = hexToLinear('#0000ff')
@@ -116,5 +117,51 @@ describe('crest made of seats', () => {
       ),
     }
     expect(mosaicTiers(noEast, 'east')).not.toContain(0)
+  })
+})
+
+describe('crest mosaic edges on the aisle stairs (2026-12-15)', () => {
+  it('puts both edges of the crest on the middle of an aisle, near the middle of the side', () => {
+    const spec = createLargeStadiumSpec()
+    const placement = { kind: 'side', side: 'east' } as const
+    const tier = tierAt(resolveTiers(spec.tiers)[0], placement)
+    const plain = mosaicFrame(tier)!
+    const aisles = mosaicAisles(tier, plain, sectionAisleStairs(placement, tier, spec.field, resolvePlanLayout(spec)).nosings)
+    expect(aisles.length).toBeGreaterThan(2)
+    const snapped = snapToAisles(plain, aisles)
+    const center = snapped.center ?? 0
+    for (const edge of [center - snapped.width / 2, center + snapped.width / 2]) expect(Math.min(...aisles.map((a) => Math.abs(a - edge)))).toBeLessThan(0.01)
+    // Near the middle (within one block) and near the plain width (within half a block).
+    const block = aisles[1] - aisles[0]
+    expect(Math.abs(center)).toBeLessThanOrEqual(block / 2)
+    expect(Math.abs(snapped.width - plain.width)).toBeLessThanOrEqual(block / 2)
+    // A seat at the middle of the crest reads the middle of the picture.
+    expect(mosaicPoint(snapped, center, snapped.firstRow)![0]).toBeCloseTo(0.5, 9)
+  })
+
+  it('stays as it was with fewer than two aisles', () => {
+    const frame = { firstRow: 1, lastRow: 10, width: 12 }
+    expect(snapToAisles(frame, [])).toEqual(frame)
+    expect(snapToAisles(frame, [3])).toEqual(frame)
+    expect(snapToAisles({ ...frame, width: 20 }, [-9, 2, 13])).toEqual({ ...frame, width: 22, center: 2 })
+  })
+})
+
+describe('the drawn part of the crest on the aisles', () => {
+  it('finds the columns where the drawing is', () => {
+    const data = new Uint8ClampedArray(10 * 2 * 4)
+    for (const x of [2, 7]) data[(1 * 10 + x) * 4 + 3] = 255
+    expect(opaqueSpan({ width: 10, height: 2, data })).toEqual([0.2, 0.8])
+    expect(opaqueSpan({ width: 10, height: 2, data: new Uint8ClampedArray(80) })).toEqual([0, 1])
+  })
+
+  it('puts the edges of the drawing (not of the picture) on the aisles', () => {
+    const frame = { firstRow: 1, lastRow: 10, width: 20 }
+    // The drawing takes the middle 80 % of the picture, a little to the left (0.1 to 0.9 → centered; 0.05 to 0.85 → left).
+    const snapped = snapToAisles(frame, [-9, 2, 13], [0.05, 0.85])
+    const center = snapped.center ?? 0
+    // u = 0.05 and u = 0.85 fall on the aisles at 13 and -9 (u grows toward -x).
+    expect(center - (0.05 - 0.5) * snapped.width).toBeCloseTo(13, 9)
+    expect(center - (0.85 - 0.5) * snapped.width).toBeCloseTo(-9, 9)
   })
 })

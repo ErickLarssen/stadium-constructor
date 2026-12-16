@@ -24,8 +24,10 @@ export interface MosaicFrame {
   /** First (front) and last (back) row of the crest. */
   firstRow: number
   lastRow: number
-  /** Width of the crest along the section (meters), centered on local x = 0. */
+  /** Width of the crest along the section (meters), centered on local x = center (0 without it). */
   width: number
+  /** Where its middle is (local x): on the aisle stairs, not always the middle of the section. */
+  center?: number
 }
 
 /** Where the crest goes in a tier, or null when the tier is too shallow. */
@@ -40,12 +42,72 @@ export function mosaicFrame(tier: RakeTier): MosaicFrame | null {
 }
 
 /**
+ * The middles (local x) of the aisle stairs that cross the rows of the crest, from the stairs as
+ * they are drawn (their nosings: one per aisle and row). In the section frame the rows go to +z.
+ */
+export function mosaicAisles(tier: RakeTier, frame: MosaicFrame, nosings: Float32Array): number[] {
+  const from = tier.setback + frame.firstRow * tier.rowDepth
+  const to = tier.setback + (frame.lastRow + 1) * tier.rowDepth
+  const xs: number[] = []
+  for (let i = 0; i + MATRIX_SIZE <= nosings.length; i += MATRIX_SIZE) {
+    const [x, z] = [nosings[i + 12], nosings[i + 14]]
+    if (z < from || z > to) continue
+    if (xs.every((other) => Math.abs(other - x) > AISLE_MATCH)) xs.push(x)
+  }
+  return xs.sort((a, b) => a - b)
+}
+
+/** Two aisles closer than this are the same one (a few centimeters of rounding). */
+const AISLE_MATCH = 0.3
+
+/**
+ * Where the drawing is across a picture: the first and the last column (0..1 from the left) with
+ * an opaque pixel. [0, 1] for an empty picture.
+ */
+export function opaqueSpan(picture: MosaicPicture): [number, number] {
+  let [first, last] = [picture.width, -1]
+  for (let y = 0; y < picture.height; y++) {
+    for (let x = 0; x < picture.width; x++) {
+      if (picture.data[(y * picture.width + x) * 4 + 3] < 128) continue
+      first = Math.min(first, x)
+      last = Math.max(last, x)
+    }
+  }
+  return last < 0 ? [0, 1] : [first / picture.width, (last + 1) / picture.width]
+}
+
+/**
+ * The crest with the edges of its drawing (`span`, from opaqueSpan) on two aisle stairs (owner's
+ * request, 2026-12-15). The aisles of a straight side are not symmetric about its middle (the odd
+ * seats are left at one end), so the crest moves a little: of every pair of aisles, the one whose
+ * middle is nearest the middle of the section and whose width is nearest the width of the drawing
+ * (meters off, added). Fewer than two aisles: as before.
+ */
+export function snapToAisles(frame: MosaicFrame, aisles: readonly number[], span: readonly [number, number] = [0, 1]): MosaicFrame {
+  const share = Math.max(1e-6, span[1] - span[0])
+  const drawn = frame.width * share
+  let best: { from: number; to: number; score: number } | null = null
+  for (let i = 0; i < aisles.length; i++) {
+    for (let j = i + 1; j < aisles.length; j++) {
+      const [from, to] = [aisles[i], aisles[j]]
+      const score = Math.abs((from + to) / 2) + Math.abs(to - from - drawn)
+      if (!best || score < best.score - 1e-9) best = { from, to, score }
+    }
+  }
+  if (!best) return frame
+  // u = -(x - center) / width + 1/2: the middle of the drawing (u) falls on the middle of the pair.
+  const width = (best.to - best.from) / share
+  const center = (best.from + best.to) / 2 + ((span[0] + span[1]) / 2 - 0.5) * width
+  return { ...frame, width, center }
+}
+
+/**
  * The spot of the crest picture (0..1 from its left, 0..1 from its TOP) where a seat at local x,
  * in row `row`, falls; null outside the crest.
  */
 export function mosaicPoint(frame: MosaicFrame, x: number, row: number): [number, number] | null {
   if (row < frame.firstRow || row > frame.lastRow) return null
-  const u = -x / frame.width + 0.5
+  const u = -(x - (frame.center ?? 0)) / frame.width + 0.5
   if (u < 0 || u > 1) return null
   const tall = frame.lastRow - frame.firstRow + 1
   const v = 1 - (row - frame.firstRow + 0.5) / tall

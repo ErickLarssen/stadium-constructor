@@ -15,7 +15,8 @@ import { useViewStore } from '../store/useViewStore'
 import { MATRIX_SIZE, type SeatTags, sectionSeatGroups, sectionStandingRails } from '../core/seatLayout'
 import { type SeatPaint, seatColors } from '../core/seatPattern'
 import { CREST_DARK, crestColors } from '../core/crest'
-import { type MosaicFrame, type MosaicPicture, mosaicFrame, paintCrestMosaic } from '../core/crestMosaic'
+import { type MosaicFrame, type MosaicPicture, mosaicAisles, mosaicFrame, opaqueSpan, paintCrestMosaic, snapToAisles } from '../core/crestMosaic'
+import { sectionAisleStairs } from '../core/aisleStairs'
 import { drawCrestOnCanvas } from './crestCanvas'
 import { buildSeatModel, SEAT_MODELS } from '../core/seatModels'
 import { type PlanLayout, sectionPlan } from '../core/sectionPlan'
@@ -90,14 +91,16 @@ const MOSAIC_PICTURE = 256
 const MOSAIC_OUTLINE = 0.06
 
 /** The crest mosaic of this section, if the crest is set to be here (side and tier level). */
-function useMosaic(tier: ResolvedTier, placement: SectionPlacement): Mosaic | undefined {
+function useMosaic(tier: ResolvedTier, placement: SectionPlacement, field: StadiumSpec['field'], layout: PlanLayout, seating: SectionSeating): Mosaic | undefined {
   const crest = useStadiumStore((state) => state.spec.crest)
   const clubColors = useStadiumStore((state) => state.spec.meta.colors)
   const ownImage = useCrestImageStore((state) => state.image)
   const here = crest?.seats !== undefined && placement.kind === 'side' && placement.side === crest.seats.side && tier.level === crest.seats.tier
-  const frame = useMemo(() => (here ? mosaicFrame(tier) : null), [here, tier])
-  return useMemo(() => {
-    if (!crest || !frame) return undefined
+  const bench = useStandBenchCut(tier, placement)
+  const seatingType = seating.seating
+  const tribuneWidth = seating.tribune?.width
+  const picture = useMemo(() => {
+    if (!crest || !here) return undefined
     const canvas = document.createElement('canvas')
     canvas.width = MOSAIC_PICTURE
     canvas.height = MOSAIC_PICTURE
@@ -107,8 +110,20 @@ function useMosaic(tier: ResolvedTier, placement: SectionPlacement): Mosaic | un
     const size = MOSAIC_PICTURE - outline
     drawCrestOnCanvas(ctx, crest, crestColors(crest, clubColors), outline / 2, outline / 2, size, { width: outline, color: CREST_DARK }, ownImage)
     const pixels = ctx.getImageData(0, 0, MOSAIC_PICTURE, MOSAIC_PICTURE)
-    return { frame, picture: { width: pixels.width, height: pixels.height, data: pixels.data } }
-  }, [crest, clubColors, frame, ownImage])
+    return { width: pixels.width, height: pixels.height, data: pixels.data }
+  }, [crest, here, clubColors, ownImage])
+  // The edges of the drawing on the aisle stairs of those rows (the same stairs that are drawn).
+  const frame = useMemo(() => {
+    const plain = picture ? mosaicFrame(tier) : null
+    if (!plain || !picture) return null
+    const stairs = sectionAisleStairs(placement, tier, field, layout, {
+      seating: seatingType,
+      tribune: tribuneWidth === undefined ? undefined : { width: tribuneWidth },
+      bench,
+    })
+    return snapToAisles(plain, mosaicAisles(tier, plain, stairs.nosings), opaqueSpan(picture))
+  }, [picture, tier, placement, field, layout, seatingType, tribuneWidth, bench])
+  return useMemo(() => (frame && picture ? { frame, picture } : undefined), [frame, picture])
 }
 
 /**
@@ -225,7 +240,7 @@ function Stand({
 }: StandProps) {
   const transform = useMemo(() => sectionTransform(placement, field), [placement, field])
   // The crest mosaic or the seat text (phase 27, step 3): never both in one section (the spec checks it).
-  const crestMosaic = useMosaic(tier, placement)
+  const crestMosaic = useMosaic(tier, placement, field, layout, seating)
   const textMosaic = useSeatTextMosaic(tier, placement, layout, field)
   const mosaic = crestMosaic ?? textMosaic
   // The crowd only exists in photo mode (phase 22).

@@ -331,7 +331,8 @@ Cancelada em 2026-12-13 (decisão do dono): no teste no navegador, as peças est
 **Pronto quando:** o lote bloqueia o que não cabe e o estádio rebaixado tem entrada pelo meio da arquibancada.
 
 ## Fase 33 — Entorno operacional
-- [ ] **Etapa 1 — Grade e catracas** calculadas (`REFERENCIAS.md` §3 e §4)
+- [x] **Etapa 1 — Grade e catracas** calculadas (`REFERENCIAS.md` §3 e §4)
+  - Grade de 2,5 m na borda do lote, da praça ou a 25 m do estádio, aberta onde o público entra; catracas = capacidade ÷ 660 por hora, em 8 blocos com cobertura (no lago, uma por passarela, na calçada). Estádio grande com tudo ligado: 87 a 95 fps.
 - [ ] **Etapa 2 — Portões** de torcida e saídas
 - [ ] **Etapa 3 — Ônibus dos times** e zona mista
 - [ ] **Etapa 4 — Área de TV e vagas VIP**

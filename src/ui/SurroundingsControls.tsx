@@ -39,6 +39,8 @@ export default function SurroundingsControls() {
   const chosen = useStadiumStore((state) => state.spec.surroundings?.elements)
   const elements = chosen ?? []
   const setSurroundingElement = useStadiumStore((state) => state.setSurroundingElement)
+  const operation = useStadiumStore((state) => state.spec.operation)
+  const setOperation = useStadiumStore((state) => state.setOperation)
 
   return (
     <section className="panel-section">
@@ -75,6 +77,20 @@ export default function SurroundingsControls() {
           </p>
         </>
       )}
+      <div className="choice-rows">
+        <label className="choice-rows__check">
+          <input type="checkbox" checked={operation?.fence ?? false} onChange={(event) => setOperation('fence', event.target.checked)} />
+          Grade do perímetro
+        </label>
+        <label className="choice-rows__check">
+          <input type="checkbox" checked={operation?.turnstiles ?? false} onChange={(event) => setOperation('turnstiles', event.target.checked)} />
+          Catracas
+        </label>
+      </div>
+      <p className="slider-control__hint">
+        A grade (2,5 m, FIFA) fecha o perímetro externo, na borda do lote ou da praça. As catracas ficam em 8 blocos em volta do estádio, quantas a
+        capacidade pede para todos entrarem em 1 hora (660 pessoas por hora em cada uma).
+      </p>
     </section>
   )
 }

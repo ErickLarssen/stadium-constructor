@@ -20,6 +20,7 @@ import { applyTransform, sectionTransform } from './standGeometry'
 import { type RakeTier, resolveTiers, rowRise, type ResolvedTier, tierAt, tierBackEdge, tierVersions } from './tierLayout'
 import { freePlanProblems } from './freePlan'
 import { checkSite } from './site'
+import { footbridges } from './sunkenSite'
 import { buildRoofCrown, roofDiameter } from './catalog/roofCrown'
 import type { RoofSystem } from './catalog/roofTypes'
 import { LONGEST_BUILT, lockedSpan, MAX_EDGE_SLOPE, roofExtremes, roofMeasure, roofPointsOf, roofSystem } from './roofLimits'
@@ -342,6 +343,37 @@ export function checkRunoff(field: StadiumSpec['field']): FeasibilityResult[] {
 }
 
 /** Every rule, most serious first (block, then warning, then info; same level keeps rule order). */
+/** Phase 33: what the fence and the turnstiles drawn around the stadium follow (only when on). */
+export function checkOperation(spec: StadiumSpec): FeasibilityResult[] {
+  const results: FeasibilityResult[] = []
+  if (spec.operation?.turnstiles) {
+    const count = turnstilesNeeded(computeCapacity(spec))
+    const banks = spec.site?.sunken?.fill === 'lake' ? footbridges(spec).length : 8
+    results.push({
+      id: 'operation-turnstiles',
+      level: 'info',
+      message: `${count.toLocaleString('pt-BR')} catracas em ${banks} blocos: cada uma passa até ${FIGURES.turnstilePerHour} pessoas por hora, e todos entram em ${FIGURES.entryMinutes} minutos. Elas não servem de saída.`,
+      source: 'SGSA (Green Guide) e FIFA 5.1',
+      excess: 0,
+      norm: true,
+    })
+  }
+  if (spec.operation?.fence) {
+    const lake = spec.site?.sunken?.fill === 'lake'
+    results.push({
+      id: 'operation-fence',
+      level: 'info',
+      message: lake
+        ? 'Com o lago em volta, a água já fecha o perímetro externo: a grade não é desenhada.'
+        : 'A grade do perímetro externo tem 2,5 m de altura e abre onde o público entra.',
+      source: 'FIFA 5.1',
+      excess: 0,
+      norm: true,
+    })
+  }
+  return results
+}
+
 export function checkFeasibility(spec: StadiumSpec): FeasibilityResult[] {
   const results = [
     ...checkSlope(resolveTiers(spec.tiers)),
@@ -353,6 +385,7 @@ export function checkFeasibility(spec: StadiumSpec): FeasibilityResult[] {
     ...checkFreePlan(spec),
     ...checkRoofShape(spec),
     ...checkSite(spec),
+    ...checkOperation(spec),
   ]
   return results.sort((a, b) => LEVEL_ORDER[a.level] - LEVEL_ORDER[b.level])
 }

@@ -60,6 +60,7 @@ Os estádios citados são **referência de engenharia e de ideia**. O projeto co
 | Escada | mudar de direção depois de no máximo **36 degraus** | [Norma] | FIFA 2.3 |
 | Grade do perímetro externo | **mín. 2,5 m** de altura | [Norma] | FIFA 5.1 |
 | Portão acessível | **mín. 1,0 m** de largura | [Norma] | FIFA 5.1 |
+| Tamanho de uma catraca | passagem de **600 a 900 mm**; módulo de **1,4 a 1,6 m** de comprimento; cerca de **1 m** de altura. No construtor: 0,9 m por catraca, 1,5 m de comprimento (Fase 33) | [Secundária] | Guia de tamanhos de fabricante de catracas |
 
 Observação: uma fonte secundária (Archgyan) cita 109 e 73 pessoas/m/min. **Vale o número da SGSA** (66 e 82).
 
@@ -181,4 +182,5 @@ Recomendação: path tracing como "Foto realista" (fiel) e IA, se um dia entrar,
 - Green Guide 11.4 (alturas de guarda-corpo, acrescentado em 2026-12-10): https://www.westminster.gov.uk/media/document/guide-to-safety-at-sports-grounds
 - Paredão de camarotes: https://www.fordfield.com/stadium-info/about-ford-field , https://suitehop.com/venues/nissan-stadium-suites e https://eventescapes.com/venues/la-bombonera/seating-guide
 - Path tracing para three.js: https://github.com/gkjohnson/three-gpu-pathtracer
+- Tamanho de catraca (acrescentado em 2026-12-15): https://turnstilesfactory.com/blog/turnstile-gate-size-guide
 - Renderização por IA a partir do 3D: https://www.studiomatrx.org/students/ai-assisted-design-workflows/diffusion-on-the-viewport e https://docs.comfy.org/tutorials/controlnet/depth-controlnet.md

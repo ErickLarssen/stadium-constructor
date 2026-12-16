@@ -347,7 +347,12 @@ Cancelada em 2026-12-13 (decisão do dono): no teste no navegador, as peças est
 **Pronto quando:** cada elemento aparece na cena e entra no relatório de viabilidade (ex.: "faltam 12 catracas").
 
 ## Fase 34 — Cidade ao redor
-- [ ] Orçamento de fps definido antes de começar; quadras, ruas, prédios, praças e árvores instanciados, com menos detalhe de longe
+- [x] **Etapa 1 — Orçamento e traçado** (quadras e ruas)
+  - Orçamento (`CITY_BUDGET`): estádio grande na cidade, qualidade Alta, tudo ligado: cerca de 90 fps sem a cidade; a cidade pode gastar até 8 ms dos 22 ms de um quadro a 45 fps, com uma chamada de desenho por tipo de peça. Grade de quadras de 92 m e ruas locais de 12 m (8 m de pista e 2 m de calçada, §4) alinhadas ao campo, do núcleo (estádio, praça, estacionamento, lote, grade e transporte) até a paisagem a 600 m; os eixos são avenidas que continuam as ruas do entorno. Liga sozinha no ambiente Cidade. Custo medido: cerca de 3 fps (4 chamadas de desenho).
+- [ ] **Etapa 2 — Prédios** (lotes por quadra, alturas variadas, janelas acesas à noite)
+- [ ] **Etapa 3 — Praças e árvores**
+- [ ] **Etapa 4 — Menos detalhe de longe** (emenda com a paisagem; qualidade Baixa com menos peças)
+- [ ] **Etapa 5 — Fechamento**
 
 **Pronto quando:** cidade densa ao redor do estádio grande sem cair abaixo de 45 fps na qualidade Alta.
 

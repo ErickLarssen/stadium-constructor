@@ -37,6 +37,7 @@ import Facade from './Facade'
 import FeasibilityHighlight from './FeasibilityHighlight'
 import CornerFlags from './CornerFlags'
 import Field from './Field'
+import City from './City'
 import Landscape from './Landscape'
 import SurroundingElements from './SurroundingElements'
 import GoalEndCrests from './GoalEndCrests'
@@ -160,6 +161,7 @@ export default function StadiumCanvas() {
       <StreetLevel>
         <Landscape />
         <SurroundingElements />
+        <City />
         <SiteBoundary />
         <Perimeter />
       </StreetLevel>

@@ -23,6 +23,7 @@ import { checkSite } from './site'
 import { footbridges } from './sunkenSite'
 import { capacityCategory, exitGateWidthNeeded, FIGURES, operationNeeds, pitchCategoryLimit, turnstilesNeeded, uefaCategory, type UefaCategory } from './figures'
 import { perimeter } from './perimeter'
+import { transport } from './transport'
 import { buildRoofCrown, roofDiameter } from './catalog/roofCrown'
 import type { RoofSystem } from './catalog/roofTypes'
 import { LONGEST_BUILT, lockedSpan, MAX_EDGE_SLOPE, roofExtremes, roofMeasure, roofPointsOf, roofSystem } from './roofLimits'
@@ -422,6 +423,19 @@ export function checkOperation(spec: StadiumSpec): FeasibilityResult[] {
       // Not a lock for "Seguir normas": it depends on the category, which grows with the seats.
       norm: false,
       excess: Math.max(0, short),
+    })
+  }
+  const moving = transport(spec)
+  if (moving) {
+    results.push({
+      id: 'operation-transport',
+      level: 'info',
+      message: moving.stop
+        ? 'Ponto de ônibus e entrada do metrô do lado da arquibancada principal, fora da grade. O ponto tem 1,2 m de abrigo e 1,2 m de embarque na calçada, e a parada pintada na rua tem 2,7 m de largura.'
+        : 'Entrada do metrô do lado da arquibancada principal, fora da grade. Não há ponto de ônibus: ligue uma rua no lote ou as ruas do entorno.',
+      source: 'WRI Brasil e CET-SP',
+      norm: false,
+      excess: 0,
     })
   }
   return results

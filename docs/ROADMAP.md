@@ -339,7 +339,8 @@ Cancelada em 2026-12-13 (decisão do dono): no teste no navegador, as peças est
   - No lado oeste (o da tribuna e dos vestiários, FIFA 6.1), encostados na parede e ao lado das catracas: duas vagas para ônibus de 14 × 2,6 m (CONTRAN 882), a zona mista entre elas e o estádio e uma cobertura até a porta dos ônibus. Sem lugar (lago, colina, sem arquibancada oeste ou sem espaço), um aviso diz por quê. Cabe nos 8 modelos; 100 fps no estádio grande.
 - [x] **Etapa 4 — Área de TV e vagas VIP**
   - Pela categoria UEFA (§4): pátio de TV de 300 a 1.000 m² junto à parede oeste, do outro lado das catracas do meio em relação aos ônibus, com caminhões e antenas; 20 a 150 vagas VIP de 2,5 × 5 m em fileiras com corredor de 5 m, dentro da grade, na metade oeste, fora dos caminhos do público até os portões. Quando não cabe, aviso com quantas faltam. Cabe nos 8 modelos com praça (sem praça, faltam algumas vagas em 2 deles); cerca de 25 ms a mais por edição.
-- [ ] **Etapa 5 — Transporte** (ponto de ônibus, estação)
+- [x] **Etapa 5 — Transporte** (ponto de ônibus, estação)
+  - Ponto de ônibus na calçada de uma rua do lote (oeste primeiro) ou ao lado da rua oeste do entorno: abrigo de 1,2 m e embarque de 1,2 m (WRI Brasil), parada pintada de 2,7 m × 36 m na rua (CET-SP), com um ônibus parado. Entrada do metrô fora da grade (e além da rua oeste do lote), com escada, mureta, cobertura e placa. Sem rua, sem ponto (o painel avisa). FIFA/UEFA não dão números para isso.
 - [ ] **Etapa 6 — Fechamento**
 
 **Pronto quando:** cada elemento aparece na cena e entra no relatório de viabilidade (ex.: "faltam 12 catracas").

@@ -94,10 +94,14 @@ export default function SurroundingsControls() {
           <input type="checkbox" checked={operation?.tvAndVip ?? false} onChange={(event) => setOperation('tvAndVip', event.target.checked)} />
           Área de TV e vagas VIP
         </label>
+        <label className="choice-rows__check">
+          <input type="checkbox" checked={operation?.transport ?? false} onChange={(event) => setOperation('transport', event.target.checked)} />
+          Transporte (ônibus e metrô)
+        </label>
       </div>
       <p className="slider-control__hint">
         A grade (2,5 m, FIFA) fecha o perímetro externo, na borda do lote ou da praça. As catracas ficam em 8 blocos em volta do estádio, quantas a
-        capacidade pede para todos entrarem em 1 hora (660 pessoas por hora em cada uma). Os ônibus dos times param do lado da arquibancada principal, onde ficam os vestiários, com a zona mista da imprensa entre eles e o estádio. O pátio de TV e as vagas VIP seguem a categoria UEFA do estádio.
+        capacidade pede para todos entrarem em 1 hora (660 pessoas por hora em cada uma). Os ônibus dos times param do lado da arquibancada principal, onde ficam os vestiários, com a zona mista da imprensa entre eles e o estádio. O pátio de TV e as vagas VIP seguem a categoria UEFA do estádio. O ponto de ônibus fica na calçada de uma rua do lote (ou ao lado da rua do entorno), e a entrada do metrô fica do lado de fora da grade.
       </p>
     </section>
   )

@@ -73,6 +73,7 @@ Observação: uma fonte secundária (Archgyan) cita 109 e 73 pessoas/m/min. **Va
 - **Vestiários** [Norma, FIFA 6.1]: dois conjuntos, idealmente em lados opostos do túnel dos jogadores e perto da arquibancada principal.
 - **Área de transmissão** [Norma, UEFA art. 36]: pátio para os caminhões de TV. Mínimo de **300 m²** (categoria 1), **400** (2), **600** (3) e **1.000 m²** (categoria 4).
 - **Vagas VIP** [Norma, UEFA]: 20 / 50 / 100 / **150** por categoria (1 a 4).
+- **Ponto de ônibus** [Secundária, WRI Brasil, Caderno Técnico para Projetos de Mobilidade Urbana]: largura mínima de **2,40 m** (**1,20 m** para o abrigo e **1,20 m** para embarque e desembarque), com **1,20 m** livres atrás; baia de no mínimo **36 m** para ônibus padron de até **12 m**. **Área de parada** pintada na rua: **2,70 m** a partir do meio-fio [Norma municipal, CET-SP, Manual de Sinalização Urbana, vol. 10]. FIFA e UEFA não trazem números para o transporte público; não achamos um. No construtor, o ponto de ônibus e a entrada do metrô (Fase 33).
 - **Vaga de automóvel** [Norma municipal, Código de Obras de Porto Velho]: **12,50 m²**, com **2,50 m** de largura (2,50 × 5,00 m). Outras cidades pedem um pouco menos (São Paulo: 2,20 × 4,50 m). **Corredor** para vagas a 90°: **5,00 m** [Secundária, guias de projeto de garagem]. No construtor, as vagas VIP (Fase 33) e os estacionamentos do entorno usam 2,50 × 5,00 m.
 - **Capacidade mínima sentada** [Norma, UEFA]: 200 / 1.500 / 4.500 / **8.000** (categorias 1 a 4).
 - **Iluminação para TV, categoria 4 UEFA** [Norma, regulamento de 2025]: **1.400 lux** no plano horizontal e **1.000 lux** no vertical.
@@ -184,6 +185,7 @@ Recomendação: path tracing como "Foto realista" (fiel) e IA, se um dia entrar,
 - Green Guide 11.4 (alturas de guarda-corpo, acrescentado em 2026-12-10): https://www.westminster.gov.uk/media/document/guide-to-safety-at-sports-grounds
 - Paredão de camarotes: https://www.fordfield.com/stadium-info/about-ford-field , https://suitehop.com/venues/nissan-stadium-suites e https://eventescapes.com/venues/la-bombonera/seating-guide
 - Path tracing para three.js: https://github.com/gkjohnson/three-gpu-pathtracer
+- Ponto de ônibus (acrescentado em 2026-12-15): https://www.mobilize.org.br/midias/pesquisas/sistemas-de-prioridade-ao-onibus---caderno-tecnico.pdf e https://www.cetsp.com.br/media/392046/msuvol10_parte1_pontodeonibusrev01.pdf
 - Vaga de automóvel (acrescentado em 2026-12-15): https://semec.portovelho.ro.gov.br/artigo/19945/secao-viii-das-areas-de-estacionamento ; corredor de 5 m: https://www.projetopark.com.br/largura-corredor-circulacao-garagem/
 - Dimensões de ônibus, Resolução CONTRAN nº 882/2021 (acrescentado em 2026-12-15): https://www.legisweb.com.br/legislacao/?id=425133
 - Tamanho de catraca (acrescentado em 2026-12-15): https://turnstilesfactory.com/blog/turnstile-gate-size-guide

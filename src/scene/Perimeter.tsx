@@ -5,6 +5,7 @@ import { useLayoutEffect, useMemo, useRef } from 'react'
 import { BoxGeometry, type InstancedMesh } from 'three'
 import { computeCapacity } from '../core/capacity'
 import { perimeter, perimeterBoxes } from '../core/perimeter'
+import { transport, transportBoxes } from '../core/transport'
 import { useStadiumStore } from '../store/useStadiumStore'
 
 const UNIT_BOX = new BoxGeometry(1, 1, 1)
@@ -24,6 +25,11 @@ const TRUCK_COLOR = '#f2f2ef'
 const LINE_COLOR = '#f4f4f0'
 const CAR_COLOR = '#b9bdc2'
 const DARK_CAR_COLOR = '#2f3439'
+/** Shelter glass, the yellow stop marking, a white city bus, a blue metro sign (a look). */
+const GLASS_COLOR = '#a9c4cf'
+const STOP_COLOR = '#f2c81b'
+const CITY_BUS_COLOR = '#e9e7e1'
+const METRO_COLOR = '#1f5fbf'
 
 function Boxes({ matrices, color, opacity = 1 }: { matrices: Float32Array; color: string; opacity?: number }) {
   const count = matrices.length / 16
@@ -49,6 +55,7 @@ export default function Perimeter() {
   // The whole spec: perimeter() keeps its result per spec object, so the feasibility panel, which asks
   // for the same one, does not compute it again.
   const boxes = useMemo(() => (spec.operation ? perimeterBoxes(perimeter(spec, computeCapacity(spec))) : null), [spec])
+  const moving = useMemo(() => (spec.operation?.transport ? transportBoxes(transport(spec)) : null), [spec])
   if (!boxes) return null
   return (
     <group>
@@ -70,6 +77,17 @@ export default function Perimeter() {
       <Boxes matrices={boxes.lines} color={LINE_COLOR} />
       <Boxes matrices={boxes.cars} color={CAR_COLOR} />
       <Boxes matrices={boxes.darkCars} color={DARK_CAR_COLOR} />
+      {/* Step 5: the bus stop and the metro entrance. */}
+      {moving && (
+        <>
+          <Boxes matrices={moving.glass} color={GLASS_COLOR} opacity={0.45} />
+          <Boxes matrices={moving.concrete} color={MIXED_COLOR} />
+          <Boxes matrices={moving.dark} color={POST_COLOR} />
+          <Boxes matrices={moving.marks} color={STOP_COLOR} />
+          <Boxes matrices={moving.bus} color={CITY_BUS_COLOR} />
+          <Boxes matrices={moving.sign} color={METRO_COLOR} />
+        </>
+      )}
     </group>
   )
 }

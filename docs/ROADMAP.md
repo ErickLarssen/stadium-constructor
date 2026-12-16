@@ -350,18 +350,35 @@ Cancelada em 2026-12-13 (decisão do dono): no teste no navegador, as peças est
 - [x] **Etapa 1 — Orçamento e traçado** (quadras e ruas)
   - Orçamento (`CITY_BUDGET`): estádio grande na cidade, qualidade Alta, tudo ligado: cerca de 90 fps sem a cidade; a cidade pode gastar até 8 ms dos 22 ms de um quadro a 45 fps, com uma chamada de desenho por tipo de peça. Grade de quadras de 92 m e ruas locais de 12 m (8 m de pista e 2 m de calçada, §4) alinhadas ao campo, do núcleo (estádio, praça, estacionamento, lote, grade e transporte) até a paisagem a 600 m; os eixos são avenidas que continuam as ruas do entorno. Liga sozinha no ambiente Cidade. Custo medido: cerca de 3 fps (4 chamadas de desenho).
 - [ ] **Etapa 2 — Prédios** (lotes por quadra, alturas variadas, janelas acesas à noite)
-- [ ] **Etapa 3 — Praças e árvores**
+- [ ] **Etapa 3 — Praças e árvores** (árvores com tronco, galhos e cachos de folhas gerados por código; detalhadas perto, simples longe)
 - [ ] **Etapa 4 — Menos detalhe de longe** (emenda com a paisagem; qualidade Baixa com menos peças)
 - [ ] **Etapa 5 — Fechamento**
 
 **Pronto quando:** cidade densa ao redor do estádio grande sem cair abaixo de 45 fps na qualidade Alta.
 
-## Fase 35 — Materiais realistas (só no modo foto)
+## Fase 35 — Anel inferior sem pista
+- [ ] Pesquisa antes de começar: reformas reais que tiraram a pista de atletismo e aproximaram a arquibancada do campo (distâncias, inclinação, cantos), registradas no `REFERENCIAS.md` §6
+- [ ] Opção no estádio oval: tirar a pista e trazer a borda de dentro do anel inferior para perto do campo, em retângulo, mantendo a forma oval por fora e os anéis de cima; campo um pouco rebaixado; capacidade, visibilidade e viabilidade recalculadas; nome genérico na tela
+
+**Pronto quando:** um estádio oval com pista vira, com uma opção, um estádio sem pista com mais lugares, e os números de capacidade e de visibilidade continuam corretos.
+
+## Fase 36 — Fachada: entradas e acabamento externo
+- [ ] Entradas desenhadas na fachada (portais, marquises), ligadas às catracas e portões da Fase 33; acabamento da área externa (piso diferente na frente das entradas, bancos, iluminação de rua, lixeiras)
+
+**Pronto quando:** dá para ver, da rua, por onde o público entra no estádio, sem perder fps.
+
+## Fase 37 — Veículos e torcedores detalhados
+- [ ] Veículos gerados por código com farol, para-brisa, rodas com calota, retrovisores e linhas das portas (ônibus dos times, ônibus da linha, carros, caminhões de TV)
+- [ ] Torcedores com variações de corpo, tom de pele, cabelo, roupa, olhos e nariz; detalhe só perto da câmera no modo foto. Modelos esculpidos ou arquivos externos só com aprovação
+
+**Pronto quando:** de perto, veículos e torcedores parecem acabados, e o estádio grande mantém o fps.
+
+## Fase 38 — Materiais realistas (só no modo foto)
 - [ ] Texturas geradas por código, ambiente gerado por código (sem baixar céu de servidor externo), oclusão de ambiente e brilho; qualquer dependência nova só com aprovação
 
 **Pronto quando:** o editor mantém o fps atual e o modo foto fica visivelmente melhor.
 
-## Fase 36 — Foto realista (path tracing)
+## Fase 39 — Foto realista (path tracing)
 - [ ] **Etapa 1 — Teste curto:** memória e tempo no notebook com cadeiras simplificadas; decidir com o dono se a fase segue e aprovar a dependência (`three-gpu-pathtracer`)
 - [ ] Etapas seguintes definidas depois do teste (barra de progresso, botão de parar)
 

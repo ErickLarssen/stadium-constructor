@@ -337,7 +337,8 @@ Cancelada em 2026-12-13 (decisão do dono): no teste no navegador, as peças est
   - Portões de entrada em frente às catracas (nunca menos de 1 m, FIFA 5.1) e 8 portões só de saída entre elas, somando capacidade ÷ (82 pessoas/m/min × 8 min) (SGSA); folhas abertas para fora. Sem portões no lago (a saída é pelas passarelas). Estádio grande: cerca de 100 m de saída, 90 fps.
 - [x] **Etapa 3 — Ônibus dos times** e zona mista
   - No lado oeste (o da tribuna e dos vestiários, FIFA 6.1), encostados na parede e ao lado das catracas: duas vagas para ônibus de 14 × 2,6 m (CONTRAN 882), a zona mista entre elas e o estádio e uma cobertura até a porta dos ônibus. Sem lugar (lago, colina, sem arquibancada oeste ou sem espaço), um aviso diz por quê. Cabe nos 8 modelos; 100 fps no estádio grande.
-- [ ] **Etapa 4 — Área de TV e vagas VIP**
+- [x] **Etapa 4 — Área de TV e vagas VIP**
+  - Pela categoria UEFA (§4): pátio de TV de 300 a 1.000 m² junto à parede oeste, do outro lado das catracas do meio em relação aos ônibus, com caminhões e antenas; 20 a 150 vagas VIP de 2,5 × 5 m em fileiras com corredor de 5 m, dentro da grade, na metade oeste, fora dos caminhos do público até os portões. Quando não cabe, aviso com quantas faltam. Cabe nos 8 modelos com praça (sem praça, faltam algumas vagas em 2 deles); cerca de 25 ms a mais por edição.
 - [ ] **Etapa 5 — Transporte** (ponto de ônibus, estação)
 - [ ] **Etapa 6 — Fechamento**
 

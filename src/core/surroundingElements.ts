@@ -43,7 +43,7 @@ export const LOT_GAP = 10
 export const LOT_LENGTH = 90
 export const LOT_WIDTH = 64
 export const LOT_ROAD_GAP = 8
-/** A stall: width (along the row) and depth; the aisle between double rows. */
+/** A stall: width (along the row) and depth, 2.5 × 5 m, REFERENCIAS.md §4 (vaga de automóvel); the aisle between double rows (a look). */
 export const STALL_WIDTH = 2.5
 export const STALL_DEPTH = 5
 export const LOT_AISLE = 6

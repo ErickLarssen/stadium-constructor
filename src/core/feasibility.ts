@@ -21,7 +21,7 @@ import { type RakeTier, resolveTiers, rowRise, type ResolvedTier, tierAt, tierBa
 import { freePlanProblems } from './freePlan'
 import { checkSite } from './site'
 import { footbridges } from './sunkenSite'
-import { exitGateWidthNeeded, FIGURES, turnstilesNeeded } from './figures'
+import { capacityCategory, exitGateWidthNeeded, FIGURES, operationNeeds, pitchCategoryLimit, turnstilesNeeded, uefaCategory, type UefaCategory } from './figures'
 import { perimeter } from './perimeter'
 import { buildRoofCrown, roofDiameter } from './catalog/roofCrown'
 import type { RoofSystem } from './catalog/roofTypes'
@@ -391,6 +391,39 @@ export function checkOperation(spec: StadiumSpec): FeasibilityResult[] {
       excess: missing ? 1 : 0,
     })
   }
+  if (spec.operation?.tvAndVip) {
+    const capacity = computeCapacity(spec)
+    const category = uefaCategory(spec.field, capacity)
+    const needs = operationNeeds(category)
+    const { tv, vip } = perimeter(spec, capacity)
+    const level = category === 0 ? 'da categoria 1 (o estádio não chega a nenhuma)' : `da categoria ${category}`
+    const tvMissing = tv && 'missing' in tv ? tv.missing : null
+    results.push({
+      id: 'operation-tv',
+      level: tvMissing ? 'warning' : 'info',
+      message: tvMissing
+        ? `O pátio dos caminhões de TV (${needs.tvArea.toLocaleString('pt-BR')} m², ${level}) não cabe junto à arquibancada principal: ${tvMissing === 'sunken' ? 'com lago ou colina em volta do estádio rebaixado não há chão plano junto à parede' : tvMissing === 'wall' ? 'falta a arquibancada do lado oeste' : 'falta espaço entre o estádio, as catracas, os ônibus e a grade'}.`
+        : `Pátio dos caminhões de TV de ${needs.tvArea.toLocaleString('pt-BR')} m², o mínimo ${level}, junto à arquibancada principal.`,
+      source: 'UEFA, art. 36',
+      // Not a lock for "Seguir normas": it depends on the category, which grows with the seats.
+      norm: false,
+      excess: tvMissing ? needs.tvArea : 0,
+    })
+    const drawn = vip && 'stalls' in vip ? vip.stalls.length : 0
+    const short = needs.vipSpaces - drawn
+    results.push({
+      id: 'operation-vip',
+      level: short > 0 ? 'warning' : 'info',
+      message:
+        short > 0
+          ? `Faltam ${short.toLocaleString('pt-BR')} das ${needs.vipSpaces} vagas VIP ${level}: ${vip && 'missing' in vip ? 'com lago ou colina em volta do estádio rebaixado não há chão plano' : 'não cabem dentro da grade sem cruzar os caminhos do público até os portões'}.`
+          : `${needs.vipSpaces} vagas VIP, o mínimo ${level}, dentro da grade e fora dos caminhos do público.`,
+      source: 'UEFA',
+      // Not a lock for "Seguir normas": it depends on the category, which grows with the seats.
+      norm: false,
+      excess: Math.max(0, short),
+    })
+  }
   return results
 }
 
@@ -466,11 +499,9 @@ export function aisleEveryRange(current: number, followNorms: boolean): Range {
 // ---------------------------------------------------------------------------------------------
 // "Números do estádio" (phase 23, step 4): figures shown in the panel, never warnings.
 // FIGURES, turnstilesNeeded and exitGateWidthNeeded live in figures.ts (re-exported here).
-export { exitGateWidthNeeded, FIGURES, turnstilesNeeded } from './figures'
+export { capacityCategory, exitGateWidthNeeded, FIGURES, pitchCategoryLimit, turnstilesNeeded, type UefaCategory } from './figures'
 
 
-/** UEFA category: 1 to 4, or 0 when the stadium reaches none. */
-export type UefaCategory = 0 | 1 | 2 | 3 | 4
 
 export interface StadiumFigures {
   /** Estimated minutes to leave the stands, for the slowest tier (null = no stands). */
@@ -497,29 +528,6 @@ export function tierExitMinutes(tier: Pick<Tier, 'rows' | 'aisleEvery' | 'vomito
 }
 
 
-
-/** Highest category the field size allows: 4 at 105 × 68, 1 inside 100–105 × 64–68, 0 otherwise. */
-export function pitchCategoryLimit(field: Pick<StadiumSpec['field'], 'length' | 'width'>): UefaCategory {
-  const near = (a: number, b: number) => Math.abs(a - b) < EPSILON
-  if (near(field.length, FIGURES.uefaPitch.length) && near(field.width, FIGURES.uefaPitch.width)) return 4
-  const c1 = FIGURES.uefaPitchCategory1
-  const fits =
-    field.length >= c1.minLength - EPSILON &&
-    field.length <= c1.maxLength + EPSILON &&
-    field.width >= c1.minWidth - EPSILON &&
-    field.width <= c1.maxWidth + EPSILON
-  return fits ? 1 : 0
-}
-
-/** Category the seats alone reach (the highest minimum the capacity passes). */
-export function capacityCategory(capacity: number): UefaCategory {
-  let category: UefaCategory = 0
-  FIGURES.uefaMinSeats.forEach((min, i) => {
-    if (capacity >= min) category = (i + 1) as UefaCategory
-  })
-  return category
-}
-
 /** The figures of the "Números do estádio" box. */
 export function stadiumFigures(spec: StadiumSpec, capacity: number = computeCapacity(spec)): StadiumFigures {
   const layout = resolvePlanLayout(spec)
@@ -539,7 +547,7 @@ export function stadiumFigures(spec: StadiumSpec, capacity: number = computeCapa
     exitMinutes,
     exitTierId,
     turnstiles: turnstilesNeeded(capacity),
-    uefaCategory: Math.min(bySeats, byField) as UefaCategory,
+    uefaCategory: uefaCategory(spec.field, capacity),
     categoryLimitedByField: byField < bySeats,
   }
 }

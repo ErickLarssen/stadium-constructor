@@ -73,6 +73,7 @@ Observação: uma fonte secundária (Archgyan) cita 109 e 73 pessoas/m/min. **Va
 - **Vestiários** [Norma, FIFA 6.1]: dois conjuntos, idealmente em lados opostos do túnel dos jogadores e perto da arquibancada principal.
 - **Área de transmissão** [Norma, UEFA art. 36]: pátio para os caminhões de TV. Mínimo de **300 m²** (categoria 1), **400** (2), **600** (3) e **1.000 m²** (categoria 4).
 - **Vagas VIP** [Norma, UEFA]: 20 / 50 / 100 / **150** por categoria (1 a 4).
+- **Vaga de automóvel** [Norma municipal, Código de Obras de Porto Velho]: **12,50 m²**, com **2,50 m** de largura (2,50 × 5,00 m). Outras cidades pedem um pouco menos (São Paulo: 2,20 × 4,50 m). **Corredor** para vagas a 90°: **5,00 m** [Secundária, guias de projeto de garagem]. No construtor, as vagas VIP (Fase 33) e os estacionamentos do entorno usam 2,50 × 5,00 m.
 - **Capacidade mínima sentada** [Norma, UEFA]: 200 / 1.500 / 4.500 / **8.000** (categorias 1 a 4).
 - **Iluminação para TV, categoria 4 UEFA** [Norma, regulamento de 2025]: **1.400 lux** no plano horizontal e **1.000 lux** no vertical.
 - **Altura livre sobre a rua** [Norma, DNER/DNIT, Manual de Projeto Geométrico de Rodovias Rurais, 5.5.4]: o gabarito vertical tradicional no Brasil é de **5,50 m**; em casos específicos pode cair a 4,50 m. No construtor, só o que fica acima de 5,50 m pode avançar do lote sobre a rua (Fase 32). Até onde pode avançar não tem norma nem medida publicada (nem da Bombonera): o limite é o outro lado da rua desenhada, decisão do dono em 2026-12-13.
@@ -183,6 +184,7 @@ Recomendação: path tracing como "Foto realista" (fiel) e IA, se um dia entrar,
 - Green Guide 11.4 (alturas de guarda-corpo, acrescentado em 2026-12-10): https://www.westminster.gov.uk/media/document/guide-to-safety-at-sports-grounds
 - Paredão de camarotes: https://www.fordfield.com/stadium-info/about-ford-field , https://suitehop.com/venues/nissan-stadium-suites e https://eventescapes.com/venues/la-bombonera/seating-guide
 - Path tracing para three.js: https://github.com/gkjohnson/three-gpu-pathtracer
+- Vaga de automóvel (acrescentado em 2026-12-15): https://semec.portovelho.ro.gov.br/artigo/19945/secao-viii-das-areas-de-estacionamento ; corredor de 5 m: https://www.projetopark.com.br/largura-corredor-circulacao-garagem/
 - Dimensões de ônibus, Resolução CONTRAN nº 882/2021 (acrescentado em 2026-12-15): https://www.legisweb.com.br/legislacao/?id=425133
 - Tamanho de catraca (acrescentado em 2026-12-15): https://turnstilesfactory.com/blog/turnstile-gate-size-guide
 - Renderização por IA a partir do 3D: https://www.studiomatrx.org/students/ai-assisted-design-workflows/diffusion-on-the-viewport e https://docs.comfy.org/tutorials/controlnet/depth-controlnet.md

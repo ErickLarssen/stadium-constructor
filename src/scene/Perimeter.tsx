@@ -19,6 +19,11 @@ const GATE_COLOR = '#3d4a52'
 const WINDOW_COLOR = '#1c2328'
 const MIXED_COLOR = '#d6d2c8'
 const BAY_COLOR = '#2b2e31'
+/** White TV trucks, white stall lines, silver and dark VIP cars (a look). */
+const TRUCK_COLOR = '#f2f2ef'
+const LINE_COLOR = '#f4f4f0'
+const CAR_COLOR = '#b9bdc2'
+const DARK_CAR_COLOR = '#2f3439'
 
 function Boxes({ matrices, color, opacity = 1 }: { matrices: Float32Array; color: string; opacity?: number }) {
   const count = matrices.length / 16
@@ -40,16 +45,10 @@ function Boxes({ matrices, color, opacity = 1 }: { matrices: Float32Array; color
 
 export default function Perimeter() {
   const spec = useStadiumStore((state) => state.spec)
-  const operation = spec.operation
-  // Only what the perimeter depends on (the whole spec object is new on every edit).
-  const { tiers, field, layout, roof, facade, site, surroundings, exits, towers } = spec
   const busColor = spec.meta.colors.primary
-  const boxes = useMemo(() => {
-    if (!operation) return null
-    const capacity = computeCapacity(spec)
-    return perimeterBoxes(perimeter({ tiers, field, layout, roof, facade, site, surroundings, exits, towers, operation }, capacity))
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- capacity follows the stands, listed below
-  }, [operation, tiers, field, layout, roof, facade, site, surroundings, exits, towers])
+  // The whole spec: perimeter() keeps its result per spec object, so the feasibility panel, which asks
+  // for the same one, does not compute it again.
+  const boxes = useMemo(() => (spec.operation ? perimeterBoxes(perimeter(spec, computeCapacity(spec))) : null), [spec])
   if (!boxes) return null
   return (
     <group>
@@ -64,6 +63,13 @@ export default function Perimeter() {
       <Boxes matrices={boxes.windows} color={WINDOW_COLOR} />
       <Boxes matrices={boxes.mixed} color={MIXED_COLOR} />
       <Boxes matrices={boxes.bay} color={BAY_COLOR} />
+      {/* Step 4: the TV compound and the VIP parking. */}
+      <Boxes matrices={boxes.trucks} color={TRUCK_COLOR} />
+      <Boxes matrices={boxes.dishes} color={CANOPY_COLOR} />
+      <Boxes matrices={boxes.lowFence} color={PANEL_COLOR} />
+      <Boxes matrices={boxes.lines} color={LINE_COLOR} />
+      <Boxes matrices={boxes.cars} color={CAR_COLOR} />
+      <Boxes matrices={boxes.darkCars} color={DARK_CAR_COLOR} />
     </group>
   )
 }

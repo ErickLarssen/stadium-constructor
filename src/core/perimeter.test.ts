@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import { computeCapacity } from './capacity'
 import { checkFeasibility, exitGateWidthNeeded, FIGURES, turnstilesNeeded } from './feasibility'
-import { BUS, FENCE_HEIGHT, TEAM, fenceLine, perimeter, perimeterBoxes, rayExit, TURNSTILE } from './perimeter'
+import { operationNeeds, uefaCategory } from './figures'
+import { STALL_DEPTH, STALL_WIDTH } from './surroundingElements'
+import { BUS, FENCE_HEIGHT, TEAM, TV_DEPTH, fenceLine, perimeter, perimeterBoxes, rayExit, TURNSTILE } from './perimeter'
 import { stadiumExtents } from './site'
 import { lotEdges } from './siteCut'
 import { stadiumSpecSchema } from './spec'
@@ -78,7 +80,7 @@ describe('the perimeter around the stadium (phase 33, step 1)', () => {
 
   it('draws nothing when off, and only what is on', () => {
     const base = createLargeStadiumSpec()
-    expect(perimeter(base, 1000)).toEqual({ fence: null, panels: [], banks: [], turnstiles: 0, gates: [], exitWidth: 0, team: null })
+    expect(perimeter(base, 1000)).toEqual({ fence: null, panels: [], banks: [], turnstiles: 0, gates: [], exitWidth: 0, team: null, tv: null, vip: null })
     const fenceOnly = perimeter({ ...base, operation: { fence: true, turnstiles: false } }, computeCapacity(base))
     expect(fenceOnly.banks).toHaveLength(0)
     expect(fenceOnly.panels.length).toBeGreaterThan(0)
@@ -173,5 +175,58 @@ describe('the perimeter around the stadium (phase 33, step 1)', () => {
     const ok = large({ operation: { fence: false, turnstiles: false, teamBuses: true } })
     expect(stadiumSpecSchema.parse(ok).operation?.teamBuses).toBe(true)
     expect(checkFeasibility(ok).find((r) => r.id === 'operation-team')?.level).toBe('info')
+  })
+
+  it('sizes the TV compound and the VIP parking by the UEFA category (step 4)', () => {
+    expect(operationNeeds(4)).toEqual({ tvArea: 1000, vipSpaces: 150 })
+    expect(operationNeeds(2)).toEqual({ tvArea: 400, vipSpaces: 50 })
+    expect(operationNeeds(0)).toEqual({ tvArea: 300, vipSpaces: 20 })
+    const spec = large({ operation: { ...ON, teamBuses: true, tvAndVip: true } })
+    const capacity = computeCapacity(spec)
+    const needs = operationNeeds(uefaCategory(spec.field, capacity))
+    const p = perimeter(spec, capacity)
+    const tv = p.tv
+    const team = p.team
+    if (!tv || 'missing' in tv || !team || 'missing' in team) throw new Error('no areas')
+    expect((tv.x2 - tv.x1) * (tv.wallZ - tv.outZ)).toBeCloseTo(needs.tvArea, 6)
+    expect(tv.wallZ - tv.outZ).toBe(TV_DEPTH)
+    expect(tv.trucks.length).toBeGreaterThan(0)
+    // The TV compound and the team area do not overlap.
+    expect(tv.x2 <= team.x1 || team.x2 <= tv.x1).toBe(true)
+    const vip = p.vip
+    if (!vip || !('stalls' in vip)) throw new Error('no vip')
+    expect(vip.stalls).toHaveLength(needs.vipSpaces)
+    for (const [x, z] of vip.stalls) {
+      // On the west half, inside the fence, apart from the banks and the two areas.
+      expect(z).toBeLessThan(0)
+      for (const corner of [[x - STALL_WIDTH / 2, z - STALL_DEPTH / 2], [x + STALL_WIDTH / 2, z + STALL_DEPTH / 2]]) {
+        expect(Math.hypot(corner[0], corner[1])).toBeLessThan(rayExit(p.fence!, Math.atan2(corner[1], corner[0]))!)
+      }
+      for (const area of [[tv.x1, tv.x2, tv.outZ, tv.wallZ], [team.x1, team.x2, team.bayZ, team.wallZ]]) {
+        const touches = x + STALL_WIDTH / 2 > area[0] && x - STALL_WIDTH / 2 < area[1] && z + STALL_DEPTH / 2 > area[2] && z - STALL_DEPTH / 2 < area[3]
+        expect(touches).toBe(false)
+      }
+      for (const bank of p.banks) expect(Math.hypot(x - bank.x, z - bank.z)).toBeGreaterThan(bank.width / 2)
+    }
+    // No two spaces on the same spot.
+    expect(new Set(vip.stalls.map(([x, z]) => `${x.toFixed(2)},${z.toFixed(2)}`)).size).toBe(vip.stalls.length)
+    const boxes = perimeterBoxes(p)
+    expect(boxes.trucks.length / 16).toBe(tv.trucks.length)
+    expect(boxes.lines.length / 16).toBe(2 * vip.stalls.length)
+    const ids = checkFeasibility(spec).filter((r) => r.id.startsWith('operation-'))
+    expect(ids.find((r) => r.id === 'operation-tv')?.level).toBe('info')
+    expect(ids.find((r) => r.id === 'operation-vip')?.level).toBe('info')
+  })
+
+  it('says how many VIP spaces are missing when they do not fit', () => {
+    const base = createLargeStadiumSpec()
+    const ext = stadiumExtents(base)
+    // A lot just big enough for the stadium: no room for 150 spaces.
+    const site = { length: ext.north + ext.south + 24, width: ext.east + ext.west + 24, offsetX: 0, offsetZ: 0 }
+    const spec = large({ site, operation: { ...ON, tvAndVip: true } })
+    const vip = checkFeasibility(spec).find((r) => r.id === 'operation-vip')
+    expect(vip?.level).toBe('warning')
+    expect(vip?.message).toMatch(/^Faltam \d+ das 150 vagas VIP/)
+    expect(stadiumSpecSchema.parse(spec).operation?.tvAndVip).toBe(true)
   })
 })

@@ -119,9 +119,13 @@ export default function FeasibilityPanel() {
     return () => window.removeEventListener('keydown', onKey)
   }, [highlight, clear])
 
-  /** "Anel superior · Canto nordeste", "Anel inferior", "Cobertura" or "Campo". */
+  /** "Anel superior · Canto nordeste", "Anel inferior", "Cobertura", "Lote", "Entorno" or "Campo". */
   function where(result: FeasibilityResult): string {
-    if (!result.target) return result.id.startsWith('roof-') ? 'Cobertura' : 'Campo'
+    if (!result.target) {
+      if (result.id.startsWith('roof-')) return 'Cobertura'
+      if (result.id.startsWith('site-')) return 'Lote'
+      return result.id.startsWith('operation-') ? 'Entorno' : 'Campo'
+    }
     const tier = spec.tiers.find((t) => t.id === result.target?.tierId)
     const name = tier ? tierName(tier.level, spec.tiers.length) : 'Anel'
     return result.target.placement ? `${name} · ${sectionName(result.target.placement)}` : name
@@ -208,7 +212,7 @@ export default function FeasibilityPanel() {
               {figures.uefaCategory === 0 ? 'Nenhuma' : figures.uefaCategory}
               <small>
                 {figures.categoryLimitedByField ? 'Limitada pelo tamanho do campo. ' : ''}
-                Só pela capacidade e pelo campo; iluminação, área de TV e vagas VIP ainda não entram.
+                Só pela capacidade e pelo campo; a iluminação ainda não entra. A área de TV e as vagas VIP seguem esta categoria.
               </small>
             </dd>
           </div>

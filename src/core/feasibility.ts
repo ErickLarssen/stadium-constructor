@@ -20,7 +20,7 @@ import { applyTransform, sectionTransform } from './standGeometry'
 import { type RakeTier, resolveTiers, rowRise, type ResolvedTier, tierAt, tierBackEdge, tierVersions } from './tierLayout'
 import { freePlanProblems } from './freePlan'
 import { checkSite } from './site'
-import { footbridges } from './sunkenSite'
+import { BRIDGE_WIDTH, footbridges } from './sunkenSite'
 import { capacityCategory, exitGateWidthNeeded, FIGURES, operationNeeds, pitchCategoryLimit, turnstilesNeeded, uefaCategory, type UefaCategory } from './figures'
 import { perimeter } from './perimeter'
 import { transport } from './transport'
@@ -346,6 +346,31 @@ export function checkRunoff(field: StadiumSpec['field']): FeasibilityResult[] {
 }
 
 /** Every rule, most serious first (block, then warning, then info; same level keeps rule order). */
+/**
+ * Phase 33, step 6: with a lake around a sunken stadium, the public leaves only by the footbridges
+ * (BRIDGE_WIDTH each). Together they must be as wide as the exit gates would be: everybody out in
+ * 8 minutes at 82 people per meter per minute on level ground (REFERENCIAS.md §3, SGSA). The bridge
+ * width is not a choice in the panel, so this warns without locking "Seguir normas".
+ */
+export function checkFootbridges(spec: StadiumSpec): FeasibilityResult[] {
+  if (spec.site?.sunken?.fill !== 'lake') return []
+  const bridges = footbridges(spec).length
+  const needed = exitGateWidthNeeded(computeCapacity(spec))
+  const width = bridges * BRIDGE_WIDTH
+  if (width + EPSILON >= needed) return []
+  const minutes = needed > 0 && width > 0 ? (FIGURES.exitReferenceMinutes * needed) / width : null
+  return [
+    {
+      id: 'site-footbridges',
+      level: 'warning',
+      message: `As passarelas do lago são estreitas para a saída: ${bridges === 0 ? 'não há nenhuma' : `${bridges} de ${BRIDGE_WIDTH} m somam ${width} m`}, e o público precisa de ${Math.ceil(needed).toLocaleString('pt-BR')} m para sair em ${FIGURES.exitReferenceMinutes} minutos${minutes ? ` (assim leva cerca de ${Math.ceil(minutes)} minutos)` : ''}. Reduza a capacidade ou troque o lago por aterro.`,
+      source: 'SGSA (vazão de saída)',
+      norm: false,
+      excess: needed - width,
+    },
+  ]
+}
+
 /** Phase 33: what the fence and the turnstiles drawn around the stadium follow (only when on). */
 export function checkOperation(spec: StadiumSpec): FeasibilityResult[] {
   const results: FeasibilityResult[] = []
@@ -453,6 +478,7 @@ export function checkFeasibility(spec: StadiumSpec): FeasibilityResult[] {
     ...checkRoofShape(spec),
     ...checkSite(spec),
     ...checkOperation(spec),
+    ...checkFootbridges(spec),
   ]
   return results.sort((a, b) => LEVEL_ORDER[a.level] - LEVEL_ORDER[b.level])
 }

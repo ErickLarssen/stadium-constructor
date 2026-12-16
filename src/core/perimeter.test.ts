@@ -1,13 +1,13 @@
 import { describe, expect, it } from 'vitest'
 import { computeCapacity } from './capacity'
-import { checkFeasibility, exitGateWidthNeeded, FIGURES, turnstilesNeeded } from './feasibility'
+import { checkFeasibility, checkFootbridges, exitGateWidthNeeded, FIGURES, turnstilesNeeded } from './feasibility'
 import { operationNeeds, uefaCategory } from './figures'
 import { STALL_DEPTH, STALL_WIDTH } from './surroundingElements'
 import { BUS, FENCE_HEIGHT, TEAM, TV_DEPTH, fenceLine, perimeter, perimeterBoxes, rayExit, TURNSTILE } from './perimeter'
 import { stadiumExtents } from './site'
 import { lotEdges } from './siteCut'
 import { stadiumSpecSchema } from './spec'
-import { footbridges, stadiumFootprint } from './sunkenSite'
+import { BRIDGE_WIDTH, footbridges, stadiumFootprint } from './sunkenSite'
 import { SIDEWALK_WIDTH } from './siteLimits'
 import { createLargeStadiumSpec } from './testStadiums'
 
@@ -228,5 +228,29 @@ describe('the perimeter around the stadium (phase 33, step 1)', () => {
     expect(vip?.level).toBe('warning')
     expect(vip?.message).toMatch(/^Faltam \d+ das 150 vagas VIP/)
     expect(stadiumSpecSchema.parse(spec).operation?.tvAndVip).toBe(true)
+  })
+})
+
+describe('the footbridges of the lake carry the exit flow (phase 33, step 6)', () => {
+  it('warns when the footbridges are narrower than the exit flow needs, and not when wide enough', () => {
+    const base = createLargeStadiumSpec()
+    const ext = stadiumExtents(base)
+    const site = { length: ext.north + ext.south + 40, width: ext.east + ext.west + 40, offsetX: 0, offsetZ: 0, sunken: { depth: 6, edge: 'wall' as const, fill: 'lake' as const } }
+    const spec = { ...base, site }
+    const capacity = computeCapacity(spec)
+    const bridges = footbridges(spec).length
+    expect(bridges * BRIDGE_WIDTH).toBeLessThan(exitGateWidthNeeded(capacity))
+    const warning = checkFootbridges(spec)[0]
+    expect(warning.level).toBe('warning')
+    expect(warning.excess).toBeCloseTo(exitGateWidthNeeded(capacity) - bridges * BRIDGE_WIDTH, 9)
+    expect(warning.message).toMatch(/^As passarelas do lago são estreitas/)
+    // With hill instead of a lake, or no sunken stadium: nothing.
+    expect(checkFootbridges({ ...spec, site: { ...site, sunken: { ...site.sunken, fill: 'hill' as const } } })).toEqual([])
+    expect(checkFootbridges(base)).toEqual([])
+  })
+
+  it('four bridges carry up to 26.240 people in time', () => {
+    // A stadium of up to 4 × 10 m × 82 × 8 = 26.240 people gets out over 4 bridges in time.
+    expect(exitGateWidthNeeded(26240)).toBeCloseTo(4 * BRIDGE_WIDTH, 9)
   })
 })

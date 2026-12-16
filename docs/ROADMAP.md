@@ -330,7 +330,7 @@ Cancelada em 2026-12-13 (decisão do dono): no teste no navegador, as peças est
 
 **Pronto quando:** o lote bloqueia o que não cabe e o estádio rebaixado tem entrada pelo meio da arquibancada.
 
-## Fase 33 — Entorno operacional
+## Fase 33 — Entorno operacional ✅ concluída
 - [x] **Etapa 1 — Grade e catracas** calculadas (`REFERENCIAS.md` §3 e §4)
   - Grade de 2,5 m na borda do lote, da praça ou a 25 m do estádio, aberta onde o público entra; catracas = capacidade ÷ 660 por hora, em 8 blocos com cobertura (no lago, uma por passarela, na calçada). Estádio grande com tudo ligado: 87 a 95 fps.
 - [x] **Etapa 2 — Portões** de torcida e saídas
@@ -341,7 +341,8 @@ Cancelada em 2026-12-13 (decisão do dono): no teste no navegador, as peças est
   - Pela categoria UEFA (§4): pátio de TV de 300 a 1.000 m² junto à parede oeste, do outro lado das catracas do meio em relação aos ônibus, com caminhões e antenas; 20 a 150 vagas VIP de 2,5 × 5 m em fileiras com corredor de 5 m, dentro da grade, na metade oeste, fora dos caminhos do público até os portões. Quando não cabe, aviso com quantas faltam. Cabe nos 8 modelos com praça (sem praça, faltam algumas vagas em 2 deles); cerca de 25 ms a mais por edição.
 - [x] **Etapa 5 — Transporte** (ponto de ônibus, estação)
   - Ponto de ônibus na calçada de uma rua do lote (oeste primeiro) ou ao lado da rua oeste do entorno: abrigo de 1,2 m e embarque de 1,2 m (WRI Brasil), parada pintada de 2,7 m × 36 m na rua (CET-SP), com um ônibus parado. Entrada do metrô fora da grade (e além da rua oeste do lote), com escada, mureta, cobertura e placa. Sem rua, sem ponto (o painel avisa). FIFA/UEFA não dão números para isso.
-- [ ] **Etapa 6 — Fechamento**
+- [x] **Etapa 6 — Fechamento**
+  - Estádio grande (65 mil lugares) na cidade com tudo ligado: 91 fps (92 sem nada) e o mesmo tempo por edição. Nada se sobrepõe nos 8 modelos, sem praça, com praça e com lote (teste `operationOverlap`). Links antigos abrem iguais. Novo aviso: passarelas do lago estreitas para a saída (4 × 10 m contra a vazão de 82 pessoas/m/min em 8 min). Avisos do lote e do entorno agrupados como "Lote" e "Entorno" no painel.
 
 **Pronto quando:** cada elemento aparece na cena e entra no relatório de viabilidade (ex.: "faltam 12 catracas").
 

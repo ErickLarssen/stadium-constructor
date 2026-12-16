@@ -1,15 +1,15 @@
 // The edge of the lot (phase 32): a low concrete curb around it, red on a side the stadium passes.
 // Step 2: past each side that faces a street, a sidewalk, the road with its dashed middle line and
-// the far sidewalk. A few boxes and one InstancedMesh for the dashes; it only reads the spec.
+// the far sidewalk; where two streets meet they cross (core/siteStreets.ts). A few boxes and one
+// InstancedMesh for the painted marks (dashes and zebra crossings); it only reads the spec.
 
 import { useLayoutEffect, useMemo, useRef } from 'react'
 import { type InstancedMesh, Matrix4 } from 'three'
 import { siteEdges, siteMargins, siteNeeds, SITE_SIDES, type SiteSide } from '../core/site'
-import { SIDEWALK_WIDTH, STREET_ROAD_WIDTH } from '../core/siteLimits'
+import { CURB_WIDTH, type PlanRect, streetPieces } from '../core/siteStreets'
 import { useStadiumStore } from '../store/useStadiumStore'
 
 /** Sizes and colors (a look). */
-const CURB_WIDTH = 0.6
 const CURB_HEIGHT = 0.3
 const CURB_COLOR = '#b9b6ae'
 const OVER_COLOR = '#d63b2f'
@@ -18,7 +18,6 @@ const SIDEWALK_COLOR = '#a9a59c'
 const ROAD_COLOR = '#3b3d40'
 const ROAD_Y = 0.02
 const DASH_COLOR = '#e8e4d8'
-const DASH = { length: 3, gap: 6, width: 0.15 }
 
 type Box = { key: string; position: [number, number, number]; size: [number, number, number]; color: string }
 
@@ -38,9 +37,7 @@ export default function SiteBoundary() {
     if (!site) return { boxes, dashes }
     const margins = siteMargins(site, siteNeeds({ tiers, field, layout, roof, facade, exits, towers, site }))
     const edges = siteEdges(site)
-    const streets = new Set(site.streets ?? [])
     const [cx, cz] = [site.offsetX, site.offsetZ]
-    const reach = 2 * SIDEWALK_WIDTH + STREET_ROAD_WIDTH
     // A strip parallel to one side, from `from` to `to` meters past the lot line, `extra` past the corners.
     const strip = (side: SiteSide, from: number, to: number, height: number, extra: number): Pick<Box, 'position' | 'size'> => {
       const alongX = side === 'east' || side === 'west'
@@ -54,23 +51,18 @@ export default function SiteBoundary() {
     for (const side of SITE_SIDES) {
       // Each curb runs the full side, past the corners, so they close.
       boxes.push({ key: `curb-${side}`, ...strip(side, 0, CURB_WIDTH, CURB_HEIGHT, CURB_WIDTH), color: margins[side] < -0.05 ? OVER_COLOR : CURB_COLOR })
-      if (!streets.has(side)) continue
-      // The street runs on past the corners of the lot, as far as it is wide.
-      boxes.push({ key: `walk-near-${side}`, ...strip(side, CURB_WIDTH, SIDEWALK_WIDTH, SIDEWALK_HEIGHT, reach), color: SIDEWALK_COLOR })
-      boxes.push({ key: `road-${side}`, ...strip(side, SIDEWALK_WIDTH, SIDEWALK_WIDTH + STREET_ROAD_WIDTH, ROAD_Y, reach), color: ROAD_COLOR })
-      boxes.push({ key: `walk-far-${side}`, ...strip(side, SIDEWALK_WIDTH + STREET_ROAD_WIDTH, reach, SIDEWALK_HEIGHT, reach), color: SIDEWALK_COLOR })
-      const alongX = side === 'east' || side === 'west'
-      const sign = side === 'north' || side === 'east' ? 1 : -1
-      const line = sign * (edges[side] + SIDEWALK_WIDTH + STREET_ROAD_WIDTH / 2)
-      const half = (alongX ? site.length : site.width) / 2 + reach
-      const center = alongX ? cx : cz
-      for (let s = -half + DASH.gap / 2; s + DASH.length < half; s += DASH.length + DASH.gap) {
-        const at = center + s + DASH.length / 2
-        const m = new Matrix4()
-        if (alongX) m.makeScale(DASH.length, 1, DASH.width).setPosition(at, ROAD_Y + 0.01, line)
-        else m.makeScale(DASH.width, 1, DASH.length).setPosition(line, ROAD_Y + 0.01, at)
-        dashes.push(m)
-      }
+    }
+    const flat = (piece: PlanRect, key: string, height: number, color: string): Box => ({
+      key,
+      position: [(piece.x0 + piece.x1) / 2, height / 2, (piece.z0 + piece.z1) / 2],
+      size: [piece.x1 - piece.x0, height, piece.z1 - piece.z0],
+      color,
+    })
+    const pieces = streetPieces(site)
+    pieces.walks.forEach((piece, i) => boxes.push(flat(piece, `walk-${i}`, SIDEWALK_HEIGHT, SIDEWALK_COLOR)))
+    pieces.roads.forEach((piece, i) => boxes.push(flat(piece, `road-${i}`, ROAD_Y, ROAD_COLOR)))
+    for (const m of pieces.marks) {
+      dashes.push(new Matrix4().makeScale(m.x1 - m.x0, 1, m.z1 - m.z0).setPosition((m.x0 + m.x1) / 2, ROAD_Y + 0.01, (m.z0 + m.z1) / 2))
     }
     return { boxes, dashes }
   }, [site, tiers, field, layout, roof, facade, exits, towers])

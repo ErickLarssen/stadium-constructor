@@ -21,6 +21,8 @@ import { type RakeTier, resolveTiers, rowRise, type ResolvedTier, tierAt, tierBa
 import { freePlanProblems } from './freePlan'
 import { checkSite } from './site'
 import { footbridges } from './sunkenSite'
+import { exitGateWidthNeeded, FIGURES, turnstilesNeeded } from './figures'
+import { perimeter } from './perimeter'
 import { buildRoofCrown, roofDiameter } from './catalog/roofCrown'
 import type { RoofSystem } from './catalog/roofTypes'
 import { LONGEST_BUILT, lockedSpan, MAX_EDGE_SLOPE, roofExtremes, roofMeasure, roofPointsOf, roofSystem } from './roofLimits'
@@ -371,6 +373,24 @@ export function checkOperation(spec: StadiumSpec): FeasibilityResult[] {
       norm: true,
     })
   }
+  if (spec.operation?.teamBuses) {
+    const team = perimeter(spec, computeCapacity(spec)).team
+    const missing = team && 'missing' in team ? team.missing : null
+    results.push({
+      id: 'operation-team',
+      level: missing ? 'warning' : 'info',
+      message: !missing
+        ? 'Os ônibus dos times param do lado oeste, junto à arquibancada principal, onde ficam os vestiários; entre eles e o estádio fica a zona mista, onde a imprensa entrevista os jogadores. Duas vagas para ônibus de até 14 m.'
+        : missing === 'sunken'
+          ? 'Os ônibus dos times não têm onde parar: com lago ou colina em volta do estádio rebaixado, não há chão plano junto à parede.'
+          : missing === 'wall'
+            ? 'Os ônibus dos times não têm onde parar: falta a arquibancada do lado oeste, onde ficam os vestiários.'
+            : 'Os ônibus dos times não cabem do lado oeste: falta espaço entre o estádio, as catracas e a grade.',
+      source: 'FIFA 6.1 e CONTRAN 882/2021',
+      norm: false,
+      excess: missing ? 1 : 0,
+    })
+  }
   return results
 }
 
@@ -445,27 +465,9 @@ export function aisleEveryRange(current: number, followNorms: boolean): Range {
 
 // ---------------------------------------------------------------------------------------------
 // "Números do estádio" (phase 23, step 4): figures shown in the panel, never warnings.
+// FIGURES, turnstilesNeeded and exitGateWidthNeeded live in figures.ts (re-exported here).
+export { exitGateWidthNeeded, FIGURES, turnstilesNeeded } from './figures'
 
-export const FIGURES = {
-  /** REFERENCIAS.md §3 "Vazão máxima de saída": 66 pessoas/metro/min em degraus [Norma] (SGSA). */
-  exitFlowOnSteps: 66,
-  /** REFERENCIAS.md §3 "Vazão máxima de saída": 82 pessoas/metro/min em piso plano [Norma] (SGSA). Phase 33: the exit gates. */
-  exitFlowLevel: 82,
-  /** REFERENCIAS.md §3 "Portão acessível": mín. 1,0 m de largura [Norma] (FIFA 5.1). */
-  accessibleGate: 1,
-  /** REFERENCIAS.md §3 "Tempo de saída da arquibancada até o sistema de saída": 8 min [Norma] (SGSA). Shown as the reference. */
-  exitReferenceMinutes: 8,
-  /** REFERENCIAS.md §3 "Tempo de entrada (para calcular catracas)": 60 min [Norma] (FIFA 5.1). */
-  entryMinutes: 60,
-  /** REFERENCIAS.md §3 "Vazão de entrada por catraca": até 660 pessoas/hora [Norma] (SGSA, Green Guide). */
-  turnstilePerHour: 660,
-  /** REFERENCIAS.md §4 "Capacidade mínima sentada": 200 / 1.500 / 4.500 / 8.000 (categorias 1 a 4) [Norma] (UEFA). */
-  uefaMinSeats: [200, 1500, 4500, 8000],
-  /** REFERENCIAS.md §2 "Campo recomendado": 105 × 68 m (UEFA categorias 2 a 4) [Norma]. */
-  uefaPitch: { length: 105, width: 68 },
-  /** REFERENCIAS.md §2 "Campo aceito (categoria 1 UEFA)": 100–105 × 64–68 m [Norma]. */
-  uefaPitchCategory1: { minLength: 100, maxLength: 105, minWidth: 64, maxWidth: 68 },
-} as const
 
 /** UEFA category: 1 to 4, or 0 when the stadium reaches none. */
 export type UefaCategory = 0 | 1 | 2 | 3 | 4
@@ -494,20 +496,7 @@ export function tierExitMinutes(tier: Pick<Tier, 'rows' | 'aisleEvery' | 'vomito
   return (tier.aisleEvery * rowsServed) / (AISLE_WIDTH * FIGURES.exitFlowOnSteps)
 }
 
-/**
- * Width of the exit gates in the outer fence (phase 33, step 2): everybody out in the 8 minutes of
- * REFERENCIAS.md §3 at 82 people per meter per minute on level ground (SGSA). Using the 8 minutes of the
- * stands for the gates too is the builder's reading: the gates must not be slower than the stands.
- */
-export function exitGateWidthNeeded(capacity: number): number {
-  return capacity / (FIGURES.exitFlowLevel * FIGURES.exitReferenceMinutes)
-}
 
-/** Turnstiles needed: capacity ÷ (660 people per hour × 1 hour of entry). */
-export function turnstilesNeeded(capacity: number): number {
-  if (capacity <= 0) return 0
-  return Math.ceil(capacity / (FIGURES.turnstilePerHour * (FIGURES.entryMinutes / 60)))
-}
 
 /** Highest category the field size allows: 4 at 105 × 68, 1 inside 100–105 × 64–68, 0 otherwise. */
 export function pitchCategoryLimit(field: Pick<StadiumSpec['field'], 'length' | 'width'>): UefaCategory {

@@ -77,7 +77,7 @@ interface StadiumState {
   /** Sizes and position of the lot; a slider drag is one undo step. */
   updateSite: (change: Partial<SiteSize>) => void
   /** Phase 33: the outer fence or the turnstiles on or off (both off takes the operation out). */
-  setOperation: (part: 'fence' | 'turnstiles', on: boolean) => void
+  setOperation: (part: 'fence' | 'turnstiles' | 'teamBuses', on: boolean) => void
   /** Turns one element around the stadium (plaza, parking, streets, trees) on or off. */
   setSurroundingElement: (element: SurroundingElement, on: boolean) => void
   setFloodlights: (floodlights: FloodlightKind) => void
@@ -432,10 +432,10 @@ export const useStadiumStore = create<StadiumState>()((set, get) => {
     setOperation: (part, on) => {
       const { spec } = get()
       const current = spec.operation ?? { fence: false, turnstiles: false }
-      if (current[part] === on) return
+      if ((current[part] ?? false) === on) return
       const operation = { ...current, [part]: on }
       const { operation: _old, ...rest } = spec
-      commit(operation.fence || operation.turnstiles ? { ...rest, operation } : rest, null)
+      commit(operation.fence || operation.turnstiles || operation.teamBuses ? { ...rest, operation } : rest, null)
     },
 
     setEnvironment: (environment) => {

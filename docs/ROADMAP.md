@@ -335,7 +335,8 @@ Cancelada em 2026-12-13 (decisão do dono): no teste no navegador, as peças est
   - Grade de 2,5 m na borda do lote, da praça ou a 25 m do estádio, aberta onde o público entra; catracas = capacidade ÷ 660 por hora, em 8 blocos com cobertura (no lago, uma por passarela, na calçada). Estádio grande com tudo ligado: 87 a 95 fps.
 - [x] **Etapa 2 — Portões** de torcida e saídas
   - Portões de entrada em frente às catracas (nunca menos de 1 m, FIFA 5.1) e 8 portões só de saída entre elas, somando capacidade ÷ (82 pessoas/m/min × 8 min) (SGSA); folhas abertas para fora. Sem portões no lago (a saída é pelas passarelas). Estádio grande: cerca de 100 m de saída, 90 fps.
-- [ ] **Etapa 3 — Ônibus dos times** e zona mista
+- [x] **Etapa 3 — Ônibus dos times** e zona mista
+  - No lado oeste (o da tribuna e dos vestiários, FIFA 6.1), encostados na parede e ao lado das catracas: duas vagas para ônibus de 14 × 2,6 m (CONTRAN 882), a zona mista entre elas e o estádio e uma cobertura até a porta dos ônibus. Sem lugar (lago, colina, sem arquibancada oeste ou sem espaço), um aviso diz por quê. Cabe nos 8 modelos; 100 fps no estádio grande.
 - [ ] **Etapa 4 — Área de TV e vagas VIP**
 - [ ] **Etapa 5 — Transporte** (ponto de ônibus, estação)
 - [ ] **Etapa 6 — Fechamento**

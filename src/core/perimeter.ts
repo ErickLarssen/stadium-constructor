@@ -3,6 +3,8 @@
 //   plaza, or FENCE_FREE out from the stadium; open where the public comes in;
 // - step 2: entry gates in front of the turnstiles and exit gates of their own between them, as
 //   wide as the exit flow needs (feasibility exitGateWidthNeeded), drawn as open swing leaves;
+// - step 3: the team bus bay and the mixed zone on the main (west) side, against the outside wall
+//   (REFERENCIAS.md §4: FIFA 6.1, dressing rooms near the main stand), beside the turnstiles;
 // - the inner one, the turnstiles (tickets), in 8 banks around the outside wall: one in the
 //   middle of each side and one at each corner. Turnstiles are not exits (§4).
 // Sunken stadium (phase 32): everything at street level. With a lake the water is the outer
@@ -10,7 +12,7 @@
 // (SIDEWALK_WIDTH) just past the lot.
 // Pure functions: no React, no three.js.
 
-import { exitGateWidthNeeded, FIGURES, turnstilesNeeded } from './feasibility'
+import { exitGateWidthNeeded, FIGURES, turnstilesNeeded } from './figures'
 import { stadiumExtents } from './site'
 import { lotEdges } from './siteCut'
 import { HILL_RUN, SIDEWALK_WIDTH, sunkenFill } from './siteLimits'
@@ -58,6 +60,85 @@ export interface Perimeter {
   gates: { from: Point; to: Point; kind: 'entry' | 'exit' }[]
   /** Width all the exit gates need together (meters; 0 without a fence). */
   exitWidth: number
+  /** Step 3: the team bus bay and the mixed zone, or why there is none (null: not asked for). */
+  team: TeamArea | { missing: 'room' | 'sunken' | 'wall' } | null
+}
+
+/**
+ * The team area on the west side (world z < 0 is out), along x from x1 to x2: the mixed zone from the
+ * wall (wallZ) out to mixedZ, the bay from mixedZ out to bayZ, and the buses parked in it (centers).
+ */
+export interface TeamArea {
+  x1: number
+  x2: number
+  wallZ: number
+  mixedZ: number
+  bayZ: number
+  buses: Point[]
+}
+
+/** One coach: at most 14 m long and 2.6 m wide, REFERENCIAS.md §4 (CONTRAN 882/2021); 3.8 m high (a look, under its 4.4 m). */
+export const BUS = { length: 14, width: 2.6, height: 3.8 }
+/** Room between and around the buses, the depth of the mixed zone and of the bay, room left before the turnstiles (a look). */
+export const TEAM = { gap: 3, mixed: 6, bay: 8, clear: 4 }
+
+/** Every z where the line x = const crosses the closed line. */
+function crossingsAtX(polygon: readonly Point[], x: number): number[] {
+  const out: number[] = []
+  for (let i = 0; i < polygon.length; i++) {
+    const [ax, az] = polygon[i]
+    const [bx, bz] = polygon[(i + 1) % polygon.length]
+    if ((ax - x) * (bx - x) > 0 || ax === bx) continue
+    out.push(az + ((x - ax) / (bx - ax)) * (bz - az))
+  }
+  return out
+}
+
+/** Whether two plan rectangles (x and z ranges) overlap. */
+function overlaps(a: [number, number, number, number], b: [number, number, number, number]): boolean {
+  return a[0] < b[1] && b[0] < a[1] && a[2] < b[3] && b[2] < a[3]
+}
+
+/** The plan box a bank takes, canopy included. */
+function bankBox(bank: TurnstileBank): [number, number, number, number] {
+  const along = bank.angle + Math.PI / 2
+  const [hw, hd] = [bank.width / 2 + CANOPY.over, TURNSTILE.length / 2 + CANOPY.over]
+  const dx = Math.abs(Math.cos(along)) * hw + Math.abs(Math.cos(bank.angle)) * hd
+  const dz = Math.abs(Math.sin(along)) * hw + Math.abs(Math.sin(bank.angle)) * hd
+  return [bank.x - dx, bank.x + dx, bank.z - dz, bank.z + dz]
+}
+
+/**
+ * Where the team area goes: against the west wall, first just past the middle bank toward +x, then
+ * toward -x; without turnstiles, in the middle. Not with a lake or a hill around a sunken stadium (no
+ * flat ground against the wall), nor where it would cross the fence or a bank.
+ */
+export function teamArea(spec: PerimeterSpec, footprint: readonly Point[], banks: readonly TurnstileBank[], fence: readonly Point[] | null): Perimeter['team'] {
+  if (isSunken(spec.site) && sunkenFill(spec.site) !== 'ground') return { missing: 'sunken' }
+  const length = 2 * BUS.length + 3 * TEAM.gap
+  const middle = banks.find((bank) => Math.abs(bank.angle - (3 * Math.PI) / 2) < 1e-6)
+  const reach = middle ? middle.width / 2 + CANOPY.over + TEAM.clear : -length / 2
+  const starts = middle ? [reach, -reach - length] : [reach]
+  let missing: 'room' | 'wall' = 'wall'
+  for (const x1 of starts) {
+    const x2 = x1 + length
+    let wallZ = Infinity
+    for (let x = x1; x <= x2 + 1e-9; x += 1) {
+      const out = crossingsAtX(footprint, x).filter((z) => z < 0)
+      if (out.length > 0) wallZ = Math.min(wallZ, ...out)
+    }
+    if (!Number.isFinite(wallZ)) continue
+    missing = 'room'
+    const mixedZ = wallZ - TEAM.mixed
+    const bayZ = mixedZ - TEAM.bay
+    const box: [number, number, number, number] = [x1, x2, bayZ, wallZ]
+    if (banks.some((bank) => overlaps(box, bankBox(bank)))) continue
+    if (fence && [x1, x2].some((x) => Math.min(...crossingsAtX(fence, x)) > bayZ - 1)) continue
+    const z = bayZ + TEAM.bay / 2
+    const buses: Point[] = [0, 1].map((k) => [x1 + TEAM.gap + BUS.length / 2 + k * (BUS.length + TEAM.gap), z])
+    return { x1, x2, wallZ, mixedZ, bayZ, buses }
+  }
+  return { missing }
 }
 
 type PerimeterSpec = Pick<StadiumSpec, 'tiers' | 'field' | 'layout' | 'roof' | 'facade' | 'site' | 'surroundings' | 'exits' | 'towers' | 'operation'>
@@ -125,7 +206,7 @@ function split(total: number, parts: number): number[] {
 
 /** The fence and the turnstile banks of a stadium of this capacity (none without spec.operation). */
 export function perimeter(spec: PerimeterSpec, capacity: number): Perimeter {
-  const out: Perimeter = { fence: null, panels: [], banks: [], turnstiles: 0, gates: [], exitWidth: 0 }
+  const out: Perimeter = { fence: null, panels: [], banks: [], turnstiles: 0, gates: [], exitWidth: 0, team: null }
   const operation = spec.operation
   if (!operation) return out
   const footprint = stadiumFootprint(spec)
@@ -165,6 +246,8 @@ export function perimeter(spec: PerimeterSpec, capacity: number): Perimeter {
       out.banks.push({ x: at * Math.cos(angle), z: at * Math.sin(angle), angle, count, width: count * TURNSTILE.pitch })
     })
   }
+
+  if (operation.teamBuses) out.team = teamArea(spec, footprint, out.banks, fence)
 
   if (fence) {
     // Openings where the rays of the banks (or, without turnstiles, of the 8 directions) cross the fence.
@@ -225,6 +308,11 @@ function writeBox(out: number[], theta: number, x: number, y: number, z: number,
 /** What the scene draws: fence panels and posts, gate leaves, turnstile cabinets, canopies over the banks. */
 export interface PerimeterBoxes {
   panels: Float32Array
+  /** Step 3: the bus bodies (club color), their window bands, the mixed zone block, the bay floor. */
+  buses: Float32Array
+  windows: Float32Array
+  mixed: Float32Array
+  bay: Float32Array
   leaves: Float32Array
   posts: Float32Array
   cabinets: Float32Array
@@ -234,6 +322,10 @@ export interface PerimeterBoxes {
 const POST = 0.12
 const PANEL = 0.05
 const GATE_POST = 3
+/** The mixed zone block, the bay paving and the canopy over the bus doors (a look; the canopy above the 4.4 m of a bus, CONTRAN 882). */
+const MIXED_HEIGHT = 4
+const BAY_FLOOR = 0.04
+const BUS_CANOPY = 4.6
 /** The canopy over a bank (a look). */
 const CANOPY = { height: 3, thickness: 0.25, over: 1, column: 0.2 }
 
@@ -276,5 +368,28 @@ export function perimeterBoxes(p: Perimeter): PerimeterBoxes {
       }
     }
   }
-  return { panels: new Float32Array(panels), leaves: new Float32Array(leaves), posts: new Float32Array(posts), cabinets: new Float32Array(cabinets), canopies: new Float32Array(canopies) }
+  const buses: number[] = []
+  const windows: number[] = []
+  const mixed: number[] = []
+  const bay: number[] = []
+  const team = p.team && 'buses' in p.team ? p.team : null
+  if (team) {
+    const cx = (team.x1 + team.x2) / 2
+    const length = team.x2 - team.x1
+    // The mixed zone: a low block against the wall; the bay: darker paving; a canopy from the block over the bus doors.
+    writeBox(mixed, 0, cx, MIXED_HEIGHT / 2, (team.wallZ + team.mixedZ) / 2, length - 2 * TEAM.gap, MIXED_HEIGHT, team.wallZ - team.mixedZ)
+    writeBox(bay, 0, cx, BAY_FLOOR / 2, (team.mixedZ + team.bayZ) / 2, length, BAY_FLOOR, TEAM.bay)
+    const reach = TEAM.bay / 2 - BUS.width / 2
+    writeBox(canopies, 0, cx, BUS_CANOPY, team.mixedZ - reach / 2, length, CANOPY.thickness, reach)
+    for (const x of [team.x1 + CANOPY.column, team.x2 - CANOPY.column]) {
+      writeBox(posts, 0, x, BUS_CANOPY / 2, team.mixedZ - reach + CANOPY.column, CANOPY.column, BUS_CANOPY, CANOPY.column)
+    }
+    for (const [x, z] of team.buses) {
+      writeBox(buses, 0, x, 0.4 + (BUS.height - 0.4) / 2, z, BUS.length, BUS.height - 0.4, BUS.width)
+      writeBox(windows, 0, x, BUS.height - 1.1, z, BUS.length - 0.6, 1.1, BUS.width + 0.04)
+      // Wheels and the dark shadow under the body.
+      writeBox(windows, 0, x, 0.25, z, BUS.length - 1.5, 0.5, BUS.width - 0.2)
+    }
+  }
+  return { buses: new Float32Array(buses), windows: new Float32Array(windows), mixed: new Float32Array(mixed), bay: new Float32Array(bay), panels: new Float32Array(panels), leaves: new Float32Array(leaves), posts: new Float32Array(posts), cabinets: new Float32Array(cabinets), canopies: new Float32Array(canopies) }
 }

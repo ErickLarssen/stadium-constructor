@@ -86,10 +86,14 @@ export default function SurroundingsControls() {
           <input type="checkbox" checked={operation?.turnstiles ?? false} onChange={(event) => setOperation('turnstiles', event.target.checked)} />
           Catracas
         </label>
+        <label className="choice-rows__check">
+          <input type="checkbox" checked={operation?.teamBuses ?? false} onChange={(event) => setOperation('teamBuses', event.target.checked)} />
+          Ônibus dos times e zona mista
+        </label>
       </div>
       <p className="slider-control__hint">
         A grade (2,5 m, FIFA) fecha o perímetro externo, na borda do lote ou da praça. As catracas ficam em 8 blocos em volta do estádio, quantas a
-        capacidade pede para todos entrarem em 1 hora (660 pessoas por hora em cada uma).
+        capacidade pede para todos entrarem em 1 hora (660 pessoas por hora em cada uma). Os ônibus dos times param do lado da arquibancada principal, onde ficam os vestiários, com a zona mista da imprensa entre eles e o estádio.
       </p>
     </section>
   )

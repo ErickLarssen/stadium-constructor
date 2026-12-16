@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { computeCapacity } from './capacity'
 import { checkFeasibility, exitGateWidthNeeded, FIGURES, turnstilesNeeded } from './feasibility'
-import { FENCE_HEIGHT, fenceLine, perimeter, perimeterBoxes, rayExit, TURNSTILE } from './perimeter'
+import { BUS, FENCE_HEIGHT, TEAM, fenceLine, perimeter, perimeterBoxes, rayExit, TURNSTILE } from './perimeter'
 import { stadiumExtents } from './site'
 import { lotEdges } from './siteCut'
 import { stadiumSpecSchema } from './spec'
@@ -78,7 +78,7 @@ describe('the perimeter around the stadium (phase 33, step 1)', () => {
 
   it('draws nothing when off, and only what is on', () => {
     const base = createLargeStadiumSpec()
-    expect(perimeter(base, 1000)).toEqual({ fence: null, panels: [], banks: [], turnstiles: 0, gates: [], exitWidth: 0 })
+    expect(perimeter(base, 1000)).toEqual({ fence: null, panels: [], banks: [], turnstiles: 0, gates: [], exitWidth: 0, team: null })
     const fenceOnly = perimeter({ ...base, operation: { fence: true, turnstiles: false } }, computeCapacity(base))
     expect(fenceOnly.banks).toHaveLength(0)
     expect(fenceOnly.panels.length).toBeGreaterThan(0)
@@ -133,5 +133,45 @@ describe('the perimeter around the stadium (phase 33, step 1)', () => {
     const fenceOnly = perimeter({ ...base, operation: { fence: true, turnstiles: false } }, computeCapacity(base))
     expect(fenceOnly.gates.some((g) => g.kind === 'exit')).toBe(true)
     expect(fenceOnly.gates.some((g) => g.kind === 'entry')).toBe(true)
+  })
+
+  it('parks the team buses on the west side, against the wall, clear of the banks and inside the fence (step 3)', () => {
+    const spec = large({ operation: { ...ON, teamBuses: true } })
+    const p = perimeter(spec, computeCapacity(spec))
+    const team = p.team
+    if (!team || 'missing' in team) throw new Error('no team area')
+    expect(team.wallZ).toBeLessThan(0)
+    expect(team.x2 - team.x1).toBeCloseTo(2 * BUS.length + 3 * TEAM.gap, 9)
+    expect(team.buses).toHaveLength(2)
+    for (const [x, z] of team.buses) {
+      expect(z + BUS.width / 2).toBeLessThan(team.mixedZ)
+      expect(z - BUS.width / 2).toBeGreaterThan(team.bayZ)
+      expect(x - BUS.length / 2).toBeGreaterThanOrEqual(team.x1)
+      expect(x + BUS.length / 2).toBeLessThanOrEqual(team.x2)
+    }
+    // Clear of every bank: no bank center inside the area, and the middle bank beside it.
+    for (const bank of p.banks) {
+      const inside = bank.x > team.x1 && bank.x < team.x2 && bank.z > team.bayZ && bank.z < team.wallZ
+      expect(inside).toBe(false)
+    }
+    for (const x of [team.x1, team.x2]) {
+      const d = rayExit(p.fence!, Math.atan2(team.bayZ, x))!
+      expect(Math.hypot(x, team.bayZ)).toBeLessThan(d)
+    }
+    const boxes = perimeterBoxes(p)
+    expect(boxes.buses.length / 16).toBe(2)
+    expect(boxes.mixed.length / 16).toBe(1)
+  })
+
+  it('says why there is no team area, and keeps the choice in the file', () => {
+    const base = createLargeStadiumSpec()
+    const ext = stadiumExtents(base)
+    const site = { length: ext.north + ext.south + 60, width: ext.east + ext.west + 60, offsetX: 0, offsetZ: 0, sunken: { depth: 6, edge: 'wall' as const, fill: 'hill' as const } }
+    const hill = large({ site, operation: { ...ON, teamBuses: true } })
+    expect(perimeter(hill, computeCapacity(hill)).team).toEqual({ missing: 'sunken' })
+    expect(checkFeasibility(hill).find((r) => r.id === 'operation-team')?.level).toBe('warning')
+    const ok = large({ operation: { fence: false, turnstiles: false, teamBuses: true } })
+    expect(stadiumSpecSchema.parse(ok).operation?.teamBuses).toBe(true)
+    expect(checkFeasibility(ok).find((r) => r.id === 'operation-team')?.level).toBe('info')
   })
 })

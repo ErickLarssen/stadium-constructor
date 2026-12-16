@@ -441,7 +441,8 @@ export const stadiumSpecSchema = z.object({
    * The operation around the stadium (phase 33; core/perimeter.ts): the outer fence (FIFA 5.1)
    * and the turnstiles (as many as the capacity needs). Without it, neither.
    */
-  operation: z.object({ fence: z.boolean(), turnstiles: z.boolean() }).optional(),
+  // Step 3: teamBuses, the team bus bay and the mixed zone (optional so older links still open).
+  operation: z.object({ fence: z.boolean(), turnstiles: z.boolean(), teamBuses: z.boolean().optional() }).optional(),
   /**
    * Surroundings (phase 20): the environment around the stadium (ground and sky; core/surroundings.ts).
    * Without it, the plain neutral ground of before.

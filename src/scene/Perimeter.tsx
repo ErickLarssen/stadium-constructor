@@ -15,6 +15,10 @@ const CABINET_COLOR = '#c7cbcf'
 const CANOPY_COLOR = '#e4e2dc'
 /** The open gate leaves: painted steel, darker than the fence (a look). */
 const GATE_COLOR = '#3d4a52'
+/** Tinted bus windows, a light concrete mixed zone, dark asphalt for the bay (a look). */
+const WINDOW_COLOR = '#1c2328'
+const MIXED_COLOR = '#d6d2c8'
+const BAY_COLOR = '#2b2e31'
 
 function Boxes({ matrices, color, opacity = 1 }: { matrices: Float32Array; color: string; opacity?: number }) {
   const count = matrices.length / 16
@@ -39,6 +43,7 @@ export default function Perimeter() {
   const operation = spec.operation
   // Only what the perimeter depends on (the whole spec object is new on every edit).
   const { tiers, field, layout, roof, facade, site, surroundings, exits, towers } = spec
+  const busColor = spec.meta.colors.primary
   const boxes = useMemo(() => {
     if (!operation) return null
     const capacity = computeCapacity(spec)
@@ -54,6 +59,11 @@ export default function Perimeter() {
       <Boxes matrices={boxes.posts} color={POST_COLOR} />
       <Boxes matrices={boxes.cabinets} color={CABINET_COLOR} />
       <Boxes matrices={boxes.canopies} color={CANOPY_COLOR} />
+      {/* Step 3: the team buses in the club color, the mixed zone and the bay. */}
+      <Boxes matrices={boxes.buses} color={busColor} />
+      <Boxes matrices={boxes.windows} color={WINDOW_COLOR} />
+      <Boxes matrices={boxes.mixed} color={MIXED_COLOR} />
+      <Boxes matrices={boxes.bay} color={BAY_COLOR} />
     </group>
   )
 }

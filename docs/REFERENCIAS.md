@@ -69,6 +69,7 @@ Observação: uma fonte secundária (Archgyan) cita 109 e 73 pessoas/m/min. **Va
 - **Dois perímetros** [Norma, FIFA 5.1]: o externo (grade, revista de veículos e pessoas) e o interno (catracas e validação do ingresso). Catracas **não servem de saída**: as saídas são portões próprios, sem obstáculos.
 - **Estacionamento** [Norma, FIFA 5.1]: o público estaciona **fora** do perímetro externo. Dentro dele só ficam vagas marcadas para jogadores e arbitragem, autoridades, caminhões de TV, equipamentos e emergência. Os caminhos de carros e de pedestres devem ser separados.
 - **Ônibus dos times** [Norma, FIFA]: área própria de embarque e desembarque dos ônibus, ligada aos vestiários. Entre os vestiários e essa área fica a **zona mista**, onde a imprensa entrevista os jogadores.
+- **Tamanho de um ônibus** [Norma, Resolução CONTRAN nº 882/2021]: veículo não articulado com **até 14 m** de comprimento, **2,60 m** de largura e **4,40 m** de altura. No construtor, as vagas dos ônibus dos times usam essas medidas (Fase 33).
 - **Vestiários** [Norma, FIFA 6.1]: dois conjuntos, idealmente em lados opostos do túnel dos jogadores e perto da arquibancada principal.
 - **Área de transmissão** [Norma, UEFA art. 36]: pátio para os caminhões de TV. Mínimo de **300 m²** (categoria 1), **400** (2), **600** (3) e **1.000 m²** (categoria 4).
 - **Vagas VIP** [Norma, UEFA]: 20 / 50 / 100 / **150** por categoria (1 a 4).
@@ -182,5 +183,6 @@ Recomendação: path tracing como "Foto realista" (fiel) e IA, se um dia entrar,
 - Green Guide 11.4 (alturas de guarda-corpo, acrescentado em 2026-12-10): https://www.westminster.gov.uk/media/document/guide-to-safety-at-sports-grounds
 - Paredão de camarotes: https://www.fordfield.com/stadium-info/about-ford-field , https://suitehop.com/venues/nissan-stadium-suites e https://eventescapes.com/venues/la-bombonera/seating-guide
 - Path tracing para three.js: https://github.com/gkjohnson/three-gpu-pathtracer
+- Dimensões de ônibus, Resolução CONTRAN nº 882/2021 (acrescentado em 2026-12-15): https://www.legisweb.com.br/legislacao/?id=425133
 - Tamanho de catraca (acrescentado em 2026-12-15): https://turnstilesfactory.com/blog/turnstile-gate-size-guide
 - Renderização por IA a partir do 3D: https://www.studiomatrx.org/students/ai-assisted-design-workflows/diffusion-on-the-viewport e https://docs.comfy.org/tutorials/controlnet/depth-controlnet.md

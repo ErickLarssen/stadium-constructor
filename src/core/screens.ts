@@ -23,7 +23,7 @@ import { middleAngle, moveMesh, roofWarp } from './roofShape'
 import { isSectionBuilt, type PlanLayout, resolvePlanLayout, sectionPlan } from './sectionPlan'
 import type { Corner, SectionPlacement, StadiumSpec } from './spec'
 import { applyTransform, buildStepProfile, sectionTransform } from './standGeometry'
-import { type ResolvedTier, resolveTiers, tierBackEdge, tierTopHeight, tierAt } from './tierLayout'
+import { type ResolvedTier, resolveTiers, SEATED_EYE_HEIGHT, tierBackEdge, tierTopHeight, tierAt } from './tierLayout'
 
 export type ScreenSize = NonNullable<StadiumSpec['screens']>['size']
 export type ScreenContent = NonNullable<StadiumSpec['screens']>['content']
@@ -81,6 +81,31 @@ export function standHeightAt(tiers: readonly ResolvedTier[], d: number): number
   for (const tier of tiers) {
     for (const step of buildStepProfile(tier)) if (d >= step.dStart && d < step.dEnd) height = Math.max(height, step.y)
   }
+  return height
+}
+
+/** How far in front of its field line a section looks: to the far end (or the far side) of the field. */
+export function farTarget(placement: SectionPlacement, field: Pick<StadiumSpec['field'], 'length' | 'width'>): number {
+  if (placement.kind === 'corner') return Math.hypot(field.length, field.width)
+  return placement.side === 'north' || placement.side === 'south' ? field.length : field.width
+}
+
+/**
+ * The eyes of every row of these tiers in a section ([d, y]): over the middle of the row,
+ * SEATED_EYE_HEIGHT above its step (REFERENCIAS.md §1, as in the view map).
+ */
+export function sectionEyes(tiers: readonly ResolvedTier[]): [number, number][] {
+  return tiers.flatMap((tier) => buildStepProfile(tier).map((step): [number, number] => [(step.dStart + step.dEnd) / 2, step.y + SEATED_EYE_HEIGHT]))
+}
+
+/**
+ * The highest line of sight at d (owner's request, 2026-12-15): from every eye behind d to the far
+ * end of the field, on the ground `far` meters in front of the field line. A screen whose bottom is
+ * above it hides the field from nobody. -Infinity with nobody behind.
+ */
+export function sightlineAt(eyes: readonly [number, number][], d: number, far: number): number {
+  let height = Number.NEGATIVE_INFINITY
+  for (const [de, ye] of eyes) if (de > d) height = Math.max(height, (ye * (d + far)) / (de + far))
   return height
 }
 
@@ -161,22 +186,37 @@ function sectionSlot(
     const [x, z] = at(back - CASE_DEPTH)
     return slot(x, z, top + FRAME_LIFT + full.height / 2, full.width, full.height, 'stand')
   }
-  // Under the roof: the spot with the most room between the seats and the roof.
-  // With roof points (phase 30): where the roof still is, and as high as it is there.
+  // Under the roof: the spot with the most room between the seats (and the lines of sight of
+  // the rows behind) and the roof. With roof points (phase 30): where the roof still is, and as high as it is there.
   const here = roofWarp(spec)?.over(span).spanAt(middleAngle(placement, layout, spec.field, span.dFront)) ?? span
   const front = Math.max(span.dFront, here.dFront)
   const up = here.heightBack - span.heightBack
   const underside = roofUnderside(span, roofLook(spec.roof)).map(([d, y]) => [d, y + up]) as [number, number][]
+  const eyes = sectionEyes(built)
+  const far = farTarget(placement, spec.field)
   let best = { d: 0, room: -Infinity, top: 0 }
   for (let d = front + 1; d <= span.dBack - 1; d += 0.5) {
     const top = profileAt(underside, d) - CABLE_GAP
-    const room = top - standHeightAt(built, d) - HEADROOM
+    // The back of its case is where the lines of sight are highest.
+    const floor = Math.max(standHeightAt(built, d) + HEADROOM, sightlineAt(eyes, d + CASE_DEPTH, far))
+    const room = top - floor
     if (room > best.room) best = { d, room, top }
   }
   const height = Math.min(full.height, best.room)
-  if (height < MIN_SCREEN_HEIGHT) return 'missing'
-  const [x, z] = at(best.d)
-  return slot(x, z, best.top - height / 2, height * SCREEN_ASPECT, height, 'roof')
+  if (height >= MIN_SCREEN_HEIGHT) {
+    const [x, z] = at(best.d)
+    return slot(x, z, best.top - height / 2, height * SCREEN_ASPECT, height, 'roof')
+  }
+  // No room under the roof that hides nothing (owner's choice, 2026-12-15): on a frame over the
+  // back of the stand, behind the last row, as far up as the roof lets it.
+  const back = Math.max(...built.map(tierBackEdge))
+  const standTop = Math.max(...built.map(tierTopHeight))
+  const d = back - CASE_DEPTH
+  const roofAt = d <= span.dBack ? profileAt(underside, d) - CABLE_GAP : Number.POSITIVE_INFINITY
+  const backHeight = Math.min(full.height, roofAt - standTop - FRAME_LIFT)
+  if (backHeight < MIN_SCREEN_HEIGHT) return 'missing'
+  const [x, z] = at(d)
+  return slot(x, z, standTop + FRAME_LIFT + backHeight / 2, backHeight * SCREEN_ASPECT, backHeight, 'stand')
 }
 
 /** Free height kept under the center screen (balls, cameras on wires). */

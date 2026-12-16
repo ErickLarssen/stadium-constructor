@@ -1,8 +1,13 @@
 import { describe, expect, it } from 'vitest'
 import { allTrianglesFaceTheirNormals } from './meshTestUtils'
-import { CENTER_CLEARANCE, RING_HEIGHT, ringLayout, centerScreenBlocker, clubAbbreviation, formatClock, HEADROOM, MIN_SCREEN_HEIGHT, screenDimensions, screenLayout, screenPage, SCREEN_ROTATE_SECONDS } from './screens'
+import { CASE_DEPTH, farTarget, sectionEyes, sightlineAt, CENTER_CLEARANCE, RING_HEIGHT, ringLayout, centerScreenBlocker, clubAbbreviation, formatClock, HEADROOM, MIN_SCREEN_HEIGHT, screenDimensions, screenLayout, screenPage, SCREEN_ROTATE_SECONDS } from './screens'
 import { createDefaultSpec, stadiumSpecSchema, type StadiumSpec } from './spec'
 import { createLargeStadiumSpec } from './testStadiums'
+import { createFromTemplate, STADIUM_TEMPLATES } from './templates'
+import { pointAtFraction } from './meshBuilder'
+import { resolvePlanLayout, sectionPlan } from './sectionPlan'
+import { applyTransform, sectionTransform } from './standGeometry'
+import { resolveTiers, tierAt } from './tierLayout'
 
 const withScreens = (spec: StadiumSpec): StadiumSpec => ({ ...spec, screens: { positions: ['ends'], size: 'medium', content: 'rotate' } })
 
@@ -169,5 +174,43 @@ describe('picture', () => {
     expect(screenPage('rotate', 0)).toBe('score')
     expect(screenPage('rotate', SCREEN_ROTATE_SECONDS)).toBe('name')
     expect(screenPage('rotate', 2 * SCREEN_ROTATE_SECONDS)).toBe('crest')
+  })
+})
+
+describe('screens that hide the field from nobody (2026-12-15)', () => {
+  it('a line of sight goes from each eye behind to the far end of the field', () => {
+    const eyes: [number, number][] = [
+      [10, 5],
+      [20, 10],
+    ]
+    // At d = 0 (the field line), the line from (20, 10) to (-100, 0): 10 * 100 / 120.
+    expect(sightlineAt(eyes, 0, 100)).toBeCloseTo(1000 / 120, 9)
+    expect(sightlineAt(eyes, 15, 100)).toBeCloseTo((10 * 115) / 120, 9)
+    expect(sightlineAt(eyes, 25, 100)).toBe(Number.NEGATIVE_INFINITY)
+    expect(farTarget({ kind: 'side', side: 'north' }, { length: 105, width: 68 })).toBe(105)
+    expect(farTarget({ kind: 'side', side: 'east' }, { length: 105, width: 68 })).toBe(68)
+  })
+
+  it('keeps the bottom of every screen behind a goal above the lines of sight of the rows behind it', () => {
+    const specs = [createLargeStadiumSpec(), ...STADIUM_TEMPLATES.map((t) => createFromTemplate(t.id))]
+    const placement = { kind: 'side', side: 'north' } as const
+    for (const base of specs) {
+      const spec: StadiumSpec = { ...base, screens: { positions: ['ends'], size: 'large', content: 'score' } }
+      const slot = screenLayout(spec).slots.find((s) => s.x > 0)
+      if (!slot) continue
+      // Where along the middle of the north section the screen is (its plan may be curved).
+      const plan = sectionPlan(placement, resolvePlanLayout(spec), spec.field)
+      const transform = sectionTransform(placement, spec.field)
+      let best = { d: 0, gap: Infinity }
+      for (let d = 0; d < 120; d += 0.05) {
+        const [px, pz] = pointAtFraction(plan.path(d), 0.5).point
+        const [x, , z] = applyTransform(transform, [px, 0, pz])
+        const gap = Math.hypot(x - slot.x, z - slot.z)
+        if (gap < best.gap) best = { d, gap }
+      }
+      const eyes = sectionEyes(resolveTiers(spec.tiers).map((tier) => tierAt(tier, placement)))
+      const sight = sightlineAt(eyes, best.d + CASE_DEPTH, farTarget(placement, spec.field))
+      expect(slot.y - slot.height / 2).toBeGreaterThanOrEqual(sight - 0.05)
+    }
   })
 })

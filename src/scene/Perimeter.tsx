@@ -1,4 +1,4 @@
-// The outer fence and the turnstile banks (phase 33, step 1; core/perimeter.ts). Four
+// The outer fence with its open gates and the turnstile banks (phase 33, steps 1 and 2; core/perimeter.ts). Four
 // InstancedMeshes; it only reads the spec. Placed inside StreetLevel (a sunken stadium's street).
 
 import { useLayoutEffect, useMemo, useRef } from 'react'
@@ -13,6 +13,8 @@ const PANEL_COLOR = '#9aa1a6'
 const POST_COLOR = '#4a4f54'
 const CABINET_COLOR = '#c7cbcf'
 const CANOPY_COLOR = '#e4e2dc'
+/** The open gate leaves: painted steel, darker than the fence (a look). */
+const GATE_COLOR = '#3d4a52'
 
 function Boxes({ matrices, color, opacity = 1 }: { matrices: Float32Array; color: string; opacity?: number }) {
   const count = matrices.length / 16
@@ -39,7 +41,7 @@ export default function Perimeter() {
   const { tiers, field, layout, roof, facade, site, surroundings, exits, towers } = spec
   const boxes = useMemo(() => {
     if (!operation) return null
-    const capacity = operation.turnstiles ? computeCapacity(spec) : 0
+    const capacity = computeCapacity(spec)
     return perimeterBoxes(perimeter({ tiers, field, layout, roof, facade, site, surroundings, exits, towers, operation }, capacity))
     // eslint-disable-next-line react-hooks/exhaustive-deps -- capacity follows the stands, listed below
   }, [operation, tiers, field, layout, roof, facade, site, surroundings, exits, towers])
@@ -48,6 +50,7 @@ export default function Perimeter() {
     <group>
       {/* The fence is a mesh: a little see-through from afar (a look). */}
       <Boxes matrices={boxes.panels} color={PANEL_COLOR} opacity={0.75} />
+      <Boxes matrices={boxes.leaves} color={GATE_COLOR} />
       <Boxes matrices={boxes.posts} color={POST_COLOR} />
       <Boxes matrices={boxes.cabinets} color={CABINET_COLOR} />
       <Boxes matrices={boxes.canopies} color={CANOPY_COLOR} />

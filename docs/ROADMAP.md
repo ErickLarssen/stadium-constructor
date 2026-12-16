@@ -333,7 +333,8 @@ Cancelada em 2026-12-13 (decisão do dono): no teste no navegador, as peças est
 ## Fase 33 — Entorno operacional
 - [x] **Etapa 1 — Grade e catracas** calculadas (`REFERENCIAS.md` §3 e §4)
   - Grade de 2,5 m na borda do lote, da praça ou a 25 m do estádio, aberta onde o público entra; catracas = capacidade ÷ 660 por hora, em 8 blocos com cobertura (no lago, uma por passarela, na calçada). Estádio grande com tudo ligado: 87 a 95 fps.
-- [ ] **Etapa 2 — Portões** de torcida e saídas
+- [x] **Etapa 2 — Portões** de torcida e saídas
+  - Portões de entrada em frente às catracas (nunca menos de 1 m, FIFA 5.1) e 8 portões só de saída entre elas, somando capacidade ÷ (82 pessoas/m/min × 8 min) (SGSA); folhas abertas para fora. Sem portões no lago (a saída é pelas passarelas). Estádio grande: cerca de 100 m de saída, 90 fps.
 - [ ] **Etapa 3 — Ônibus dos times** e zona mista
 - [ ] **Etapa 4 — Área de TV e vagas VIP**
 - [ ] **Etapa 5 — Transporte** (ponto de ônibus, estação)

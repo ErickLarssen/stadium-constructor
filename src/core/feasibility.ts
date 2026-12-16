@@ -365,8 +365,8 @@ export function checkOperation(spec: StadiumSpec): FeasibilityResult[] {
       level: 'info',
       message: lake
         ? 'Com o lago em volta, a água já fecha o perímetro externo: a grade não é desenhada.'
-        : 'A grade do perímetro externo tem 2,5 m de altura e abre onde o público entra.',
-      source: 'FIFA 5.1',
+        : `A grade do perímetro externo tem 2,5 m de altura. Ela abre portões de entrada em frente às catracas e 8 portões só de saída, que somam ${Math.ceil(exitGateWidthNeeded(computeCapacity(spec))).toLocaleString('pt-BR')} m: todos saem em ${FIGURES.exitReferenceMinutes} minutos, a ${FIGURES.exitFlowLevel} pessoas por metro por minuto.`,
+      source: 'FIFA 5.1 e SGSA',
       excess: 0,
       norm: true,
     })
@@ -449,6 +449,10 @@ export function aisleEveryRange(current: number, followNorms: boolean): Range {
 export const FIGURES = {
   /** REFERENCIAS.md §3 "Vazão máxima de saída": 66 pessoas/metro/min em degraus [Norma] (SGSA). */
   exitFlowOnSteps: 66,
+  /** REFERENCIAS.md §3 "Vazão máxima de saída": 82 pessoas/metro/min em piso plano [Norma] (SGSA). Phase 33: the exit gates. */
+  exitFlowLevel: 82,
+  /** REFERENCIAS.md §3 "Portão acessível": mín. 1,0 m de largura [Norma] (FIFA 5.1). */
+  accessibleGate: 1,
   /** REFERENCIAS.md §3 "Tempo de saída da arquibancada até o sistema de saída": 8 min [Norma] (SGSA). Shown as the reference. */
   exitReferenceMinutes: 8,
   /** REFERENCIAS.md §3 "Tempo de entrada (para calcular catracas)": 60 min [Norma] (FIFA 5.1). */
@@ -488,6 +492,15 @@ export interface StadiumFigures {
 export function tierExitMinutes(tier: Pick<Tier, 'rows' | 'aisleEvery' | 'vomitories'>): number {
   const rowsServed = tier.vomitories ? Math.ceil(tier.rows / 2) : tier.rows
   return (tier.aisleEvery * rowsServed) / (AISLE_WIDTH * FIGURES.exitFlowOnSteps)
+}
+
+/**
+ * Width of the exit gates in the outer fence (phase 33, step 2): everybody out in the 8 minutes of
+ * REFERENCIAS.md §3 at 82 people per meter per minute on level ground (SGSA). Using the 8 minutes of the
+ * stands for the gates too is the builder's reading: the gates must not be slower than the stands.
+ */
+export function exitGateWidthNeeded(capacity: number): number {
+  return capacity / (FIGURES.exitFlowLevel * FIGURES.exitReferenceMinutes)
 }
 
 /** Turnstiles needed: capacity ÷ (660 people per hour × 1 hour of entry). */

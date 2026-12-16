@@ -1,6 +1,8 @@
 // The two perimeters around the stadium (phase 33, step 1; REFERENCIAS.md §3 and §4, FIFA 5.1):
 // - the outer one, a fence (search of people and vehicles), on the lot line, the edge of the
 //   plaza, or FENCE_FREE out from the stadium; open where the public comes in;
+// - step 2: entry gates in front of the turnstiles and exit gates of their own between them, as
+//   wide as the exit flow needs (feasibility exitGateWidthNeeded), drawn as open swing leaves;
 // - the inner one, the turnstiles (tickets), in 8 banks around the outside wall: one in the
 //   middle of each side and one at each corner. Turnstiles are not exits (§4).
 // Sunken stadium (phase 32): everything at street level. With a lake the water is the outer
@@ -8,7 +10,7 @@
 // (SIDEWALK_WIDTH) just past the lot.
 // Pure functions: no React, no three.js.
 
-import { turnstilesNeeded } from './feasibility'
+import { exitGateWidthNeeded, FIGURES, turnstilesNeeded } from './feasibility'
 import { stadiumExtents } from './site'
 import { lotEdges } from './siteCut'
 import { HILL_RUN, SIDEWALK_WIDTH, sunkenFill } from './siteLimits'
@@ -52,6 +54,10 @@ export interface Perimeter {
   panels: { from: Point; to: Point }[]
   banks: TurnstileBank[]
   turnstiles: number
+  /** The fence panels left open (one leaf each): in front of the banks ('entry') or exits of their own. */
+  gates: { from: Point; to: Point; kind: 'entry' | 'exit' }[]
+  /** Width all the exit gates need together (meters; 0 without a fence). */
+  exitWidth: number
 }
 
 type PerimeterSpec = Pick<StadiumSpec, 'tiers' | 'field' | 'layout' | 'roof' | 'facade' | 'site' | 'surroundings' | 'exits' | 'towers' | 'operation'>
@@ -119,7 +125,7 @@ function split(total: number, parts: number): number[] {
 
 /** The fence and the turnstile banks of a stadium of this capacity (none without spec.operation). */
 export function perimeter(spec: PerimeterSpec, capacity: number): Perimeter {
-  const out: Perimeter = { fence: null, panels: [], banks: [], turnstiles: 0 }
+  const out: Perimeter = { fence: null, panels: [], banks: [], turnstiles: 0, gates: [], exitWidth: 0 }
   const operation = spec.operation
   if (!operation) return out
   const footprint = stadiumFootprint(spec)
@@ -163,10 +169,23 @@ export function perimeter(spec: PerimeterSpec, capacity: number): Perimeter {
   if (fence) {
     // Openings where the rays of the banks (or, without turnstiles, of the 8 directions) cross the fence.
     const angles = out.banks.length > 0 ? out.banks.map((b) => b.angle) : bankAngles(spec.field)
-    const openings = angles.map((angle, i) => {
+    const at = (angle: number): Point => {
       const d = rayExit(fence, angle) ?? 0
-      const half = (out.banks[i]?.width ?? 0) / 2 + OPENING_EXTRA
-      return { point: [d * Math.cos(angle), d * Math.sin(angle)] as Point, half }
+      return [d * Math.cos(angle), d * Math.sin(angle)]
+    }
+    // Entry: the bank plus OPENING_EXTRA a side, never under the accessible gate of 1 m (FIGURES.accessibleGate).
+    const openings: { point: Point; half: number; kind: 'entry' | 'exit' }[] = angles.map((angle, i) => ({
+      point: at(angle),
+      half: Math.max(FIGURES.accessibleGate / 2, (out.banks[i]?.width ?? 0) / 2 + OPENING_EXTRA),
+      kind: 'entry',
+    }))
+    // Exits: one halfway between each two entries, their widths adding up to what the flow needs; half a
+    // panel more a side, so the panels left open are never narrower than that.
+    out.exitWidth = exitGateWidthNeeded(capacity)
+    const sorted = [...angles].sort((a, b) => a - b)
+    sorted.forEach((angle, i) => {
+      const next = i + 1 < sorted.length ? sorted[i + 1] : sorted[0] + 2 * Math.PI
+      openings.push({ point: at((angle + next) / 2), half: out.exitWidth / sorted.length / 2 + FENCE_STEP / 2, kind: 'exit' })
     })
     for (let i = 0; i < fence.length; i++) {
       const a = fence[i]
@@ -177,8 +196,9 @@ export function perimeter(spec: PerimeterSpec, capacity: number): Perimeter {
         const from: Point = [a[0] + ((b[0] - a[0]) * k) / n, a[1] + ((b[1] - a[1]) * k) / n]
         const to: Point = [a[0] + ((b[0] - a[0]) * (k + 1)) / n, a[1] + ((b[1] - a[1]) * (k + 1)) / n]
         const middle: Point = [(from[0] + to[0]) / 2, (from[1] + to[1]) / 2]
-        if (openings.some((o) => Math.hypot(middle[0] - o.point[0], middle[1] - o.point[1]) < o.half)) continue
-        out.panels.push({ from, to })
+        const open = openings.find((o) => Math.hypot(middle[0] - o.point[0], middle[1] - o.point[1]) < o.half)
+        if (open) out.gates.push({ from, to, kind: open.kind })
+        else out.panels.push({ from, to })
       }
     }
   }
@@ -202,9 +222,10 @@ function writeBox(out: number[], theta: number, x: number, y: number, z: number,
   out.push(c * w, 0, s * w, 0, 0, h, 0, 0, -s * d, 0, c * d, 0, x, y, z, 1)
 }
 
-/** What the scene draws: fence panels and posts, turnstile cabinets, canopies over the banks. */
+/** What the scene draws: fence panels and posts, gate leaves, turnstile cabinets, canopies over the banks. */
 export interface PerimeterBoxes {
   panels: Float32Array
+  leaves: Float32Array
   posts: Float32Array
   cabinets: Float32Array
   canopies: Float32Array
@@ -212,11 +233,13 @@ export interface PerimeterBoxes {
 
 const POST = 0.12
 const PANEL = 0.05
+const GATE_POST = 3
 /** The canopy over a bank (a look). */
 const CANOPY = { height: 3, thickness: 0.25, over: 1, column: 0.2 }
 
 export function perimeterBoxes(p: Perimeter): PerimeterBoxes {
   const panels: number[] = []
+  const leaves: number[] = []
   const posts: number[] = []
   const cabinets: number[] = []
   const canopies: number[] = []
@@ -225,6 +248,14 @@ export function perimeterBoxes(p: Perimeter): PerimeterBoxes {
     const theta = Math.atan2(to[1] - from[1], to[0] - from[0])
     writeBox(panels, theta, (from[0] + to[0]) / 2, FENCE_HEIGHT / 2, (from[1] + to[1]) / 2, length, FENCE_HEIGHT, PANEL)
     writeBox(posts, theta, from[0], FENCE_HEIGHT / 2 + 0.05, from[1], POST, FENCE_HEIGHT + 0.1, POST)
+  }
+  // Each open leaf swings out of the fence on the hinge at its start, square to it (the fence runs
+  // counterclockwise, so outward is to its right). Hinge posts a little taller (a look).
+  for (const { from, to } of p.gates) {
+    const length = Math.hypot(to[0] - from[0], to[1] - from[1])
+    const [nx, nz] = [(to[1] - from[1]) / length, -(to[0] - from[0]) / length]
+    writeBox(leaves, Math.atan2(nz, nx), from[0] + (nx * length) / 2, FENCE_HEIGHT / 2 + 0.05, from[1] + (nz * length) / 2, length, FENCE_HEIGHT, PANEL)
+    writeBox(posts, 0, from[0], GATE_POST / 2, from[1], POST * 1.5, GATE_POST, POST * 1.5)
   }
   for (const bank of p.banks) {
     // Along the bank: square to the direction out from the stadium.
@@ -245,5 +276,5 @@ export function perimeterBoxes(p: Perimeter): PerimeterBoxes {
       }
     }
   }
-  return { panels: new Float32Array(panels), posts: new Float32Array(posts), cabinets: new Float32Array(cabinets), canopies: new Float32Array(canopies) }
+  return { panels: new Float32Array(panels), leaves: new Float32Array(leaves), posts: new Float32Array(posts), cabinets: new Float32Array(cabinets), canopies: new Float32Array(canopies) }
 }

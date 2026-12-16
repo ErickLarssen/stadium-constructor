@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { computeCapacity } from './capacity'
-import { checkFeasibility, turnstilesNeeded } from './feasibility'
+import { checkFeasibility, exitGateWidthNeeded, FIGURES, turnstilesNeeded } from './feasibility'
 import { FENCE_HEIGHT, fenceLine, perimeter, perimeterBoxes, rayExit, TURNSTILE } from './perimeter'
 import { stadiumExtents } from './site'
 import { lotEdges } from './siteCut'
@@ -78,7 +78,7 @@ describe('the perimeter around the stadium (phase 33, step 1)', () => {
 
   it('draws nothing when off, and only what is on', () => {
     const base = createLargeStadiumSpec()
-    expect(perimeter(base, 1000)).toEqual({ fence: null, panels: [], banks: [], turnstiles: 0 })
+    expect(perimeter(base, 1000)).toEqual({ fence: null, panels: [], banks: [], turnstiles: 0, gates: [], exitWidth: 0 })
     const fenceOnly = perimeter({ ...base, operation: { fence: true, turnstiles: false } }, computeCapacity(base))
     expect(fenceOnly.banks).toHaveLength(0)
     expect(fenceOnly.panels.length).toBeGreaterThan(0)
@@ -103,5 +103,35 @@ describe('the perimeter around the stadium (phase 33, step 1)', () => {
     const ids = checkFeasibility(spec).map((result) => result.id)
     expect(ids).toContain('operation-turnstiles')
     expect(ids).toContain('operation-fence')
+  })
+
+  it('opens exit gates of their own, as wide as the exit flow needs, apart from the entries (step 2)', () => {
+    const spec = large()
+    const capacity = computeCapacity(spec)
+    const p = perimeter(spec, capacity)
+    const length = (g: { from: [number, number]; to: [number, number] }) => Math.hypot(g.to[0] - g.from[0], g.to[1] - g.from[1])
+    const exits = p.gates.filter((g) => g.kind === 'exit')
+    expect(p.exitWidth).toBeCloseTo(capacity / (82 * 8), 9)
+    expect(exits.reduce((sum, g) => sum + length(g), 0)).toBeGreaterThanOrEqual(exitGateWidthNeeded(capacity))
+    // Every entry is at least the accessible gate, and in front of its bank.
+    const entries = p.gates.filter((g) => g.kind === 'entry')
+    expect(entries.reduce((sum, g) => sum + length(g), 0)).toBeGreaterThanOrEqual(8 * FIGURES.accessibleGate)
+    // No exit leaf is in front of a bank: turnstiles are not exits (§4).
+    for (const g of exits) {
+      for (const bank of p.banks) {
+        const d = rayExit(p.fence!, bank.angle)!
+        expect(Math.hypot(g.from[0] - d * Math.cos(bank.angle), g.from[1] - d * Math.sin(bank.angle))).toBeGreaterThan(bank.width / 2)
+      }
+    }
+    // Each open panel is either drawn as a panel or as a leaf, never both.
+    const boxes = perimeterBoxes(p)
+    expect(boxes.leaves.length / 16).toBe(p.gates.length)
+  })
+
+  it('still has entries and exits with the fence alone', () => {
+    const base = createLargeStadiumSpec()
+    const fenceOnly = perimeter({ ...base, operation: { fence: true, turnstiles: false } }, computeCapacity(base))
+    expect(fenceOnly.gates.some((g) => g.kind === 'exit')).toBe(true)
+    expect(fenceOnly.gates.some((g) => g.kind === 'entry')).toBe(true)
   })
 })

@@ -349,7 +349,8 @@ Cancelada em 2026-12-13 (decisão do dono): no teste no navegador, as peças est
 ## Fase 34 — Cidade ao redor
 - [x] **Etapa 1 — Orçamento e traçado** (quadras e ruas)
   - Orçamento (`CITY_BUDGET`): estádio grande na cidade, qualidade Alta, tudo ligado: cerca de 90 fps sem a cidade; a cidade pode gastar até 8 ms dos 22 ms de um quadro a 45 fps, com uma chamada de desenho por tipo de peça. Grade de quadras de 92 m e ruas locais de 12 m (8 m de pista e 2 m de calçada, §4) alinhadas ao campo, do núcleo (estádio, praça, estacionamento, lote, grade e transporte) até a paisagem a 600 m; os eixos são avenidas que continuam as ruas do entorno. Liga sozinha no ambiente Cidade. Custo medido: cerca de 3 fps (4 chamadas de desenho).
-- [ ] **Etapa 2 — Prédios** (lotes por quadra, alturas variadas, janelas acesas à noite)
+- [x] **Etapa 2 — Prédios** (lotes por quadra, alturas variadas, janelas acesas à noite)
+  - Cada quadra dividida em lotes de 12 a 28 m de frente ao longo das quatro ruas (mínimo legal de 5 m e 125 m², Lei 6.766/79), com o miolo livre. Três tipos: casa (1 a 2 andares, recuada), prédio de fila (3 a 8 andares, no alinhamento) e torre sobre base de 2 andares (9 a 30). Baixos perto do estádio, mais altos longe e na direção do centro da paisagem. Caixa-d'água e casa de máquinas no topo. Sorteio fixo por quadra. Custo medido: cerca de 3 a 5 fps (6 chamadas de desenho), 94 fps de noite.
 - [ ] **Etapa 3 — Praças e árvores** (árvores com tronco, galhos e cachos de folhas gerados por código; detalhadas perto, simples longe)
 - [ ] **Etapa 4 — Menos detalhe de longe** (emenda com a paisagem; qualidade Baixa com menos peças)
 - [ ] **Etapa 5 — Fechamento**

@@ -6,7 +6,7 @@
 // two axes are avenues (the width of the surroundings roads, which run along them). The blocks are
 // what is left, each with a sidewalk ring; nothing crosses the core around the stadium.
 
-import { LANDSCAPE_INNER } from './landscape'
+import { BUILDING_COLORS, DOWNTOWN_AT, LANDSCAPE_INNER, type LandscapePiece, randomSequence } from './landscape'
 import { fenceLine } from './perimeter'
 import { DASH } from './siteStreets'
 import type { StadiumSpec } from './spec'
@@ -40,12 +40,21 @@ export interface CityBlock extends Rect {
   walk: { x0: number; x1: number; z0: number; z1: number }
 }
 
+/** One lot of a block (step 2) and its building: the body pieces (with windows) and what stands on the roof. */
+export interface CityLot extends Rect {
+  /** Toward the street it faces (unit, along x or z). */
+  front: [number, number]
+  bodies: LandscapePiece[]
+  roofs: LandscapePiece[]
+}
+
 export interface City {
   /** The box nothing of the city enters (stadium, plaza, parking, lot, fence, transport, margin). */
   core: Rect
   blocks: CityBlock[]
   roads: Rect[]
   marks: Mark[]
+  lots: CityLot[]
 }
 
 type CitySpec = Pick<StadiumSpec, 'tiers' | 'field' | 'layout' | 'roof' | 'surroundings'> &
@@ -163,5 +172,139 @@ export function buildCity(spec: CitySpec): City | null {
     const [k, e] = key.split(',').map(Number)
     if (!covered(line(k), line(e))) roads.push({ x0: line(k) - roadHalf(k), x1: line(k) + roadHalf(k), z0: line(e) - roadHalf(e), z1: line(e) + roadHalf(e) })
   }
-  return { core, blocks, roads, marks }
+  return { core, blocks, roads, marks, lots: blocks.flatMap(blockLots) }
+}
+
+// Step 2: lots and buildings.
+
+/**
+ * A lot: at least 5 m of front and 125 m² (Lei 6.766/79, art. 4, II; REFERENCIAS.md §4). The city's
+ * lots are wider (a look): CITY_LOT.front is the range of their fronts, depth how far they go into the block.
+ */
+export const CITY_LOT = { minFront: 5, minArea: 125, front: [12, 28] as [number, number], depth: 30 }
+/** One floor: the same 3.5 m as the windows of the building material (scene/buildingMaterial.ts). */
+export const FLOOR_HEIGHT = 3.5
+/**
+ * The building types (a look; the front setback is set by each city's zoning, there is no single norm):
+ * setback from the sidewalk, free on each side, free at the back, and floors.
+ */
+export const BUILDING_TYPES = {
+  house: { setback: 4, side: 1.5, back: 8, floors: [1, 2] as [number, number] },
+  row: { setback: 0, side: 0, back: 6, floors: [3, 8] as [number, number] },
+  tower: { setback: 3, side: 3, back: 4, floors: [9, 30] as [number, number] },
+}
+/** Towers only where the city has risen at least this much (cityRise; a look). */
+export const TOWER_RISE = 0.15
+/** Floors of the base under a tower, and how far the tower stands in from its edges (a look). */
+export const PODIUM = { floors: 2, inset: 3 }
+/** On the roofs: a water tank and, on the taller ones, the lift machine room (a look). */
+export const WATER_TANK = { size: 3, height: 2 }
+export const MACHINE_ROOM = { width: 4, depth: 5, height: 3 }
+const ROOF_COLOR = '#cfccc4'
+
+/** How tall the city may be at (x, z): low beside the stadium, rising with the distance and toward downtown. 0..1. */
+export function cityRise(x: number, z: number): number {
+  const far = Math.min(1, Math.max(0, (Math.hypot(x, z) - 250) / 350))
+  const d = Math.hypot(...DOWNTOWN_AT)
+  const toward = Math.max(0, (x * DOWNTOWN_AT[0] + z * DOWNTOWN_AT[1]) / (Math.hypot(x, z) * d || 1))
+  return far * (0.35 + 0.65 * toward)
+}
+
+/** Splits a length into fronts within CITY_LOT.front (the last one takes the rest, or joins the one before). */
+function fronts(length: number, random: () => number): number[] {
+  const [min, max] = CITY_LOT.front
+  const out: number[] = []
+  let left = length
+  while (left > max) {
+    const w = min + (max - min) * random()
+    if (left - w < min) break
+    out.push(w)
+    left -= w
+  }
+  out.push(left)
+  return out
+}
+
+/** The lots of a block: rows along its four sides (the ones along x run to the corners), the middle left free. */
+function blockLots(block: CityBlock): CityLot[] {
+  const inner = { x0: block.x0 + block.walk.x0, x1: block.x1 - block.walk.x1, z0: block.z0 + block.walk.z0, z1: block.z1 - block.walk.z1 }
+  // The same block always gets the same city (seeded by where it is).
+  const random = randomSequence(Math.round(block.x0 * 7919 + block.z0 * 104729) >>> 0)
+  const depth = Math.min(CITY_LOT.depth, (Math.min(inner.x1 - inner.x0, inner.z1 - inner.z0) - 2) / 2)
+  const lots: CityLot[] = []
+  // Facing -z and +z: along x, full length.
+  for (const side of [-1, 1] as const) {
+    let x = inner.x0
+    for (const w of fronts(inner.x1 - inner.x0, random)) {
+      const rect = side < 0 ? { x0: x, x1: x + w, z0: inner.z0, z1: inner.z0 + depth } : { x0: x, x1: x + w, z0: inner.z1 - depth, z1: inner.z1 }
+      lots.push(building(rect, [0, side], random))
+      x += w
+    }
+  }
+  // Facing -x and +x: between the rows above.
+  for (const side of [-1, 1] as const) {
+    let z = inner.z0 + depth
+    for (const w of fronts(inner.z1 - inner.z0 - 2 * depth, random)) {
+      const rect = side < 0 ? { x0: inner.x0, x1: inner.x0 + depth, z0: z, z1: z + w } : { x0: inner.x1 - depth, x1: inner.x1, z0: z, z1: z + w }
+      lots.push(building(rect, [side, 0], random))
+      z += w
+    }
+  }
+  return lots
+}
+
+/** The building of a lot, set back from its front street. */
+function building(lot: Rect, front: [number, number], random: () => number): CityLot {
+  const alongX = front[0] === 0
+  const width = alongX ? lot.x1 - lot.x0 : lot.z1 - lot.z0
+  const cx = (lot.x0 + lot.x1) / 2
+  const cz = (lot.z0 + lot.z1) / 2
+  const rise = cityRise(cx, cz)
+  const roll = random()
+  // Towers need a wide lot; houses only where the city is low.
+  const kind = width >= 20 && rise >= TOWER_RISE && roll < 0.6 * rise ? 'tower' : roll > 0.55 + 0.45 * rise ? 'house' : 'row'
+  const type = BUILDING_TYPES[kind]
+  const [f0, f1] = type.floors
+  // Beside the stadium the rows stay at 3 or 4 floors; they reach 8 as the city rises.
+  const top = kind === 'tower' ? Math.round(f0 + (f1 - f0) * rise) : kind === 'row' ? Math.round(f0 + (f1 - f0) * Math.min(1, 0.2 + 1.6 * rise)) : f1
+  const floors = Math.max(f0, Math.round(f0 + (top - f0) * Math.pow(random(), 1.5)))
+  const color = BUILDING_COLORS[Math.floor(random() * BUILDING_COLORS.length)]
+  // The footprint, in the lot's frame: u along the street, v from the street inward.
+  const depthAll = alongX ? lot.z1 - lot.z0 : lot.x1 - lot.x0
+  const u0 = type.side
+  const u1 = width - type.side
+  const v0 = type.setback
+  const v1 = Math.max(v0 + 8, depthAll - type.back - random() * 4)
+  const piece = (a0: number, a1: number, b0: number, b1: number, y: number, height: number, c: string): LandscapePiece => {
+    // From the lot frame to the world: v grows away from the street (against front).
+    const [x0, x1] = alongX ? [lot.x0 + a0, lot.x0 + a1] : front[0] > 0 ? [lot.x1 - b1, lot.x1 - b0] : [lot.x0 + b0, lot.x0 + b1]
+    const [z0, z1] = alongX ? (front[1] > 0 ? [lot.z1 - b1, lot.z1 - b0] : [lot.z0 + b0, lot.z0 + b1]) : [lot.z0 + a0, lot.z0 + a1]
+    return { x: (x0 + x1) / 2, y, z: (z0 + z1) / 2, width: x1 - x0, height, depth: z1 - z0, angle: 0, color: c }
+  }
+  const bodies: LandscapePiece[] = []
+  const roofs: LandscapePiece[] = []
+  let roof: [number, number, number, number, number]
+  if (kind === 'tower') {
+    const base = PODIUM.floors * FLOOR_HEIGHT
+    bodies.push(piece(u0, u1, v0, v1, 0, base, color))
+    const i = PODIUM.inset
+    bodies.push(piece(u0 + i, u1 - i, v0 + i, v1 - i, base, (floors - PODIUM.floors) * FLOOR_HEIGHT, color))
+    roof = [u0 + i, u1 - i, v0 + i, v1 - i, floors * FLOOR_HEIGHT]
+  } else {
+    bodies.push(piece(u0, u1, v0, v1, 0, floors * FLOOR_HEIGHT, color))
+    roof = [u0, u1, v0, v1, floors * FLOOR_HEIGHT]
+  }
+  // On the roof, toward the back: a water tank on most, the machine room on the ones with a lift (5 floors or more).
+  const [a0, a1, b0, b1, y] = roof
+  const s = WATER_TANK.size
+  if (a1 - a0 > s + 2 && b1 - b0 > s + 2 && random() < 0.8) {
+    const a = a0 + 1 + (a1 - a0 - s - 2) * random()
+    roofs.push(piece(a, a + s, b1 - 1 - s, b1 - 1, y, WATER_TANK.height, ROOF_COLOR))
+  }
+  if (floors >= 5 && a1 - a0 > MACHINE_ROOM.width + 2 && b1 - b0 > MACHINE_ROOM.depth + s + 4) {
+    const a = (a0 + a1 - MACHINE_ROOM.width) / 2
+    const b = (b0 + b1 - MACHINE_ROOM.depth) / 2 - s / 2
+    roofs.push(piece(a, a + MACHINE_ROOM.width, b, b + MACHINE_ROOM.depth, y, MACHINE_ROOM.height, ROOF_COLOR))
+  }
+  return { ...lot, front, bodies, roofs }
 }

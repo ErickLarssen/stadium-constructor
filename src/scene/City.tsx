@@ -1,14 +1,19 @@
 // The city around the stadium (phase 34), from core/city.ts: streets with their center lines and
-// the blocks with their sidewalks. Every kind of piece is one InstancedMesh (one draw call each,
+// the blocks with their sidewalks, and the buildings on their lots (with the windows of the distant
+// buildings, lit at night). Every kind of piece is one InstancedMesh (one draw call each,
 // inside the city's fps budget, CITY_BUDGET). It only draws.
 
-import { useMemo } from 'react'
+import { useFrame } from '@react-three/fiber'
+import { useEffect, useMemo, useRef } from 'react'
+import type { MeshLambertMaterial } from 'three'
 import { buildCity, type CityBlock } from '../core/city'
 import type { LandscapePiece } from '../core/landscape'
 import type { Mark, Rect } from '../core/surroundingElements'
 import { useStadiumStore } from '../store/useStadiumStore'
+import { createBuildingMaterial, setBuildingNight } from './buildingMaterial'
 import { Pieces } from './InstancedPieces'
 import { BOX, FLAT_SQUARE, PLAIN } from './instancedShapes'
+import { nightAmount } from './nightAmount'
 
 // The same layers as the surroundings (SurroundingElements.tsx): asphalt at 0, marks 2 cm above.
 const ASPHALT_Y = 0
@@ -19,7 +24,7 @@ const CURB_HEIGHT = 0.15
 const ROAD_COLOR = '#3b3c3f'
 const MARK_COLOR = '#eeeeea'
 const SIDEWALK_COLOR = '#b3aea4'
-/** The inside of a block, until its buildings come (step 2). */
+/** The inside of a block, around and behind the buildings: yards and gardens. */
 const LOT_COLOR = '#7d8166'
 
 const flat = (r: Rect, y: number, color: string): LandscapePiece => ({
@@ -50,6 +55,16 @@ export default function City() {
     () => buildCity({ tiers, field, layout, roof, surroundings, facade, site, exits, towers, operation }),
     [tiers, field, layout, roof, surroundings, facade, site, exits, towers, operation],
   )
+  // The windows of the distant buildings (Landscape.tsx), with their own night setting.
+  const buildings = useMemo(() => createBuildingMaterial(), [])
+  useEffect(() => () => buildings.dispose(), [buildings])
+  const buildingsRef = useRef<MeshLambertMaterial | null>(null)
+  useEffect(() => {
+    buildingsRef.current = buildings
+  }, [buildings])
+  useFrame(() => {
+    if (buildingsRef.current) setBuildingNight(buildingsRef.current, nightAmount.current)
+  })
   const pieces = useMemo(() => {
     if (!city) return null
     return {
@@ -58,6 +73,9 @@ export default function City() {
       // The whole block as a slab at curb height (its edge is the sidewalk), the inside on top.
       walks: city.blocks.map((b) => ({ ...flat(b, 0, SIDEWALK_COLOR), height: CURB_HEIGHT })),
       lots: city.blocks.map((b) => flat(inside(b), CURB_HEIGHT + 0.01, LOT_COLOR)),
+      // The buildings stand on the block (curb height).
+      bodies: city.lots.flatMap((l) => l.bodies.map((p) => ({ ...p, y: p.y + CURB_HEIGHT }))),
+      roofs: city.lots.flatMap((l) => l.roofs.map((p) => ({ ...p, y: p.y + CURB_HEIGHT }))),
     }
   }, [city])
   if (!pieces) return null
@@ -67,6 +85,8 @@ export default function City() {
       <Pieces pieces={pieces.marks} geometry={FLAT_SQUARE} material={PLAIN} />
       <Pieces pieces={pieces.walks} geometry={BOX} material={PLAIN} />
       <Pieces pieces={pieces.lots} geometry={FLAT_SQUARE} material={PLAIN} />
+      <Pieces pieces={pieces.bodies} geometry={BOX} material={buildings} />
+      <Pieces pieces={pieces.roofs} geometry={BOX} material={PLAIN} />
     </group>
   )
 }

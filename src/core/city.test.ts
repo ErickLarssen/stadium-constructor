@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { AVENUE_SIDEWALK, buildCity, CITY_BLOCK, CITY_PITCH, CITY_STREET, cityCore } from './city'
+import { AVENUE_SIDEWALK, buildCity, BUILDING_TYPES, CITY_BLOCK, CITY_LOT, CITY_PITCH, CITY_STREET, type CityLot, cityCore, cityRise, FLOOR_HEIGHT } from './city'
 import { LANDSCAPE_INNER } from './landscape'
 import { fenceLine } from './perimeter'
 import { stadiumExtents } from './site'
@@ -78,5 +78,63 @@ describe('the city around the stadium (phase 34, step 1)', () => {
     const city = buildCity(spec)!
     expect(city.roads.some((r) => (r.z0 === -ROAD_WIDTH / 2 && r.z1 === ROAD_WIDTH / 2) || (r.x0 === -ROAD_WIDTH / 2 && r.x1 === ROAD_WIDTH / 2))).toBe(false)
     expect(cityCore(spec).x1).toBeGreaterThan(0)
+  })
+})
+
+describe('the buildings of the city (phase 34, step 2)', () => {
+  const spec = { ...createFromTemplate(STADIUM_TEMPLATES[0].id), surroundings: { environment: 'city' as const, elements: ['plaza' as const, 'parking' as const, 'streets' as const, 'trees' as const] } }
+  const city = buildCity(spec)!
+
+  it('splits each block into lots of at least 5 m of front and 125 m², inside its sidewalks, apart from each other', () => {
+    const problems: string[] = []
+    for (const b of city.blocks) {
+      const inner = { x0: b.x0 + b.walk.x0, x1: b.x1 - b.walk.x1, z0: b.z0 + b.walk.z0, z1: b.z1 - b.walk.z1 }
+      const lots = city.lots.filter((l) => l.x0 >= b.x0 - EPS && l.x1 <= b.x1 + EPS && l.z0 >= b.z0 - EPS && l.z1 <= b.z1 + EPS)
+      expect(lots.length).toBeGreaterThan(8)
+      lots.forEach((l, i) => {
+        if (l.x0 < inner.x0 - EPS || l.x1 > inner.x1 + EPS || l.z0 < inner.z0 - EPS || l.z1 > inner.z1 + EPS) problems.push('lote na calçada')
+        const front = l.front[0] === 0 ? l.x1 - l.x0 : l.z1 - l.z0
+        if (front < CITY_LOT.minFront || (l.x1 - l.x0) * (l.z1 - l.z0) < CITY_LOT.minArea) problems.push(`lote pequeno ${front}`)
+        lots.slice(i + 1).forEach((o) => overlap(l, o) && problems.push('lotes sobrepostos'))
+      })
+    }
+    expect(problems).toEqual([])
+  })
+
+  it('keeps every building and roof piece inside its lot, the right height, set back from the street', () => {
+    const problems: string[] = []
+    for (const l of city.lots) {
+      for (const p of [...l.bodies, ...l.roofs]) {
+        if (p.x - p.width / 2 < l.x0 - EPS || p.x + p.width / 2 > l.x1 + EPS || p.z - p.depth / 2 < l.z0 - EPS || p.z + p.depth / 2 > l.z1 + EPS) problems.push('fora do lote')
+        if (p.width <= 0 || p.depth <= 0 || p.height <= 0) problems.push('peça vazia')
+      }
+      const top = Math.max(...l.bodies.map((p) => p.y + p.height))
+      const floors = Math.round(top / FLOOR_HEIGHT)
+      if (Math.abs(top - floors * FLOOR_HEIGHT) > EPS || floors < 1 || floors > BUILDING_TYPES.tower.floors[1]) problems.push(`altura ${top}`)
+      // Roof pieces stand on the top of the building.
+      for (const r of l.roofs) if (Math.abs(r.y - top) > EPS) problems.push('topo solto')
+      // The building never touches the front edge unless it is a row building (setback 0).
+      const body = l.bodies[0]
+      const gap = l.front[1] > 0 ? l.z1 - (body.z + body.depth / 2) : l.front[1] < 0 ? body.z - body.depth / 2 - l.z0 : l.front[0] > 0 ? l.x1 - (body.x + body.width / 2) : body.x - body.width / 2 - l.x0
+      if (![BUILDING_TYPES.house.setback, BUILDING_TYPES.row.setback, BUILDING_TYPES.tower.setback].some((s) => Math.abs(gap - s) < EPS)) problems.push(`recuo ${gap}`)
+    }
+    expect(problems).toEqual([])
+  })
+
+  it('is low beside the stadium and taller far away, toward downtown, and the same every time', () => {
+    const height = (l: CityLot) => Math.max(...l.bodies.map((p) => p.y + p.height))
+    const near = city.lots.filter((l) => Math.hypot((l.x0 + l.x1) / 2, (l.z0 + l.z1) / 2) < 300)
+    const far = city.lots.filter((l) => Math.hypot((l.x0 + l.x1) / 2, (l.z0 + l.z1) / 2) > 450)
+    const mean = (ls: CityLot[]) => ls.reduce((s, l) => s + height(l), 0) / ls.length
+    expect(mean(far)).toBeGreaterThan(mean(near) * 1.5)
+    // Beside the stadium (cityRise under TOWER_RISE): no towers, at most 5 floors.
+    expect(Math.max(...near.map(height))).toBeLessThanOrEqual(5 * FLOOR_HEIGHT)
+    expect(cityRise(-300, -220)).toBeGreaterThan(cityRise(300, 220))
+    expect(buildCity(spec)!.lots).toEqual(city.lots)
+    // Editing the stadium does not shuffle the blocks that stay.
+    const other = buildCity({ ...spec, surroundings: { ...spec.surroundings, elements: ['plaza' as const, 'streets' as const, 'trees' as const] } })!
+    const same = other.lots.filter((l) => city.lots.some((o) => o.x0 === l.x0 && o.z0 === l.z0))
+    expect(same.length).toBeGreaterThan(0)
+    for (const l of same) expect(l).toEqual(city.lots.find((o) => o.x0 === l.x0 && o.z0 === l.z0))
   })
 })

@@ -80,10 +80,13 @@ function free(x: number, z: number, size: number, seaStart: number | null): bool
   return seaStart === null || z + size / 2 < seaStart - 40
 }
 
-const BUILDING_COLORS = ['#a8a49b', '#8f939a', '#c2b8a3', '#7d8a99', '#b0a597', '#6f7884', '#d0cbc0']
+export const BUILDING_COLORS = ['#a8a49b', '#8f939a', '#c2b8a3', '#7d8a99', '#b0a597', '#6f7884', '#d0cbc0']
 const LEAF_COLORS = ['#3f6f2e', '#4a7a34', '#36632a', '#557f3a']
 const PINE_COLORS = ['#2f5530', '#2a4c2c', '#355c33']
 const TRUNK_COLOR = '#5b4632'
+
+/** Where the tall towers of the city are (downtown, far toward -x, -z); the city around the stadium (core/city.ts) rises toward it too. */
+export const DOWNTOWN_AT: [number, number] = [-1500, -1100]
 
 /**
  * A city on a grid of blocks (70 m): in each block, maybe one building. Downtown (one
@@ -91,7 +94,6 @@ const TRUNK_COLOR = '#5b4632'
  */
 function addBuildings(out: Landscape, random: Random, share: number, outer: number, heights: [number, number], downtown: boolean) {
   const block = 70
-  const downtownAt: [number, number] = [-1500, -1100]
   for (let i = -Math.ceil(outer / block); i <= Math.ceil(outer / block); i++) {
     for (let j = -Math.ceil(outer / block); j <= Math.ceil(outer / block); j++) {
       const roll = random()
@@ -103,7 +105,7 @@ function addBuildings(out: Landscape, random: Random, share: number, outer: numb
       const color = pick(random, BUILDING_COLORS)
       if (roll > share || Math.hypot(x, z) > outer || !free(x, z, Math.max(width, depth) * 1.5, out.seaStart)) continue
       // Mostly low and mid-rise; a few towers, more of them downtown.
-      const near = downtown ? Math.max(0, 1 - Math.hypot(x - downtownAt[0], z - downtownAt[1]) / 900) : 0
+      const near = downtown ? Math.max(0, 1 - Math.hypot(x - DOWNTOWN_AT[0], z - DOWNTOWN_AT[1]) / 900) : 0
       const height = heights[0] + (heights[1] - heights[0]) * Math.pow(tall, 3 - 2 * near) * (0.6 + 0.8 * near)
       out.buildings.push({ x, y: 0, z, width, depth, height, angle: 0, color })
     }

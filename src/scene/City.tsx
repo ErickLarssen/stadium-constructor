@@ -1,7 +1,7 @@
 // The city around the stadium (phase 34), from core/city.ts: streets with their center lines and
-// the blocks with their sidewalks, and the buildings on their lots (with the windows of the distant
-// buildings, lit at night). Every kind of piece is one InstancedMesh (one draw call each,
-// inside the city's fps budget, CITY_BUDGET). It only draws.
+// the blocks with their sidewalks, the buildings on their lots (with the windows of the distant
+// buildings, lit at night), the squares and the trees. Every kind of piece is one InstancedMesh
+// (one draw call each, inside the city's fps budget, CITY_BUDGET). It only draws.
 
 import { useFrame } from '@react-three/fiber'
 import { useEffect, useMemo, useRef } from 'react'
@@ -14,6 +14,7 @@ import { createBuildingMaterial, setBuildingNight } from './buildingMaterial'
 import { Pieces } from './InstancedPieces'
 import { BOX, FLAT_SQUARE, PLAIN } from './instancedShapes'
 import { nightAmount } from './nightAmount'
+import Trees from './Trees'
 
 // The same layers as the surroundings (SurroundingElements.tsx): asphalt at 0, marks 2 cm above.
 const ASPHALT_Y = 0
@@ -26,6 +27,10 @@ const MARK_COLOR = '#eeeeea'
 const SIDEWALK_COLOR = '#b3aea4'
 /** The inside of a block, around and behind the buildings: yards and gardens. */
 const LOT_COLOR = '#7d8166'
+/** The lawn of a square (a look). */
+const LAWN_COLOR = '#5f8a3e'
+/** The paths of a square stand a little above its lawn. */
+const PATH_LIFT = 0.02
 
 const flat = (r: Rect, y: number, color: string): LandscapePiece => ({
   x: (r.x0 + r.x1) / 2,
@@ -72,13 +77,15 @@ export default function City() {
       marks: city.marks.map(markPiece),
       // The whole block as a slab at curb height (its edge is the sidewalk), the inside on top.
       walks: city.blocks.map((b) => ({ ...flat(b, 0, SIDEWALK_COLOR), height: CURB_HEIGHT })),
-      lots: city.blocks.map((b) => flat(inside(b), CURB_HEIGHT + 0.01, LOT_COLOR)),
+      lots: city.blocks.map((b) => flat(inside(b), CURB_HEIGHT + 0.01, city.squares.some((s) => s.cell[0] === b.cell[0] && s.cell[1] === b.cell[1]) ? LAWN_COLOR : LOT_COLOR)),
+      paths: city.squares.flatMap((s) => s.paths.map((p) => ({ ...p, y: CURB_HEIGHT + 0.01 + PATH_LIFT }))),
+      benches: city.squares.flatMap((s) => s.benches.map((p) => ({ ...p, y: p.y + CURB_HEIGHT }))),
       // The buildings stand on the block (curb height).
       bodies: city.lots.flatMap((l) => l.bodies.map((p) => ({ ...p, y: p.y + CURB_HEIGHT }))),
       roofs: city.lots.flatMap((l) => l.roofs.map((p) => ({ ...p, y: p.y + CURB_HEIGHT }))),
     }
   }, [city])
-  if (!pieces) return null
+  if (!pieces || !city) return null
   return (
     <group name="city">
       <Pieces pieces={pieces.roads} geometry={FLAT_SQUARE} material={PLAIN} />
@@ -87,6 +94,9 @@ export default function City() {
       <Pieces pieces={pieces.lots} geometry={FLAT_SQUARE} material={PLAIN} />
       <Pieces pieces={pieces.bodies} geometry={BOX} material={buildings} />
       <Pieces pieces={pieces.roofs} geometry={BOX} material={PLAIN} />
+      <Pieces pieces={pieces.paths} geometry={FLAT_SQUARE} material={PLAIN} />
+      <Pieces pieces={pieces.benches} geometry={BOX} material={PLAIN} />
+      <Trees trees={city.trees} base={CURB_HEIGHT} />
     </group>
   )
 }

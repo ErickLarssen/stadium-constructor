@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { AVENUE_SIDEWALK, buildCity, BUILDING_TYPES, CITY_BLOCK, CITY_LOT, CITY_PITCH, CITY_STREET, type CityLot, cityCore, cityRise, FLOOR_HEIGHT } from './city'
+import { AVENUE_SIDEWALK, buildCity, BUILDING_TYPES, CITY_BLOCK, CITY_LOT, CITY_PITCH, CITY_STREET, type CityLot, cityCore, cityRise, FLOOR_HEIGHT, NEAR_SQUARE, SQUARE_PATH, SQUARE_SHARE, STREET_TREE } from './city'
 import { LANDSCAPE_INNER } from './landscape'
 import { fenceLine } from './perimeter'
 import { stadiumExtents } from './site'
@@ -88,6 +88,7 @@ describe('the buildings of the city (phase 34, step 2)', () => {
   it('splits each block into lots of at least 5 m of front and 125 m², inside its sidewalks, apart from each other', () => {
     const problems: string[] = []
     for (const b of city.blocks) {
+      if (city.squares.some((s) => s.cell[0] === b.cell[0] && s.cell[1] === b.cell[1])) continue
       const inner = { x0: b.x0 + b.walk.x0, x1: b.x1 - b.walk.x1, z0: b.z0 + b.walk.z0, z1: b.z1 - b.walk.z1 }
       const lots = city.lots.filter((l) => l.x0 >= b.x0 - EPS && l.x1 <= b.x1 + EPS && l.z0 >= b.z0 - EPS && l.z1 <= b.z1 + EPS)
       expect(lots.length).toBeGreaterThan(8)
@@ -136,5 +137,78 @@ describe('the buildings of the city (phase 34, step 2)', () => {
     const same = other.lots.filter((l) => city.lots.some((o) => o.x0 === l.x0 && o.z0 === l.z0))
     expect(same.length).toBeGreaterThan(0)
     for (const l of same) expect(l).toEqual(city.lots.find((o) => o.x0 === l.x0 && o.z0 === l.z0))
+  })
+})
+
+describe('the squares and trees of the city (phase 34, step 3)', () => {
+  const full = { environment: 'city' as const, elements: ['plaza' as const, 'parking' as const, 'streets' as const, 'trees' as const] }
+  const specs = STADIUM_TEMPLATES.flatMap((t) => settings(createFromTemplate(t.id)).map(([label, spec]) => [`${t.id}, ${label}`, spec] as const))
+  const within = (x: number, z: number, r: Rect) => x > r.x0 + EPS && x < r.x1 - EPS && z > r.z0 + EPS && z < r.z1 - EPS
+
+  it('makes about one block in eight a square, never two side by side, always one near the stadium, without lots', () => {
+    let blocks = 0
+    let squares = 0
+    for (const [label, spec] of specs) {
+      const city = buildCity(spec)!
+      blocks += city.blocks.length
+      squares += city.squares.length
+      for (const [i, a] of city.squares.entries()) {
+        for (const b of city.squares.slice(i + 1)) expect(Math.max(Math.abs(a.cell[0] - b.cell[0]), Math.abs(a.cell[1] - b.cell[1])), label).toBeGreaterThan(1)
+      }
+      expect(city.squares.some((s) => Math.hypot((s.x0 + s.x1) / 2, (s.z0 + s.z1) / 2) <= NEAR_SQUARE), label).toBe(true)
+      for (const sq of city.squares) {
+        expect(city.lots.some((l) => within((l.x0 + l.x1) / 2, (l.z0 + l.z1) / 2, sq)), label).toBe(false)
+        for (const p of [...sq.paths, ...sq.benches]) expect(within(p.x, p.z, sq), label).toBe(true)
+      }
+    }
+    expect(squares / blocks).toBeGreaterThan(SQUARE_SHARE / 3)
+    expect(squares / blocks).toBeLessThan(SQUARE_SHARE * 2)
+  })
+
+  it('puts no tree on a road, a building, a path, outside the city or too close to a corner or to each other', () => {
+    for (const [label, spec] of specs) {
+      const city = buildCity(spec)!
+      const problems: string[] = []
+      // Every tree is on a block (so off the roads and out of the stadium's core).
+      let placed = 0
+      for (const b of city.blocks) {
+        const inner = { x0: b.x0 + b.walk.x0, x1: b.x1 - b.walk.x1, z0: b.z0 + b.walk.z0, z1: b.z1 - b.walk.z1 }
+        const trees = city.trees.filter((t) => within(t.x, t.z, b))
+        placed += trees.length
+        const bodies = city.lots.filter((l) => within((l.x0 + l.x1) / 2, (l.z0 + l.z1) / 2, b)).flatMap((l) => l.bodies)
+        const sq = city.squares.find((s) => s.cell[0] === b.cell[0] && s.cell[1] === b.cell[1])
+        for (const t of trees) {
+          if (within(t.x, t.z, city.core)) problems.push('no estádio')
+          if (bodies.some((p) => within(t.x, t.z, { x0: p.x - p.width / 2, x1: p.x + p.width / 2, z0: p.z - p.depth / 2, z1: p.z + p.depth / 2 }))) problems.push('no prédio')
+          if (sq && within(t.x, t.z, sq) && (Math.abs(t.x - (sq.x0 + sq.x1) / 2) < SQUARE_PATH.width / 2 || Math.abs(t.z - (sq.z0 + sq.z1) / 2) < SQUARE_PATH.width / 2)) problems.push('no caminho')
+        }
+        // Along each sidewalk: small trees on the 2 m sidewalks, large ones on the avenues; the gaps and the corners.
+        const onWalk = trees.filter((t) => !within(t.x, t.z, inner))
+        for (const t of onWalk) {
+          const walk = t.z < inner.z0 ? b.walk.z0 : t.z > inner.z1 ? b.walk.z1 : t.x < inner.x0 ? b.walk.x0 : b.walk.x1
+          const large = walk > STREET_TREE.largeSidewalk
+          if (t.species !== (large ? 'broad' : 'slender')) problems.push(`espécie ${t.species} em calçada de ${walk}`)
+          const corner = Math.min(...[inner.x0, inner.x1].flatMap((x) => [inner.z0, inner.z1].map((z) => Math.hypot(t.x - x, t.z - z))))
+          if (corner < STREET_TREE.corner - EPS) problems.push(`esquina ${corner}`)
+          const minGap = large ? STREET_TREE.large.minGap : STREET_TREE.small.minGap
+          for (const o of onWalk) if (o !== t && Math.hypot(o.x - t.x, o.z - t.z) < minGap - EPS) problems.push('árvores juntas')
+        }
+      }
+      expect(placed, label).toBe(city.trees.length)
+      expect(problems.slice(0, 5), label).toEqual([])
+      expect(city.trees.length, label).toBeGreaterThan(city.blocks.length * 10)
+    }
+  })
+
+  it('leaves the avenue sidewalks to the surroundings trees when they are on, and is the same every time', () => {
+    const spec = { ...createFromTemplate(STADIUM_TEMPLATES[0].id), surroundings: full }
+    const city = buildCity(spec)!
+    const onAvenue = (c: NonNullable<ReturnType<typeof buildCity>>) =>
+      c.trees.filter((t) => c.blocks.some((b) => within(t.x, t.z, b) && (b.walk.x0 === AVENUE_SIDEWALK || b.walk.x1 === AVENUE_SIDEWALK || b.walk.z0 === AVENUE_SIDEWALK || b.walk.z1 === AVENUE_SIDEWALK) && (Math.abs(t.x) < ROAD_WIDTH / 2 + AVENUE_SIDEWALK || Math.abs(t.z) < ROAD_WIDTH / 2 + AVENUE_SIDEWALK)))
+    expect(onAvenue(city)).toEqual([])
+    const bare = buildCity({ ...spec, surroundings: { environment: 'city', elements: [] } })!
+    expect(onAvenue(bare).length).toBeGreaterThan(10)
+    expect(onAvenue(bare).every((t) => t.species === 'broad')).toBe(true)
+    expect(buildCity(spec)).toEqual(city)
   })
 })

@@ -5,6 +5,8 @@
 // Step 1: the layout. Streets every CITY_PITCH meters on both axes, lined up with the field; the
 // two axes are avenues (the width of the surroundings roads, which run along them). The blocks are
 // what is left, each with a sidewalk ring; nothing crosses the core around the stadium.
+// Step 2: lots and buildings on the blocks. Step 3: some blocks are squares, and trees line the
+// sidewalks, fill the squares and the yards inside the blocks (core/treeShape.ts).
 
 import { BUILDING_COLORS, DOWNTOWN_AT, LANDSCAPE_INNER, type LandscapePiece, randomSequence } from './landscape'
 import { fenceLine } from './perimeter'
@@ -12,6 +14,7 @@ import { DASH } from './siteStreets'
 import type { StadiumSpec } from './spec'
 import { buildSurroundingElements, type Mark, type Rect, ROAD_WIDTH } from './surroundingElements'
 import { CITY_BUS, METRO, SHELTER, transport } from './transport'
+import { placeTree, type TreePlacement, type TreeSpecies } from './treeShape'
 
 /**
  * A local street: 8 m of road and a 2 m sidewalk on each side, 12 m in all (the minimum of a local
@@ -36,6 +39,8 @@ export const CITY_MARGIN = 12
 export const CITY_BUDGET = { minFps: 45, frameMs: 8, drawCalls: 12 }
 
 export interface CityBlock extends Rect {
+  /** Its cell of the grid: between the street lines i and i + 1 (x) and j and j + 1 (z). */
+  cell: [number, number]
   /** Sidewalk width on each side (wider along the avenues). */
   walk: { x0: number; x1: number; z0: number; z1: number }
 }
@@ -55,6 +60,16 @@ export interface City {
   roads: Rect[]
   marks: Mark[]
   lots: CityLot[]
+  /** The blocks that are squares (step 3), with their paths and benches. */
+  squares: CitySquare[]
+  trees: TreePlacement[]
+}
+
+/** A square: the inside of its block (a lawn), the paved paths across it and the benches beside them. */
+export interface CitySquare extends Rect {
+  cell: [number, number]
+  paths: LandscapePiece[]
+  benches: LandscapePiece[]
 }
 
 type CitySpec = Pick<StadiumSpec, 'tiers' | 'field' | 'layout' | 'roof' | 'surroundings'> &
@@ -121,6 +136,7 @@ export function buildCity(spec: CitySpec): City | null {
         z0: j * CITY_PITCH + roadHalf(j),
         z1: (j + 1) * CITY_PITCH - roadHalf(j + 1),
         walk: { x0: walkOf(i), x1: walkOf(i + 1), z0: walkOf(j), z1: walkOf(j + 1) },
+        cell: [i, j] as [number, number],
       }
       if (overlaps(block, core) || !insideRing(block)) continue
       blocks.push(block)
@@ -172,7 +188,18 @@ export function buildCity(spec: CitySpec): City | null {
     const [k, e] = key.split(',').map(Number)
     if (!covered(line(k), line(e))) roads.push({ x0: line(k) - roadHalf(k), x1: line(k) + roadHalf(k), z0: line(e) - roadHalf(e), z1: line(e) + roadHalf(e) })
   }
-  return { core, blocks, roads, marks, lots: blocks.flatMap(blockLots) }
+  const squareCells = chooseSquares(blocks)
+  const isSquare = (b: CityBlock) => squareCells.has(`${b.cell[0]},${b.cell[1]}`)
+  const squares = blocks.filter(isSquare).map(square)
+  const lots = blocks.filter((b) => !isSquare(b)).flatMap(blockLots)
+  // The avenue sidewalks already have the trees of the surroundings roads when both are on.
+  const avenueTrees = !(avenuesDrawn && (spec.surroundings?.elements?.includes('trees') ?? false))
+  const trees = [
+    ...blocks.flatMap((b) => streetTrees(b, avenueTrees)),
+    ...squares.flatMap(squareTrees),
+    ...blocks.filter((b) => !isSquare(b)).flatMap(yardTrees),
+  ]
+  return { core, blocks, roads, marks, lots, squares, trees }
 }
 
 // Step 2: lots and buildings.
@@ -307,4 +334,174 @@ function building(lot: Rect, front: [number, number], random: () => number): Cit
     roofs.push(piece(a, a + MACHINE_ROOM.width, b, b + MACHINE_ROOM.depth, y, MACHINE_ROOM.height, ROOF_COLOR))
   }
   return { ...lot, front, bodies, roofs }
+}
+
+// Step 3: squares and trees.
+
+/** About one block in SQUARE_SHARE is a square, never two side by side (a look). */
+export const SQUARE_SHARE = 1 / 8
+/** There is always a square within this distance of the center of the field (a look). */
+export const NEAR_SQUARE = 300
+/** Paths of a square: width, the round open space in the middle; benches: length, seat height, depth (a look). */
+export const SQUARE_PATH = { width: 3, middle: 12 }
+export const BENCH = { length: 1.8, seat: 0.45, depth: 0.45, back: 0.85 }
+const PATH_COLOR = '#c9c0ad'
+const BENCH_COLOR = '#7a5a3c'
+
+/**
+ * Street trees (Manual Técnico de Arborização Urbana de São Paulo; REFERENCIAS.md §4, Árvores na
+ * calçada): none on sidewalks under 1.90 m; on 1.90 to 2.09 m, small trees in a 0.60 m pit; over
+ * 2.80 m, large trees in a 1.40 m pit; 5 m from the corner; 5 m between small trees and 12 m between
+ * large ones. The city spaces them a little more than the minimum (`gap`, a look); `curb` is the
+ * middle of the pit, from the curb.
+ */
+export const STREET_TREE = {
+  minSidewalk: 1.9,
+  corner: 5,
+  small: { minGap: 5, gap: 9, pit: 0.6, curb: 0.5 },
+  large: { minGap: 12, gap: 13, pit: 1.4, curb: 0.9 },
+  largeSidewalk: 2.8,
+}
+
+/** A fixed number in [0, 1) for each cell of the grid. */
+const cellRoll = (i: number, j: number) => randomSequence(((i * 73856093) ^ (j * 19349663)) >>> 0)()
+const neighbors = (i: number, j: number) => [-1, 0, 1].flatMap((di) => [-1, 0, 1].filter((dj) => di || dj).map((dj) => [i + di, j + dj] as const))
+
+/**
+ * Which cells are squares: a cell whose roll is under SQUARE_SHARE and the lowest among its eight
+ * neighbors (so two squares never touch, and editing the stadium does not move them); if none is
+ * near the stadium, the nearest block with no square around it.
+ */
+function chooseSquares(blocks: CityBlock[]): Set<string> {
+  const candidate = (i: number, j: number) => cellRoll(i, j) < SQUARE_SHARE
+  const squares = new Set<string>()
+  for (const { cell: [i, j] } of blocks) {
+    if (candidate(i, j) && neighbors(i, j).every(([a, b]) => !candidate(a, b) || cellRoll(a, b) > cellRoll(i, j))) squares.add(`${i},${j}`)
+  }
+  const center = (b: CityBlock) => Math.hypot((b.x0 + b.x1) / 2, (b.z0 + b.z1) / 2)
+  if (!blocks.some((b) => squares.has(`${b.cell[0]},${b.cell[1]}`) && center(b) <= NEAR_SQUARE)) {
+    const free = blocks.filter((b) => center(b) <= NEAR_SQUARE && neighbors(...b.cell).every(([a, c]) => !squares.has(`${a},${c}`)))
+    const nearest = free.sort((a, b) => center(a) - center(b))[0]
+    if (nearest) squares.add(`${nearest.cell[0]},${nearest.cell[1]}`)
+  }
+  return squares
+}
+
+const innerOf = (b: CityBlock): Rect => ({ x0: b.x0 + b.walk.x0, x1: b.x1 - b.walk.x1, z0: b.z0 + b.walk.z0, z1: b.z1 - b.walk.z1 })
+
+/** The paths of a square (a cross, the two diagonals and a round-ish space in the middle) and its benches. */
+function square(block: CityBlock): CitySquare {
+  const r = innerOf(block)
+  const cx = (r.x0 + r.x1) / 2
+  const cz = (r.z0 + r.z1) / 2
+  const w = r.x1 - r.x0
+  const d = r.z1 - r.z0
+  const flat = (x: number, z: number, length: number, width: number, angle: number): LandscapePiece => ({ x, y: 0, z, width: length, height: 1, depth: width, angle, color: PATH_COLOR })
+  const diagonal = Math.atan2(d, w)
+  const m = SQUARE_PATH.middle
+  const paths = [
+    flat(cx, cz, w, SQUARE_PATH.width, 0),
+    flat(cx, cz, d, SQUARE_PATH.width, Math.PI / 2),
+    flat(cx, cz, Math.hypot(w, d), SQUARE_PATH.width, -diagonal),
+    flat(cx, cz, Math.hypot(w, d), SQUARE_PATH.width, diagonal),
+    // The open space in the middle: two squares turned 45° apart, an octagon.
+    flat(cx, cz, m, m, 0),
+    flat(cx, cz, m, m, Math.PI / 4),
+  ]
+  // Two benches facing each arm of the cross, a quarter of the way out, on both sides of the path.
+  const benches: LandscapePiece[] = []
+  const off = SQUARE_PATH.width / 2 + 0.4 + BENCH.depth / 2
+  const bench = (x: number, z: number, alongX: boolean, away: number) => {
+    const size = (l: number, dd: number) => (alongX ? { width: l, depth: dd } : { width: dd, depth: l })
+    benches.push({ x, y: 0, z, ...size(BENCH.length, BENCH.depth), height: BENCH.seat, angle: 0, color: BENCH_COLOR })
+    // The back, on the side away from the path.
+    const back = (BENCH.depth / 2 - 0.04) * away
+    benches.push({ x: alongX ? x : x + back, y: 0, z: alongX ? z + back : z, ...size(BENCH.length, 0.08), height: BENCH.back, angle: 0, color: BENCH_COLOR })
+  }
+  for (const s of [-1, 1]) {
+    for (const side of [-1, 1]) {
+      bench(cx + (s * w) / 4, cz + side * off, true, side)
+      bench(cx + side * off, cz + (s * d) / 4, false, side)
+    }
+  }
+  return { ...r, cell: block.cell, paths, benches }
+}
+
+/** Whether (x, z) is at least `clear` away from every path of the square. */
+function offPaths(sq: CitySquare, x: number, z: number, clear: number): boolean {
+  const cx = (sq.x0 + sq.x1) / 2
+  const cz = (sq.z0 + sq.z1) / 2
+  const dx = x - cx
+  const dz = z - cz
+  const w = sq.x1 - sq.x0
+  const d = sq.z1 - sq.z0
+  const l = Math.hypot(w, d)
+  const half = SQUARE_PATH.width / 2 + clear
+  return Math.abs(dx) > half && Math.abs(dz) > half && Math.abs(dx * d - dz * w) / l > half && Math.abs(dx * d + dz * w) / l > half && Math.hypot(dx, dz) > (SQUARE_PATH.middle / 2) * Math.SQRT2 + clear
+}
+
+/** The trees of a square: on a loose grid over the lawn, off the paths and the benches; some palms. */
+function squareTrees(sq: CitySquare): TreePlacement[] {
+  const random = randomSequence(((sq.cell[0] * 92821) ^ (sq.cell[1] * 68917) ^ 0x5a5a) >>> 0)
+  const trees: TreePlacement[] = []
+  const step = 11
+  const margin = 4
+  for (let x = sq.x0 + margin; x <= sq.x1 - margin; x += step) {
+    for (let z = sq.z0 + margin; z <= sq.z1 - margin; z += step) {
+      const tx = Math.min(sq.x1 - margin, Math.max(sq.x0 + margin, x + (random() - 0.5) * 4))
+      const tz = Math.min(sq.z1 - margin, Math.max(sq.z0 + margin, z + (random() - 0.5) * 4))
+      const species: TreeSpecies = random() < 0.3 ? 'palm' : 'broad'
+      if (random() < 0.8 && offPaths(sq, tx, tz, 2.5)) trees.push(placeTree(tx, tz, species, random))
+    }
+  }
+  return trees
+}
+
+/**
+ * The trees along the four sidewalks of a block, in pits by the curb, away from the corners: small
+ * ones on the local streets, large ones on the avenues (or none there, when `avenues` is false).
+ */
+function streetTrees(block: CityBlock, avenues: boolean): TreePlacement[] {
+  const random = randomSequence(((block.cell[0] * 15485863) ^ (block.cell[1] * 32452843) ^ 0x7e7e) >>> 0)
+  const r = innerOf(block)
+  const trees: TreePlacement[] = []
+  // Each side: the curb line (fixed coordinate), the run along it, and how wide its sidewalk is.
+  const sides = [
+    { alongX: true, at: block.z0, inward: 1, walk: block.walk.z0 },
+    { alongX: true, at: block.z1, inward: -1, walk: block.walk.z1 },
+    { alongX: false, at: block.x0, inward: 1, walk: block.walk.x0 },
+    { alongX: false, at: block.x1, inward: -1, walk: block.walk.x1 },
+  ]
+  for (const side of sides) {
+    if (side.walk < STREET_TREE.minSidewalk) continue
+    const large = side.walk > STREET_TREE.largeSidewalk
+    if (large && !avenues) continue
+    const kind = large ? STREET_TREE.large : STREET_TREE.small
+    const species: TreeSpecies = large ? 'broad' : 'slender'
+    // From corner to corner of the lots (where the corner distance is measured), the trees spread evenly.
+    const from = (side.alongX ? r.x0 : r.z0) + STREET_TREE.corner
+    const to = (side.alongX ? r.x1 : r.z1) - STREET_TREE.corner
+    const count = Math.floor((to - from) / kind.gap) + 1
+    const gap = count > 1 ? (to - from) / (count - 1) : 0
+    const line = side.at + side.inward * kind.curb
+    for (let k = 0; k < count; k++) {
+      const s = count > 1 ? from + k * gap : (from + to) / 2
+      trees.push(placeTree(side.alongX ? s : line, side.alongX ? line : s, species, random))
+    }
+  }
+  return trees
+}
+
+/** A tree or two in the yard in the middle of a block, behind the buildings. */
+function yardTrees(block: CityBlock): TreePlacement[] {
+  const random = randomSequence(((block.cell[0] * 49979687) ^ (block.cell[1] * 86028121) ^ 0x3c3c) >>> 0)
+  const r = innerOf(block)
+  const depth = Math.min(CITY_LOT.depth, (Math.min(r.x1 - r.x0, r.z1 - r.z0) - 2) / 2)
+  const yard = { x0: r.x0 + depth, x1: r.x1 - depth, z0: r.z0 + depth, z1: r.z1 - depth }
+  const room = 4
+  if (yard.x1 - yard.x0 < 2 * room || yard.z1 - yard.z0 < 2 * room) return []
+  const count = 1 + Math.floor(random() * 2)
+  return Array.from({ length: count }, () =>
+    placeTree(yard.x0 + room + (yard.x1 - yard.x0 - 2 * room) * random(), yard.z0 + room + (yard.z1 - yard.z0 - 2 * room) * random(), 'broad', random),
+  )
 }

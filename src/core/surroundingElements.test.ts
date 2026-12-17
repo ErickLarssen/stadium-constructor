@@ -23,10 +23,10 @@ const overlap = (a: Rect, b: Rect) => a.x0 < b.x1 && b.x0 < a.x1 && a.z0 < b.z1 
 describe('elements around the stadium', () => {
   it('nothing without surroundings or without elements', () => {
     const none = buildSurroundingElements(createDefaultSpec())
-    expect([none.plaza, ...none.roads, ...none.lots, ...none.cars, ...none.trunks]).toEqual([null])
+    expect([none.plaza, ...none.roads, ...none.lots, ...none.cars, ...none.trees]).toEqual([null])
     const empty = buildSurroundingElements(withElements(createDefaultSpec(), []))
     expect(empty.plaza).toBeNull()
-    expect(empty.roads.length + empty.lots.length + empty.trunks.length).toBe(0)
+    expect(empty.roads.length + empty.lots.length + empty.trees.length).toBe(0)
   })
 
   for (const [name, make] of [
@@ -54,7 +54,7 @@ describe('elements around the stadium', () => {
         expect(Math.max(Math.abs(road.x0), Math.abs(road.x1), Math.abs(road.z0), Math.abs(road.z1))).toBeLessThanOrEqual(LANDSCAPE_INNER)
         expect(Math.min(road.x1 - road.x0, road.z1 - road.z0)).toBe(ROAD_WIDTH)
       }
-      for (const tree of layout.trunks) {
+      for (const tree of layout.trees) {
         expect(inside(tree.x, tree.z, reserved)).toBe(false)
         for (const road of layout.roads) expect(inside(tree.x, tree.z, road, 1)).toBe(false)
         for (const lot of layout.lots) expect(inside(tree.x, tree.z, lot)).toBe(false)
@@ -81,8 +81,8 @@ describe('elements around the stadium', () => {
     const roads = buildSurroundingElements(withElements(spec, ['streets'])).roads
     expect(Math.min(...roads.filter((r) => r.x0 > 0).map((r) => r.x0))).toBeCloseTo(box.halfLength)
     const alone = buildSurroundingElements(withElements(spec, ['trees']))
-    expect(alone.trunks.length).toBeGreaterThan(10)
-    for (const t of alone.trunks) expect(Math.abs(t.x) < box.halfLength + PLAZA_WIDTH && Math.abs(t.z) < box.halfWidth + PLAZA_WIDTH).toBe(true)
+    expect(alone.trees.length).toBeGreaterThan(10)
+    for (const t of alone.trees) expect(Math.abs(t.x) < box.halfLength + PLAZA_WIDTH && Math.abs(t.z) < box.halfWidth + PLAZA_WIDTH).toBe(true)
   })
 
   it('each environment comes with its own elements; the schema refuses repeats', () => {

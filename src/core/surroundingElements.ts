@@ -8,7 +8,8 @@
 //   streets four roads, from the plaza (or the box) out to where the distant landscape starts
 //   parking four lots past the ends of the plaza, beside the north and south roads, with
 //           painted stalls and parked cars
-//   trees   along the edge of the plaza and both sides of the roads
+//   trees   along the edge of the plaza and both sides of the roads (with branches and leaves,
+//           core/treeShape.ts, phase 34)
 // Positions come from fixed calculations (no Math.random): a link shows the same scene.
 
 import { stadiumBounds } from './cameraFraming'
@@ -16,9 +17,10 @@ import { RAMP_OUTER_RADIUS } from './exitRamps'
 import { exitAnchors, TOWER_GAP } from './exitAnchors'
 import { siteEdges } from './site'
 import { STREET_REACH } from './siteLimits'
-import { LANDSCAPE_INNER, type LandscapePiece, randomSequence } from './landscape'
+import { LANDSCAPE_INNER, randomSequence } from './landscape'
 import type { StadiumSpec } from './spec'
 import type { Environment } from './surroundings'
+import { placeTree, type TreePlacement } from './treeShape'
 
 export type SurroundingElement = NonNullable<NonNullable<StadiumSpec['surroundings']>['elements']>[number]
 export const SURROUNDING_ELEMENTS: readonly SurroundingElement[] = ['plaza', 'parking', 'streets', 'trees']
@@ -84,8 +86,7 @@ export interface SurroundingLayout {
   lots: Rect[]
   stallLines: Mark[]
   cars: Car[]
-  trunks: LandscapePiece[]
-  crowns: LandscapePiece[]
+  trees: TreePlacement[]
 }
 
 type ElementsSpec = Pick<StadiumSpec, 'tiers' | 'field' | 'layout' | 'roof' | 'surroundings'> & Partial<Pick<StadiumSpec, 'facade' | 'site'>>
@@ -139,14 +140,9 @@ function addLot(out: SurroundingLayout, lot: Rect, random: () => number) {
   }
 }
 
-/** A tree at (x, z), sized by the random sequence. */
-function addTree(out: SurroundingLayout, x: number, z: number, random: () => number) {
-  const height = 8 + random() * 5
-  const crown = 5 + random() * 3
-  const trunk = height * 0.35
-  const color = ['#3f6f2e', '#4a7a34', '#36632a'][Math.floor(random() * 3)]
-  out.trunks.push({ x, y: 0, z, width: 0.5, depth: 0.5, height: trunk + 1, angle: 0, color: '#5b4632' })
-  out.crowns.push({ x, y: trunk, z, width: crown, depth: crown, height: height - trunk, angle: random() * Math.PI, color })
+/** A tree at (x, z), sized by the random sequence: round crowns, with a palm now and then on the plaza. */
+function addTree(out: SurroundingLayout, x: number, z: number, random: () => number, palms = 0) {
+  out.trees.push(placeTree(x, z, random() < palms ? 'palm' : 'broad', random))
 }
 
 /** Points every `step` meters along a rounded rectangle (half sizes hx, hz, corner radius r). */
@@ -189,7 +185,7 @@ function roundedRectPoints(hx: number, hz: number, r: number, step: number): [nu
 export function buildSurroundingElements(spec: ElementsSpec): SurroundingLayout {
   const reserved = reservedBox(spec)
   const elements = new Set(spec.surroundings?.elements ?? [])
-  const out: SurroundingLayout = { reserved, plaza: null, roads: [], roadMarks: [], lots: [], stallLines: [], cars: [], trunks: [], crowns: [] }
+  const out: SurroundingLayout = { reserved, plaza: null, roads: [], roadMarks: [], lots: [], stallLines: [], cars: [], trees: [] }
   if (!spec.surroundings) return out
   const random = randomSequence(97)
   const px = reserved.halfLength + PLAZA_WIDTH
@@ -240,7 +236,7 @@ export function buildSurroundingElements(spec: ElementsSpec): SurroundingLayout 
     // Around the plaza, 5 m inside its edge, leaving the road entrances free.
     for (const [x, z] of roundedRectPoints(px - 5, pz - 5, PLAZA_CORNER - 5, 14)) {
       if (Math.abs(x) < half + 6 || Math.abs(z) < half + 6) continue
-      addTree(out, x, z, random)
+      addTree(out, x, z, random, 0.25)
     }
     // Both sides of the roads, 3 m off their edge.
     if (elements.has('streets')) {

@@ -13,7 +13,8 @@ import { type PlanPoint, rectPoints } from './polygonPlane'
 import { useStadiumStore } from '../store/useStadiumStore'
 import { groundTexture, groundTint } from './groundTexture'
 import { Pieces } from './InstancedPieces'
-import { BOX, FLAT_SQUARE, PLAIN, ROUND_CROWN, TRUNK } from './instancedShapes'
+import { BOX, FLAT_SQUARE, PLAIN } from './instancedShapes'
+import Trees from './Trees'
 
 // Flat layers a couple of centimeters apart (the ground is at -0.05, the runoff strip at 0).
 const PLAZA_Y = -0.03
@@ -117,8 +118,7 @@ export default function SurroundingElements() {
       <Pieces pieces={marks} geometry={FLAT_SQUARE} material={PLAIN} />
       <Pieces pieces={cars.bodies} geometry={BOX} material={PLAIN} />
       <Pieces pieces={cars.cabins} geometry={BOX} material={PLAIN} />
-      <Pieces pieces={elements.trunks} geometry={TRUNK} material={PLAIN} />
-      <Pieces pieces={elements.crowns} geometry={ROUND_CROWN} material={PLAIN} />
+      <Trees trees={elements.trees} />
     </group>
   )
 }

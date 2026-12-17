@@ -346,7 +346,7 @@ Cancelada em 2026-12-13 (decisão do dono): no teste no navegador, as peças est
 
 **Pronto quando:** cada elemento aparece na cena e entra no relatório de viabilidade (ex.: "faltam 12 catracas").
 
-## Fase 34 — Cidade ao redor
+## Fase 34 — Cidade ao redor ✅ concluída
 - [x] **Etapa 1 — Orçamento e traçado** (quadras e ruas)
   - Orçamento (`CITY_BUDGET`): estádio grande na cidade, qualidade Alta, tudo ligado: cerca de 90 fps sem a cidade; a cidade pode gastar até 8 ms dos 22 ms de um quadro a 45 fps, com uma chamada de desenho por tipo de peça. Grade de quadras de 92 m e ruas locais de 12 m (8 m de pista e 2 m de calçada, §4) alinhadas ao campo, do núcleo (estádio, praça, estacionamento, lote, grade e transporte) até a paisagem a 600 m; os eixos são avenidas que continuam as ruas do entorno. Liga sozinha no ambiente Cidade. Custo medido: cerca de 3 fps (4 chamadas de desenho).
 - [x] **Etapa 2 — Prédios** (lotes por quadra, alturas variadas, janelas acesas à noite)
@@ -355,7 +355,8 @@ Cancelada em 2026-12-13 (decisão do dono): no teste no navegador, as peças est
   - Cerca de 1 quadra em 8 vira praça (gramado, caminhos em cruz e nas diagonais, espaço no meio, bancos e árvores), nunca duas vizinhas e sempre uma a até 300 m do campo. Árvores nas calçadas pelo manual de arborização de São Paulo (§4): pequenas nas calçadas de 2 m (a cada 9 m), grandes nas avenidas (a cada 13 m), a 5 m das esquinas; uma ou duas nos quintais do miolo. Três espécies (copa redonda, copa alta e estreita, palmeira), com tronco, galhos e cachos de folhas em cartões cruzados com textura desenhada por código; as árvores do entorno também viraram as novas. Custo medido: todas detalhadas, 75 fps (93 sem árvores), 9 chamadas de desenho; a troca por árvores simples pela distância da câmera ficou para a Etapa 4.
 - [x] **Etapa 4 — Menos detalhe de longe** (emenda com a paisagem; qualidade Baixa com menos peças)
   - As árvores trocam entre detalhada e simples pela distância da câmera (até 160 m, escolha refeita a cada 15 m andados). Subúrbio: quadras simples na mesma grade, de onde a cidade acaba até 1.400 m, rareando a partir de 1.000 m; a paisagem da Cidade começa depois dele, sem o vazio de antes. Qualidade Baixa: sem as árvores pequenas das ruas e dos quintais, sem caixas-d'água e casas de máquinas, e com 40% das quadras do subúrbio. Medido no estádio grande na cidade com tudo ligado: Alta e Média 85 fps (94 a 97 sem a cidade), Baixa 120 fps (o teto); na rua, 120 fps.
-- [ ] **Etapa 5 — Fechamento**
+- [x] **Etapa 5 — Fechamento**
+  - Estádio grande na cidade com tudo ligado (operação completa, torres de refletores, LED na fachada, telões, rampas de saída): Alta 80 a 82 fps de dia e de noite, na vista alta e de longe; 120 fps na rua; Baixa 120 fps. Bem acima da meta de 45 fps. Os outros cinco ambientes não ganharam cidade nem subúrbio e ficaram entre 85 e 90 fps. Texto de ajuda do ambiente Cidade atualizado.
 
 **Pronto quando:** cidade densa ao redor do estádio grande sem cair abaixo de 45 fps na qualidade Alta.
 

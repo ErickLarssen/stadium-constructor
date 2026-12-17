@@ -189,7 +189,7 @@ Recomendação: path tracing como "Foto realista" (fiel) e IA, se um dia entrar,
 - Paredão de camarotes: https://www.fordfield.com/stadium-info/about-ford-field , https://suitehop.com/venues/nissan-stadium-suites e https://eventescapes.com/venues/la-bombonera/seating-guide
 - Path tracing para three.js: https://github.com/gkjohnson/three-gpu-pathtracer
 - Árvores na calçada (acrescentado em 2026-12-16): https://www.prefeitura.sp.gov.br/cidade/secretarias/upload/meio_ambiente/MANUALARBORURBrev.pdf
-- Lote urbano mínimo (acrescentado em 2026-12-17): https://www.planalto.gov.br/ccivil_03/leis/l6766compilado.htm
+- Lote urbano mínimo (acrescentado em 2026-12-16): https://www.planalto.gov.br/ccivil_03/leis/l6766compilado.htm
 - Rua local (acrescentado em 2026-12-16): https://www.camaravinhedo.sp.gov.br/proposicoes/Leis-Complementares/2007/1/0/53989
 - Ponto de ônibus (acrescentado em 2026-12-15): https://www.mobilize.org.br/midias/pesquisas/sistemas-de-prioridade-ao-onibus---caderno-tecnico.pdf e https://www.cetsp.com.br/media/392046/msuvol10_parte1_pontodeonibusrev01.pdf
 - Vaga de automóvel (acrescentado em 2026-12-15): https://semec.portovelho.ro.gov.br/artigo/19945/secao-viii-das-areas-de-estacionamento ; corredor de 5 m: https://www.projetopark.com.br/largura-corredor-circulacao-garagem/

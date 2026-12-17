@@ -24,7 +24,7 @@ const ELEMENTS: { value: SurroundingElement; label: string }[] = [
 
 const HINTS: Record<EnvironmentChoice, string> = {
   none: 'Um chão liso e neutro em volta do estádio.',
-  city: 'Chão calçado em placas e um céu um pouco enevoado, de cidade grande.',
+  city: 'Quarteirões em volta do estádio, com ruas, prédios (mais baixos perto, mais altos longe), praças e árvores, chão calçado e um céu um pouco enevoado, de cidade grande.',
   park: 'Gramado verde em volta e céu limpo.',
   countryside: 'Grama mais seca e amarelada, com o céu bem aberto.',
   desert: 'Areia com ondulações do vento e um céu claro e empoeirado.',

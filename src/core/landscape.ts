@@ -92,7 +92,7 @@ export const DOWNTOWN_AT: [number, number] = [-1500, -1100]
  * A city on a grid of blocks (70 m): in each block, maybe one building. Downtown (one
  * direction, far) has the towers.
  */
-function addBuildings(out: Landscape, random: Random, share: number, outer: number, heights: [number, number], downtown: boolean) {
+function addBuildings(out: Landscape, random: Random, share: number, outer: number, heights: [number, number], downtown: boolean, inner = 0) {
   const block = 70
   for (let i = -Math.ceil(outer / block); i <= Math.ceil(outer / block); i++) {
     for (let j = -Math.ceil(outer / block); j <= Math.ceil(outer / block); j++) {
@@ -103,7 +103,7 @@ function addBuildings(out: Landscape, random: Random, share: number, outer: numb
       const depth = between(random, 22, 50)
       const tall = random()
       const color = pick(random, BUILDING_COLORS)
-      if (roll > share || Math.hypot(x, z) > outer || !free(x, z, Math.max(width, depth) * 1.5, out.seaStart)) continue
+      if (roll > share || Math.hypot(x, z) > outer || Math.hypot(x, z) - Math.max(width, depth) * 0.75 < inner || !free(x, z, Math.max(width, depth) * 1.5, out.seaStart)) continue
       // Mostly low and mid-rise; a few towers, more of them downtown.
       const near = downtown ? Math.max(0, 1 - Math.hypot(x - DOWNTOWN_AT[0], z - DOWNTOWN_AT[1]) / 900) : 0
       const height = heights[0] + (heights[1] - heights[0]) * Math.pow(tall, 3 - 2 * near) * (0.6 + 0.8 * near)
@@ -177,8 +177,8 @@ export function buildLandscape(environment: Environment | undefined, amount = 1)
   const n = (count: number) => Math.max(1, Math.round(count * amount))
   switch (environment) {
     case 'city':
-      addBuildings(out, random, 0.3 * amount, 2800, [12, 160], true)
-      addTrees(out, random, n(25), 10, LANDSCAPE_INNER, 2400, 'round')
+      addBuildings(out, random, 0.3 * amount, 2800, [12, 160], true, CITY_OUTSKIRTS)
+      addTrees(out, random, n(25), 10, CITY_OUTSKIRTS, 2400, 'round')
       break
     case 'park':
       addTrees(out, random, n(140), 18, LANDSCAPE_INNER, 3200, 'round')
@@ -209,6 +209,13 @@ export function buildLandscape(environment: Environment | undefined, amount = 1)
   }
   return out
 }
+
+/**
+ * In the "Cidade" environment, the outskirts of the city around the stadium (core/city.ts
+ * cityOutskirts, phase 34 step 4) reach out to here; the landscape's own buildings and trees start
+ * past it (a look).
+ */
+export const CITY_OUTSKIRTS = 1400
 
 /** How many pieces of landscape the low graphics quality keeps. */
 export const LOW_QUALITY_AMOUNT = 0.4

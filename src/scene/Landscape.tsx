@@ -5,6 +5,7 @@
 import { useFrame } from '@react-three/fiber'
 import { useEffect, useMemo, useRef } from 'react'
 import type { MeshLambertMaterial } from 'three'
+import { cityOutskirts } from '../core/city'
 import { buildLandscape, LOW_QUALITY_AMOUNT } from '../core/landscape'
 import { useStadiumStore } from '../store/useStadiumStore'
 import { useViewStore } from '../store/useViewStore'
@@ -22,6 +23,8 @@ export default function Landscape() {
   const low = useViewStore((state) => state.quality === 'low')
   // Rebuilt only when the environment or the quality change.
   const landscape = useMemo(() => buildLandscape(environment, low ? LOW_QUALITY_AMOUNT : 1), [environment, low])
+  // In the city, the outskirts between the city around the stadium and the landscape (phase 34, step 4).
+  const outskirts = useMemo(() => (environment === 'city' ? cityOutskirts(low ? LOW_QUALITY_AMOUNT : 1) : null), [environment, low])
   const buildings = useMemo(() => createBuildingMaterial(), [])
   useEffect(() => () => buildings.dispose(), [buildings])
   // Read through a ref inside useFrame (like LedFacade), not changed during render.
@@ -46,6 +49,13 @@ export default function Landscape() {
       <Pieces pieces={landscape.trunks} geometry={TRUNK} material={PLAIN} />
       <Pieces pieces={landscape.roundCrowns} geometry={ROUND_CROWN} material={PLAIN} />
       <Pieces pieces={landscape.pineCrowns} geometry={PINE_CROWN} material={PLAIN} />
+      {outskirts && (
+        <group name="outskirts">
+          <Pieces pieces={outskirts.slabs} geometry={BOX} material={PLAIN} />
+          <Pieces pieces={outskirts.bodies} geometry={BOX} material={buildings} />
+          {!low && <Pieces pieces={outskirts.roofs} geometry={BOX} material={PLAIN} />}
+        </group>
+      )}
       {landscape.seaStart !== null && (
         <mesh position={[0, SEA_Y, landscape.seaStart + seaLength / 2]} rotation={[-Math.PI / 2, 0, 0]}>
           <planeGeometry args={[SEA_EDGE * 2, seaLength]} />

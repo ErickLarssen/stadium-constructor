@@ -4,7 +4,7 @@
 // InstancedMesh per species, scene/treeGeometry.ts). The leaves are cards: flat quads crossed in
 // clusters, with a picture of leaves drawn by code and cut out by its transparency.
 
-import { LANDSCAPE_INNER, randomSequence } from './landscape'
+import { randomSequence } from './landscape'
 
 export type Vec3 = [number, number, number]
 /** A round crown (avenues, squares, the plaza), a tall narrow one (narrow sidewalks) and a palm. */
@@ -167,16 +167,21 @@ export interface TreePlacement {
   crown: number
   angle: number
   tint: string
-  /** Within DETAIL_RADIUS the trees have branches and leaves; farther away, a simple shape. */
-  detailed: boolean
 }
 
 /**
- * Up to this distance from the center of the field, detailed trees: the whole city, up to where the
- * distant landscape starts (measured: every city tree detailed costs about 2.6 ms a frame, inside
- * CITY_BUDGET). Step 4 swaps the far ones for the simple shape by the distance to the camera.
+ * Up to this distance from the camera a tree has branches and leaves; farther away, the simple
+ * shape (step 4; a look: at 160 m a 10 m tree is a few pixels tall). With every tree of the city
+ * detailed the city cost about 2.6 ms more a frame (step 3).
  */
-export const DETAIL_RADIUS = LANDSCAPE_INNER
+export const TREE_NEAR = 160
+/** The choice is made again only after the camera moves this far (a look). */
+export const TREE_LOD_STEP = 15
+
+/** Which trees are near enough to the point (the camera) to be drawn with branches and leaves. */
+export function nearTrees(trees: readonly TreePlacement[], x: number, y: number, z: number, near = TREE_NEAR): boolean[] {
+  return trees.map((t) => Math.hypot(t.x - x, t.height / 2 - y, t.z - z) <= near)
+}
 /** Slight changes of color between trees, multiplied over the leaves and the bark (a look). */
 export const TREE_TINTS = ['#ffffff', '#e4edd6', '#f3efd9', '#d9e6cc', '#eef4e4']
 
@@ -192,6 +197,5 @@ export function placeTree(x: number, z: number, species: TreeSpecies, random: ()
     crown: height * crownRatio * (0.9 + 0.2 * random()),
     angle: random() * Math.PI * 2,
     tint: TREE_TINTS[Math.floor(random() * TREE_TINTS.length)],
-    detailed: Math.hypot(x, z) <= DETAIL_RADIUS,
   }
 }

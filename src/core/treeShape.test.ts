@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { DETAIL_RADIUS, placeTree, TREE_SPECIES, TREE_SPECIES_LIST, TREE_TRIANGLES, treeShape, treeTriangles, type Vec3 } from './treeShape'
+import { nearTrees, placeTree, TREE_NEAR, TREE_SPECIES, TREE_SPECIES_LIST, TREE_TRIANGLES, treeShape, treeTriangles, type Vec3 } from './treeShape'
 import { randomSequence } from './landscape'
 
 const same = (a: Vec3, b: Vec3) => a.every((v, i) => Math.abs(v - b[i]) < 1e-9)
@@ -36,7 +36,7 @@ describe('tree shapes (phase 34, step 3)', () => {
     })
   }
 
-  it('places a tree within its species sizes, detailed only near the stadium', () => {
+  it('places a tree within its species sizes', () => {
     const random = randomSequence(5)
     for (const species of TREE_SPECIES_LIST) {
       const near = placeTree(100, 50, species, random)
@@ -44,8 +44,15 @@ describe('tree shapes (phase 34, step 3)', () => {
       expect(near.height).toBeGreaterThanOrEqual(h0)
       expect(near.height).toBeLessThanOrEqual(h1)
       expect(near.crown / near.height).toBeCloseTo(TREE_SPECIES[species].crownRatio, 0)
-      expect(near.detailed).toBe(true)
-      expect(placeTree(DETAIL_RADIUS + 1, 0, species, random).detailed).toBe(false)
     }
+  })
+
+  it('draws with branches and leaves only the trees near the camera (step 4)', () => {
+    const random = randomSequence(9)
+    const trees = [0, 100, 159, 161, 400].map((x) => ({ ...placeTree(x, 0, 'broad', random), height: 10 }))
+    // Camera at the middle height of the trees, on the line of the trees.
+    expect(nearTrees(trees, 0, 5, 0)).toEqual([true, true, true, false, false])
+    // From high above, the same trees are farther.
+    expect(nearTrees(trees, 0, 5 + TREE_NEAR, 0)).toEqual([true, false, false, false, false])
   })
 })

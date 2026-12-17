@@ -10,6 +10,7 @@ import { buildCity, type CityBlock } from '../core/city'
 import type { LandscapePiece } from '../core/landscape'
 import type { Mark, Rect } from '../core/surroundingElements'
 import { useStadiumStore } from '../store/useStadiumStore'
+import { useViewStore } from '../store/useViewStore'
 import { createBuildingMaterial, setBuildingNight } from './buildingMaterial'
 import { Pieces } from './InstancedPieces'
 import { BOX, FLAT_SQUARE, PLAIN } from './instancedShapes'
@@ -56,6 +57,8 @@ export default function City() {
   const exits = useStadiumStore((state) => state.spec.exits)
   const towers = useStadiumStore((state) => state.spec.towers)
   const operation = useStadiumStore((state) => state.spec.operation)
+  // The low graphics quality leaves out the small trees and what stands on the roofs (step 4).
+  const low = useViewStore((state) => state.quality === 'low')
   const city = useMemo(
     () => buildCity({ tiers, field, layout, roof, surroundings, facade, site, exits, towers, operation }),
     [tiers, field, layout, roof, surroundings, facade, site, exits, towers, operation],
@@ -82,9 +85,10 @@ export default function City() {
       benches: city.squares.flatMap((s) => s.benches.map((p) => ({ ...p, y: p.y + CURB_HEIGHT }))),
       // The buildings stand on the block (curb height).
       bodies: city.lots.flatMap((l) => l.bodies.map((p) => ({ ...p, y: p.y + CURB_HEIGHT }))),
-      roofs: city.lots.flatMap((l) => l.roofs.map((p) => ({ ...p, y: p.y + CURB_HEIGHT }))),
+      roofs: low ? [] : city.lots.flatMap((l) => l.roofs.map((p) => ({ ...p, y: p.y + CURB_HEIGHT }))),
     }
-  }, [city])
+  }, [city, low])
+  const trees = useMemo(() => (city ? (low ? city.trees : [...city.trees, ...city.minorTrees]) : []), [city, low])
   if (!pieces || !city) return null
   return (
     <group name="city">
@@ -96,7 +100,7 @@ export default function City() {
       <Pieces pieces={pieces.roofs} geometry={BOX} material={PLAIN} />
       <Pieces pieces={pieces.paths} geometry={FLAT_SQUARE} material={PLAIN} />
       <Pieces pieces={pieces.benches} geometry={BOX} material={PLAIN} />
-      <Trees trees={city.trees} base={CURB_HEIGHT} />
+      <Trees trees={trees} base={CURB_HEIGHT} />
     </group>
   )
 }

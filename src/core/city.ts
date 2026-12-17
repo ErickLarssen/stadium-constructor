@@ -8,7 +8,7 @@
 // Step 2: lots and buildings on the blocks. Step 3: some blocks are squares, and trees line the
 // sidewalks, fill the squares and the yards inside the blocks (core/treeShape.ts).
 
-import { BUILDING_COLORS, DOWNTOWN_AT, LANDSCAPE_INNER, type LandscapePiece, randomSequence } from './landscape'
+import { BUILDING_COLORS, CITY_OUTSKIRTS, DOWNTOWN_AT, LANDSCAPE_INNER, type LandscapePiece, randomSequence } from './landscape'
 import { fenceLine } from './perimeter'
 import { DASH } from './siteStreets'
 import type { StadiumSpec } from './spec'
@@ -62,7 +62,10 @@ export interface City {
   lots: CityLot[]
   /** The blocks that are squares (step 3), with their paths and benches. */
   squares: CitySquare[]
+  /** The trees of the avenues and the squares. */
   trees: TreePlacement[]
+  /** The small trees of the local streets and the ones in the yards: left out in the low graphics quality (step 4). */
+  minorTrees: TreePlacement[]
 }
 
 /** A square: the inside of its block (a lawn), the paved paths across it and the benches beside them. */
@@ -81,6 +84,18 @@ const isAvenue = (k: number) => k === 0
 const roadHalf = (k: number) => (isAvenue(k) ? ROAD_WIDTH / 2 : CITY_STREET.road / 2)
 /** Sidewalk of the blocks along line k. */
 const walkOf = (k: number) => (isAvenue(k) ? AVENUE_SIDEWALK : CITY_STREET.sidewalk)
+
+/** The block of the grid cell (i, j): between the lines i and i + 1 (x) and j and j + 1 (z), from road edge to road edge. */
+function gridBlock(i: number, j: number): CityBlock {
+  return {
+    x0: i * CITY_PITCH + roadHalf(i),
+    x1: (i + 1) * CITY_PITCH - roadHalf(i + 1),
+    z0: j * CITY_PITCH + roadHalf(j),
+    z1: (j + 1) * CITY_PITCH - roadHalf(j + 1),
+    walk: { x0: walkOf(i), x1: walkOf(i + 1), z0: walkOf(j), z1: walkOf(j + 1) },
+    cell: [i, j],
+  }
+}
 
 /** The box around everything the stadium already has around it. */
 export function cityCore(spec: CitySpec): Rect {
@@ -118,7 +133,7 @@ export function cityCore(spec: CitySpec): Rect {
 
 const overlaps = (a: Rect, b: Rect) => a.x0 < b.x1 && b.x0 < a.x1 && a.z0 < b.z1 && b.z0 < a.z1
 /** Whether the rectangle is inside the circle where the landscape starts. */
-const insideRing = (r: Rect) => [r.x0, r.x1].every((x) => [r.z0, r.z1].every((z) => Math.hypot(x, z) <= LANDSCAPE_INNER))
+export const insideRing = (r: Rect) => [r.x0, r.x1].every((x) => [r.z0, r.z1].every((z) => Math.hypot(x, z) <= LANDSCAPE_INNER))
 
 /** The city around the stadium, or null outside the "Cidade" environment. */
 export function buildCity(spec: CitySpec): City | null {
@@ -129,15 +144,7 @@ export function buildCity(spec: CitySpec): City | null {
   const has = new Set<string>()
   for (let i = -n; i < n; i++) {
     for (let j = -n; j < n; j++) {
-      // Between the lines i and i + 1 (x) and j and j + 1 (z), from road edge to road edge.
-      const block = {
-        x0: i * CITY_PITCH + roadHalf(i),
-        x1: (i + 1) * CITY_PITCH - roadHalf(i + 1),
-        z0: j * CITY_PITCH + roadHalf(j),
-        z1: (j + 1) * CITY_PITCH - roadHalf(j + 1),
-        walk: { x0: walkOf(i), x1: walkOf(i + 1), z0: walkOf(j), z1: walkOf(j + 1) },
-        cell: [i, j] as [number, number],
-      }
+      const block = gridBlock(i, j)
       if (overlaps(block, core) || !insideRing(block)) continue
       blocks.push(block)
       has.add(`${i},${j}`)
@@ -194,12 +201,10 @@ export function buildCity(spec: CitySpec): City | null {
   const lots = blocks.filter((b) => !isSquare(b)).flatMap(blockLots)
   // The avenue sidewalks already have the trees of the surroundings roads when both are on.
   const avenueTrees = !(avenuesDrawn && (spec.surroundings?.elements?.includes('trees') ?? false))
-  const trees = [
-    ...blocks.flatMap((b) => streetTrees(b, avenueTrees)),
-    ...squares.flatMap(squareTrees),
-    ...blocks.filter((b) => !isSquare(b)).flatMap(yardTrees),
-  ]
-  return { core, blocks, roads, marks, lots, squares, trees }
+  const street = blocks.flatMap((b) => streetTrees(b, avenueTrees))
+  const trees = [...street.filter((t) => t.species !== 'slender'), ...squares.flatMap(squareTrees)]
+  const minorTrees = [...street.filter((t) => t.species === 'slender'), ...blocks.filter((b) => !isSquare(b)).flatMap(yardTrees)]
+  return { core, blocks, roads, marks, lots, squares, trees, minorTrees }
 }
 
 // Step 2: lots and buildings.
@@ -504,4 +509,47 @@ function yardTrees(block: CityBlock): TreePlacement[] {
   return Array.from({ length: count }, () =>
     placeTree(yard.x0 + room + (yard.x1 - yard.x0 - 2 * room) * random(), yard.z0 + room + (yard.z1 - yard.z0 - 2 * room) * random(), 'broad', random),
   )
+}
+
+// Step 4: the outskirts, the seam with the distant landscape.
+
+/** Where the outskirts start thinning out, toward CITY_OUTSKIRTS (a look). */
+export const OUTSKIRTS_THIN = 1000
+/** At CITY_OUTSKIRTS, this share of the blocks is left (a look). */
+export const OUTSKIRTS_EDGE = 0.3
+const OUTSKIRTS_SLAB = { height: 0.15, color: '#b3aea4' }
+
+export interface Outskirts {
+  /** One slab per block, at curb height. */
+  slabs: LandscapePiece[]
+  /** The bodies of the buildings (with windows) and what stands on their roofs. */
+  bodies: LandscapePiece[]
+  roofs: LandscapePiece[]
+}
+
+/**
+ * Past the city (the blocks inside LANDSCAPE_INNER), out to CITY_OUTSKIRTS: the same grid, blocks
+ * and buildings (blockLots), without sidewalk detail, streets or trees, thinning out from
+ * OUTSKIRTS_THIN on so the city fades into the distant landscape. It does not depend on the stadium.
+ * `amount` (0..1, the low graphics quality uses less) keeps that share of the blocks.
+ */
+export function cityOutskirts(amount = 1): Outskirts {
+  const out: Outskirts = { slabs: [], bodies: [], roofs: [] }
+  const n = Math.ceil(CITY_OUTSKIRTS / CITY_PITCH)
+  for (let i = -n; i < n; i++) {
+    for (let j = -n; j < n; j++) {
+      const block = gridBlock(i, j)
+      if (insideRing(block)) continue
+      const r = Math.hypot((block.x0 + block.x1) / 2, (block.z0 + block.z1) / 2)
+      if (r > CITY_OUTSKIRTS) continue
+      const thin = Math.min(1, Math.max(0, (r - OUTSKIRTS_THIN) / (CITY_OUTSKIRTS - OUTSKIRTS_THIN)))
+      if (cellRoll(i, j) >= (1 - (1 - OUTSKIRTS_EDGE) * thin) * amount) continue
+      out.slabs.push({ x: (block.x0 + block.x1) / 2, y: 0, z: (block.z0 + block.z1) / 2, width: block.x1 - block.x0, height: OUTSKIRTS_SLAB.height, depth: block.z1 - block.z0, angle: 0, color: OUTSKIRTS_SLAB.color })
+      for (const lot of blockLots(block)) {
+        out.bodies.push(...lot.bodies.map((p) => ({ ...p, y: p.y + OUTSKIRTS_SLAB.height })))
+        out.roofs.push(...lot.roofs.map((p) => ({ ...p, y: p.y + OUTSKIRTS_SLAB.height })))
+      }
+    }
+  }
+  return out
 }

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { AVENUE_SIDEWALK, buildCity, BUILDING_TYPES, CITY_BLOCK, CITY_LOT, CITY_PITCH, CITY_STREET, type CityLot, cityCore, cityRise, FLOOR_HEIGHT, NEAR_SQUARE, SQUARE_PATH, SQUARE_SHARE, STREET_TREE } from './city'
-import { LANDSCAPE_INNER } from './landscape'
+import { AVENUE_SIDEWALK, buildCity, cityOutskirts, insideRing, OUTSKIRTS_EDGE, OUTSKIRTS_THIN, BUILDING_TYPES, CITY_BLOCK, CITY_LOT, CITY_PITCH, CITY_STREET, type CityLot, cityCore, cityRise, FLOOR_HEIGHT, NEAR_SQUARE, SQUARE_PATH, SQUARE_SHARE, STREET_TREE } from './city'
+import { buildLandscape, CITY_OUTSKIRTS, LANDSCAPE_INNER } from './landscape'
 import { fenceLine } from './perimeter'
 import { stadiumExtents } from './site'
 import type { StadiumSpec } from './spec'
@@ -168,12 +168,13 @@ describe('the squares and trees of the city (phase 34, step 3)', () => {
   it('puts no tree on a road, a building, a path, outside the city or too close to a corner or to each other', () => {
     for (const [label, spec] of specs) {
       const city = buildCity(spec)!
+      const all = [...city.trees, ...city.minorTrees]
       const problems: string[] = []
       // Every tree is on a block (so off the roads and out of the stadium's core).
       let placed = 0
       for (const b of city.blocks) {
         const inner = { x0: b.x0 + b.walk.x0, x1: b.x1 - b.walk.x1, z0: b.z0 + b.walk.z0, z1: b.z1 - b.walk.z1 }
-        const trees = city.trees.filter((t) => within(t.x, t.z, b))
+        const trees = all.filter((t) => within(t.x, t.z, b))
         placed += trees.length
         const bodies = city.lots.filter((l) => within((l.x0 + l.x1) / 2, (l.z0 + l.z1) / 2, b)).flatMap((l) => l.bodies)
         const sq = city.squares.find((s) => s.cell[0] === b.cell[0] && s.cell[1] === b.cell[1])
@@ -194,9 +195,12 @@ describe('the squares and trees of the city (phase 34, step 3)', () => {
           for (const o of onWalk) if (o !== t && Math.hypot(o.x - t.x, o.z - t.z) < minGap - EPS) problems.push('árvores juntas')
         }
       }
-      expect(placed, label).toBe(city.trees.length)
+      expect(placed, label).toBe(all.length)
       expect(problems.slice(0, 5), label).toEqual([])
-      expect(city.trees.length, label).toBeGreaterThan(city.blocks.length * 10)
+      expect(all.length, label).toBeGreaterThan(city.blocks.length * 10)
+      // The small street trees and the yard trees are the ones the low quality leaves out.
+      expect(city.trees.some((t) => t.species === 'slender')).toBe(false)
+      expect(city.minorTrees.every((t) => t.species === 'slender' || t.species === 'broad')).toBe(true)
     }
   })
 
@@ -204,11 +208,56 @@ describe('the squares and trees of the city (phase 34, step 3)', () => {
     const spec = { ...createFromTemplate(STADIUM_TEMPLATES[0].id), surroundings: full }
     const city = buildCity(spec)!
     const onAvenue = (c: NonNullable<ReturnType<typeof buildCity>>) =>
-      c.trees.filter((t) => c.blocks.some((b) => within(t.x, t.z, b) && (b.walk.x0 === AVENUE_SIDEWALK || b.walk.x1 === AVENUE_SIDEWALK || b.walk.z0 === AVENUE_SIDEWALK || b.walk.z1 === AVENUE_SIDEWALK) && (Math.abs(t.x) < ROAD_WIDTH / 2 + AVENUE_SIDEWALK || Math.abs(t.z) < ROAD_WIDTH / 2 + AVENUE_SIDEWALK)))
+      [...c.trees, ...c.minorTrees].filter((t) => c.blocks.some((b) => within(t.x, t.z, b) && (b.walk.x0 === AVENUE_SIDEWALK || b.walk.x1 === AVENUE_SIDEWALK || b.walk.z0 === AVENUE_SIDEWALK || b.walk.z1 === AVENUE_SIDEWALK) && (Math.abs(t.x) < ROAD_WIDTH / 2 + AVENUE_SIDEWALK || Math.abs(t.z) < ROAD_WIDTH / 2 + AVENUE_SIDEWALK)))
     expect(onAvenue(city)).toEqual([])
     const bare = buildCity({ ...spec, surroundings: { environment: 'city', elements: [] } })!
     expect(onAvenue(bare).length).toBeGreaterThan(10)
     expect(onAvenue(bare).every((t) => t.species === 'broad')).toBe(true)
     expect(buildCity(spec)).toEqual(city)
+  })
+})
+
+describe('the outskirts of the city (phase 34, step 4)', () => {
+  const outskirts = cityOutskirts()
+  const slabRect = (p: { x: number; z: number; width: number; depth: number }): Rect => ({ x0: p.x - p.width / 2, x1: p.x + p.width / 2, z0: p.z - p.depth / 2, z1: p.z + p.depth / 2 })
+
+  it('fills the grid past the city, out to CITY_OUTSKIRTS, never where the city is, thinning out toward the edge', () => {
+    const spec = { ...createFromTemplate(STADIUM_TEMPLATES[0].id), surroundings: { environment: 'city' as const, elements: [] } }
+    const city = buildCity(spec)!
+    const slabs = outskirts.slabs.map(slabRect)
+    for (const s of slabs) {
+      expect(insideRing(s)).toBe(false)
+      expect(Math.hypot((s.x0 + s.x1) / 2, (s.z0 + s.z1) / 2)).toBeLessThanOrEqual(CITY_OUTSKIRTS)
+      for (const b of city.blocks) expect(overlap(s, b)).toBe(false)
+      for (const r of city.roads) expect(overlap(s, r)).toBe(false)
+    }
+    // Every building stands on a slab.
+    for (const p of outskirts.bodies) expect(slabs.some((s) => p.x > s.x0 && p.x < s.x1 && p.z > s.z0 && p.z < s.z1)).toBe(true)
+    // Up to OUTSKIRTS_THIN every block is there; near the edge, about OUTSKIRTS_EDGE of them.
+    const share = (r0: number, r1: number) => {
+      let all = 0
+      for (let i = -15; i < 15; i++) {
+        for (let j = -15; j < 15; j++) {
+          const r = Math.hypot((i + 0.5) * CITY_PITCH, (j + 0.5) * CITY_PITCH)
+          if (r > r0 && r <= r1 && !insideRing({ x0: i * CITY_PITCH + 4, x1: (i + 1) * CITY_PITCH - 4, z0: j * CITY_PITCH + 4, z1: (j + 1) * CITY_PITCH - 4 })) all++
+        }
+      }
+      const kept = slabs.filter((s) => {
+        const r = Math.hypot((s.x0 + s.x1) / 2, (s.z0 + s.z1) / 2)
+        return r > r0 && r <= r1
+      }).length
+      return kept / all
+    }
+    expect(share(LANDSCAPE_INNER, OUTSKIRTS_THIN)).toBeGreaterThan(0.97)
+    expect(share(CITY_OUTSKIRTS - 150, CITY_OUTSKIRTS)).toBeLessThan(0.6)
+    expect(share(CITY_OUTSKIRTS - 150, CITY_OUTSKIRTS)).toBeGreaterThan(OUTSKIRTS_EDGE / 2)
+  })
+
+  it('is the same every time, has fewer blocks in the low quality, and the landscape of the city starts past it', () => {
+    expect(cityOutskirts()).toEqual(outskirts)
+    expect(cityOutskirts(0.4).slabs.length).toBeLessThan(outskirts.slabs.length * 0.55)
+    const landscape = buildLandscape('city')
+    for (const p of landscape.buildings) expect(Math.hypot(p.x, p.z) - Math.max(p.width, p.depth) * 0.75).toBeGreaterThanOrEqual(CITY_OUTSKIRTS)
+    for (const p of landscape.trunks) expect(Math.hypot(p.x, p.z)).toBeGreaterThan(CITY_OUTSKIRTS - 80)
   })
 })

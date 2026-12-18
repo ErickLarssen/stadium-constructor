@@ -71,7 +71,7 @@ export interface Mark {
 export interface Car {
   x: number
   z: number
-  /** 0 = the car points along z. */
+  /** 0 = the car points along +z (its front toward (sin angle, cos angle)). */
   angle: number
   color: string
 }
@@ -134,7 +134,8 @@ function addLot(out: SurroundingLayout, lot: Rect, random: () => number) {
       for (let k = 0; k < stalls; k++) {
         const roll = random()
         const color = CAR_COLORS[Math.floor(random() * CAR_COLORS.length)]
-        if (roll < CAR_SHARE) out.cars.push({ x: xStart + (k + 0.5) * STALL_WIDTH, z: z + (half + 0.5) * STALL_DEPTH, angle: 0, color })
+        // Parked nose in: toward the line between the two rows (phase 37).
+        if (roll < CAR_SHARE) out.cars.push({ x: xStart + (k + 0.5) * STALL_WIDTH, z: z + (half + 0.5) * STALL_DEPTH, angle: half === 0 ? 0 : Math.PI, color })
       }
     }
   }
@@ -225,6 +226,8 @@ export function buildSurroundingElements(spec: ElementsSpec): SurroundingLayout 
           for (const car of out.cars.slice(before.cars)) {
             car.x *= sx
             car.z *= sz
+            // The front (sin a, cos a) mirrored too.
+            car.angle = Math.atan2(sx * Math.sin(car.angle), sz * Math.cos(car.angle))
           }
           out.lots.push({ x0: Math.min(sx * x0, sx * x1), x1: Math.max(sx * x0, sx * x1), z0: Math.min(sz * z0, sz * z1), z1: Math.max(sz * z0, sz * z1) })
         }

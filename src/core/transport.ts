@@ -129,6 +129,20 @@ function at(p: Placed, a: number, b: number): Point {
   return [p.x + Math.cos(p.along) * a + p.toRoad[0] * b, p.z + Math.sin(p.along) * a + p.toRoad[1] * b]
 }
 
+/**
+ * The city bus at the stop (phase 37): its middle, 2 m into the marked stop and in the middle of its
+ * width, and the way its front points, chosen so its doors (right side) face the curb.
+ */
+export function cityBusPlace(t: Transport | null): { x: number; z: number; angle: number } | null {
+  const stop = t?.stop
+  if (!stop) return null
+  const curb = (STOP_BANDS.shelter + STOP_BANDS.boarding) / 2
+  const [x, z] = at(stop, -STOP_MARK.length / 2 + 2 + CITY_BUS.length / 2, curb + STOP_MARK.width / 2)
+  // The right side of a front pointing at angle a is (-sin a, cos a); it must point away from the road.
+  const right = (a: number) => -Math.sin(a) * stop.toRoad[0] + Math.cos(a) * stop.toRoad[1]
+  return { x, z, angle: right(stop.along) < 0 ? stop.along : stop.along + Math.PI }
+}
+
 export function transportBoxes(t: Transport | null): TransportBoxes {
   const glass: number[] = []
   const concrete: number[] = []

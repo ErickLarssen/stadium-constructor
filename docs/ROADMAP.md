@@ -390,6 +390,13 @@ Cancelada em 2026-12-13 (decisão do dono): no teste no navegador, as peças est
 
 **Pronto quando:** de perto, veículos e torcedores parecem acabados, e o estádio grande mantém o fps.
 
+- [x] **Pesquisa**: medidas de carro compacto, pneus e altura de faróis (REFERENCIAS §4, "Veículos"); corpo sentado para os torcedores (fonte anotada, usada na Etapa 3)
+- [x] **Etapa 1 — Veículos: dados e cálculo**: `core/vehicles.ts` com 4 modelos feitos por código (carro, ônibus dos times, ônibus da linha, caminhão de TV), divididos em 7 partes (lataria, vidro, pneu, calota, farol, lanterna, frisos): 478, 670, 562 e 522 triângulos; `vehiclePlacements` junta todos os veículos do entorno (ônibus dos times com as portas para a zona mista, ônibus da linha com as portas para a calçada, carros estacionados de frente para a linha do meio das vagas)
+- [ ] Etapa 2 — Veículos na cena (troca das caixas, faróis acesos à noite, fps)
+- [ ] Etapa 3 — Torcedores: variações (corpo, pele, cabelo, boné)
+- [ ] Etapa 4 — Torcedores de perto no modo foto (olhos, nariz, pescoço, braços)
+- [ ] Etapa 5 — Fechamento (ARQUITETURA, fps, build, testes, lint)
+
 ## Fase 38 — Materiais realistas (só no modo foto)
 - [ ] Texturas geradas por código, ambiente gerado por código (sem baixar céu de servidor externo), oclusão de ambiente e brilho; qualquer dependência nova só com aprovação
 

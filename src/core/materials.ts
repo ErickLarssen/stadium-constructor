@@ -82,7 +82,7 @@ export interface EnvironmentLook {
  * the scene sky (core/dayNight.ts); all a look.
  */
 export const ENVIRONMENT_LOOK: Record<EnvironmentTime, EnvironmentLook> = {
-  day: { zenith: '#4f7fc4', horizon: '#c9dcec', ground: '#5d5b52', intensity: 0.45 },
+  day: { zenith: '#4f7fc4', horizon: '#c9dcec', ground: '#5d5b52', intensity: 0.3 },
   sunset: { zenith: '#34497e', horizon: '#ff9a4a', ground: '#4a362c', intensity: 0.4 },
   night: { zenith: '#04060c', horizon: '#141b2a', ground: '#0a0a0c', intensity: 0.5 },
 }

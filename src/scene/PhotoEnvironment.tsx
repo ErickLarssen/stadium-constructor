@@ -33,7 +33,7 @@ function skyMaterial(zenith: string, horizon: string, ground: string): ShaderMat
 
 export default function PhotoEnvironment() {
   const gl = useThree((state) => state.gl)
-  const photo = usePhotoStore((state) => state.active)
+  const photo = usePhotoStore((state) => state.active && state.finish)
   const sunset = usePhotoStore((state) => state.sunset)
   const night = useViewStore((state) => state.night)
   const time = environmentTime(night, sunset)

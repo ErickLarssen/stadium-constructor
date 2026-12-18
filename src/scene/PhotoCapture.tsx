@@ -7,6 +7,7 @@ import { useRef } from 'react'
 import { photoFileName } from '../core/photoFile'
 import { usePhotoStore } from '../store/usePhotoStore'
 import { useStadiumStore } from '../store/useStadiumStore'
+import { photoEffectsState } from './photoEffectsState'
 
 export default function PhotoCapture() {
   const request = usePhotoStore((state) => state.captureRequest)
@@ -18,7 +19,9 @@ export default function PhotoCapture() {
   useFrame(() => {
     if (done.current === request) return
     done.current = request
-    gl.render(scene, camera)
+    // With "Acabamento realista", the frame goes through the effects (with the occlusion, phase 38).
+    if (photoEffectsState.render) photoEffectsState.render()
+    else gl.render(scene, camera)
     const link = document.createElement('a')
     link.href = gl.domElement.toDataURL('image/png')
     link.download = photoFileName(useStadiumStore.getState().spec.meta.stadiumName, new Date())

@@ -3,6 +3,7 @@
 
 import { create } from 'zustand'
 import type { CrowdLevel } from '../core/crowd'
+import { defaultFinish } from '../core/photoFinish'
 import { defaultShadows } from '../core/photoShadow'
 import { useViewStore } from './useViewStore'
 
@@ -17,6 +18,9 @@ interface PhotoState {
   /** Shadows of the sun (step 4): on when entering, except at the low graphics quality. */
   shadows: boolean
   setShadows: (shadows: boolean) => void
+  /** "Acabamento realista" (phase 38): realistic materials, ambient occlusion and bloom. On when entering, except at the low quality. */
+  finish: boolean
+  setFinish: (finish: boolean) => void
   enter: () => void
   exit: () => void
   /** Goes up by one at each "Salvar foto"; the scene (PhotoCapture) takes the picture. */
@@ -26,7 +30,10 @@ interface PhotoState {
 
 export const usePhotoStore = create<PhotoState>()((set) => ({
   active: false,
-  enter: () => set({ active: true, shadows: defaultShadows(useViewStore.getState().quality) }),
+  enter: () => {
+    const quality = useViewStore.getState().quality
+    set({ active: true, shadows: defaultShadows(quality), finish: defaultFinish(quality) })
+  },
   exit: () => set({ active: false, sunset: false }),
   sunset: false,
   setSunset: (sunset) => set({ sunset }),
@@ -34,6 +41,8 @@ export const usePhotoStore = create<PhotoState>()((set) => ({
   setCrowd: (crowd) => set({ crowd }),
   shadows: false,
   setShadows: (shadows) => set({ shadows }),
+  finish: false,
+  setFinish: (finish) => set({ finish }),
   captureRequest: 0,
   requestCapture: () => set((state) => ({ captureRequest: state.captureRequest + 1 })),
 }))

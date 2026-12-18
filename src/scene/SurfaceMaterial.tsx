@@ -102,7 +102,8 @@ type StandardProps = ThreeElements['meshStandardMaterial']
  * meshLambertMaterial (color, map, transparent, emissive...) plus the kind of surface.
  */
 export default function SurfaceMaterial({ surface, ...props }: LambertProps & { surface: SurfaceKind }) {
-  const photo = usePhotoStore((state) => state.active)
+  // Realistic only in photo mode with "Acabamento realista" on (step 3).
+  const photo = usePhotoStore((state) => state.active && state.finish)
   const environment = usePhotoEnvironment()
   const look = SURFACES[surface]
   // A surface with its own picture (map) keeps it: the detail texture is only for plain surfaces.

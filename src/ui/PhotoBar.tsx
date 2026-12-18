@@ -52,6 +52,8 @@ export default function PhotoBar() {
   const setCrowd = usePhotoStore((state) => state.setCrowd)
   const shadows = usePhotoStore((state) => state.shadows)
   const setShadows = usePhotoStore((state) => state.setShadows)
+  const finish = usePhotoStore((state) => state.finish)
+  const setFinish = usePhotoStore((state) => state.setFinish)
 
   function chooseTime(value: TimeOfDay) {
     setSunset(value === 'sunset')
@@ -78,6 +80,10 @@ export default function PhotoBar() {
       <label className="photo-bar__toggle" title={time === 'night' ? 'À noite não há sombra do sol.' : 'Sombras do sol (podem deixar a cena mais lenta).'}>
         <input type="checkbox" checked={shadows} disabled={time === 'night'} onChange={(event) => setShadows(event.target.checked)} />
         Sombras
+      </label>
+      <label className="photo-bar__toggle" title="Materiais realistas, sombra suave nos cantos e brilho das luzes (pode deixar a cena mais lenta).">
+        <input type="checkbox" checked={finish} onChange={(event) => setFinish(event.target.checked)} />
+        Acabamento realista
       </label>
       <button type="button" className="button button--primary" onClick={requestCapture}>
         Salvar foto

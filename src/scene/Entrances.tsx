@@ -1,11 +1,13 @@
 // The entrances on the facade (phase 36, step 2; core/entrances.ts): the steel frame of every portal, the
-// dark opening, the canopy and a plate with the letter of the gate in the club colors. Three InstancedMeshes and
+// dark opening, the canopy and a plate with the letter of the gate in the club colors; step 3: the paving
+// from every portal to its turnstiles and the fence gate. Three InstancedMeshes and
 // one small plane per letter plate; it only reads the spec. Placed inside StreetLevel, like the turnstiles.
 
 import { useEffect, useLayoutEffect, useMemo, useRef } from 'react'
 import { BoxGeometry, CanvasTexture, type InstancedMesh, SRGBColorSpace } from 'three'
 import { computeCapacity } from '../core/capacity'
-import { entranceBoxes, entrances } from '../core/entrances'
+import { entranceBoxes, entrances, walkways } from '../core/entrances'
+import { toBufferGeometry } from './toBufferGeometry'
 import { useStadiumStore } from '../store/useStadiumStore'
 
 const UNIT_BOX = new BoxGeometry(1, 1, 1)
@@ -16,6 +18,8 @@ const UNIT_BOX = new BoxGeometry(1, 1, 1)
 const FRAME_COLOR = '#7d8387'
 const OPENING_COLOR = '#16191c'
 const CANOPY_COLOR = '#e4e2dc'
+/** Step 3: the paving of the walkways, warmer and lighter than the plaza, so the way in shows from above (a look). */
+const WALK_COLOR = '#cdb994'
 /** Pixels of a letter plate (a look: sharp enough seen from the street). */
 const PLATE_PIXELS = 128
 
@@ -71,10 +75,18 @@ function Plate({ letter, x, y, z, angle, size, background, ink }: { letter: stri
 export default function Entrances() {
   const spec = useStadiumStore((state) => state.spec)
   const { primary, secondary } = spec.meta.colors
-  const boxes = useMemo(() => (spec.operation?.entrances ? entranceBoxes(entrances(spec, computeCapacity(spec))) : null), [spec])
+  const capacity = useMemo(() => (spec.operation?.entrances ? computeCapacity(spec) : 0), [spec])
+  const boxes = useMemo(() => (spec.operation?.entrances ? entranceBoxes(entrances(spec, capacity)) : null), [spec, capacity])
+  const walk = useMemo(() => (spec.operation?.entrances ? toBufferGeometry(walkways(spec, capacity)) : null), [spec, capacity])
+  useEffect(() => () => walk?.dispose(), [walk])
   if (!boxes) return null
   return (
     <group>
+      {walk && (
+        <mesh geometry={walk}>
+          <meshLambertMaterial color={WALK_COLOR} />
+        </mesh>
+      )}
       <Boxes matrices={boxes.frames} color={FRAME_COLOR} />
       <Boxes matrices={boxes.openings} color={OPENING_COLOR} />
       <Boxes matrices={boxes.canopies} color={CANOPY_COLOR} />

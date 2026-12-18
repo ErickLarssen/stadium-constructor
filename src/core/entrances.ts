@@ -17,7 +17,8 @@
 import { FIGURES } from './figures'
 import { exitAnchors } from './exitAnchors'
 import { RAMP_OUTER_RADIUS, rampCenter } from './exitRamps'
-import { perimeter, rayExit, type TurnstileBank } from './perimeter'
+import { type MeshData, TriangleBuilder, type Vec3 } from './meshBuilder'
+import { OPENING_EXTRA, perimeter, rayExit, type TurnstileBank } from './perimeter'
 import { isSunken, stadiumFootprint, stadiumWallPieces } from './sunkenSite'
 import { SKIN_BOTTOM } from './facadeSkin'
 
@@ -253,4 +254,53 @@ export function entranceBoxes(list: Entrances): EntranceBoxes {
     }
   }
   return { frames: new Float32Array(frames), openings: new Float32Array(openings), canopies: new Float32Array(canopies), signs }
+}
+
+/**
+ * The paving in front of the entrances (step 3): a strip from every portal to its turnstiles and on to the
+ * entry gate of the fence, the way the public walks in. Its width at each end: the canopy at the portal,
+ * the bank plus WALK_MARGIN at the turnstiles, the gate opening (OPENING_EXTRA a side, perimeter.ts) at
+ * the fence. Without a fence it ends WALK_PAST beyond the turnstiles. (Numbers: a look.)
+ */
+export const WALK_MARGIN = 1.5
+export const WALK_PAST = 6
+/** Height of the paving: above the plaza (-0.03) and the asphalt (0), under the painted lines (0.02). */
+export const WALK_Y = 0.01
+
+/** One cross line of the walkway: its middle, the direction along it (radians), half its width. */
+interface WalkLine {
+  x: number
+  z: number
+  along: number
+  half: number
+}
+
+export function walkways(spec: EntranceSpec, capacity: number): MeshData {
+  const list = entrances(spec, capacity)
+  const out = new TriangleBuilder()
+  if (list.portals.length === 0) return out.build()
+  const p = perimeter(spec, capacity)
+  for (const portal of list.portals) {
+    const bank = p.banks[portal.bank]
+    const lines: WalkLine[] = [
+      { x: portal.x, z: portal.z, along: portal.angle + Math.PI / 2, half: portal.width / 2 + FRAME.side + CANOPY.extra },
+      { x: bank.x, z: bank.z, along: bank.angle + Math.PI / 2, half: bank.width / 2 + WALK_MARGIN },
+    ]
+    const gate = p.fence ? rayExit(p.fence, bank.angle) : null
+    const end = gate ?? Math.hypot(bank.x, bank.z) + WALK_PAST
+    const half = p.fence ? Math.max(FIGURES.accessibleGate / 2, bank.width / 2 + OPENING_EXTRA) : bank.width / 2 + WALK_MARGIN
+    lines.push({ x: Math.cos(bank.angle) * end, z: Math.sin(bank.angle) * end, along: bank.angle + Math.PI / 2, half })
+    for (let i = 0; i < lines.length - 1; i++) {
+      const [a, b] = [edges(lines[i]), edges(lines[i + 1])]
+      // Counterclockwise seen from above (normal up): left of a, right of a, right of b, left of b.
+      out.quad(a.right, a.left, b.left, b.right, [0, 1, 0])
+    }
+  }
+  return out.build()
+}
+
+/** The two ends of a cross line, at WALK_Y. "left" is the side the `along` direction points to. */
+function edges(line: WalkLine): { left: Vec3; right: Vec3 } {
+  const [ax, az] = [Math.cos(line.along) * line.half, Math.sin(line.along) * line.half]
+  return { left: [line.x + ax, WALK_Y, line.z + az], right: [line.x - ax, WALK_Y, line.z - az] }
 }

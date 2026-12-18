@@ -149,3 +149,60 @@ describe('no portal in an open corner (phase 36, step 2)', () => {
     }
   })
 })
+
+describe('paving in front of the entrances (phase 36, step 3)', () => {
+  const EVERYTHING = { fence: true, turnstiles: true, teamBuses: true, tvAndVip: true, transport: true, entrances: true }
+
+  it('two pieces (four triangles) per portal, flat at WALK_Y; nothing without the entrances', async () => {
+    const { walkways, WALK_Y } = await import('./entrances')
+    const spec = withEntrances(createDefaultSpec())
+    const mesh = walkways(spec, computeCapacity(spec))
+    expect(mesh.positions.length / 9).toBe(4 * of(spec).portals.length)
+    for (let i = 1; i < mesh.positions.length; i += 3) expect(mesh.positions[i]).toBeCloseTo(WALK_Y)
+    for (let i = 1; i < mesh.normals.length; i += 3) expect(mesh.normals[i]).toBe(1)
+    const off = withEntrances(createDefaultSpec(), { fence: true, turnstiles: true })
+    expect(walkways(off, computeCapacity(off)).positions.length).toBe(0)
+  })
+
+  it('every walkway reaches the entry gate of the fence of its bank', async () => {
+    const { walkways } = await import('./entrances')
+    const spec = withEntrances(createDefaultSpec())
+    const capacity = computeCapacity(spec)
+    const p = perimeter(spec, capacity)
+    const mesh = walkways(spec, capacity)
+    for (const portal of of(spec).portals) {
+      const bank = p.banks[portal.bank]
+      const d = rayExit(p.fence!, bank.angle)!
+      const gate = [Math.cos(bank.angle) * d, Math.sin(bank.angle) * d]
+      let nearest = Infinity
+      for (let i = 0; i < mesh.positions.length; i += 3) nearest = Math.min(nearest, Math.hypot(mesh.positions[i] - gate[0], mesh.positions[i + 2] - gate[1]))
+      // A vertex of the strip at the gate (the edges are half the gate opening away from its middle).
+      expect(nearest).toBeLessThanOrEqual(bank.width / 2 + 3 + 0.01)
+    }
+  })
+
+  it('never runs over the team bus bay, the TV compound or a VIP space (every template)', async () => {
+    const { walkways } = await import('./entrances')
+    const { STALL_DEPTH, STALL_WIDTH } = await import('./surroundingElements')
+    for (const template of STADIUM_TEMPLATES) {
+      const spec: StadiumSpec = { ...createFromTemplate(template.id), operation: EVERYTHING }
+      const capacity = computeCapacity(spec)
+      const p = perimeter(spec, capacity)
+      const boxes: [string, number, number, number, number][] = []
+      if (p.team && 'buses' in p.team) boxes.push(['ônibus', p.team.x1, p.team.x2, Math.min(p.team.bayZ, p.team.wallZ), Math.max(p.team.bayZ, p.team.wallZ)])
+      if (p.tv && 'trucks' in p.tv) boxes.push(['TV', p.tv.x1, p.tv.x2, Math.min(p.tv.outZ, p.tv.wallZ), Math.max(p.tv.outZ, p.tv.wallZ)])
+      if (p.vip && 'stalls' in p.vip) for (const [x, z] of p.vip.stalls) boxes.push(['vaga', x - STALL_WIDTH / 2, x + STALL_WIDTH / 2, z - STALL_DEPTH / 2, z + STALL_DEPTH / 2])
+      const mesh = walkways(spec, capacity)
+      const clashes = new Set<string>()
+      // Every triangle: its points and its middle against every box (strictly inside).
+      for (let t = 0; t < mesh.positions.length; t += 9) {
+        const pts: [number, number][] = [0, 3, 6].map((k) => [mesh.positions[t + k], mesh.positions[t + k + 2]])
+        pts.push([(pts[0][0] + pts[1][0] + pts[2][0]) / 3, (pts[0][1] + pts[1][1] + pts[2][1]) / 3])
+        for (const [name, x0, x1, z0, z1] of boxes) {
+          if (pts.some(([x, z]) => x > x0 + 0.05 && x < x1 - 0.05 && z > z0 + 0.05 && z < z1 - 0.05)) clashes.add(`${template.id}: ${name}`)
+        }
+      }
+      expect([...clashes]).toEqual([])
+    }
+  })
+})

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { benchIssues } from './benches'
-import { buildFrontRing, cOverFrontRing, withFrontRing } from './frontRing'
-import { buildFrontRingParts, uncovered } from './frontRingGeometry'
+import { buildFrontRing, cOverFrontRing, uncovered, withFrontRing } from './frontRing'
+import { buildFrontRingParts } from './frontRingGeometry'
 import { createDefaultSpec, createTierSections, type StadiumSpec } from './spec'
 import { PARAPET_HEIGHT } from './boxGeometry'
 
@@ -88,5 +88,47 @@ describe('benches with the new ring', () => {
   it('cannot be in the stand', () => {
     const spec = { ...ringSpec(), benches: { style: 'stand' as const, seats: 12, distance: 8 } }
     expect(benchIssues(spec as StadiumSpec).some((issue) => issue.includes('junto ao campo'))).toBe(true)
+  })
+})
+
+describe('seats and aisles of the new ring (step 4)', () => {
+  it('the aisles line up from row to row: every seat of a cut row is where a seat of the first row is', async () => {
+    const { planSeatGroups } = await import('./seatLayout')
+    const { frontRingRowGaps, frontRingSeatPlan, frontRingSeating } = await import('./frontRing')
+    const ring = buildFrontRing(ringSpec())!
+    const east = ring.sections.find((s) => s.placement.kind === 'side' && s.placement.side === 'east')!
+    const groups = planSeatGroups(ring.tier, frontRingSeatPlan(east, ring.tier), { ...frontRingSeating(east), gaps: frontRingRowGaps(east, ring.tier) })
+    const xs = new Map<number, number[]>()
+    for (const group of groups) {
+      for (let i = 0; i < group.tags.row.length; i++) {
+        const row = group.tags.row[i]
+        xs.set(row, [...(xs.get(row) ?? []), Math.round(group.matrices[i * 16 + 12] * 1000)])
+      }
+    }
+    const first = new Set(xs.get(0))
+    const last = xs.get(Math.max(...xs.keys()))!
+    // The last row is shorter (cut by the oval), but its seats sit on the same slots as the first row's.
+    expect(last.length).toBeLessThan(first.size)
+    for (const x of last) expect(first.has(x)).toBe(true)
+  })
+
+  it('the seats drawn are the seats counted', async () => {
+    const { planSeatGroups } = await import('./seatLayout')
+    const { frontRingPlaces } = await import('./capacity')
+    const { frontRingRowGaps, frontRingSeatPlan, frontRingSeating } = await import('./frontRing')
+    const ring = buildFrontRing(ringSpec())!
+    let drawn = 0
+    for (const section of ring.sections) {
+      const groups = planSeatGroups(ring.tier, frontRingSeatPlan(section, ring.tier), { ...frontRingSeating(section), gaps: frontRingRowGaps(section, ring.tier) })
+      drawn += groups.reduce((sum, group) => sum + group.tags.row.length, 0)
+    }
+    expect(drawn).toBe(frontRingPlaces(ring).seats)
+  })
+
+  it('a corner row cut by the oval loses its seats by angle', async () => {
+    const { frontRingRowGaps } = await import('./frontRing')
+    const ring = buildFrontRing(ringSpec())!
+    const corner = ring.sections.find((s) => s.placement.kind === 'corner')!
+    expect(frontRingRowGaps(corner, ring.tier).some((gap) => gap.angle !== undefined)).toBe(true)
   })
 })

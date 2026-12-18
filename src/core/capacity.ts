@@ -4,7 +4,8 @@
 
 import { type StandBenchCut, standBenchCut } from './benches'
 import { AISLE_WIDTH, SEAT_WIDTH } from './constants'
-import { buildFrontRing, type FrontRing, frontRingSeatPlan, frontRingSeating } from './frontRing'
+import { buildFrontRing, type FrontRing, frontRingRowGaps, frontRingSeatPlan, frontRingSeating } from './frontRing'
+import type { RowGap } from './seating'
 import { isSectionBuilt, legLength, type PlanLayout, resolvePlanLayout, ROUNDED_LAYOUT, type SectionPlan, sectionPlan, sideLength } from './sectionPlan'
 import { sectionRowGaps } from './rowGaps'
 import { sectionAisleRules, legRowSeats, rowPieces } from './rowLayout'
@@ -101,13 +102,13 @@ export function sectionPlaces(
   bench?: StandBenchCut,
 ): Places {
   if (!isSectionBuilt(section, layout)) return { seats: 0, standing: 0 }
-  return placesOnPlan(section, tier, sectionPlan(section.placement, layout, field), bench)
+  // The TV booths, the tunnel and the benches in the stand take some rows.
+  return placesOnPlan(section, tier, sectionPlan(section.placement, layout, field), sectionRowGaps(tier, section.placement, bench))
 }
 
-/** Places of a section whose rows follow `plan` (the oval, the new ring...). */
-function placesOnPlan(section: Section, tier: Tier, plan: Pick<SectionPlan, 'seatLegs'>, bench?: StandBenchCut): Places {
-  // The TV booths, the tunnel and the benches in the stand take some rows.
-  const seating = { ...section, gaps: sectionRowGaps(tier, section.placement, bench) }
+/** Places of a section whose rows follow `plan` (the oval, the new ring...), with the gaps of its rows. */
+function placesOnPlan(section: Section, tier: Tier, plan: Pick<SectionPlan, 'seatLegs'>, gaps: readonly RowGap[]): Places {
+  const seating = { ...section, gaps }
   // Straight aisles in the legs that grow from row to row (rowLayout.ts).
   const rules = sectionAisleRules(tier, plan, section)
   const band = vomitoryBand(tier)
@@ -158,10 +159,10 @@ export function tierCapacity(tier: ResolvedTier, field: StadiumSpec['field'], la
  * Places in the new lower ring in front of the oval (phase 35, frontRing.ts). The benches cannot be in
  * the stand with the new ring (benches.ts benchIssues), so none is cut here.
  */
-export function frontRingPlaces(ring: FrontRing, bench?: StandBenchCut): Places {
+export function frontRingPlaces(ring: FrontRing): Places {
   return ring.sections.reduce(
     (sum, section) => {
-      const places = placesOnPlan(frontRingSeating(section), ring.tier, frontRingSeatPlan(section, ring.tier), bench)
+      const places = placesOnPlan(frontRingSeating(section), ring.tier, frontRingSeatPlan(section, ring.tier), frontRingRowGaps(section, ring.tier))
       return { seats: sum.seats + places.seats, standing: sum.standing + places.standing }
     },
     { seats: 0, standing: 0 },

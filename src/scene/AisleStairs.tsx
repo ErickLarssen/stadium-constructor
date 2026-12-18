@@ -4,7 +4,7 @@
 
 import { useLayoutEffect, useMemo, useRef } from 'react'
 import { BoxGeometry, type InstancedMesh } from 'three'
-import { instanceCount, sectionAisleStairs } from '../core/aisleStairs'
+import { type AisleStairs as AisleStairsData, instanceCount, sectionAisleStairs } from '../core/aisleStairs'
 import type { SeatTier } from '../core/seatLayout'
 import type { PlanLayout } from '../core/sectionPlan'
 import type { SectionSeating } from '../core/seating'
@@ -56,6 +56,11 @@ export default function AisleStairs({ placement, tier, field, layout, seating }:
       }),
     [placement, tier, field, layout, seatingType, tribuneWidth, bench],
   )
+  return <StairInstances stairs={stairs} />
+}
+
+/** The steps and their yellow edges (also used by the new lower ring, scene/FrontRing.tsx). */
+export function StairInstances({ stairs }: { stairs: AisleStairsData }) {
   return (
     <>
       <BoxInstances matrices={stairs.steps} color={STEP_COLOR} />

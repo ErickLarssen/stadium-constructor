@@ -17,7 +17,9 @@
 
 import { SEAT_WIDTH } from './constants'
 import { activeFrontRing } from './ovalLayout'
-import { isSectionBuilt, legLength, type PlanLayout, resolvePlanLayout, type SeatLeg, type SectionPlan } from './sectionPlan'
+import { isSectionBuilt, legLength, type PlanLayout, resolvePlanLayout, type SeatLeg, type SectionPlan, sideLength } from './sectionPlan'
+import { sectionRowGaps } from './rowGaps'
+import type { RowGap } from './seating'
 import type { PlacementKey, Section, SectionPlacement, StadiumSpec, Tier } from './spec'
 import { applyTransform, sectionTransform } from './standGeometry'
 import { nthRoot } from './superellipse'
@@ -36,8 +38,8 @@ export const FRONT_RING_GAP = 1.2
  * (a look, not a REFERENCIAS.md number). Lower if the old tier itself started lower.
  */
 export const FRONT_RING_BASE = 1
-/** Pieces of a row shorter than one seat are left out (they would hold no seat). */
-const MIN_PIECE = SEAT_WIDTH
+/** Pieces of a row shorter than 3 seats are left out: they would be loose bits of stand in the corners (a look). */
+const MIN_PIECE = 3 * SEAT_WIDTH
 /** Samples of each corner arc used to find where it crosses the oval (then refined by bisection). */
 const ARC_SAMPLES = 64
 const BISECTION_STEPS = 24
@@ -52,8 +54,13 @@ export interface FrontRingRow {
   dBack: number
   /** Height of the step's floor above the grass. */
   y: number
-  /** Where the seats go: the pieces of the row that fit inside the oval. */
+  /** The pieces of the row that fit inside the oval (the concrete). */
   legs: SeatLeg[]
+  /**
+   * The whole row (the whole side, or the whole 90° arc): the aisles are laid out on it, so they line
+   * up from row to row; the stretches outside `legs` only lose their seats (frontRingRowGaps).
+   */
+  full: SeatLeg
 }
 
 export interface FrontRingSection {
@@ -190,6 +197,25 @@ function cornerLegs(placement: SectionPlacement, field: StadiumSpec['field'], li
   return legs.filter((leg) => legLength(leg) >= MIN_PIECE)
 }
 
+/** The parts of `legs` (a row at d) inside the stretches of `front` (the row in front), without pieces under MIN_PIECE. */
+function nestedLegs(legs: readonly SeatLeg[], front: readonly SeatLeg[], d: number): SeatLeg[] {
+  const out: SeatLeg[] = []
+  for (const leg of legs) {
+    for (const other of front) {
+      if (leg.kind === 'line' && other.kind === 'line') {
+        const from = Math.max(leg.start[0], other.start[0])
+        const to = Math.min(leg.end[0], other.end[0])
+        if (to - from >= MIN_PIECE) out.push({ kind: 'line', start: [from, d], end: [to, d] })
+      } else if (leg.kind === 'arc' && other.kind === 'arc') {
+        const from = Math.max(leg.from, other.from)
+        const to = Math.min(leg.to, other.to)
+        if ((to - from) * d >= MIN_PIECE) out.push({ kind: 'arc', radius: d, from, to })
+      }
+    }
+  }
+  return out
+}
+
 /** The new lower ring of a stadium (phase 35), or null when it is off or does not apply. */
 export function buildFrontRing(spec: Pick<StadiumSpec, 'layout' | 'tiers' | 'field'>): FrontRing | null {
   const ring = activeFrontRing(spec)
@@ -214,23 +240,77 @@ export function buildFrontRing(spec: Pick<StadiumSpec, 'layout' | 'tiers' | 'fie
     if (!isSectionBuilt(section, layout)) continue
     const { placement } = section
     const rows: FrontRingRow[] = []
+    let previous: SeatLeg[] | null = null
     for (let index = 0; index < tier.rows; index++) {
       const d = setback + (index + 0.5) * tier.rowDepth
       const dBack = setback + (index + 1) * tier.rowDepth
-      const legs = placement.kind === 'side' ? sideLegs(placement, field, limit, d, dBack) : cornerLegs(placement, field, limit, d, dBack)
-      if (legs.length > 0) rows.push({ index, d, dBack, y: tier.baseHeight + rowRise(tier, index), legs })
+      const inOval = placement.kind === 'side' ? sideLegs(placement, field, limit, d, dBack) : cornerLegs(placement, field, limit, d, dBack)
+      // Like a real stair, a row only stands where the row in front of it stands: no loose bits behind a gap.
+      const legs: SeatLeg[] = previous === null ? inOval : nestedLegs(inOval, previous, d)
+      previous = legs
+      if (legs.length === 0) break
+      const full: SeatLeg =
+        placement.kind === 'side'
+          ? { kind: 'line', start: [-sideLength(placement.side, field) / 2, d], end: [sideLength(placement.side, field) / 2, d] }
+          : { kind: 'arc', radius: d, from: 0, to: Math.PI / 2 }
+      if (legs.length > 0) rows.push({ index, d, dBack, y: tier.baseHeight + rowRise(tier, index), legs, full })
     }
     if (rows.length > 0) sections.push({ placement, section, rows })
   }
   return { limit, tier, oldFront: lower.baseHeight, sections }
 }
 
+/** A stretch of a leg: x from..to on a straight side, θ from..to on a corner arc. */
+export type LegSpan = [number, number]
+
+/** The stretch a leg covers (x on a straight leg, θ on an arc), or null for a polyline. */
+export function legSpan(leg: SeatLeg): LegSpan | null {
+  if (leg.kind === 'line') return [leg.start[0], leg.end[0]]
+  if (leg.kind === 'arc') return [leg.from, leg.to]
+  return null
+}
+
+/** `span` minus every span in `cover`. */
+export function uncovered(span: LegSpan, cover: readonly LegSpan[]): LegSpan[] {
+  let pieces: LegSpan[] = [span]
+  for (const [a, b] of cover) {
+    pieces = pieces.flatMap(([from, to]) => {
+      const out: LegSpan[] = []
+      if (a > from) out.push([from, Math.min(to, a)])
+      if (b < to) out.push([Math.max(from, b), to])
+      return out.filter(([x, y]) => y - x > 1e-9)
+    })
+  }
+  return pieces
+}
+
 /**
- * The seats of one section of the new ring as a plan (sectionPlan.ts): the legs of the row at d.
- * Rows are looked up by number, so the capacity and the seats use exactly the same pieces.
+ * The gaps of the rows of a new-ring section: the tunnel (rowGaps.ts) and, in every row, the stretches
+ * of the whole row the oval cuts off (no concrete there, so no seats). Used by the capacity, the seats
+ * and the aisle stairs alike.
+ */
+export function frontRingRowGaps(section: FrontRingSection, tier: Tier): RowGap[] {
+  const gaps: RowGap[] = sectionRowGaps(tier, section.placement)
+  for (const row of section.rows) {
+    const whole = legSpan(row.full)
+    if (!whole) continue
+    const from = tier.setback + row.index * tier.rowDepth
+    const to = from + tier.rowDepth
+    const kept = row.legs.map(legSpan).filter((span): span is LegSpan => span !== null)
+    for (const [a, b] of uncovered(whole, kept)) {
+      gaps.push(row.full.kind === 'arc' ? { from, to, angle: [a, b] } : { from, to, x: [a, b] })
+    }
+  }
+  return gaps
+}
+
+/**
+ * The seats of one section of the new ring as a plan (sectionPlan.ts): the WHOLE row at d (the gaps
+ * take the stretches the oval cuts off). Rows are looked up by number, so the capacity, the seats and
+ * the stairs use exactly the same pieces.
  */
 export function frontRingSeatPlan(section: FrontRingSection, tier: Pick<Tier, 'setback' | 'rowDepth'>): Pick<SectionPlan, 'seatLegs'> {
-  const byIndex = new Map(section.rows.map((row) => [row.index, row.legs]))
+  const byIndex = new Map(section.rows.map((row) => [row.index, [row.full]]))
   return { seatLegs: (d) => byIndex.get(Math.round((d - tier.setback) / tier.rowDepth - 0.5)) ?? [] }
 }
 
@@ -358,4 +438,22 @@ export function cOverFrontRing(ring: FrontRing, field: Pick<StadiumSpec['field']
   const headAt = tier.setback + (last + 0.5) * tier.rowDepth
   const head = tier.baseHeight + rowRise(tier, last) + SEATED_EYE_HEIGHT
   return ((eye * headAt) / foot.distance - head) * 1000
+}
+
+/**
+ * Outline (world [x, z]) of the paved floor where the track was (phase 35, step 4): the front of the old
+ * oval (the walkway limit plus FRONT_RING_GAP). The field and its runoff strip are cut out of it by the scene.
+ */
+export function frontRingFloorOutline(ring: Pick<FrontRing, 'limit'>, samples = 128): [number, number][] {
+  const a = ring.limit.a + FRONT_RING_GAP
+  const b = ring.limit.b + FRONT_RING_GAP
+  const n = ring.limit.n
+  const points: [number, number][] = []
+  for (let k = 0; k < samples; k++) {
+    const t = (2 * Math.PI * k) / samples
+    const c = Math.cos(t)
+    const s = Math.sin(t)
+    points.push([a * Math.sign(c) * Math.abs(c) ** (2 / n), b * Math.sign(s) * Math.abs(s) ** (2 / n)])
+  }
+  return points
 }

@@ -139,6 +139,11 @@ export interface RowGap {
    * dropped, so the aisles of the row stay lined up with the rows behind.
    */
   line?: { a: PlanPoint; b: PlanPoint; half: number }
+  /**
+   * Phase 35: gap on a corner arc, between two angles θ (same θ as the arc legs). Like `x`, it only
+   * drops seats, so the aisles stay lined up with the rows around (the new lower ring cut by the oval).
+   */
+  angle?: readonly [number, number]
 }
 
 /** Where a leg is closer than `half` to the line through a and b: [from, to] meters along the leg, or null. */

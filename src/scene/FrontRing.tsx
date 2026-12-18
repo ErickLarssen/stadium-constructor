@@ -3,9 +3,9 @@
 // from core/frontRing.ts. Geometry is rebuilt only when the ring changes, and old geometry is freed.
 
 import { memo, useEffect, useMemo } from 'react'
-import { type FrontRing as FrontRingData, type FrontRingSection, frontRingSeatPlan, frontRingSeating } from '../core/frontRing'
+import { type FrontRing as FrontRingData, frontRingFloorOutline, frontRingRowGaps, type FrontRingSection, frontRingSeatPlan, frontRingSeating } from '../core/frontRing'
 import { buildFrontRingParts } from '../core/frontRingGeometry'
-import { sectionRowGaps } from '../core/rowGaps'
+import { planAisleStairs } from '../core/aisleStairs'
 import { planSeatGroups } from '../core/seatLayout'
 import type { SeatPaint } from '../core/seatPattern'
 import type { SeatPattern, StadiumSpec, Tier } from '../core/spec'
@@ -15,7 +15,9 @@ import { usePhotoStore } from '../store/usePhotoStore'
 import { useViewStore } from '../store/useViewStore'
 import Crowd from './Crowd'
 import { SeatInstances } from './Stand'
+import { StairInstances } from './AisleStairs'
 import { toBufferGeometry } from './toBufferGeometry'
+import { polygonPlane, rectPoints } from './polygonPlane'
 
 interface SectionProps {
   section: FrontRingSection
@@ -46,7 +48,12 @@ function FrontRingSectionView({ section, tier, field, seatColor, ownSeatColor, s
   const seating = useMemo(() => frontRingSeating(section), [section])
   // The same pieces the capacity counts (capacity.ts frontRingPlaces): the plan of the rows and the row gaps (the tunnel).
   const seatGroups = useMemo(
-    () => planSeatGroups(tier, frontRingSeatPlan(section, tier), { ...seating, gaps: sectionRowGaps(tier, section.placement) }),
+    () => planSeatGroups(tier, frontRingSeatPlan(section, tier), { ...seating, gaps: frontRingRowGaps(section, tier) }),
+    [tier, section, seating],
+  )
+  // Step 4: stairs in the aisles, on the same rows, pieces and gaps as the seats.
+  const stairs = useMemo(
+    () => planAisleStairs(tier, frontRingSeatPlan(section, tier), { ...seating, gaps: frontRingRowGaps(section, tier) }),
     [tier, section, seating],
   )
   const paint = useMemo<SeatPaint>(
@@ -69,6 +76,7 @@ function FrontRingSectionView({ section, tier, field, seatColor, ownSeatColor, s
       <mesh geometry={parts.parapet}>
         <meshLambertMaterial color={parapetColor} />
       </mesh>
+      <StairInstances stairs={stairs} />
       {seatGroups.map((group) => (
         <SeatInstances key={group.model} model={group.model} matrices={group.matrices} tags={group.tags} paint={paint} seatMap={seatMap} />
       ))}
@@ -89,9 +97,28 @@ interface FrontRingProps {
   parapetColor: string
 }
 
+/** Height of the paved floor above the ground (just enough not to flicker with it). */
+const FLOOR_LIFT = 0.02
+
+/** The paved floor where the track was: from the runoff strip of the field to the front of the old oval. */
+function TrackFloor({ ring, field, color }: { ring: FrontRingData; field: StadiumSpec['field']; color: string }) {
+  const geometry = useMemo(() => {
+    const hx = field.length / 2 + field.runoff
+    const hz = field.width / 2 + field.runoff
+    return polygonPlane(frontRingFloorOutline(ring), [rectPoints(-hx, hx, -hz, hz)])
+  }, [ring, field])
+  useEffect(() => () => geometry.dispose(), [geometry])
+  return (
+    <mesh geometry={geometry} rotation={[-Math.PI / 2, 0, 0]} position={[0, FLOOR_LIFT, 0]}>
+      <meshLambertMaterial color={color} />
+    </mesh>
+  )
+}
+
 function FrontRing({ ring, field, lower, clubSeatColor, ...colors }: FrontRingProps) {
   return (
     <>
+      <TrackFloor ring={ring} field={field} color={colors.concreteColor} />
       {ring.sections.map((section) => (
         <FrontRingSectionView
           key={section.section.id}

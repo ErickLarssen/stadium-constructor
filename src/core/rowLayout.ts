@@ -214,6 +214,14 @@ export interface RowPiece extends ZoneLeg {
   drops: [number, number][]
 }
 
+/** Where an arc leg is between angles a0 and a1: [from, to] meters along it, or null (other legs: never). */
+export function legSpanAtAngle(leg: SeatLeg, a0: number, a1: number): [number, number] | null {
+  if (leg.kind !== 'arc') return null
+  const from = Math.max(leg.from, Math.min(a0, a1))
+  const to = Math.min(leg.to, Math.max(a0, a1))
+  return to > from ? [(from - leg.from) * leg.radius, (to - leg.from) * leg.radius] : null
+}
+
 /**
  * The pieces of a row (zoneLegs) with their rules. A row cut by a tribune or a gap (straight
  * sides only: TV booths, tunnel) keeps the classic rule for its pieces.
@@ -229,7 +237,7 @@ export function rowPieces(
   const legs = plan.seatLegs(d)
   const pieces = zoneLegs(legs, seating)
   const inBand = vomitories !== undefined && d >= vomitories.from && d < vomitories.to
-  const offCenter = (seating.gaps ?? []).filter((g) => (g.x || g.line) && d >= g.from && d < g.to)
+  const offCenter = (seating.gaps ?? []).filter((g) => (g.x || g.line || g.angle) && d >= g.from && d < g.to)
   return pieces.map((piece, i) => {
     const rule = pieces.length === rules.length ? rules[i] : CLASSIC
     const holes = inBand ? vomitoryAisles(legRowAisles(legLength(piece.leg), piece.seatWidth, aisleEvery, rule).aisles) : []
@@ -238,7 +246,9 @@ export function rowPieces(
         ? legSpanAtX(piece.leg, g.x[0], g.x[1])
         : g.line
           ? legSpanNearLine(piece.leg, g.line, (s) => legPointAt(piece.leg, s))
-          : null
+          : g.angle
+            ? legSpanAtAngle(piece.leg, g.angle[0], g.angle[1])
+            : null
       return span ? [span] : []
     })
     return { ...piece, rule, holes, drops }

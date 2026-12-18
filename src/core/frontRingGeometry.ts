@@ -7,9 +7,8 @@
 //     row longer than the one behind), a guard wall PARAPET_HEIGHT high stands on its back edge.
 
 import { PARAPET_HEIGHT, PARAPET_THICKNESS } from './boxGeometry'
-import type { FrontRingRow, FrontRingSection } from './frontRing'
+import { type FrontRingRow, type FrontRingSection, legSpan, type LegSpan as Span, uncovered } from './frontRing'
 import { type MeshData, mergeMeshData, type PlanPath } from './meshBuilder'
-import type { SeatLeg } from './sectionPlan'
 import type { Tier } from './spec'
 import { buildStandPartsAlongPath } from './standGeometry'
 
@@ -17,15 +16,6 @@ import { buildStandPartsAlongPath } from './standGeometry'
 const ARC_SLICES_PER_RADIAN = 32 / (Math.PI / 2)
 /** Guard walls shorter than this are left out. */
 const MIN_GUARD = 0.05
-
-/** A stretch of a leg: x from..to on a straight side, θ from..to on a corner arc. */
-type Span = [number, number]
-
-function legSpan(leg: SeatLeg): Span | null {
-  if (leg.kind === 'line') return [leg.start[0], leg.end[0]]
-  if (leg.kind === 'arc') return [leg.from, leg.to]
-  return null
-}
 
 /** The plan path (a function of d) of a stretch of a side (kind 'line') or of a corner (kind 'arc'). */
 function spanPath(kind: 'line' | 'arc', [from, to]: Span): PlanPath {
@@ -42,20 +32,6 @@ function spanPath(kind: 'line' | 'arc', [from, to]: Span): PlanPath {
       const theta = from + ((to - from) * k) / slices
       return [d * Math.sin(theta), d * Math.cos(theta)]
     })
-}
-
-/** `span` minus every span in `cover`: the parts of a row the row behind does not reach. */
-export function uncovered(span: Span, cover: readonly Span[]): Span[] {
-  let pieces: Span[] = [span]
-  for (const [a, b] of cover) {
-    pieces = pieces.flatMap(([from, to]) => {
-      const out: Span[] = []
-      if (a > from) out.push([from, Math.min(to, a)])
-      if (b < to) out.push([Math.max(from, b), to])
-      return out.filter(([x, y]) => y - x > 1e-9)
-    })
-  }
-  return pieces
 }
 
 /** Length of a span along a row at distance d (meters). */

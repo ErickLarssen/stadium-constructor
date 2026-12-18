@@ -3,8 +3,8 @@ import { computeCapacity } from './capacity'
 import { buildCity } from './city'
 import { entrances } from './entrances'
 import { perimeter } from './perimeter'
-import type { StadiumSpec } from './spec'
-import { LAMP_KINDS, lampMatrices, POOL_RADIUS_PER_HEIGHT, POOL_Y, streetLights } from './streetLights'
+import { type StadiumSpec, stadiumSpecSchema } from './spec'
+import { LAMP_KINDS, lampMatrices, POOL_RADIUS_PER_HEIGHT, POOL_Y, streetLights, streetLightsOn } from './streetLights'
 import { buildSurroundingElements } from './surroundingElements'
 import { createLargeStadiumSpec } from './testStadiums'
 
@@ -151,5 +151,18 @@ describe('street light pieces (phase 39, step 2)', () => {
 
   it('a pedestrian pole gets a smaller pool than a road pole', () => {
     expect(m.pools[16]).toBeLessThan(m.pools[0])
+  })
+})
+
+describe('street lights on or off (phase 39, step 3)', () => {
+  it('on by default; lighting.streetLights false takes them all out', () => {
+    const spec = createLargeStadiumSpec()
+    expect(streetLightsOn(spec)).toBe(true)
+    const off: StadiumSpec = { ...spec, lighting: { ...spec.lighting, streetLights: false } }
+    expect(streetLightsOn(off)).toBe(false)
+    expect(lampsOf(off)).toEqual([])
+    // A saved or shared stadium keeps the choice; "true" is never written (on is the default).
+    expect(stadiumSpecSchema.safeParse(off).success).toBe(true)
+    expect(stadiumSpecSchema.safeParse({ ...spec, lighting: { streetLights: true } }).success).toBe(false)
   })
 })

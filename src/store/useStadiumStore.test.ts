@@ -901,6 +901,24 @@ describe('LED facade', () => {
   })
 })
 
+describe('street lights (phase 39)', () => {
+  beforeEach(() => store().setSpec(createDefaultSpec()))
+
+  it('on by default; off is kept next to the floodlights, survives losing them, and undoes', () => {
+    expect(store().spec.lighting).toBeUndefined()
+    store().setStreetLights(false)
+    expect(store().spec.lighting).toEqual({ streetLights: false })
+    store().setStadiumShape('rectangular')
+    store().setFloodlights('towers')
+    store().setFloodlights('none')
+    expect(store().spec.lighting).toEqual({ streetLights: false })
+    store().setStreetLights(true)
+    expect(store().spec.lighting).toBeUndefined()
+    store().undo()
+    expect(store().spec.lighting).toEqual({ streetLights: false })
+  })
+})
+
 describe('facade style', () => {
   beforeEach(() => store().setSpec(createDefaultSpec()))
 

@@ -52,6 +52,11 @@ const SLIDES = [0, 3, -3, 4.5, -4.5]
 
 type Spec = StadiumSpec
 
+/** Whether the stadium has its street lights (phase 39, step 3): on unless turned off. */
+export function streetLightsOn(spec: Pick<StadiumSpec, 'lighting'>): boolean {
+  return spec.lighting?.streetLights !== false
+}
+
 /** Evenly spread positions from `from` to `to`, about `spacing` apart, both ends included. */
 function spread(from: number, to: number, spacing: number): number[] {
   if (to < from) return []
@@ -202,6 +207,7 @@ function lotPoles(lot: Rect): Lamp[] {
  * and the fence; and of the other poles (the first one placed stays).
  */
 export function streetLights(spec: Spec, capacity: number): Lamp[] {
+  if (!streetLightsOn(spec)) return []
   const city = buildCity(spec)
   const around = buildSurroundingElements(spec)
   const p = perimeter(spec, capacity)

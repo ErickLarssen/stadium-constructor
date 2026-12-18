@@ -3,6 +3,7 @@
 
 import { floodlightBlocker, floodlightTowersBlocker, lightBarsBlocker } from '../core/floodlights'
 import type { FacadePattern, FloodlightKind } from '../core/spec'
+import { streetLightsOn } from '../core/streetLights'
 import { useStadiumStore } from '../store/useStadiumStore'
 import { useViewStore } from '../store/useViewStore'
 
@@ -37,6 +38,8 @@ export default function LightingControls() {
   const night = useViewStore((state) => state.night)
   const facade: FacadePattern = useStadiumStore((state) => state.spec.lighting?.facade?.pattern ?? 'none')
   const setFacadePattern = useStadiumStore((state) => state.setFacadePattern)
+  const streetLights = useStadiumStore((state) => streetLightsOn(state.spec))
+  const setStreetLights = useStadiumStore((state) => state.setStreetLights)
   // The roof styles need a roof somewhere.
   const blocked = useStadiumStore((state) => floodlightBlocker(state.spec) !== null)
   // Towers only with the four corners open, or on an oval with no roof (core/floodlights.ts).
@@ -97,6 +100,18 @@ export default function LightingControls() {
         {facade === 'none'
           ? 'Parede de fora e fundo da cobertura iluminados nas cores do clube.'
           : 'Nas cores do clube (primária e secundária). Discreto de dia, forte de noite.'}
+      </p>
+      <div className="choice-rows">
+        <label className="choice-rows__check">
+          <input type="checkbox" checked={streetLights} onChange={(event) => setStreetLights(event.target.checked)} />
+          Postes de luz
+        </label>
+      </div>
+      <p className="slider-control__hint">
+        {streetLights
+          ? 'Nas ruas e avenidas da cidade, nas praças, nas vias e estacionamentos do entorno e em volta do estádio. De dia ficam apagados; acendem à noite.'
+          : 'Sem postes: à noite, ruas e praças ficam escuras.'}
+        {streetLights && !night && ' Use o botão ☾ no canto da cena para ver acesos.'}
       </p>
     </section>
   )

@@ -7,6 +7,7 @@
 import { clampFreePoint, defaultFreePoints, type FreeMirror, moveFreePoints } from '../core/freePlan'
 import { fitToNorms as fitSpecToNorms, type NormFit } from '../core/normFix'
 import { OVAL_EXPONENT } from '../core/superellipse'
+import { streetLightsOn } from '../core/streetLights'
 import { type BoardKind, DEFAULT_BOARDS, MAX_BOARD_TEXT_LENGTH, MAX_BOARD_TEXTS } from '../core/adBoards'
 import type { EnvironmentChoice } from '../core/surroundings'
 import { DEFAULT_ELEMENTS, SURROUNDING_ELEMENTS, type SurroundingElement } from '../core/surroundingElements'
@@ -83,6 +84,8 @@ interface StadiumState {
   /** Turns one element around the stadium (plaza, parking, streets, trees) on or off. */
   setSurroundingElement: (element: SurroundingElement, on: boolean) => void
   setFloodlights: (floodlights: FloodlightKind) => void
+  /** Phase 39: the street lights on (the default) or off. */
+  setStreetLights: (on: boolean) => void
   setFacadePattern: (pattern: FacadePattern) => void
   setFacadeStyle: (style: Exclude<FacadeStyle, 'catalog'>) => void
   /** A facade of the catalogue (core/catalog/facades.ts), with its own colors. */
@@ -670,6 +673,13 @@ export const useStadiumStore = create<StadiumState>()((set, get) => {
       commit({ ...spec, facade: color ? { ...facade, color } : facade }, 'facade:color')
     },
 
+    setStreetLights: (on) => {
+      const { spec } = get()
+      if (streetLightsOn(spec) === on) return
+      const { streetLights: _old, ...others } = spec.lighting ?? {}
+      commit(withLighting(spec, on ? others : { ...others, streetLights: false }), null)
+    },
+
     setFacadePattern: (pattern) => {
       const { spec } = get()
       if ((spec.lighting?.facade?.pattern ?? 'none') === pattern) return
@@ -1225,5 +1235,5 @@ function withoutBrokenFloodlights(spec: StadiumSpec): StadiumSpec {
 /** The stadium with this lighting block; an empty one (no floodlights, no facade) is dropped. */
 function withLighting(spec: StadiumSpec, lighting: NonNullable<StadiumSpec['lighting']>): StadiumSpec {
   const { lighting: _old, ...rest } = spec
-  return lighting.floodlights === undefined && lighting.facade === undefined ? rest : { ...rest, lighting }
+  return lighting.floodlights === undefined && lighting.facade === undefined && lighting.streetLights === undefined ? rest : { ...rest, lighting }
 }

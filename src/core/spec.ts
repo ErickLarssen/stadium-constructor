@@ -427,8 +427,10 @@ export const stadiumSpecSchema = z.object({
       floodlights: z.enum(['towers', 'roof-edge', 'ring', 'bars']).optional(),
       /** LED on the outside wall and the back of the roof, in the club colors (step 4). */
       facade: z.object({ pattern: z.enum(['solid', 'gradient', 'stripes', 'pulse', 'waves']) }).optional(),
+      /** Phase 39: the street lights (core/streetLights.ts). On unless false, so every stadium has them by default. */
+      streetLights: z.literal(false).optional(),
     })
-    .refine((lighting) => lighting.floodlights !== undefined || lighting.facade !== undefined, {
+    .refine((lighting) => lighting.floodlights !== undefined || lighting.facade !== undefined || lighting.streetLights === false, {
       message: 'A iluminação precisa de refletores ou de LED na fachada.',
     })
     .optional(),

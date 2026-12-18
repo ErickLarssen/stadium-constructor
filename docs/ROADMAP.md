@@ -408,7 +408,18 @@ Cancelada em 2026-12-13 (decisão do dono): no teste no navegador, as peças est
 - [x] **Etapa 3 — Oclusão de ambiente e brilho**: caixa "Acabamento realista" na barra do modo foto (ligada ao entrar, menos na qualidade Baixa) liga os materiais da Etapa 2 e os efeitos do próprio three.js (`EffectComposer`, `GTAOPass`, `UnrealBloomPass`, `OutputPass`, `FXAAPass`; nenhuma dependência nova). A oclusão é calculada quando a câmera para e reaproveitada (recalculada uma vez por segundo), e sempre nova na foto salva; sem vidro, cones de luz e céu. Brilho só ao pôr do sol e à noite. Medido no estádio grande com cobertura, cerca, veículos e torcida lotada: modo foto sem o acabamento 45 a 50 fps; com ele, 35 movendo e 32 parado (a primeira versão, com a oclusão em todo quadro, dava 20; 4 amostras por pixel para suavizar bordas custavam um terço do fps e foram trocadas pelo FXAA)
 - [x] **Etapa 4 — Fechamento**: ARQUITETURA atualizada em cada etapa; no estádio grande de teste (65.324 lugares) com cobertura, cerca, ônibus, TV e VIP: editor 95 fps antes e depois da fase (o editor não usa nada disto); modo foto com torcida lotada e sombras, 45 a 50 fps sem o acabamento e 32 a 35 com ele; build, testes e lint ok
 
-## Fase 39 — Foto realista (path tracing)
+## Fase 39 — Postes de luz nas ruas, praças e em volta do estádio
+- [ ] Pedido do dono (2026-12-18): à noite, postes acesos nas ruas, nas praças e no entorno do estádio; de dia os postes ficam, apagados
+
+**Pronto quando:** à noite, ruas, avenidas, praças, estacionamentos e a volta do estádio têm luz, sem derrubar o fps.
+
+- [x] **Pesquisa**: altura e distância dos postes de rua e de pedestre (REFERENCIAS §4, "Postes de iluminação")
+- [x] **Etapa 1 — Onde ficam os postes**: `core/streetLights.ts` (`streetLights(spec, capacity)`): postes de rua (8 m a cada 24 m) numa fileira por rua local e de avenida (10 m a cada 30 m) dos dois lados, no meio-fio; nas praças da cidade, ao lado dos caminhos; nas vias do entorno, dos dois lados, desencontrados; em volta dos estacionamentos; e em volta do estádio (na praça, ou junto à linha da grade sem praça). Nenhum sobre rua, vaga, árvore, banco, ônibus, TV, VIP, rampa, catraca ou caminho de entrada; um poste bloqueado desliza até 4,5 m na fileira. No estádio grande com a cidade inteira: 986 postes, calculados em cerca de 0,1 s; nenhuma rua sem poste, maior vão de 29 m
+- [ ] Etapa 2 — Desenho: poste, braço e cabeça (InstancedMesh), cabeça acesa e mancha de luz no chão só à noite
+- [ ] Etapa 3 — Painel: ligar e desligar os postes (com o motivo, se houver), e o fps à noite
+- [ ] Etapa 4 — Fechamento (ARQUITETURA, fps, build, testes, lint)
+
+## Fase 40 — Foto realista (path tracing)
 - [ ] **Etapa 1 — Teste curto:** memória e tempo no notebook com cadeiras simplificadas; decidir com o dono se a fase segue e aprovar a dependência (`three-gpu-pathtracer`)
 - [ ] Etapas seguintes definidas depois do teste (barra de progresso, botão de parar)
 

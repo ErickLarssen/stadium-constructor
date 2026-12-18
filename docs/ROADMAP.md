@@ -384,9 +384,9 @@ Cancelada em 2026-12-13 (decisão do dono): no teste no navegador, as peças est
 
 **Pronto quando:** dá para ver, da rua, por onde o público entra no estádio, sem perder fps.
 
-## Fase 37 — Veículos e torcedores detalhados
-- [ ] Veículos gerados por código com farol, para-brisa, rodas com calota, retrovisores e linhas das portas (ônibus dos times, ônibus da linha, carros, caminhões de TV)
-- [ ] Torcedores com variações de corpo, tom de pele, cabelo, roupa, olhos e nariz; detalhe só perto da câmera no modo foto. Modelos esculpidos ou arquivos externos só com aprovação
+## Fase 37 — Veículos e torcedores detalhados ✅ concluída
+- [x] Veículos gerados por código com farol, para-brisa, rodas com calota, retrovisores e linhas das portas (ônibus dos times, ônibus da linha, carros, caminhões de TV)
+- [x] Torcedores com variações de corpo, tom de pele, cabelo, roupa, olhos e nariz; detalhe só perto da câmera no modo foto. Modelos esculpidos ou arquivos externos só com aprovação
 
 **Pronto quando:** de perto, veículos e torcedores parecem acabados, e o estádio grande mantém o fps.
 
@@ -395,7 +395,7 @@ Cancelada em 2026-12-13 (decisão do dono): no teste no navegador, as peças est
 - [x] **Etapa 2 — Veículos na cena**: `scene/Vehicles.tsx` desenha todos os veículos com 7 InstancedMesh por tipo (a lataria com a cor de cada um); as caixas antigas saíram de `perimeterBoxes`, `transportBoxes` e `SurroundingElements`. À noite, os ônibus (motor ligado) acendem faróis, letreiro e lanternas; carros e caminhões estacionados ficam apagados. Estádio grande de teste com tudo ligado (620 carros, 8 caminhões, 3 ônibus): 82 fps vendo o estádio inteiro (antes 92), 101 a 120 fps de perto
 - [x] **Etapa 3 — Torcedores: variações**: cada torcedor com altura sentado e ombros sorteados entre os percentis 5 e 95 (REFERENCIAS §1, "Corpo sentado"), cabeça de tamanho um pouco diferente, 8 tons de pele (eram 5), cabelo curto, comprido, careca ou boné (bonés na maioria nas cores do clube), em 7 cores de cabelo. Um segundo sorteio separado: quem senta onde e as camisas continuam iguais às de antes. Estádio grande, modo foto, lotado, vendo o estádio inteiro: 51 fps com sombras e 55 sem (antes 60 com sombras); de perto, 100 a 118 fps
 - [x] **Etapa 4 — Torcedores de perto no modo foto**: até 800 torcedores por arquibancada, a menos de 30 m da câmera, ganham braços (mangas na cor da camisa, antebraços e mãos na cor da pele), pescoço, nariz e olhos; escolhidos de novo quando a câmera para. De perto: cerca de mil torcedores detalhados, 103 a 119 fps; vendo o estádio inteiro, nenhum (50 fps, igual à Etapa 3)
-- [ ] Etapa 5 — Fechamento (ARQUITETURA, fps, build, testes, lint)
+- [x] **Etapa 5 — Fechamento**: ARQUITETURA atualizada; estádio grande de teste (65.324 lugares) com cidade, estacionamentos e todo o entorno ligado: editor 82 fps vendo o estádio inteiro e 87 na rua; modo foto com torcida lotada e sombras: 40 fps vendo o estádio inteiro (o caso mais pesado: cidade, 620 carros e 61 mil torcedores juntos; acima do limite de 30) e 72 fps de perto; build, testes e lint ok
 
 ## Fase 38 — Materiais realistas (só no modo foto)
 - [ ] Texturas geradas por código, ambiente gerado por código (sem baixar céu de servidor externo), oclusão de ambiente e brilho; qualquer dependência nova só com aprovação

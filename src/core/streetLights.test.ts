@@ -4,7 +4,7 @@ import { buildCity } from './city'
 import { entrances } from './entrances'
 import { perimeter } from './perimeter'
 import type { StadiumSpec } from './spec'
-import { LAMP_KINDS, streetLights } from './streetLights'
+import { LAMP_KINDS, lampMatrices, POOL_RADIUS_PER_HEIGHT, POOL_Y, streetLights } from './streetLights'
 import { buildSurroundingElements } from './surroundingElements'
 import { createLargeStadiumSpec } from './testStadiums'
 
@@ -121,5 +121,35 @@ describe('street lights (phase 39)', () => {
         expect(toward).toBeGreaterThan(0.9)
       }
     }
+  })
+})
+
+describe('street light pieces (phase 39, step 2)', () => {
+  const lamp = { x: 10, z: -4, angle: Math.PI / 2, kind: 'road' as const }
+  const m = lampMatrices([lamp, { x: 0, z: 0, angle: 0, kind: 'walk' }])
+  const at = (a: Float32Array, k: number) => [a[k * 16 + 12], a[k * 16 + 13], a[k * 16 + 14]]
+
+  it('one of each piece per pole; the pole stands on the ground, as tall as its kind', () => {
+    for (const a of [m.poles, m.arms, m.heads, m.pools]) expect(a.length).toBe(2 * 16)
+    expect(at(m.poles, 0)).toEqual([10, LAMP_KINDS.road.height / 2, -4])
+    // Its height (the length of the y column).
+    expect(m.poles[5]).toBe(LAMP_KINDS.road.height)
+  })
+
+  it('the head hangs at the end of the arm, over what it lights, below the top; the pool lies under it', () => {
+    const [hx, hy, hz] = at(m.heads, 0)
+    expect(hx).toBeCloseTo(10)
+    expect(hz).toBeCloseTo(-4 + LAMP_KINDS.road.arm)
+    expect(hy).toBeLessThan(LAMP_KINDS.road.height)
+    expect(hy).toBeGreaterThan(LAMP_KINDS.road.height - 0.5)
+    const [px, py, pz] = at(m.pools, 0)
+    expect(px).toBeCloseTo(hx)
+    expect(pz).toBeCloseTo(hz)
+    expect(py).toBeCloseTo(POOL_Y)
+    expect(m.pools[0]).toBeCloseTo(2 * LAMP_KINDS.road.height * POOL_RADIUS_PER_HEIGHT)
+  })
+
+  it('a pedestrian pole gets a smaller pool than a road pole', () => {
+    expect(m.pools[16]).toBeLessThan(m.pools[0])
   })
 })

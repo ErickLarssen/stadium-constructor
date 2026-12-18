@@ -277,3 +277,49 @@ export function streetLights(spec: Spec, capacity: number): Lamp[] {
   }
   return placed
 }
+
+/** Pieces of a pole (a look): the pole's width, the arm's thickness and the head (length along the arm, height, width). */
+export const LAMP_PARTS = { pole: { road: 0.2, avenue: 0.24, walk: 0.14 }, arm: 0.1, head: { length: 0.7, height: 0.16, width: 0.32 } }
+/**
+ * The pool of light on the ground under each head (fake light: a soft disk, no real lamp). Its radius is
+ * about the pole height, as the poles stand about 3 heights apart and the pools nearly touch (a look).
+ */
+export const POOL_RADIUS_PER_HEIGHT = 1.1
+/** Just above the raised sidewalks of the city (15 cm curb, City.tsx) so the pools show on them too (a look). */
+export const POOL_Y = 0.17
+
+export interface LampMatrices {
+  poles: Float32Array
+  arms: Float32Array
+  /** The heads: lit at night. */
+  heads: Float32Array
+  /** Flat squares (unit, lying on the ground) for the pools of light. */
+  pools: Float32Array
+}
+
+/** A unit piece centered at (x, y, z), `w` along the direction `along` (radians, toward (cos, sin)), `h` up, `d` across. */
+function piece(target: Float32Array, at: number, along: number, x: number, y: number, z: number, w: number, h: number, d: number) {
+  const [c, s] = [Math.cos(along), Math.sin(along)]
+  // Columns: the unit x axis goes to (c, 0, s)·w, y up·h, z to (-s, 0, c)·d.
+  target.set([c * w, 0, s * w, 0, 0, h, 0, 0, -s * d, 0, c * d, 0, x, y, z, 1], at * 16)
+}
+
+/** The instance matrices of every pole, arm, head and pool (for unit boxes centered at their middle, and a unit flat square). */
+export function lampMatrices(lamps: readonly Lamp[]): LampMatrices {
+  const n = lamps.length
+  const out: LampMatrices = { poles: new Float32Array(n * 16), arms: new Float32Array(n * 16), heads: new Float32Array(n * 16), pools: new Float32Array(n * 16) }
+  const { head } = LAMP_PARTS
+  lamps.forEach((lamp, k) => {
+    const { height, arm } = LAMP_KINDS[lamp.kind]
+    const width = LAMP_PARTS.pole[lamp.kind]
+    const [ux, uz] = [Math.cos(lamp.angle), Math.sin(lamp.angle)]
+    piece(out.poles, k, lamp.angle, lamp.x, height / 2, lamp.z, width, height, width)
+    // The arm leaves the top of the pole toward what it lights; the head hangs at its end.
+    piece(out.arms, k, lamp.angle, lamp.x + (ux * arm) / 2, height - LAMP_PARTS.arm / 2, lamp.z + (uz * arm) / 2, arm + width / 2, LAMP_PARTS.arm, LAMP_PARTS.arm)
+    const [hx, hz] = [lamp.x + ux * arm, lamp.z + uz * arm]
+    piece(out.heads, k, lamp.angle, hx, height - LAMP_PARTS.arm - head.height / 2, hz, head.length, head.height, head.width)
+    const r = height * POOL_RADIUS_PER_HEIGHT
+    piece(out.pools, k, 0, hx, POOL_Y, hz, 2 * r, 1, 2 * r)
+  })
+  return out
+}

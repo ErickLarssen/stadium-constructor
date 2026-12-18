@@ -20,7 +20,7 @@ import { STALL_DEPTH, STALL_WIDTH } from './surroundingElements'
 import { exitAnchors } from './exitAnchors'
 import { RAMP_OUTER_RADIUS, rampCenter } from './exitRamps'
 import { type MeshData, TriangleBuilder, type Vec3 } from './meshBuilder'
-import { OPENING_EXTRA, perimeter, rayExit, type TurnstileBank } from './perimeter'
+import { fenceLine, OPENING_EXTRA, perimeter, rayExit, type TurnstileBank } from './perimeter'
 import { isSunken, stadiumFootprint, stadiumWallPieces } from './sunkenSite'
 import { SKIN_BOTTOM } from './facadeSkin'
 
@@ -262,7 +262,9 @@ export function entranceBoxes(list: Entrances): EntranceBoxes {
  * The paving in front of the entrances (step 3): a strip from every portal to its turnstiles and on to the
  * entry gate of the fence, the way the public walks in. Its width at each end: the canopy at the portal,
  * the bank plus WALK_MARGIN at the turnstiles, the gate opening (OPENING_EXTRA a side, perimeter.ts) at
- * the fence. Without a fence it ends WALK_PAST beyond the turnstiles. (Numbers: a look.)
+ * the fence. Without a fence it still goes to where the fence would be (the edge of the lot or of the
+ * plaza, or FENCE_FREE out: fenceLine), so the furniture has room; WALK_PAST beyond the turnstiles only
+ * if that line is not found. (Numbers: a look.)
  */
 export const WALK_MARGIN = 1.5
 export const WALK_PAST = 6
@@ -282,13 +284,14 @@ export function walkways(spec: EntranceSpec, capacity: number): MeshData {
   const out = new TriangleBuilder()
   if (list.portals.length === 0) return out.build()
   const p = perimeter(spec, capacity)
+  const outerLine = p.fence ?? fenceLine(spec)
   for (const portal of list.portals) {
     const bank = p.banks[portal.bank]
     const lines: WalkLine[] = [
       { x: portal.x, z: portal.z, along: portal.angle + Math.PI / 2, half: portal.width / 2 + FRAME.side + CANOPY.extra },
       { x: bank.x, z: bank.z, along: bank.angle + Math.PI / 2, half: bank.width / 2 + WALK_MARGIN },
     ]
-    const gate = p.fence ? rayExit(p.fence, bank.angle) : null
+    const gate = rayExit(outerLine, bank.angle)
     const end = gate ?? Math.hypot(bank.x, bank.z) + WALK_PAST
     const half = p.fence ? Math.max(FIGURES.accessibleGate / 2, bank.width / 2 + OPENING_EXTRA) : bank.width / 2 + WALK_MARGIN
     lines.push({ x: Math.cos(bank.angle) * end, z: Math.sin(bank.angle) * end, along: bank.angle + Math.PI / 2, half })
@@ -339,13 +342,14 @@ function box(target: number[], along: number, x: number, y: number, z: number, w
   target.push(c * w, 0, s * w, 0, 0, h, 0, 0, -s * d, 0, c * d, 0, x, y, z, 1)
 }
 
+/** The furniture needs its own option (operation.furniture) and the entrances (their walkways). */
 export function streetFurniture(spec: EntranceSpec, capacity: number): StreetFurniture {
   const poles: number[] = []
   const heads: number[] = []
   const benchSeats: number[] = []
   const benchBacks: number[] = []
   const bins: number[] = []
-  const list = entrances(spec, capacity)
+  const list = spec.operation?.furniture ? entrances(spec, capacity) : NONE
   const p = perimeter(spec, capacity)
   // What the furniture keeps clear of: boxes [x0, x1, z0, z1] and circles (the ramps).
   const boxes: [number, number, number, number][] = []
@@ -360,7 +364,7 @@ export function streetFurniture(spec: EntranceSpec, capacity: number): StreetFur
   for (const portal of list.portals) {
     const bank = p.banks[portal.bank]
     const from = Math.hypot(bank.x, bank.z) + FURNITURE_START
-    const gate = p.fence ? rayExit(p.fence, bank.angle) : null
+    const gate = rayExit(p.fence ?? fenceLine(spec), bank.angle)
     const to = (gate ?? Math.hypot(bank.x, bank.z) + WALK_PAST) - FURNITURE_END
     if (to <= from) continue
     // The paving widens from the bank (half at the bank) to the gate (half at the gate).

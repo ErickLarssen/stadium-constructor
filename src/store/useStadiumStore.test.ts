@@ -421,6 +421,31 @@ describe('track mode and the new lower ring (phase 35)', () => {
   })
 })
 
+describe('entrances and street furniture (phase 36)', () => {
+  beforeEach(() => store().setSpec(createDefaultSpec()))
+
+  it('turn on and off as undo steps, and are kept while the turnstiles are off', () => {
+    store().setOperation('turnstiles', true)
+    store().setOperation('entrances', true)
+    store().setOperation('furniture', true)
+    expect(store().spec.operation).toMatchObject({ turnstiles: true, entrances: true, furniture: true })
+    expect(stadiumSpecSchema.safeParse(store().spec).success).toBe(true)
+    store().setOperation('turnstiles', false)
+    expect(store().spec.operation?.entrances).toBe(true)
+    store().undo()
+    store().undo()
+    expect(store().spec.operation?.furniture).toBeFalsy()
+    store().undo()
+    expect(store().spec.operation?.entrances).toBeFalsy()
+  })
+
+  it('with everything off, the operation goes away (the link stays short)', () => {
+    store().setOperation('entrances', true)
+    store().setOperation('entrances', false)
+    expect(store().spec.operation).toBeUndefined()
+  })
+})
+
 describe('roof per section', () => {
   beforeEach(() => store().setSpec(createDefaultSpec()))
 

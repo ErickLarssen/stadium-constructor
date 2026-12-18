@@ -4,6 +4,8 @@
 import type { SurroundingElement } from '../core/surroundingElements'
 import type { EnvironmentChoice } from '../core/surroundings'
 import { useStadiumStore } from '../store/useStadiumStore'
+import type { StadiumSpec } from '../core/spec'
+import { isSunken } from '../core/sunkenSite'
 
 const OPTIONS: { value: EnvironmentChoice; label: string }[] = [
   { value: 'none', label: 'Nenhum (chão liso)' },
@@ -32,6 +34,13 @@ const HINTS: Record<EnvironmentChoice, string> = {
   coast: 'Areia clara de praia e céu azul de beira-mar.',
 }
 
+/** Why the entrances can not be turned on, or null. */
+function entrancesReason(spec: StadiumSpec): string | null {
+  if (isSunken(spec.site)) return 'Entradas na fachada: no estádio rebaixado, as catracas ficam lá em cima, na rua, longe da parede.'
+  if (!spec.operation?.turnstiles) return 'Entradas na fachada: ligue as catracas primeiro (cada entrada fica na frente de um bloco delas).'
+  return null
+}
+
 export default function SurroundingsControls() {
   const environment: EnvironmentChoice = useStadiumStore((state) => state.spec.surroundings?.environment ?? 'none')
   const setEnvironment = useStadiumStore((state) => state.setEnvironment)
@@ -41,6 +50,8 @@ export default function SurroundingsControls() {
   const setSurroundingElement = useStadiumStore((state) => state.setSurroundingElement)
   const operation = useStadiumStore((state) => state.spec.operation)
   const setOperation = useStadiumStore((state) => state.setOperation)
+  // Phase 36: the entrances need the turnstiles and a stadium at street level (a string: compared by value).
+  const entrancesBlocked = useStadiumStore((state) => entrancesReason(state.spec))
 
   return (
     <section className="panel-section">
@@ -98,7 +109,29 @@ export default function SurroundingsControls() {
           <input type="checkbox" checked={operation?.transport ?? false} onChange={(event) => setOperation('transport', event.target.checked)} />
           Transporte (ônibus e metrô)
         </label>
+        <label className="choice-rows__check">
+          <input type="checkbox" checked={operation?.entrances ?? false} disabled={!!entrancesBlocked} onChange={(event) => setOperation('entrances', event.target.checked)} />
+          Entradas na fachada
+        </label>
+        <label className="choice-rows__check">
+          <input
+            type="checkbox"
+            checked={operation?.furniture ?? false}
+            disabled={!!entrancesBlocked || !operation?.entrances}
+            onChange={(event) => setOperation('furniture', event.target.checked)}
+          />
+          Mobiliário da área externa
+        </label>
       </div>
+      {entrancesBlocked ? (
+        <p className="slider-control__hint">{entrancesBlocked}</p>
+      ) : (
+        <p className="slider-control__hint">
+          Entradas: um portal com marquise e uma letra (Portão A, B, C...) na fachada, na frente de cada bloco de catracas, e um piso claro dele até o
+          portão da grade. Nos cantos abertos não há parede, então não há portal. Mobiliário: postes (acesos à noite), bancos e lixeiras ao longo
+          desses caminhos{operation?.entrances ? '' : '; liga junto com as entradas'}.
+        </p>
+      )}
       <p className="slider-control__hint">
         A grade (2,5 m, FIFA) fecha o perímetro externo, na borda do lote ou da praça. As catracas ficam em 8 blocos em volta do estádio, quantas a
         capacidade pede para todos entrarem em 1 hora (660 pessoas por hora em cada uma). Os ônibus dos times param do lado da arquibancada principal, onde ficam os vestiários, com a zona mista da imprensa entre eles e o estádio. O pátio de TV e as vagas VIP seguem a categoria UEFA do estádio. O ponto de ônibus fica na calçada de uma rua do lote (ou ao lado da rua do entorno), e a entrada do metrô fica do lado de fora da grade.

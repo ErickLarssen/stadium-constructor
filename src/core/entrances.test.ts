@@ -208,12 +208,21 @@ describe('paving in front of the entrances (phase 36, step 3)', () => {
 })
 
 describe('street furniture along the walkways (phase 36, step 4)', () => {
-  const EVERYTHING = { fence: true, turnstiles: true, teamBuses: true, tvAndVip: true, transport: true, entrances: true }
+  const EVERYTHING = { fence: true, turnstiles: true, teamBuses: true, tvAndVip: true, transport: true, entrances: true, furniture: true }
+  const FURNISHED = { ...ALL, furniture: true }
+
+  it('none without its own option (step 5), or without the entrances', async () => {
+    const { streetFurniture } = await import('./entrances')
+    const plain = withEntrances(createDefaultSpec())
+    expect(streetFurniture(plain, computeCapacity(plain)).poles.length).toBe(0)
+    const noEntrances = withEntrances(createDefaultSpec(), { fence: true, turnstiles: true, furniture: true })
+    expect(streetFurniture(noEntrances, computeCapacity(noEntrances)).poles.length).toBe(0)
+  })
   const centers = (m: Float32Array) => Array.from({ length: m.length / 16 }, (_, i) => [m[i * 16 + 12], m[i * 16 + 13], m[i * 16 + 14]])
 
   it('lamps on both sides, 4.5 m tall, with a head each; benches and bins between them', async () => {
     const { LAMP, streetFurniture } = await import('./entrances')
-    const spec = withEntrances(createDefaultSpec())
+    const spec = withEntrances(createDefaultSpec(), FURNISHED)
     const f = streetFurniture(spec, computeCapacity(spec))
     const poles = centers(f.poles)
     expect(poles.length).toBeGreaterThan(0)
@@ -226,7 +235,7 @@ describe('street furniture along the walkways (phase 36, step 4)', () => {
 
   it('stands off the paving: every piece is farther from its walkway middle than the paving edge', async () => {
     const { streetFurniture } = await import('./entrances')
-    const spec = withEntrances(createDefaultSpec())
+    const spec = withEntrances(createDefaultSpec(), FURNISHED)
     const capacity = computeCapacity(spec)
     const banks = perimeter(spec, capacity).banks
     const f = streetFurniture(spec, capacity)
@@ -258,5 +267,21 @@ describe('street furniture along the walkways (phase 36, step 4)', () => {
         }
       }
     }
+  })
+})
+
+describe('without the fence (phase 36, step 5)', () => {
+  it('the walkway still goes out to where the fence would be, with its furniture', async () => {
+    const { streetFurniture, walkways } = await import('./entrances')
+    const { fenceLine } = await import('./perimeter')
+    const spec = withEntrances(createDefaultSpec(), { fence: false, turnstiles: true, entrances: true, furniture: true })
+    const capacity = computeCapacity(spec)
+    const mesh = walkways(spec, capacity)
+    let far = 0
+    for (let i = 0; i < mesh.positions.length; i += 3) far = Math.max(far, Math.hypot(mesh.positions[i], mesh.positions[i + 2]))
+    const banks = perimeter(spec, capacity).banks
+    const line = fenceLine(spec)
+    expect(far).toBeGreaterThan(Math.min(...banks.map((b) => rayExit(line, b.angle)!)) - 3)
+    expect(streetFurniture(spec, capacity).poles.length).toBeGreaterThan(0)
   })
 })

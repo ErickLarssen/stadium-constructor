@@ -451,8 +451,9 @@ export const stadiumSpecSchema = z.object({
    */
   // Step 3: teamBuses, the team bus bay and the mixed zone; step 4: tvAndVip, the TV compound and the
   // VIP parking; step 5: transport, the bus stop and the metro entrance (optional so older links still open).
-  // Phase 36: entrances, a portal on the facade in front of every bank of turnstiles (core/entrances.ts).
-  operation: z.object({ fence: z.boolean(), turnstiles: z.boolean(), teamBuses: z.boolean().optional(), tvAndVip: z.boolean().optional(), transport: z.boolean().optional(), entrances: z.boolean().optional() }).optional(),
+  // Phase 36: entrances, a portal on the facade in front of every bank of turnstiles (core/entrances.ts);
+  // furniture, the lamps, benches and bins along their walkways.
+  operation: z.object({ fence: z.boolean(), turnstiles: z.boolean(), teamBuses: z.boolean().optional(), tvAndVip: z.boolean().optional(), transport: z.boolean().optional(), entrances: z.boolean().optional(), furniture: z.boolean().optional() }).optional(),
   /**
    * Surroundings (phase 20): the environment around the stadium (ground and sky; core/surroundings.ts).
    * Without it, the plain neutral ground of before.

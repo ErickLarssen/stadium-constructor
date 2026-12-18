@@ -457,3 +457,11 @@ export function frontRingFloorOutline(ring: Pick<FrontRing, 'limit'>, samples = 
   }
   return points
 }
+
+/** What is around the field of an oval (phase 35 panel): the athletics track, nothing, or the new lower ring. */
+export type TrackMode = 'track' | 'none' | 'ring'
+
+export function trackMode(spec: Pick<StadiumSpec, 'layout'>): TrackMode {
+  if (spec.layout.frontRing) return 'ring'
+  return spec.layout.track.enabled ? 'track' : 'none'
+}

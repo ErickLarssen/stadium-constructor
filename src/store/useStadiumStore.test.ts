@@ -366,6 +366,61 @@ describe('athletics track', () => {
   })
 })
 
+describe('track mode and the new lower ring (phase 35)', () => {
+  beforeEach(() => {
+    store().setSpec(createDefaultSpec())
+    store().setStadiumShape('oval')
+  })
+
+  it('takes the track out for the new ring and gives everything back, as undo steps', () => {
+    store().setTrackMode('track')
+    const base = store().spec.tiers[0].baseHeight
+    store().setTrackMode('ring')
+    const ring = store().spec.layout.frontRing!
+    expect(store().spec.layout.track.enabled).toBe(false)
+    expect(store().spec.tiers[0].baseHeight).toBeCloseTo(base + ring.lift)
+    expect(stadiumSpecSchema.safeParse(store().spec).success).toBe(true)
+    store().setTrackMode('none')
+    expect(store().spec.layout.frontRing).toBeUndefined()
+    expect(store().spec.layout.track.enabled).toBe(false)
+    expect(store().spec.tiers[0].baseHeight).toBeCloseTo(base)
+    store().undo()
+    expect(store().spec.layout.frontRing).toEqual(ring)
+    store().undo()
+    expect(store().spec.layout.track.enabled).toBe(true)
+    expect(store().spec.layout.frontRing).toBeUndefined()
+  })
+
+  it('also works from an oval without track', () => {
+    store().setTrackMode('none')
+    store().setTrackMode('ring')
+    expect(store().spec.layout.frontRing).toBeDefined()
+    store().setTrackMode('track')
+    expect(store().spec.layout.frontRing).toBeUndefined()
+    expect(store().spec.layout.track.enabled).toBe(true)
+  })
+
+  it('keeps the first new row out of the runoff strip and groups the slider drag', () => {
+    store().setTrackMode('ring')
+    store().setFrontRingSetback(0)
+    expect(store().spec.layout.frontRing!.setback).toBe(store().spec.field.runoff)
+    store().setFrontRingSetback(12)
+    store().setFrontRingSetback(14)
+    expect(store().spec.layout.frontRing!.setback).toBe(14)
+    store().undo()
+    expect(store().spec.layout.frontRing!.setback).not.toBe(12)
+  })
+
+  it('moves the benches out of the stand when the ring comes', () => {
+    store().setTrackMode('track')
+    store().setBenchStyle('stand')
+    expect(store().spec.benches?.style).toBe('stand')
+    store().setTrackMode('ring')
+    expect(store().spec.benches?.style).not.toBe('stand')
+    expect(store().benchesNotice).not.toBeNull()
+  })
+})
+
 describe('roof per section', () => {
   beforeEach(() => store().setSpec(createDefaultSpec()))
 

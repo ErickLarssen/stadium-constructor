@@ -3,6 +3,8 @@
 
 import { firstRowDistance, minOvalEndSpace, OVAL_MAX_END_SPACE, ovalExponent, ovalKeepOut } from '../core/ovalLayout'
 import { resolvePlanLayout } from '../core/sectionPlan'
+import { type TrackMode, trackMode } from '../core/frontRing'
+import { lowerSetbackRange } from '../core/tierLimits'
 import { exponentFromPercent, percentFromExponent } from '../core/superellipse'
 import type { EndStyle, StadiumEnd, StadiumShape } from '../core/spec'
 import type { FreeMirror } from '../core/freePlan'
@@ -36,6 +38,13 @@ const MIRRORS: { value: FreeMirror | 'free'; label: string; hint: string }[] = [
   { value: 'free', label: 'Livre', hint: 'Cada ponto se move sozinho: dá para fazer uma forma torta.' },
 ]
 
+/** Phase 35: what is around the field of the oval. */
+const TRACK_MODES: { value: TrackMode; label: string }[] = [
+  { value: 'track', label: 'Com pista' },
+  { value: 'none', label: 'Sem pista' },
+  { value: 'ring', label: 'Tirar a pista e aproximar' },
+]
+
 const END_ROWS: { end: StadiumEnd; label: string }[] = [
   { end: 'north', label: 'Fundo norte' },
   { end: 'south', label: 'Fundo sul' },
@@ -52,7 +61,10 @@ export default function ShapeControls() {
   const setStadiumShape = useStadiumStore((state) => state.setStadiumShape)
   const setOvalEndSpace = useStadiumStore((state) => state.setOvalEndSpace)
   const setOvalExponent = useStadiumStore((state) => state.setOvalExponent)
-  const setTrackEnabled = useStadiumStore((state) => state.setTrackEnabled)
+  const setTrackMode = useStadiumStore((state) => state.setTrackMode)
+  const setFrontRingSetback = useStadiumStore((state) => state.setFrontRingSetback)
+  const mode = trackMode(spec)
+  const ringFits = (spec.layout.ends?.north ?? 'same') === 'same' && (spec.layout.ends?.south ?? 'same') === 'same'
   const setTrackColor = useStadiumStore((state) => state.setTrackColor)
   const track = spec.layout.track
   const setEndStyle = useStadiumStore((state) => state.setEndStyle)
@@ -164,21 +176,45 @@ export default function ShapeControls() {
       )}
       {shape === 'oval' && (
         <div className="tier-card__group">
-          <span className="tier-card__label">Pista de atletismo</span>
-          <div className="segmented" role="group" aria-label="Pista de atletismo">
-            {[false, true].map((on) => (
+          <span className="tier-card__label">Em volta do campo</span>
+          <div className="segmented segmented--grid" role="group" aria-label="Em volta do campo">
+            {TRACK_MODES.map((option) => (
               <button
-                key={String(on)}
+                key={option.value}
                 type="button"
                 className="segmented__button"
-                aria-pressed={track.enabled === on}
-                onClick={() => setTrackEnabled(on)}
+                aria-pressed={mode === option.value}
+                disabled={option.value === 'ring' && mode !== 'ring' && !ringFits}
+                onClick={() => setTrackMode(option.value)}
               >
-                {on ? 'Com pista' : 'Sem pista'}
+                {option.label}
               </button>
             ))}
           </div>
-          {track.enabled && (
+          {!ringFits && (
+            <p className="slider-control__hint">
+              {mode === 'ring' ? 'A arquibancada nova fica guardada, mas só aparece' : '"Tirar a pista e aproximar" só funciona'} com os dois
+              fundos iguais ao estádio (sem fundo reto).
+            </p>
+          )}
+          {mode === 'ring' && ringFits && (
+            <>
+              <p className="slider-control__hint">
+                Sem a pista, fileiras novas ocupam o espaço dela, na frente do anel inferior, e o gramado fica{' '}
+                {formatMeters(spec.layout.frontRing?.lift ?? 0)} mais baixo. As fileiras antigas continuam; veja nos avisos se as
+                primeiras delas ainda enxergam a beira do campo. Com "Seguir normas" ligado, essa troca pode ser recusada.
+              </p>
+              <SliderControl
+                label="Distância da 1ª fileira nova"
+                value={spec.layout.frontRing?.setback ?? 0}
+                range={lowerSetbackRange(spec.field.runoff)}
+                format={formatMeters}
+                hint="Da linha lateral (ou da linha do gol) até a primeira fileira nova."
+                onChange={setFrontRingSetback}
+              />
+            </>
+          )}
+          {mode === 'track' && (
             <>
               <p className="slider-control__hint">
                 Pista oficial de 400 m com 8 raias. A elipse se afasta sozinha para caber a pista.

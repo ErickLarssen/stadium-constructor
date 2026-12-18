@@ -24,6 +24,8 @@ import type { WallProfile } from '../core/catalog/types'
 import { limitRoofMove, type RoofLimit, roofMeasure, roofPointsOf } from '../core/roofLimits'
 import { defaultRoofPoints, mirrorRoofPoints, moveRoofPoint, type RoofPointKind } from '../core/roofShape'
 import { createDefaultSpec, type EndStyle, type PlacementKey, type Roof, type SeatModel, type SeatPattern, type TierBoxes, type RoofCoverage, type Section, type SectionBoxWall, type SectionOverride, type StadiumEnd, type StadiumShape, type StadiumSpec, type Tier, DEFAULT_GOALS, type GoalNetStyle, type Goals, type GrassPattern, type ExitKind, type FloodlightKind, type FacadePattern, type FacadeStyle, type TowerStyle, type DecorationChoice, type SignChoice, type StandFinish, type SeatText, SEAT_TEXT_MAX, SIGN_TEXT_MAX, FREE_PLAN_REACH, isFullRoof } from '../core/spec'
+import { type TrackMode, trackMode, withFrontRing } from '../core/frontRing'
+import { TIER_LIMITS } from '../core/tierLimits'
 import { type Benches, type BenchStyle, benchesToTurnOn, withFittedBenches } from '../core/benches'
 import { cleanInitials, type Crest, crestColors, defaultCrest } from '../core/crest'
 import { createLowerTier, createUpperTier, MAX_TIERS, nextTierId } from '../core/tierLimits'
@@ -154,6 +156,13 @@ interface StadiumState {
   setTrackEnabled: (enabled: boolean) => void
   /** Color of the track surface. Moving around the color picker is one undo step. */
   setTrackColor: (color: string) => void
+  /**
+   * Oval only (phase 35): what is around the field. 'track' = athletics track; 'none' = no track;
+   * 'ring' = no track and a new lower ring in front of the oval (core/frontRing.ts). One undo step.
+   */
+  setTrackMode: (mode: TrackMode) => void
+  /** Distance from the field line to the first row of the new lower ring. Dragging the slider is one undo step. */
+  setFrontRingSetback: (meters: number) => void
   /** Roof: none, partial (back half of the stands) or full. */
   setRoofCoverage: (coverage: Roof['coverage']) => void
   /** Coverage of one section (e.g. "south"); null = follow the whole-stadium coverage again. */
@@ -752,6 +761,24 @@ export const useStadiumStore = create<StadiumState>()((set, get) => {
       const { spec } = get()
       if (spec.layout.track.enabled === enabled) return
       commit({ ...spec, layout: { ...spec.layout, track: { ...spec.layout.track, enabled } } }, null)
+    },
+
+    setTrackMode: (mode) => {
+      const { spec } = get()
+      if (spec.layout.shape !== 'oval' || trackMode(spec) === mode) return
+      // Back to the plain oval first (the ring gives the track and the tier height back), then the choice.
+      const plain = withFrontRing(spec, false)
+      const withTrack = { ...plain, layout: { ...plain.layout, track: { ...plain.layout.track, enabled: mode !== 'none' } } }
+      commit(mode === 'ring' ? withFrontRing(withTrack, true) : withTrack, null)
+    },
+
+    setFrontRingSetback: (meters) => {
+      const { spec } = get()
+      const ring = spec.layout.frontRing
+      if (!ring) return
+      const setback = Math.min(TIER_LIMITS.lowerSetback.max, Math.max(spec.field.runoff, meters))
+      if (setback === ring.setback) return
+      commit({ ...spec, layout: { ...spec.layout, frontRing: { ...ring, setback } } }, 'layout:frontRingSetback')
     },
 
     setTrackColor: (color) => {

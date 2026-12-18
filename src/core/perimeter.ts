@@ -498,18 +498,12 @@ function writeBox(out: number[], theta: number, x: number, y: number, z: number,
 /** What the scene draws: fence panels and posts, gate leaves, turnstile cabinets, canopies over the banks. */
 export interface PerimeterBoxes {
   panels: Float32Array
-  /** Step 3: the bus bodies (club color), their window bands, the mixed zone block, the bay floor. */
-  buses: Float32Array
-  windows: Float32Array
+  /** Step 3: the mixed zone block, the bay floor (the buses themselves: core/vehicles.ts, phase 37). */
   mixed: Float32Array
   bay: Float32Array
-  /** Step 4: the TV trucks (white), their dishes, the low fence of the compound, the VIP stall lines and cars. */
-  trucks: Float32Array
-  dishes: Float32Array
+  /** Step 4: the low fence of the TV compound, the VIP stall lines (trucks and cars: core/vehicles.ts). */
   lowFence: Float32Array
   lines: Float32Array
-  cars: Float32Array
-  darkCars: Float32Array
   leaves: Float32Array
   posts: Float32Array
   cabinets: Float32Array
@@ -523,11 +517,10 @@ const GATE_POST = 3
 const MIXED_HEIGHT = 4
 const BAY_FLOOR = 0.04
 const BUS_CANOPY = 4.6
-/** The low fence of the TV compound, the stall lines and a parked car (a look). */
+/** The low fence of the TV compound and the stall lines (a look). */
 const LOW_FENCE = 1.2
 const LINE_Y = 0.03
 const LINE_WIDTH = 0.12
-const CAR = { length: 4.5, width: 1.8, height: 1.5 }
 /** The canopy over a bank (a look). */
 const CANOPY = { height: 3, thickness: 0.25, over: 1, column: 0.2 }
 
@@ -570,8 +563,6 @@ export function perimeterBoxes(p: Perimeter): PerimeterBoxes {
       }
     }
   }
-  const buses: number[] = []
-  const windows: number[] = []
   const mixed: number[] = []
   const bay: number[] = []
   const team = p.team && 'buses' in p.team ? p.team : null
@@ -586,19 +577,9 @@ export function perimeterBoxes(p: Perimeter): PerimeterBoxes {
     for (const x of [team.x1 + CANOPY.column, team.x2 - CANOPY.column]) {
       writeBox(posts, 0, x, BUS_CANOPY / 2, team.mixedZ - reach + CANOPY.column, CANOPY.column, BUS_CANOPY, CANOPY.column)
     }
-    for (const [x, z] of team.buses) {
-      writeBox(buses, 0, x, 0.4 + (BUS.height - 0.4) / 2, z, BUS.length, BUS.height - 0.4, BUS.width)
-      writeBox(windows, 0, x, BUS.height - 1.1, z, BUS.length - 0.6, 1.1, BUS.width + 0.04)
-      // Wheels and the dark shadow under the body.
-      writeBox(windows, 0, x, 0.25, z, BUS.length - 1.5, 0.5, BUS.width - 0.2)
-    }
   }
-  const trucks: number[] = []
-  const dishes: number[] = []
   const lowFence: number[] = []
   const lines: number[] = []
-  const cars: number[] = []
-  const darkCars: number[] = []
   const tv = p.tv && 'trucks' in p.tv ? p.tv : null
   if (tv) {
     const [cx, cz, length] = [(tv.x1 + tv.x2) / 2, (tv.wallZ + tv.outZ) / 2, tv.x2 - tv.x1]
@@ -606,23 +587,13 @@ export function perimeterBoxes(p: Perimeter): PerimeterBoxes {
     // A low fence on the three sides away from the wall.
     writeBox(lowFence, 0, cx, LOW_FENCE / 2, tv.outZ, length, LOW_FENCE, PANEL)
     for (const x of [tv.x1, tv.x2]) writeBox(lowFence, Math.PI / 2, x, LOW_FENCE / 2, cz, TV_DEPTH, LOW_FENCE, PANEL)
-    for (const [x, z] of tv.trucks) {
-      writeBox(trucks, Math.PI / 2, x, 0.5 + (TV_TRUCK.height - 0.5) / 2, z, TV_TRUCK.length, TV_TRUCK.height - 0.5, TV_TRUCK.width)
-      writeBox(windows, Math.PI / 2, x, 0.25, z, TV_TRUCK.length - 1.5, 0.5, TV_TRUCK.width - 0.2)
-      // The dish on the roof, near the cab (the cab faces away from the wall).
-      writeBox(dishes, Math.PI / 2, x, TV_TRUCK.height + 0.5, z - TV_TRUCK.length / 2 + 3, 1.8, 1, 0.2)
-    }
   }
   const vip = p.vip && 'stalls' in p.vip ? p.vip : null
   if (vip) {
-    vip.stalls.forEach(([x, z], k) => {
-      // A painted line on each side of the space; a car in most of them (a look).
+    // A painted line on each side of the space (the cars: core/vehicles.ts).
+    for (const [x, z] of vip.stalls) {
       for (const side of [-1, 1]) writeBox(lines, Math.PI / 2, x + (side * STALL_WIDTH) / 2, LINE_Y, z, STALL_DEPTH, 0.01, LINE_WIDTH)
-      if (k % 4 !== 3) {
-        writeBox(k % 2 === 0 ? cars : darkCars, Math.PI / 2, x, CAR.height / 2 + 0.15, z, CAR.length, CAR.height - 0.3, CAR.width)
-        writeBox(windows, Math.PI / 2, x, 0.15, z, CAR.length - 1, 0.3, CAR.width - 0.2)
-      }
-    })
+    }
   }
-  return { trucks: new Float32Array(trucks), dishes: new Float32Array(dishes), lowFence: new Float32Array(lowFence), lines: new Float32Array(lines), cars: new Float32Array(cars), darkCars: new Float32Array(darkCars), buses: new Float32Array(buses), windows: new Float32Array(windows), mixed: new Float32Array(mixed), bay: new Float32Array(bay), panels: new Float32Array(panels), leaves: new Float32Array(leaves), posts: new Float32Array(posts), cabinets: new Float32Array(cabinets), canopies: new Float32Array(canopies) }
+  return { lowFence: new Float32Array(lowFence), lines: new Float32Array(lines), mixed: new Float32Array(mixed), bay: new Float32Array(bay), panels: new Float32Array(panels), leaves: new Float32Array(leaves), posts: new Float32Array(posts), cabinets: new Float32Array(cabinets), canopies: new Float32Array(canopies) }
 }

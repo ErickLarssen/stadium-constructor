@@ -8,7 +8,7 @@ import { CURB_WIDTH } from './siteStreets'
 import { stadiumSpecSchema } from './spec'
 import { buildSurroundingElements, ROAD_WIDTH } from './surroundingElements'
 import { createLargeStadiumSpec } from './testStadiums'
-import { METRO, SHELTER, STOP_BANDS, STOP_MARK, transport, transportBoxes } from './transport'
+import { cityBusPlace, METRO, SHELTER, STOP_BANDS, STOP_MARK, transport, transportBoxes } from './transport'
 
 const ON = { fence: true, turnstiles: true, transport: true }
 
@@ -66,7 +66,7 @@ describe('public transport (phase 33, step 5)', () => {
   it('draws it all, and keeps the choice in the file', () => {
     const spec = withLot(['west'])
     const boxes = transportBoxes(transport(spec))
-    expect(boxes.bus.length / 16).toBe(1)
+    expect(cityBusPlace(transport(spec))).not.toBeNull()
     expect(boxes.marks.length / 16).toBe(4)
     expect(boxes.sign.length / 16).toBe(1)
     expect(boxes.marks[0]).toBeCloseTo(STOP_MARK.length, 9)

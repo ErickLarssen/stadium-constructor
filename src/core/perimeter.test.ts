@@ -161,7 +161,7 @@ describe('the perimeter around the stadium (phase 33, step 1)', () => {
       expect(Math.hypot(x, team.bayZ)).toBeLessThan(d)
     }
     const boxes = perimeterBoxes(p)
-    expect(boxes.buses.length / 16).toBe(2)
+    expect(team.buses.length).toBe(2)
     expect(boxes.mixed.length / 16).toBe(1)
   })
 
@@ -211,7 +211,6 @@ describe('the perimeter around the stadium (phase 33, step 1)', () => {
     // No two spaces on the same spot.
     expect(new Set(vip.stalls.map(([x, z]) => `${x.toFixed(2)},${z.toFixed(2)}`)).size).toBe(vip.stalls.length)
     const boxes = perimeterBoxes(p)
-    expect(boxes.trucks.length / 16).toBe(tv.trucks.length)
     expect(boxes.lines.length / 16).toBe(2 * vip.stalls.length)
     const ids = checkFeasibility(spec).filter((r) => r.id.startsWith('operation-'))
     expect(ids.find((r) => r.id === 'operation-tv')?.level).toBe('info')

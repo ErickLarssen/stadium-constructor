@@ -116,8 +116,7 @@ export interface TransportBoxes {
   dark: Float32Array
   /** The yellow stop marking. */
   marks: Float32Array
-  /** The city bus body and the metro sign. */
-  bus: Float32Array
+  /** The metro sign (the city bus itself: core/vehicles.ts, phase 37). */
   sign: Float32Array
 }
 
@@ -148,7 +147,6 @@ export function transportBoxes(t: Transport | null): TransportBoxes {
   const concrete: number[] = []
   const dark: number[] = []
   const marks: number[] = []
-  const bus: number[] = []
   const sign: number[] = []
   const stop = t?.stop
   if (stop) {
@@ -175,10 +173,6 @@ export function transportBoxes(t: Transport | null): TransportBoxes {
       const [mx, mz] = at(stop, a, curb + STOP_MARK.width / 2)
       writeBox(marks, across, mx, 0.04, mz, STOP_MARK.width, 0.01, MARK_LINE)
     }
-    const [cx, cz] = at(stop, -STOP_MARK.length / 2 + 2 + CITY_BUS.length / 2, curb + STOP_MARK.width / 2)
-    writeBox(bus, stop.along, cx, 0.35 + (CITY_BUS.height - 0.35) / 2, cz, CITY_BUS.length, CITY_BUS.height - 0.35, CITY_BUS.width)
-    writeBox(glass, stop.along, cx, CITY_BUS.height - 1, cz, CITY_BUS.length - 0.8, 1, CITY_BUS.width + 0.04)
-    writeBox(dark, stop.along, cx, 0.2, cz, CITY_BUS.length - 1.5, 0.4, CITY_BUS.width - 0.2)
   }
   const metro = t?.metro
   if (metro) {
@@ -207,7 +201,6 @@ export function transportBoxes(t: Transport | null): TransportBoxes {
     concrete: new Float32Array(concrete),
     dark: new Float32Array(dark),
     marks: new Float32Array(marks),
-    bus: new Float32Array(bus),
     sign: new Float32Array(sign),
   }
 }

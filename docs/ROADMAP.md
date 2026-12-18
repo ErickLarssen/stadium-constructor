@@ -392,7 +392,7 @@ Cancelada em 2026-12-13 (decisão do dono): no teste no navegador, as peças est
 
 - [x] **Pesquisa**: medidas de carro compacto, pneus e altura de faróis (REFERENCIAS §4, "Veículos"); corpo sentado para os torcedores (fonte anotada, usada na Etapa 3)
 - [x] **Etapa 1 — Veículos: dados e cálculo**: `core/vehicles.ts` com 4 modelos feitos por código (carro, ônibus dos times, ônibus da linha, caminhão de TV), divididos em 7 partes (lataria, vidro, pneu, calota, farol, lanterna, frisos): 478, 670, 562 e 522 triângulos; `vehiclePlacements` junta todos os veículos do entorno (ônibus dos times com as portas para a zona mista, ônibus da linha com as portas para a calçada, carros estacionados de frente para a linha do meio das vagas)
-- [ ] Etapa 2 — Veículos na cena (troca das caixas, faróis acesos à noite, fps)
+- [x] **Etapa 2 — Veículos na cena**: `scene/Vehicles.tsx` desenha todos os veículos com 7 InstancedMesh por tipo (a lataria com a cor de cada um); as caixas antigas saíram de `perimeterBoxes`, `transportBoxes` e `SurroundingElements`. À noite, os ônibus (motor ligado) acendem faróis, letreiro e lanternas; carros e caminhões estacionados ficam apagados. Estádio grande de teste com tudo ligado (620 carros, 8 caminhões, 3 ônibus): 82 fps vendo o estádio inteiro (antes 92), 101 a 120 fps de perto
 - [ ] Etapa 3 — Torcedores: variações (corpo, pele, cabelo, boné)
 - [ ] Etapa 4 — Torcedores de perto no modo foto (olhos, nariz, pescoço, braços)
 - [ ] Etapa 5 — Fechamento (ARQUITETURA, fps, build, testes, lint)

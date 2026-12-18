@@ -1,19 +1,19 @@
 // The elements around the stadium (phase 20, step 3): the plaza, the streets, the parking lots
-// with their cars, and the trees, from core/surroundingElements.ts. Repeated things (marks, cars,
+// (their cars: Vehicles.tsx, phase 37), and the trees, from core/surroundingElements.ts. Repeated things (marks, cars,
 // trees, road and lot surfaces) are InstancedMeshes. It only draws.
 
 import { useEffect, useMemo } from 'react'
 import { Path, Shape, ShapeGeometry } from 'three'
 import { pitHoles } from '../core/benchGeometry'
 import type { LandscapePiece } from '../core/landscape'
-import { buildSurroundingElements, type Car, type Mark, type Rect } from '../core/surroundingElements'
+import { buildSurroundingElements, type Mark, type Rect } from '../core/surroundingElements'
 import { GROUND_TILE } from '../core/surroundings'
 import { streetHole } from '../core/sunkenSite'
 import { type PlanPoint, rectPoints } from './polygonPlane'
 import { useStadiumStore } from '../store/useStadiumStore'
 import { groundTexture, groundTint } from './groundTexture'
 import { Pieces } from './InstancedPieces'
-import { BOX, FLAT_SQUARE, PLAIN } from './instancedShapes'
+import { FLAT_SQUARE, PLAIN } from './instancedShapes'
 import Trees from './Trees'
 
 // Flat layers a couple of centimeters apart (the ground is at -0.05, the runoff strip at 0).
@@ -25,8 +25,6 @@ const PLAZA_COLOR = '#b9b2a5'
 const ROAD_COLOR = '#3b3c3f'
 const LOT_COLOR = '#4a4b4f'
 const MARK_COLOR = '#eeeeea'
-/** The cabin of every car: dark, like its windows. */
-const CABIN_COLOR = '#2a3037'
 
 const flat = (x0: number, x1: number, z0: number, z1: number, y: number, color: string): LandscapePiece => ({
   x: (x0 + x1) / 2,
@@ -40,13 +38,6 @@ const flat = (x0: number, x1: number, z0: number, z1: number, y: number, color: 
 })
 const rectPiece = (r: Rect, y: number, color: string) => flat(r.x0, r.x1, r.z0, r.z1, y, color)
 const markPiece = (m: Mark) => flat(m.x - m.along / 2, m.x + m.along / 2, m.z - m.across / 2, m.z + m.across / 2, MARK_Y, MARK_COLOR)
-
-/** A car: body (with its color) and a cabin on top, set back a little. Length along z. */
-function carPieces(cars: readonly Car[]): { bodies: LandscapePiece[]; cabins: LandscapePiece[] } {
-  const bodies = cars.map((c) => ({ x: c.x, y: 0.2, z: c.z, width: 1.8, height: 0.75, depth: 4.4, angle: c.angle, color: c.color }))
-  const cabins = cars.map((c) => ({ x: c.x, y: 0.95, z: c.z - 0.2, width: 1.6, height: 0.6, depth: 2.3, angle: c.angle, color: CABIN_COLOR }))
-  return { bodies, cabins }
-}
 
 /** The plaza: a rounded rectangle, holed where the sunken benches' pits are. UVs in meters. */
 function plazaGeometry(halfLength: number, halfWidth: number, corner: number, holes: readonly (readonly PlanPoint[])[]): ShapeGeometry {
@@ -104,7 +95,6 @@ export default function SurroundingElements() {
     [elements],
   )
   const marks = useMemo(() => [...elements.roadMarks, ...elements.stallLines].map(markPiece), [elements])
-  const cars = useMemo(() => carPieces(elements.cars), [elements])
 
   if (!surroundings) return null
   return (
@@ -116,8 +106,6 @@ export default function SurroundingElements() {
       )}
       <Pieces pieces={surfaces} geometry={FLAT_SQUARE} material={PLAIN} />
       <Pieces pieces={marks} geometry={FLAT_SQUARE} material={PLAIN} />
-      <Pieces pieces={cars.bodies} geometry={BOX} material={PLAIN} />
-      <Pieces pieces={cars.cabins} geometry={BOX} material={PLAIN} />
       <Trees trees={elements.trees} />
     </group>
   )

@@ -34,6 +34,7 @@ import CatalogFacade from './CatalogFacade'
 import SiteBoundary from './SiteBoundary'
 import Perimeter from './Perimeter'
 import Entrances from './Entrances'
+import Vehicles from './Vehicles'
 import StreetLevel from './StreetLevel'
 import SunkenSite from './SunkenSite'
 import Facade from './Facade'
@@ -184,6 +185,7 @@ export default function StadiumCanvas() {
         <SiteBoundary />
         <Perimeter />
         <Entrances />
+        <Vehicles />
       </StreetLevel>
       <SunkenSite />
       <GoalEndCrests />

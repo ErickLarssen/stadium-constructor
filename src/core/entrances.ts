@@ -14,7 +14,9 @@
 // five engines, and cutting each one is not worth it for a frame and a dark opening.
 // Pure functions: no React, no three.js.
 
+import { BENCH } from './city'
 import { FIGURES } from './figures'
+import { STALL_DEPTH, STALL_WIDTH } from './surroundingElements'
 import { exitAnchors } from './exitAnchors'
 import { RAMP_OUTER_RADIUS, rampCenter } from './exitRamps'
 import { type MeshData, TriangleBuilder, type Vec3 } from './meshBuilder'
@@ -303,4 +305,103 @@ export function walkways(spec: EntranceSpec, capacity: number): MeshData {
 function edges(line: WalkLine): { left: Vec3; right: Vec3 } {
   const [ax, az] = [Math.cos(line.along) * line.half, Math.sin(line.along) * line.half]
   return { left: [line.x + ax, WALK_Y, line.z + az], right: [line.x - ax, WALK_Y, line.z - az] }
+}
+
+/**
+ * Street furniture along the walkways (step 4). No norm gives these sizes (REFERENCIAS.md §4, "Mobiliário
+ * na calçada"): the lamps, the bins and their spacing are a look; the benches are the ones of the city
+ * squares (city.ts BENCH). Everything stands FURNITURE_OFF out from the edge of the paving, as the Rio
+ * sidewalk rule keeps furniture 0.50 m from the curb (§4).
+ */
+export const LAMP = { height: 4.5, spacing: 15, pole: 0.14, head: { length: 0.7, height: 0.16, depth: 0.32 } }
+export const BIN = { size: 0.45, height: 0.9 }
+export const FURNITURE_OFF = 0.5
+/** Furniture starts this far past the turnstiles and stops this far before the gate (a look). */
+const FURNITURE_START = 4
+const FURNITURE_END = 3
+/** A walkway at least this long between those points gets lamps at both ends (a look). */
+const MIN_TWO_LAMPS = 6
+/** Room kept from the bus bay, the TV compound, the VIP spaces and the exit ramps (a look). */
+const FURNITURE_CLEAR = 1
+
+export interface StreetFurniture {
+  poles: Float32Array
+  /** The lamp heads (lit at night). */
+  heads: Float32Array
+  benchSeats: Float32Array
+  benchBacks: Float32Array
+  bins: Float32Array
+}
+
+/** A unit box at (x, y-middle, z), `w` along the direction `along` (radians), `h` up, `d` across. */
+function box(target: number[], along: number, x: number, y: number, z: number, w: number, h: number, d: number) {
+  const [c, s] = [Math.cos(along), Math.sin(along)]
+  target.push(c * w, 0, s * w, 0, 0, h, 0, 0, -s * d, 0, c * d, 0, x, y, z, 1)
+}
+
+export function streetFurniture(spec: EntranceSpec, capacity: number): StreetFurniture {
+  const poles: number[] = []
+  const heads: number[] = []
+  const benchSeats: number[] = []
+  const benchBacks: number[] = []
+  const bins: number[] = []
+  const list = entrances(spec, capacity)
+  const p = perimeter(spec, capacity)
+  // What the furniture keeps clear of: boxes [x0, x1, z0, z1] and circles (the ramps).
+  const boxes: [number, number, number, number][] = []
+  if (p.team && 'buses' in p.team) boxes.push([p.team.x1, p.team.x2, Math.min(p.team.bayZ, p.team.wallZ), Math.max(p.team.bayZ, p.team.wallZ)])
+  if (p.tv && 'trucks' in p.tv) boxes.push([p.tv.x1, p.tv.x2, Math.min(p.tv.outZ, p.tv.wallZ), Math.max(p.tv.outZ, p.tv.wallZ)])
+  if (p.vip && 'stalls' in p.vip) for (const [x, z] of p.vip.stalls) boxes.push([x - STALL_WIDTH / 2, x + STALL_WIDTH / 2, z - STALL_DEPTH / 2, z + STALL_DEPTH / 2])
+  const ramps = spec.exits === 'ramps' ? exitAnchors(spec).map(rampCenter) : []
+  const free = (x: number, z: number, reach: number) =>
+    boxes.every(([x0, x1, z0, z1]) => x < x0 - reach - FURNITURE_CLEAR || x > x1 + reach + FURNITURE_CLEAR || z < z0 - reach - FURNITURE_CLEAR || z > z1 + reach + FURNITURE_CLEAR) &&
+    ramps.every(([rx, rz]) => Math.hypot(x - rx, z - rz) > RAMP_OUTER_RADIUS + reach + FURNITURE_CLEAR)
+
+  for (const portal of list.portals) {
+    const bank = p.banks[portal.bank]
+    const from = Math.hypot(bank.x, bank.z) + FURNITURE_START
+    const gate = p.fence ? rayExit(p.fence, bank.angle) : null
+    const to = (gate ?? Math.hypot(bank.x, bank.z) + WALK_PAST) - FURNITURE_END
+    if (to <= from) continue
+    // The paving widens from the bank (half at the bank) to the gate (half at the gate).
+    const halfBank = bank.width / 2 + WALK_MARGIN
+    const halfGate = p.fence ? Math.max(FIGURES.accessibleGate / 2, bank.width / 2 + OPENING_EXTRA) : halfBank
+    const start = Math.hypot(bank.x, bank.z)
+    const end = gate ?? start + WALK_PAST
+    const halfAt = (r: number) => halfBank + ((halfGate - halfBank) * (r - start)) / Math.max(1e-9, end - start)
+    const [ux, uz] = [Math.cos(bank.angle), Math.sin(bank.angle)]
+    const [sx, sz] = [-uz, ux]
+    // Lamps about LAMP.spacing apart; a walkway of MIN_TWO_LAMPS or more gets one at each end, with a
+    // bench and a bin between them; a shorter one, a single pair.
+    const count = to - from >= MIN_TWO_LAMPS ? Math.max(1, Math.round((to - from) / LAMP.spacing)) : 0
+    const lamps = Array.from({ length: count + 1 }, (_, k) => from + ((to - from) * k) / Math.max(1, count))
+    lamps.forEach((r, k) => {
+      for (const side of [-1, 1]) {
+        const off = side * (halfAt(r) + FURNITURE_OFF + LAMP.pole / 2)
+        const [x, z] = [ux * r + sx * off, uz * r + sz * off]
+        if (!free(x, z, LAMP.head.length)) continue
+        box(poles, bank.angle, x, LAMP.height / 2, z, LAMP.pole, LAMP.height, LAMP.pole)
+        // The head leans over the paving.
+        const lean = -side * (LAMP.head.length / 2 - LAMP.pole / 2)
+        box(heads, bank.angle + Math.PI / 2, x + sx * lean, LAMP.height - LAMP.head.height / 2, z + sz * lean, LAMP.head.length, LAMP.head.height, LAMP.head.depth)
+      }
+      // Halfway to the next lamp: a bench on one side and a bin on the other, swapping sides each time.
+      if (k === lamps.length - 1) return
+      const r2 = (r + lamps[k + 1]) / 2
+      const benchSide = k % 2 === 0 ? 1 : -1
+      const benchOff = benchSide * (halfAt(r2) + FURNITURE_OFF + BENCH.depth / 2)
+      const [bx, bz] = [ux * r2 + sx * benchOff, uz * r2 + sz * benchOff]
+      if (free(bx, bz, BENCH.length / 2)) {
+        box(benchSeats, bank.angle, bx, BENCH.seat / 2, bz, BENCH.length, BENCH.seat, BENCH.depth)
+        // The back on the far side from the paving: the bench faces the walkway.
+        const back = benchSide * (BENCH.depth / 2 - 0.04)
+        box(benchBacks, bank.angle, bx + sx * back, BENCH.back / 2, bz + sz * back, BENCH.length, BENCH.back, 0.08)
+      }
+      const binOff = -benchSide * (halfAt(r2) + FURNITURE_OFF + BIN.size / 2)
+      const [nx, nz] = [ux * r2 + sx * binOff, uz * r2 + sz * binOff]
+      if (free(nx, nz, BIN.size)) box(bins, bank.angle, nx, BIN.height / 2, nz, BIN.size, BIN.height, BIN.size)
+    })
+  }
+  const f = (a: number[]) => new Float32Array(a)
+  return { poles: f(poles), heads: f(heads), benchSeats: f(benchSeats), benchBacks: f(benchBacks), bins: f(bins) }
 }

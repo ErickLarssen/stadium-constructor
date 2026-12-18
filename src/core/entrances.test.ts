@@ -206,3 +206,57 @@ describe('paving in front of the entrances (phase 36, step 3)', () => {
     }
   })
 })
+
+describe('street furniture along the walkways (phase 36, step 4)', () => {
+  const EVERYTHING = { fence: true, turnstiles: true, teamBuses: true, tvAndVip: true, transport: true, entrances: true }
+  const centers = (m: Float32Array) => Array.from({ length: m.length / 16 }, (_, i) => [m[i * 16 + 12], m[i * 16 + 13], m[i * 16 + 14]])
+
+  it('lamps on both sides, 4.5 m tall, with a head each; benches and bins between them', async () => {
+    const { LAMP, streetFurniture } = await import('./entrances')
+    const spec = withEntrances(createDefaultSpec())
+    const f = streetFurniture(spec, computeCapacity(spec))
+    const poles = centers(f.poles)
+    expect(poles.length).toBeGreaterThan(0)
+    expect(poles.length % 2).toBe(0)
+    expect(f.heads.length).toBe(f.poles.length)
+    for (const [, y] of poles) expect(y * 2).toBeCloseTo(LAMP.height)
+    expect(f.benchSeats.length).toBe(f.benchBacks.length)
+    expect(f.benchSeats.length + f.bins.length).toBeGreaterThan(0)
+  })
+
+  it('stands off the paving: every piece is farther from its walkway middle than the paving edge', async () => {
+    const { streetFurniture } = await import('./entrances')
+    const spec = withEntrances(createDefaultSpec())
+    const capacity = computeCapacity(spec)
+    const banks = perimeter(spec, capacity).banks
+    const f = streetFurniture(spec, capacity)
+    for (const [x, , z] of [...centers(f.poles), ...centers(f.benchSeats), ...centers(f.bins)]) {
+      // Distance across the nearest bank ray (the middle of its walkway).
+      const across = Math.min(...banks.map((b) => Math.abs(-Math.sin(b.angle) * x + Math.cos(b.angle) * z) + (Math.cos(b.angle) * x + Math.sin(b.angle) * z < 0 ? 1e9 : 0)))
+      const bank = banks.reduce((best, b) => (Math.abs(-Math.sin(b.angle) * x + Math.cos(b.angle) * z) < Math.abs(-Math.sin(best.angle) * x + Math.cos(best.angle) * z) ? b : best))
+      expect(across).toBeGreaterThan(bank.width / 2 + 1.5)
+    }
+  })
+
+  it('nothing on the bus bay, the TV compound, a VIP space or an exit ramp (every template)', async () => {
+    const { streetFurniture } = await import('./entrances')
+    const { STALL_DEPTH, STALL_WIDTH } = await import('./surroundingElements')
+    for (const template of STADIUM_TEMPLATES) {
+      for (const exits of [undefined, 'ramps'] as const) {
+        const spec: StadiumSpec = { ...createFromTemplate(template.id), exits, operation: EVERYTHING }
+        const capacity = computeCapacity(spec)
+        const p = perimeter(spec, capacity)
+        const boxes: [number, number, number, number][] = []
+        if (p.team && 'buses' in p.team) boxes.push([p.team.x1, p.team.x2, Math.min(p.team.bayZ, p.team.wallZ), Math.max(p.team.bayZ, p.team.wallZ)])
+        if (p.tv && 'trucks' in p.tv) boxes.push([p.tv.x1, p.tv.x2, Math.min(p.tv.outZ, p.tv.wallZ), Math.max(p.tv.outZ, p.tv.wallZ)])
+        if (p.vip && 'stalls' in p.vip) for (const [x, z] of p.vip.stalls) boxes.push([x - STALL_WIDTH / 2, x + STALL_WIDTH / 2, z - STALL_DEPTH / 2, z + STALL_DEPTH / 2])
+        const ramps = exits ? exitAnchors(spec).map(rampCenter) : []
+        const f = streetFurniture(spec, capacity)
+        for (const [x, , z] of [...centers(f.poles), ...centers(f.benchSeats), ...centers(f.bins)]) {
+          for (const [x0, x1, z0, z1] of boxes) expect(x > x0 && x < x1 && z > z0 && z < z1).toBe(false)
+          for (const [rx, rz] of ramps) expect(Math.hypot(x - rx, z - rz)).toBeGreaterThan(RAMP_OUTER_RADIUS)
+        }
+      }
+    }
+  })
+})

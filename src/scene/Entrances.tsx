@@ -1,12 +1,16 @@
 // The entrances on the facade (phase 36, step 2; core/entrances.ts): the steel frame of every portal, the
 // dark opening, the canopy and a plate with the letter of the gate in the club colors; step 3: the paving
-// from every portal to its turnstiles and the fence gate. Three InstancedMeshes and
+// from every portal to its turnstiles and the fence gate; step 4: lamp posts (lit at night), benches and bins
+// beside the paving. Every repeated piece is an InstancedMesh. Three InstancedMeshes and
 // one small plane per letter plate; it only reads the spec. Placed inside StreetLevel, like the turnstiles.
 
 import { useEffect, useLayoutEffect, useMemo, useRef } from 'react'
-import { BoxGeometry, CanvasTexture, type InstancedMesh, SRGBColorSpace } from 'three'
+import { BoxGeometry, CanvasTexture, type InstancedMesh, type MeshLambertMaterial, SRGBColorSpace } from 'three'
 import { computeCapacity } from '../core/capacity'
-import { entranceBoxes, entrances, walkways } from '../core/entrances'
+import { useFrame } from '@react-three/fiber'
+import { BENCH_COLOR } from '../core/city'
+import { entranceBoxes, entrances, streetFurniture, walkways } from '../core/entrances'
+import { nightAmount } from './nightAmount'
 import { toBufferGeometry } from './toBufferGeometry'
 import { useStadiumStore } from '../store/useStadiumStore'
 
@@ -20,12 +24,19 @@ const OPENING_COLOR = '#16191c'
 const CANOPY_COLOR = '#e4e2dc'
 /** Step 3: the paving of the walkways, warmer and lighter than the plaza, so the way in shows from above (a look). */
 const WALK_COLOR = '#cdb994'
+/** Step 4: dark steel lamp posts, their heads (warm light at night), the bins (a look); the benches as in the city squares. */
+const POLE_COLOR = '#3b4044'
+const HEAD_COLOR = '#d9d6cc'
+const LAMP_LIGHT = '#ffe2a8'
+const LAMP_GLOW = 1.6
+const BIN_COLOR = '#4d5a46'
 /** Pixels of a letter plate (a look: sharp enough seen from the street). */
 const PLATE_PIXELS = 128
 
-function Boxes({ matrices, color }: { matrices: Float32Array; color: string }) {
+function Boxes({ matrices, color, lit = false }: { matrices: Float32Array; color: string; lit?: boolean }) {
   const count = matrices.length / 16
   const ref = useRef<InstancedMesh>(null)
+  const material = useRef<MeshLambertMaterial>(null)
   useLayoutEffect(() => {
     const mesh = ref.current
     if (!mesh) return
@@ -33,10 +44,14 @@ function Boxes({ matrices, color }: { matrices: Float32Array; color: string }) {
     mesh.instanceMatrix.needsUpdate = true
     mesh.computeBoundingSphere()
   }, [matrices])
+  // Lamp heads: they glow as the night comes (nightAmount, moved by SceneLighting).
+  useFrame(() => {
+    if (lit && material.current) material.current.emissiveIntensity = nightAmount.current * LAMP_GLOW
+  })
   if (count === 0) return null
   return (
     <instancedMesh key={count} ref={ref} args={[UNIT_BOX, undefined, count]}>
-      <meshLambertMaterial color={color} />
+      <meshLambertMaterial ref={material} color={color} emissive={lit ? LAMP_LIGHT : '#000000'} emissiveIntensity={0} />
     </instancedMesh>
   )
 }
@@ -79,6 +94,7 @@ export default function Entrances() {
   const boxes = useMemo(() => (spec.operation?.entrances ? entranceBoxes(entrances(spec, capacity)) : null), [spec, capacity])
   const walk = useMemo(() => (spec.operation?.entrances ? toBufferGeometry(walkways(spec, capacity)) : null), [spec, capacity])
   useEffect(() => () => walk?.dispose(), [walk])
+  const furniture = useMemo(() => (spec.operation?.entrances ? streetFurniture(spec, capacity) : null), [spec, capacity])
   if (!boxes) return null
   return (
     <group>
@@ -90,6 +106,15 @@ export default function Entrances() {
       <Boxes matrices={boxes.frames} color={FRAME_COLOR} />
       <Boxes matrices={boxes.openings} color={OPENING_COLOR} />
       <Boxes matrices={boxes.canopies} color={CANOPY_COLOR} />
+      {furniture && (
+        <>
+          <Boxes matrices={furniture.poles} color={POLE_COLOR} />
+          <Boxes matrices={furniture.heads} color={HEAD_COLOR} lit />
+          <Boxes matrices={furniture.benchSeats} color={BENCH_COLOR} />
+          <Boxes matrices={furniture.benchBacks} color={BENCH_COLOR} />
+          <Boxes matrices={furniture.bins} color={BIN_COLOR} />
+        </>
+      )}
       {boxes.signs.map((sign) => (
         <Plate key={sign.letter} {...sign} background={secondary} ink={primary} />
       ))}

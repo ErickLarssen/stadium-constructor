@@ -351,7 +351,7 @@ export const NEAR_SQUARE = 300
 export const SQUARE_PATH = { width: 3, middle: 12 }
 export const BENCH = { length: 1.8, seat: 0.45, depth: 0.45, back: 0.85 }
 const PATH_COLOR = '#c9c0ad'
-const BENCH_COLOR = '#7a5a3c'
+export const BENCH_COLOR = '#7a5a3c'
 
 /**
  * Street trees (Manual Técnico de Arborização Urbana de São Paulo; REFERENCIAS.md §4, Árvores na

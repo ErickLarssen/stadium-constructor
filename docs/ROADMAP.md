@@ -402,6 +402,12 @@ Cancelada em 2026-12-13 (decisão do dono): no teste no navegador, as peças est
 
 **Pronto quando:** o editor mantém o fps atual e o modo foto fica visivelmente melhor.
 
+- [x] **Pesquisa**: cor medida, aspereza e metal dos materiais do estádio, e o custo da oclusão de ambiente e do brilho (REFERENCIAS §7, "Materiais (PBR)")
+- [x] **Etapa 1 — Dados dos materiais**: `core/materials.ts` com a tabela `SURFACES` (concreto, plástico das cadeiras, aço, vidro, membrana, grama, asfalto, piso, pintura de carro, pneu) e as texturas por código (`detailTexture`: poros do concreto, grão e pedrinhas do asfalto, trama da membrana; repetem sem emenda), com os pixels para cor e aspereza
+- [ ] Etapa 2 — Materiais no modo foto (material realista e ambiente de reflexo gerado por código)
+- [ ] Etapa 3 — Oclusão de ambiente e brilho ("Acabamento realista" na barra do modo foto)
+- [ ] Etapa 4 — Fechamento (ARQUITETURA, fps, build, testes, lint)
+
 ## Fase 39 — Foto realista (path tracing)
 - [ ] **Etapa 1 — Teste curto:** memória e tempo no notebook com cadeiras simplificadas; decidir com o dono se a fase segue e aprovar a dependência (`three-gpu-pathtracer`)
 - [ ] Etapas seguintes definidas depois do teste (barra de progresso, botão de parar)

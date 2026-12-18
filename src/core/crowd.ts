@@ -273,3 +273,74 @@ export function hairGroup(crowd: Crowd, style: HairStyle): { matrices: Float32Ar
   })
   return { matrices, colors }
 }
+
+/**
+ * Phase 37, step 4: the fans near the camera in photo mode get a finer model, added to the simple one:
+ * arms (sleeves in the shirt color; forearms resting forward and hands in the skin color), a neck, a nose
+ * and the eyes. Up to DETAIL_COUNT fans of a stand within DETAIL_RADIUS of the camera, chosen again when
+ * the camera stops (a look: about the fans whose faces show in a photo).
+ */
+export const DETAIL_RADIUS = 30
+export const DETAIL_COUNT = 800
+
+/** Sleeves (upper arms), hands (forearms and hands), neck (with the nose), eyes. */
+export type FanDetailPart = 'sleeves' | 'hands' | 'neck' | 'eyes'
+/** Which matrix list each part follows (the body or the head) and which color list (shirt, skin or none). */
+export const DETAIL_PARTS: Record<FanDetailPart, { frame: 'bodies' | 'heads'; color: 'shirts' | 'skins' | null }> = {
+  sleeves: { frame: 'bodies', color: 'shirts' },
+  hands: { frame: 'bodies', color: 'skins' },
+  neck: { frame: 'heads', color: 'skins' },
+  eyes: { frame: 'heads', color: null },
+}
+
+/** The pieces of the finer model, in the seat frame (front = -Z, toward the field), before the fan's own scale. */
+export function buildFanDetail(part: FanDetailPart): MeshData {
+  const out = new TriangleBuilder()
+  // The trunk is 0.36 wide (x ±0.18); arms just outside it, 0.065 thick (a look).
+  const [inner, outer] = [0.18, 0.245]
+  for (const side of [-1, 1]) {
+    const [a, b] = [Math.min(side * inner, side * outer), Math.max(side * inner, side * outer)]
+    if (part === 'sleeves') {
+      // Upper arm from the shoulder down to the elbow, by the side of the trunk.
+      box(out, a, b, 0.66, BODY_TOP - 0.04, -0.03, 0.09)
+    } else if (part === 'hands') {
+      // Forearm resting forward over the thighs, then the hand.
+      box(out, a, b, 0.6, 0.67, -0.3, 0.06)
+    } else if (part === 'eyes') {
+      const [e0, e1] = [Math.min(side * 0.03, side * 0.065), Math.max(side * 0.03, side * 0.065)]
+      box(out, e0, e1, HEAD_TOP - 0.1, HEAD_TOP - 0.075, -0.056, -0.05)
+    }
+  }
+  if (part === 'neck') {
+    // The neck, and the nose: a small block on the front of the face (both in the skin color).
+    box(out, -0.05, 0.05, BODY_TOP - 0.02, BODY_TOP + 0.04, -0.01, 0.09)
+    box(out, -0.016, 0.016, HEAD_TOP - 0.15, HEAD_TOP - 0.1, -0.08, -0.05)
+  }
+  return out.build()
+}
+
+/** The indices of the fans within `radius` of `point` (frame of the matrices), nearest first, at most `count`. */
+export function fansNear(crowd: Crowd, point: readonly [number, number, number], radius = DETAIL_RADIUS, count = DETAIL_COUNT): number[] {
+  const n = crowd.heads.length / MATRIX_SIZE
+  const near: [number, number][] = []
+  const r2 = radius * radius
+  for (let k = 0; k < n; k++) {
+    const at = k * MATRIX_SIZE
+    const d2 = (crowd.heads[at + 12] - point[0]) ** 2 + (crowd.heads[at + 13] - point[1]) ** 2 + (crowd.heads[at + 14] - point[2]) ** 2
+    if (d2 <= r2) near.push([d2, k])
+  }
+  near.sort((p, q) => p[0] - q[0])
+  return near.slice(0, count).map(([, k]) => k)
+}
+
+/** The matrices and colors of one detail part for the chosen fans (one InstancedMesh). */
+export function detailGroup(crowd: Crowd, fans: readonly number[], part: FanDetailPart): { matrices: Float32Array; colors: Float32Array | null } {
+  const { frame, color } = DETAIL_PARTS[part]
+  const matrices = new Float32Array(fans.length * MATRIX_SIZE)
+  const colors = color ? new Float32Array(fans.length * 3) : null
+  fans.forEach((k, i) => {
+    matrices.set(crowd[frame].subarray(k * MATRIX_SIZE, (k + 1) * MATRIX_SIZE), i * MATRIX_SIZE)
+    if (colors && color) colors.set(crowd[color].subarray(k * 3, k * 3 + 3), i * 3)
+  })
+  return { matrices, colors }
+}

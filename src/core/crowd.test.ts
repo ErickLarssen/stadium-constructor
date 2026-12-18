@@ -2,6 +2,12 @@ import { describe, expect, it } from 'vitest'
 import {
   BODY_TOP,
   buildFanBody,
+  buildFanDetail,
+  DETAIL_COUNT,
+  DETAIL_PARTS,
+  DETAIL_RADIUS,
+  detailGroup,
+  fansNear,
   buildFanHead,
   buildHair,
   CROWD_SHARE,
@@ -175,5 +181,47 @@ describe('every fan a little different (phase 37, step 3)', () => {
     expect(left.hair.length).toBe(n - 1)
     expect(left.bodies.length).toBe(left.matrices.length)
     expect(left.hair[0]).toBe(crowd.hair[1])
+  })
+})
+
+describe('finer fans near the camera (phase 37, step 4)', () => {
+  const crowd = crowdOnSeats(seats(3000), 'full', 'near', COLORS)
+  const xs = (m: { positions: Float32Array }, axis: number) => Array.from(m.positions).filter((_, i) => i % 3 === axis)
+
+  it('arms beside the trunk, forearms forward, eyes and nose on the face (front = -Z), few triangles', () => {
+    for (const part of Object.keys(DETAIL_PARTS) as (keyof typeof DETAIL_PARTS)[]) {
+      expect(buildFanDetail(part).positions.length / 9, part).toBeGreaterThan(0)
+      expect(buildFanDetail(part).positions.length / 9, part).toBeLessThanOrEqual(20)
+    }
+    const sleeves = buildFanDetail('sleeves')
+    expect(Math.min(...xs(sleeves, 0).map(Math.abs))).toBeGreaterThanOrEqual(0.18 - 1e-9)
+    expect(Math.min(...xs(buildFanDetail('hands'), 2))).toBeLessThan(-0.2)
+    const eyes = buildFanDetail('eyes')
+    expect(Math.min(...xs(eyes, 2))).toBeLessThan(-0.05)
+    expect(Math.min(...xs(eyes, 1))).toBeGreaterThan(BODY_TOP + 0.02)
+    expect(Math.max(...xs(eyes, 1))).toBeLessThan(HEAD_TOP)
+    expect(Math.min(...xs(buildFanDetail('neck'), 2))).toBeLessThan(-0.07)
+  })
+
+  it('picks the nearest fans within the radius, at most DETAIL_COUNT, nearest first', () => {
+    // The seats are in a row along x, one meter apart.
+    const near = fansNear(crowd, [100, 1, 0])
+    expect(near.length).toBeGreaterThan(0)
+    expect(near.length).toBeLessThanOrEqual(DETAIL_COUNT)
+    const x = (k: number) => crowd.heads[k * MATRIX_SIZE + 12]
+    for (const k of near) expect(Math.abs(x(k) - 100)).toBeLessThanOrEqual(DETAIL_RADIUS)
+    for (let i = 1; i < near.length; i++) expect(Math.abs(x(near[i]) - 100)).toBeGreaterThanOrEqual(Math.abs(x(near[i - 1]) - 100) - 1e-6)
+    expect(fansNear(crowd, [100, 1, 0], 30, 5).length).toBe(5)
+    expect(fansNear(crowd, [100, 500, 0])).toEqual([])
+  })
+
+  it('each part follows the body or the head of the fan, with the shirt or skin color', () => {
+    const near = fansNear(crowd, [10, 1, 0], 30, 4)
+    const sleeves = detailGroup(crowd, near, 'sleeves')
+    const eyes = detailGroup(crowd, near, 'eyes')
+    expect(Array.from(sleeves.matrices.subarray(0, 16))).toEqual(Array.from(crowd.bodies.subarray(near[0] * 16, near[0] * 16 + 16)))
+    expect(Array.from(sleeves.colors!.subarray(0, 3))).toEqual(Array.from(crowd.shirts.subarray(near[0] * 3, near[0] * 3 + 3)))
+    expect(Array.from(eyes.matrices.subarray(16, 32))).toEqual(Array.from(crowd.heads.subarray(near[1] * 16, near[1] * 16 + 16)))
+    expect(eyes.colors).toBeNull()
   })
 })

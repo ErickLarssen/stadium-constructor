@@ -14,7 +14,7 @@ import { useViewStore } from '../store/useViewStore'
  * has the focus). If the browser refuses it, the newer clipboard is tried too, but its answer comes
  * late, so the copy counts as failed and the window (step 2b) asks to copy from its box.
  */
-function copyNow(text: string): boolean {
+export function copyNow(text: string): boolean {
   const box = document.createElement('textarea')
   box.value = text
   box.setAttribute('readonly', '')

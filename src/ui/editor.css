@@ -1310,3 +1310,53 @@
   display: grid;
   grid-template-columns: repeat(2, 1fr);
 }
+
+/* "Foto realista no Gemini" (phase 40): the window after the click */
+.gemini {
+  width: min(560px, 100%);
+}
+
+.gemini__alert {
+  margin: 0 0 10px;
+  padding: 8px 10px;
+  border-radius: 6px;
+  background: #4a3a12;
+  color: #ffe2a8;
+}
+
+.gemini__file {
+  word-break: break-all;
+}
+
+.gemini__label {
+  display: block;
+  margin: 14px 0 4px;
+  font-size: 13px;
+  color: #c9ced8;
+}
+
+.gemini__text {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 8px 10px;
+  border-radius: 6px;
+  border: 1px solid #3a4250;
+  background: #12151b;
+  color: #e9ecf1;
+  font: inherit;
+  font-size: 13px;
+  line-height: 1.4;
+  resize: vertical;
+}
+
+.gemini__note {
+  margin: 10px 0 0;
+  font-size: 13px;
+}
+
+.gemini__copied {
+  margin-right: auto;
+  align-self: center;
+  font-size: 13px;
+  color: #9fd69f;
+}

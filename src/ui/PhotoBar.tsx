@@ -64,7 +64,8 @@ export default function PhotoBar() {
   useEffect(() => {
     if (!active) return
     function onKeyDown(event: KeyboardEvent) {
-      if (event.key === 'Escape') exit()
+      // With the Gemini window open, Esc closes only the window (GeminiDialog).
+      if (event.key === 'Escape' && !usePhotoStore.getState().gemini) exit()
     }
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)

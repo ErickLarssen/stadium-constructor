@@ -4,6 +4,7 @@ import CameraButtons from './ui/CameraButtons'
 import EditorPanel from './ui/EditorPanel'
 import Notice from './ui/Notice'
 import PhotoBar from './ui/PhotoBar'
+import GeminiDialog from './ui/GeminiDialog'
 import SeatMapLegend from './ui/SeatMapLegend'
 import SeatViewBar from './ui/SeatViewBar'
 import { useSeatViewStore } from './store/useSeatViewStore'
@@ -26,6 +27,7 @@ function App() {
         {!photo && <SeatMapLegend />}
         {!photo && <SeatViewBar />}
         <PhotoBar />
+        <GeminiDialog />
         <WelcomeScreen />
         <CatalogGallery />
         <TemplatePicker />

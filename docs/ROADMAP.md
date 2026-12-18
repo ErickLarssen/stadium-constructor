@@ -397,8 +397,8 @@ Cancelada em 2026-12-13 (decisão do dono): no teste no navegador, as peças est
 - [x] **Etapa 4 — Torcedores de perto no modo foto**: até 800 torcedores por arquibancada, a menos de 30 m da câmera, ganham braços (mangas na cor da camisa, antebraços e mãos na cor da pele), pescoço, nariz e olhos; escolhidos de novo quando a câmera para. De perto: cerca de mil torcedores detalhados, 103 a 119 fps; vendo o estádio inteiro, nenhum (50 fps, igual à Etapa 3)
 - [x] **Etapa 5 — Fechamento**: ARQUITETURA atualizada; estádio grande de teste (65.324 lugares) com cidade, estacionamentos e todo o entorno ligado: editor 82 fps vendo o estádio inteiro e 87 na rua; modo foto com torcida lotada e sombras: 40 fps vendo o estádio inteiro (o caso mais pesado: cidade, 620 carros e 61 mil torcedores juntos; acima do limite de 30) e 72 fps de perto; build, testes e lint ok
 
-## Fase 38 — Materiais realistas (só no modo foto)
-- [ ] Texturas geradas por código, ambiente gerado por código (sem baixar céu de servidor externo), oclusão de ambiente e brilho; qualquer dependência nova só com aprovação
+## Fase 38 — Materiais realistas (só no modo foto) ✅ concluída
+- [x] Texturas geradas por código, ambiente gerado por código (sem baixar céu de servidor externo), oclusão de ambiente e brilho; qualquer dependência nova só com aprovação (nenhuma foi preciso)
 
 **Pronto quando:** o editor mantém o fps atual e o modo foto fica visivelmente melhor.
 
@@ -406,7 +406,7 @@ Cancelada em 2026-12-13 (decisão do dono): no teste no navegador, as peças est
 - [x] **Etapa 1 — Dados dos materiais**: `core/materials.ts` com a tabela `SURFACES` (concreto, plástico das cadeiras, aço, vidro, membrana, grama, asfalto, piso, pintura de carro, pneu) e as texturas por código (`detailTexture`: poros do concreto, grão e pedrinhas do asfalto, trama da membrana; repetem sem emenda), com os pixels para cor e aspereza
 - [x] **Etapa 2 — Materiais no modo foto**: `SurfaceMaterial` usa o material simples no editor e o realista no modo foto (concreto da arquibancada, cadeiras, cobertura e treliças, fachada, gramado e piso, veículos com pintura envernizada, vidro e pneu); a textura de detalhe sai da posição no mundo (sem coordenadas de textura); `PhotoEnvironment` gera por código o céu refletido (dia, pôr do sol, noite), entregue a cada material, e o chão reflete menos para não ficar cinza. Medido no estádio grande com cobertura, cerca e veículos: editor 95 fps (igual), modo foto 45 → 42 fps
 - [x] **Etapa 3 — Oclusão de ambiente e brilho**: caixa "Acabamento realista" na barra do modo foto (ligada ao entrar, menos na qualidade Baixa) liga os materiais da Etapa 2 e os efeitos do próprio three.js (`EffectComposer`, `GTAOPass`, `UnrealBloomPass`, `OutputPass`, `FXAAPass`; nenhuma dependência nova). A oclusão é calculada quando a câmera para e reaproveitada (recalculada uma vez por segundo), e sempre nova na foto salva; sem vidro, cones de luz e céu. Brilho só ao pôr do sol e à noite. Medido no estádio grande com cobertura, cerca, veículos e torcida lotada: modo foto sem o acabamento 45 a 50 fps; com ele, 35 movendo e 32 parado (a primeira versão, com a oclusão em todo quadro, dava 20; 4 amostras por pixel para suavizar bordas custavam um terço do fps e foram trocadas pelo FXAA)
-- [ ] Etapa 4 — Fechamento (ARQUITETURA, fps, build, testes, lint)
+- [x] **Etapa 4 — Fechamento**: ARQUITETURA atualizada em cada etapa; no estádio grande de teste (65.324 lugares) com cobertura, cerca, ônibus, TV e VIP: editor 95 fps antes e depois da fase (o editor não usa nada disto); modo foto com torcida lotada e sombras, 45 a 50 fps sem o acabamento e 32 a 35 com ele; build, testes e lint ok
 
 ## Fase 39 — Foto realista (path tracing)
 - [ ] **Etapa 1 — Teste curto:** memória e tempo no notebook com cadeiras simplificadas; decidir com o dono se a fase segue e aprovar a dependência (`three-gpu-pathtracer`)

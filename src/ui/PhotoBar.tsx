@@ -6,6 +6,7 @@ import type { CrowdLevel } from '../core/crowd'
 import type { TimeOfDay } from '../core/dayNight'
 import { usePhotoStore } from '../store/usePhotoStore'
 import { useViewStore } from '../store/useViewStore'
+import { startGeminiPhoto } from './geminiClick'
 
 const TIMES: { value: TimeOfDay; label: string }[] = [
   { value: 'day', label: 'Dia' },
@@ -87,6 +88,14 @@ export default function PhotoBar() {
       </label>
       <button type="button" className="button button--primary" onClick={requestCapture}>
         Salvar foto
+      </button>
+      <button
+        type="button"
+        className="button"
+        title="Baixa a foto, copia um texto pronto e abre o Gemini numa aba nova: lá, anexe a foto e cole o texto."
+        onClick={startGeminiPhoto}
+      >
+        Foto realista no Gemini
       </button>
       <button type="button" className="button" onClick={exit}>
         Sair

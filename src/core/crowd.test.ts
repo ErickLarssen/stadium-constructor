@@ -1,5 +1,24 @@
 import { describe, expect, it } from 'vitest'
-import { buildFanBody, buildFanHead, CROWD_SHARE, crowdOnSeats, crowdWithoutSeat, HEAD_TOP, PRIMARY_SHIRTS, SECONDARY_SHIRTS } from './crowd'
+import {
+  BODY_TOP,
+  buildFanBody,
+  buildFanHead,
+  buildHair,
+  CROWD_SHARE,
+  crowdOnSeats,
+  crowdWithoutSeat,
+  fanLook,
+  HAIR_STYLES,
+  hairGroup,
+  HEAD_TOP,
+  PRIMARY_SHIRTS,
+  scaled,
+  SEAT_TOP,
+  SECONDARY_SHIRTS,
+  SHOULDERS,
+  SITTING_HEIGHT,
+  SLUMP,
+} from './crowd'
 import { MATRIX_SIZE } from './seatLayout'
 
 /** n seat matrices in a row along x, each with its index in the x position. */
@@ -84,5 +103,77 @@ describe('crowdWithoutSeat (phase 24)', () => {
 
   it('keeps everybody when nobody sits on that seat', () => {
     expect(crowdWithoutSeat(crowd, [9999, 0, 0])).toBe(crowd)
+  })
+})
+
+describe('every fan a little different (phase 37, step 3)', () => {
+  const crowd = crowdOnSeats(seats(3000), 'full', 'looks', COLORS)
+  const n = count(crowd)
+  /** Where a point of the model (seat frame) ends up for fan k, through a matrix list. */
+  const place = (list: Float32Array, k: number, [x, y, z]: [number, number, number]) => {
+    const m = list.subarray(k * MATRIX_SIZE, (k + 1) * MATRIX_SIZE)
+    return [m[0] * x + m[4] * y + m[8] * z + m[12], m[1] * x + m[5] * y + m[9] * z + m[13], m[2] * x + m[6] * y + m[10] * z + m[14]]
+  }
+
+  it('keeps who sits where and the shirts of before (the looks come from another sequence)', () => {
+    const again = crowdOnSeats(seats(3000), 'full', 'looks', COLORS)
+    expect(again).toEqual(crowd)
+    expect(crowd.bodies.length).toBe(crowd.matrices.length)
+    expect(crowd.heads.length).toBe(crowd.matrices.length)
+    expect(crowd.hair.length).toBe(n)
+  })
+
+  it('sits on the seat, the head right on the body, at a sitting height between the 5th and 95th percentile (§1)', () => {
+    const tops: number[] = []
+    for (let k = 0; k < n; k++) {
+      const seatY = place(crowd.matrices, k, [0, SEAT_TOP, 0])[1]
+      expect(place(crowd.bodies, k, [0, SEAT_TOP, 0])[1]).toBeCloseTo(seatY, 6)
+      const bodyTop = place(crowd.bodies, k, [0, BODY_TOP, 0])[1]
+      expect(place(crowd.heads, k, [0, BODY_TOP + 0.02, 0])[1]).toBeCloseTo(bodyTop + 0.02, 6)
+      tops.push(place(crowd.heads, k, [0, HEAD_TOP, 0])[1] - seatY)
+    }
+    const low = (SITTING_HEIGHT.women.mean - 1.66 * SITTING_HEIGHT.women.spread) * SLUMP
+    const high = (SITTING_HEIGHT.men.mean + 1.66 * SITTING_HEIGHT.men.spread) * SLUMP
+    expect(Math.min(...tops)).toBeGreaterThanOrEqual(low - 1e-6)
+    expect(Math.max(...tops)).toBeLessThanOrEqual(high + 1e-6)
+    // Not all the same: a spread of several centimeters.
+    expect(Math.max(...tops) - Math.min(...tops)).toBeGreaterThan(0.12)
+  })
+
+  it('bodies wider and narrower, as the shoulders (§1)', () => {
+    const widths = Array.from({ length: n }, (_, k) => crowd.bodies[k * MATRIX_SIZE])
+    expect(Math.min(...widths)).toBeLessThan(0.9)
+    expect(Math.max(...widths)).toBeGreaterThan(1.1)
+    const look = fanLook(SITTING_HEIGHT.men.mean, SHOULDERS.men.mean, 1)
+    expect(look.body.x).toBeGreaterThan(1)
+  })
+
+  it('all the hair styles, all the skin tones, and the hair or cap colors', () => {
+    for (let s = 0; s < HAIR_STYLES.length; s++) expect(crowd.hair.includes(s), HAIR_STYLES[s]).toBe(true)
+    const tones = new Set<string>()
+    for (let k = 0; k < n; k++) tones.add(Array.from(crowd.skins.subarray(k * 3, k * 3 + 3)).join())
+    expect(tones.size).toBe(8)
+    const total = HAIR_STYLES.reduce((sum, style) => sum + hairGroup(crowd, style).matrices.length / MATRIX_SIZE, 0)
+    expect(total).toBe(n)
+  })
+
+  it('hair shapes: bald has none, the cap has a brim toward the field (-Z), few triangles', () => {
+    expect(buildHair('bald').positions.length).toBe(0)
+    for (const style of ['short', 'long', 'cap'] as const) expect(buildHair(style).positions.length / 9).toBeLessThanOrEqual(20)
+    const zs = Array.from(buildHair('cap').positions).filter((_, i) => i % 3 === 2)
+    expect(Math.min(...zs)).toBeLessThan(-0.1)
+  })
+
+  it('a scale with pivot keeps the pivot height in place', () => {
+    const m = scaled([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 5, 2, 0, 1], { x: 1.2, y: 1.1, z: 1, pivot: 0.42, up: 0 })
+    expect(m[5] * 0.42 + m[13]).toBeCloseTo(2 + 0.42, 9)
+  })
+
+  it('removing the seat of the camera keeps every list in step', () => {
+    const first = [crowd.matrices[12], crowd.matrices[13], crowd.matrices[14]] as [number, number, number]
+    const left = crowdWithoutSeat(crowd, first)
+    expect(left.hair.length).toBe(n - 1)
+    expect(left.bodies.length).toBe(left.matrices.length)
+    expect(left.hair[0]).toBe(crowd.hair[1])
   })
 })

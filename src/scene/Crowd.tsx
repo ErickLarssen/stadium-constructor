@@ -1,15 +1,17 @@
 // The crowd of one stand in photo mode (phase 22, step 3): a fan on part of the seats
-// (core/crowd.ts). Two InstancedMesh per stand, bodies (shirt colors) and heads (skin tones),
-// sharing the seat matrices; drawn only in photo mode, so editing never pays for it.
+// (core/crowd.ts). InstancedMeshes per stand: bodies (shirt colors), heads (skin tones) and, since
+// phase 37, one per hair style (short, long, cap; bald has none), every fan with its own size; drawn
+// only in photo mode, so editing never pays for it.
 
 import { memo, useLayoutEffect, useMemo, useRef } from 'react'
 import { InstancedBufferAttribute, type InstancedMesh } from 'three'
-import { buildFanBody, buildFanHead, type CrowdLevel, crowdOnSeats, crowdWithoutSeat } from '../core/crowd'
+import { buildFanBody, buildFanHead, buildHair, type CrowdLevel, crowdOnSeats, crowdWithoutSeat, hairGroup, type HairStyle } from '../core/crowd'
 import { MATRIX_SIZE, type SeatGroup } from '../core/seatLayout'
 import { toBufferGeometry } from './toBufferGeometry'
 
 const BODY = toBufferGeometry(buildFanBody())
 const HEAD = toBufferGeometry(buildFanHead())
+const HAIR: [HairStyle, typeof BODY][] = (['short', 'long', 'cap'] as const).map((style) => [style, toBufferGeometry(buildHair(style))])
 
 interface CrowdProps {
   groups: readonly SeatGroup[]
@@ -54,11 +56,13 @@ function Crowd({ groups, level, seed, primary, secondary, hiddenSeat }: CrowdPro
     return crowdOnSeats(seats, level, seed, { primary, secondary })
   }, [groups, level, seed, primary, secondary])
   const shown = useMemo(() => (hiddenSeat ? crowdWithoutSeat(crowd, hiddenSeat) : crowd), [crowd, hiddenSeat])
+  const hair = useMemo(() => HAIR.map(([style, geometry]) => ({ style, geometry, ...hairGroup(shown, style) })), [shown])
   if (shown.matrices.length === 0) return null
   return (
     <>
-      <Fans matrices={shown.matrices} colors={shown.shirts} geometry={BODY} />
-      <Fans matrices={shown.matrices} colors={shown.skins} geometry={HEAD} />
+      <Fans matrices={shown.bodies} colors={shown.shirts} geometry={BODY} />
+      <Fans matrices={shown.heads} colors={shown.skins} geometry={HEAD} />
+      {hair.map((h) => h.matrices.length > 0 && <Fans key={h.style} matrices={h.matrices} colors={h.colors} geometry={h.geometry} />)}
     </>
   )
 }

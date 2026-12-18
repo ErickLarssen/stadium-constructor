@@ -37,6 +37,8 @@ Os estádios citados são **referência de engenharia e de ideia**. O projeto co
 
 **Como o valor C funciona (para o código):** se a inclinação é calculada para manter o valor C constante, o corte da arquibancada vira uma **curva (parábola)**: os degraus **crescem para trás** (mais suave perto do campo, mais íngreme no alto; num exemplo de 30 fileiras com C = 90, de 260 a 380 mm, ou 18° a 25°). As fileiras de baixo são as mais sensíveis. Fórmula do Green Guide 12.3, para o degrau seguinte: **N = (R + C) × (D + T) ÷ D − R** (D = distância horizontal do olho ao ponto de foco, R = altura do olho acima dele, T = profundidade do degrau). *Corrigido em 2026-12-08: a versão anterior dizia "mais íngreme perto do campo", o contrário do que a fórmula dá.* Isso permite calcular a altura de cada degrau a partir de um valor C escolhido pelo usuário, em vez de ele digitar alturas. (Wikipedia, "Sightline (architecture)")
 
+**Corpo sentado (torcedores)** [Secundária; pesquisa de 2026-12-18, Fase 37]: medidas de adultos dos EUA (pesquisa ANSUR II do exército americano, 2012, resumida pela NC State University), média e desvio, mulheres / homens: **altura sentado** (do assento ao topo da cabeça) **0,857 / 0,918 m** (±0,035 / ±0,036); **largura dos ombros** (bideltoide) **0,450 / 0,509 m** (±0,029 / ±0,033); comprimento da cabeça 0,19 / 0,20 m. A tabela oficial da ISO 7250 é paga e não foi lida; não achamos tabela brasileira aberta. No construtor (Fase 37, Etapa 3), cada torcedor sorteia altura e ombros entre o percentil 5 e o 95, e senta um pouco mais baixo por estar encostado (aparência).
+
 ## 2. Campo e área ao redor
 
 | Item | Valor | Confiança | Fonte |

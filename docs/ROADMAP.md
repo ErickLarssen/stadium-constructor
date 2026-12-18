@@ -419,7 +419,21 @@ Cancelada em 2026-12-13 (decisão do dono): no teste no navegador, as peças est
 - [x] **Etapa 3 — Painel**: caixa "Postes de luz" em Iluminação, ligada por padrão (`lighting.streetLights` só é gravado como `false`; estádios antigos ganham postes). Não há caso bloqueado, então não há motivo a mostrar. Medido à noite com a cidade inteira (915 postes): 68 fps com postes, 70 sem
 - [x] **Etapa 4 — Fechamento**: ARQUITETURA atualizada em cada etapa; estádio grande com a cidade inteira à noite: editor 65 a 70 fps com ou sem os postes; modo foto com acabamento realista e torcida lotada: 28 a 30 fps, igual com ou sem os postes (limite do modo foto realista com a cidade, já da Fase 38); build, testes (1.826) e lint ok
 
-## Fase 40 — Foto realista (path tracing)
+## Fase 40 — Foto realista no Gemini
+- [ ] Pedido do dono (2026-12-18), feito antes do path tracing (que vira a Fase 41, parada)
+
+**Decisão (2026-12-18):** sem backend, sem chave de API e sem dependência nova. O site não gera a imagem: prepara a foto e um texto pronto, e o usuário gera no Gemini com a própria conta, de graça. Substitui a ideia "Imagem artística por IA" de "Outras ideias".
+
+**Pronto quando:** no modo foto, um clique em "Foto realista no Gemini" abre o Gemini, baixa a foto e copia um texto que mantém o estádio fiel; a janela explica os 3 passos.
+
+- [x] **Etapa 1 — Texto pronto**: `core/colorNames.ts` (`colorName`: o nome em português mais próximo, numa lista de 29, medido em Lab) e `core/geminiPrompt.ts` (`geminiPrompt(spec, { time, crowd })`): pedido de manter exatamente câmera, formato, anéis, cobertura, fachada, mastros e cores; descrição a partir dos dados (só o que a cena desenha: cobertura por setor conta, refletores impossíveis não entram); cena; realismo permitido; proibições. No máximo 1.500 caracteres: se passar, tira as descrições do catálogo e depois encurta nomes muito longos. Só os nomes do spec, cores só por nome
+- [ ] Etapa 2a — O clique: botão ao lado de "Salvar foto"; copia o texto, abre o Gemini numa aba nova e baixa a foto (mesma captura e nome de arquivo)
+- [ ] Etapa 2b — A janela: 3 passos com o nome do arquivo, texto editável, "Copiar de novo", aviso de interpretação e de limite diário, aviso se a cópia falhar
+- [ ] Etapa 3 — Teste com o dono: 3 estádios no Gemini; frases de reforço para o que a IA mudar
+- [ ] Etapa 4 — Fechamento (ROADMAP, ARQUITETURA, VISAO, build, testes, lint)
+
+## Fase 41 — Foto realista (path tracing) ⏸ parada
+- Parada em 2026-12-18 pelo dono: decidir se continua depois da Fase 40 (Foto realista no Gemini)
 - [ ] **Etapa 1 — Teste curto:** memória e tempo no notebook com cadeiras simplificadas; decidir com o dono se a fase segue e aprovar a dependência (`three-gpu-pathtracer`)
 - [ ] Etapas seguintes definidas depois do teste (barra de progresso, botão de parar)
 
@@ -435,4 +449,4 @@ Cancelada em 2026-12-13 (decisão do dono): no teste no navegador, as peças est
 - Galeria pública (exige backend)
 - Desafios opcionais
 - Corredor de 1,2 m: hoje o corredor desenhado tem 1,0 m (`AISLE_WIDTH`) e a norma pede no mínimo 1,2 m (`REFERENCIAS.md` §3, FIFA 2.3); mudar altera a capacidade de todos os estádios e links
-- Imagem artística por IA (exige backend, chave de API e custo por imagem; rotular como interpretação, não fiel ao estádio)
+- Imagem por IA gerada dentro do site: paga e com limite, só se houver demanda no futuro (exige backend, chave de API e custo por imagem). Hoje a foto realista é feita no Gemini pelo próprio usuário (Fase 40)

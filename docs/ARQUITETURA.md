@@ -385,6 +385,8 @@ As Fases 10 a 21 do `ROADMAP.md` acrescentam muitas partes novas (formato dos an
 | Caixa de areia, não jogo com economia | Escopo viável para 1 dev; o foco é criar e mostrar |
 | Geometria gerada por código, sem modelos externos | Leve, parametrizável, sem dependência de Blender |
 | Estádios só fictícios | Evitar uso de marcas registradas de clubes |
+| Foto realista no Gemini, sem backend, sem chave de API e sem dependência nova (Fase 40) | Decisão do dono em 2026-12-18: o site não gera a imagem; prepara a foto e um texto pronto (`core/geminiPrompt.ts`), e o usuário gera no Gemini com a própria conta, de graça. Geração dentro do site, paga e com limite, só se houver demanda |
+| O texto para a IA só usa o nome do clube e do estádio escritos no `StadiumSpec` | Regra do dono (2026-12-18): nunca inserir por conta própria nomes, escudos ou marcas de clubes reais; cores vão por nome (`core/colorNames.ts`), nunca como código |
 | Spec único validado por zod | Salvar, compartilhar e galeria futura viram "ler e validar dados" |
 | Link com dados comprimidos na URL | Compartilhar sem precisar de backend |
 | Anéis superiores com `setback`/`baseHeight` relativos ao anel de baixo | Os anéis se reposicionam sozinhos quando o de baixo muda; aprovado em 2026-12-05 |

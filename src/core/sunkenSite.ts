@@ -57,6 +57,22 @@ function wallRuns(spec: SunkSpec) {
   return skinRuns(facadeSkin(spec, offset))
 }
 
+/**
+ * The outside wall (as wallRuns traces it) as straight pieces with the top and bottom of the skin there
+ * (phase 36: the entrances need the height of the wall and whether it comes down to the ground).
+ */
+export function stadiumWallPieces(spec: SunkSpec): { a: Point; b: Point; top: number; bottom: number }[] {
+  const offset = spec.facade ? STYLE_OFFSET + facadeDepth(spec.facade) : 0
+  return facadeSkin(spec, offset).flatMap((section) =>
+    section.points.slice(1).map((p, i) => ({
+      a: [section.points[i][0], section.points[i][2]] as Point,
+      b: [p[0], p[2]] as Point,
+      top: section.top,
+      bottom: section.bottom,
+    })),
+  )
+}
+
 /** Where the outside wall crosses the axis of each side (distance from the center), where it does. */
 export function axisWalls(spec: SunkSpec): Partial<Record<SiteSide, number>> {
   const runs = wallRuns(spec)

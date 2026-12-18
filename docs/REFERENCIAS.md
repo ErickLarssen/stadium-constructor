@@ -62,6 +62,8 @@ Os estádios citados são **referência de engenharia e de ideia**. O projeto co
 | Portão acessível | **mín. 1,0 m** de largura | [Norma] | FIFA 5.1 |
 | Tamanho de uma catraca | passagem de **600 a 900 mm**; módulo de **1,4 a 1,6 m** de comprimento; cerca de **1 m** de altura. No construtor: 0,9 m por catraca, 1,5 m de comprimento (Fase 33) | [Secundária] | Guia de tamanhos de fabricante de catracas |
 
+| Marquise de entrada | parte de baixo a cerca de **3,4 m** do chão (produto de marquise vendido para estádios: 3.375 mm no ponto mais baixo, 3.580 mm no total). FIFA não dá número: pede só que a altura livre considere placas e telas. No construtor, o vão das entradas da fachada tem 3,4 m, nunca menos que os 2,4 m acima (Fase 36) | [Secundária] | Ficha técnica de marquise de estádio de fabricante; FIFA 5.1 |
+
 Observação: uma fonte secundária (Archgyan) cita 109 e 73 pessoas/m/min. **Vale o número da SGSA** (66 e 82).
 
 ## 4. Entorno e operação (o que fica fora da arquibancada)
@@ -81,6 +83,7 @@ Observação: uma fonte secundária (Archgyan) cita 109 e 73 pessoas/m/min. **Va
 - **Capacidade mínima sentada** [Norma, UEFA]: 200 / 1.500 / 4.500 / **8.000** (categorias 1 a 4).
 - **Iluminação para TV, categoria 4 UEFA** [Norma, regulamento de 2025]: **1.400 lux** no plano horizontal e **1.000 lux** no vertical.
 - **Altura livre sobre a rua** [Norma, DNER/DNIT, Manual de Projeto Geométrico de Rodovias Rurais, 5.5.4]: o gabarito vertical tradicional no Brasil é de **5,50 m**; em casos específicos pode cair a 4,50 m. No construtor, só o que fica acima de 5,50 m pode avançar do lote sobre a rua (Fase 32). Até onde pode avançar não tem norma nem medida publicada (nem da Bombonera): o limite é o outro lado da rua desenhada, decisão do dono em 2026-12-13.
+- **Mobiliário na calçada** [Norma municipal; pesquisa de 2026-12-18, Fase 36]: bancos, lixeiras, postes e placas ficam na **faixa de serviço**, junto ao meio-fio (Manual de Calçadas de Porto Alegre); o Rio pede **0,50 m** entre o meio-fio e o mobiliário (**0,80 m** para os maiores, como abrigos de ônibus; Calçadas Cariocas); São Paulo pede **2,10 m** livres embaixo de coberturas de mobiliário (Cartilha de Calçadas). **Não achamos** norma com a distância entre lixeiras (São Paulo as concentra onde há mais gente, sem distância fixa), nem medidas de banco, nem altura e distância de postes de praça: a NBR 5101 dá classes de iluminação para pedestres (P1 a P4, em lux), não tamanhos de poste, e as normas municipais com tabelas de altura de montagem (Rioluz) não puderam ser lidas. Na Etapa 4 da Fase 36 essas medidas serão de aparência, marcadas assim no código, a menos que uma nova busca ache números.
 - **Talude de corte em solo** [Secundária, DER-MG]: **1 (horizontal) : 1,5 (vertical)**; em rocha 1 : 8; aterros 3 : 2. No construtor, o talude da margem do lago do estádio rebaixado usa a inclinação de corte em solo, e a colina em volta do estádio usa a de aterro, 3 : 2 (Fase 32).
 
 ## 5. Cobertura
@@ -151,6 +154,9 @@ Recomendação: path tracing como "Foto realista" (fiel) e IA, se um dia entrar,
 ---
 
 ## Fontes
+
+- Marquise de estádio (ficha técnica de fabricante, acrescentado em 2026-12-18): https://www.bsfg.co.uk/stadium-canopy/206.0079
+- Mobiliário na calçada (acrescentado em 2026-12-18): Manual de Calçadas de Porto Alegre, https://prefeitura.poa.br/sites/default/files/usu_doc/cartadeservicos/Manual%20de%20calçadas%20de%20Porto%20Alegre.pdf ; Calçadas Cariocas, https://desenvolvimentourbano.prefeitura.rio/wp-content/uploads/sites/52/2025/04/25.LIVRETOCalcadas.revCG_A5.pdf ; Cartilha de Calçadas de São Paulo, https://www.prefeitura.sp.gov.br/cidade/secretarias/upload/Cartilha%20de%20Cal%C3%A7adas%202020.PDF ; papeleiras em São Paulo, https://prefeitura.sp.gov.br/web/subprefeituras/w/s%C3%A3o-paulo-tem-cerca-150-mil-papeleiras-para-refor%C3%A7ar-a-limpeza-urbana ; classes de iluminação para pedestres da NBR 5101, https://www.normas.com.br/visualizar/artigo-tecnico/1476/nbr-5101-procedimento-para-a-iluminacao-publica
 
 - FIFA Football Stadiums Guidelines, seção 2.3 Stadium Bowl: https://publications.fifa.com/fr/football-stadiums-guidelines/general-process-guidelines/design/stadium-bowl/
 - FIFA, 5.2 Seating and Standing Areas: https://publications.fifa.com/fr/football-stadiums-guidelines/technical-guideline/stadium-guidelines/seating-and-standing-areas

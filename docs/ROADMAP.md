@@ -374,6 +374,13 @@ Cancelada em 2026-12-13 (decisão do dono): no teste no navegador, as peças est
 
 ## Fase 36 — Fachada: entradas e acabamento externo
 - [ ] Entradas desenhadas na fachada (portais, marquises), ligadas às catracas e portões da Fase 33; acabamento da área externa (piso diferente na frente das entradas, bancos, iluminação de rua, lixeiras)
+- [x] Pesquisa (REFERENCIAS §3 e §4, 2026-12-18): marquise de entrada a cerca de 3,4 m [Secundária]; mobiliário na faixa de serviço da calçada, a 0,50 m do meio-fio; sem norma achada para distância entre lixeiras, medidas de banco e postes de praça (serão de aparência)
+- [x] **Etapa 1 — Dados e cálculo** (`core/entrances.ts`): campo `operation.entrances` (opcional); um portal na fachada para cada bloco de catracas, na mesma direção, virado para fora da parede, com a largura do bloco (nunca menos de 1 m), vão de 3,4 m (nunca menos de 2,4 m e sempre abaixo do topo da parede), marquise de 3 m; letras A, B, C... dando a volta a partir do fundo norte; desliza pela parede para não bater nas rampas de saída, ou fica de fora com o motivo; nenhum no estádio rebaixado nem onde a fachada passa por cima da rua. Medido: 8 entradas em todos os modelos, com e sem rampas
+- [ ] Etapa 2 — Desenho 3D (portal, vão escuro, marquise, letra)
+- [ ] Etapa 3 — Piso da frente (da entrada às catracas e ao portão da grade)
+- [ ] Etapa 4 — Mobiliário externo (postes, bancos, lixeiras)
+- [ ] Etapa 5 — Painel ("Entradas na fachada" e "Mobiliário da área externa")
+- [ ] Etapa 6 — Fechamento (ARQUITETURA, fps, build, testes, lint)
 
 **Pronto quando:** dá para ver, da rua, por onde o público entra no estádio, sem perder fps.
 

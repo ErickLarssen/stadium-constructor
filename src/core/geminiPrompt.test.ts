@@ -32,7 +32,7 @@ describe('ready text for Gemini (phase 40)', () => {
     expect(text).toMatch(/^Transforme esta imagem 3D numa fotografia realista/)
     expect(text).toContain('Mantenha EXATAMENTE o mesmo ângulo de câmera')
     for (const word of ['formato do estádio', 'número de anéis', 'formato da cobertura', 'a fachada', 'mastros, torres e postes', 'as cores']) expect(text).toContain(word)
-    expect(text).toContain('Não acrescente estruturas, não troque cores e não adicione logos, patrocínios nem textos')
+    expect(text).toContain('Não acrescente estruturas ao estádio, não troque cores e não adicione logos, patrocínios nem textos')
   })
 
   it(`stays within ${PROMPT_MAX_LENGTH} characters, for every template and for the busiest stadium`, () => {
@@ -93,22 +93,44 @@ describe('ready text for Gemini (phase 40)', () => {
     expect(geminiPrompt({ ...spec, lighting: { floodlights: 'roof-edge' } }, DAY)).not.toContain('refletores')
   })
 
-  it('a very full stadium drops the catalogue hints, then cuts very long names, to fit', () => {
+  it('a very full stadium drops the catalogue hints, cuts very long names and lists the screens without places, to fit', () => {
     const spec = busiest()
     const text = geminiPrompt(spec, DAY)
     expect(text).not.toContain(ROOFS.find((r) => r.id === spec.roof.design)!.hint.slice(1, 20))
-    // The names of 80 letters are cut at 40 (with "…"), the catalogue names stay.
-    expect(text).toContain(`“${'E'.repeat(39)}…”`)
+    // The names of 80 letters are cut (with "…"), the catalogue names stay.
+    expect(text).toMatch(/“E+…”/)
+    expect(text).toContain('telões;')
     expect(text).toContain(`“${ROOFS.find((r) => r.id === spec.roof.design)!.name}”`)
     expect(text.length).toBeLessThanOrEqual(PROMPT_MAX_LENGTH)
   })
 
   it('a catalogue roof and facade go by their names and hints', () => {
-    const spec = { ...busiest(), meta: { ...busiest().meta, stadiumName: 'Arena', clubName: 'Clube' }, screens: undefined, towers: undefined }
+    const full = busiest()
+    const plain = template('compact-arena')
+    const spec: StadiumSpec = { ...plain, roof: { ...plain.roof, style: 'catalog', design: full.roof.design }, facade: full.facade, tiers: full.tiers }
     const text = geminiPrompt(spec, DAY)
     expect(text).toContain(`“${ROOFS.find((r) => r.id === spec.roof.design)!.name}”`)
     expect(text).toContain(`“${FACADES.find((f) => f.id === spec.facade!.design)!.name}”`)
     expect(text).toContain(ROOFS.find((r) => r.id === spec.roof.design)!.hint.slice(1, 20))
     expect(text).toContain('cadeiras em desenho nas cores roxo, amarelo e branco')
+  })
+})
+
+describe('ready text: the surroundings look real too (owner test, 2026-12-18)', () => {
+  it('in the city, the buildings must become real buildings, in the same place and height', () => {
+    const text = geminiPrompt(template('oval-cauldron'), DAY)
+    expect(text).toContain('prédios reais')
+    expect(text).toContain('nada de blocos lisos de 3D')
+  })
+
+  it('each environment has its own sentence; details near the stadium are allowed, its structure is not changed', () => {
+    expect(geminiPrompt(template('desert'), DAY)).toContain('O deserto também deve ficar real')
+    expect(geminiPrompt(template('olympic'), DAY)).toContain('O parque também deve ficar real')
+    const bare = template('compact-arena')
+    const { surroundings: _gone, ...noSurroundings } = bare
+    expect(geminiPrompt(noSurroundings, DAY)).toContain('O terreno em volta também deve ficar real')
+    const text = geminiPrompt(template('compact-arena'), DAY)
+    expect(text).toContain('detalhes do entorno próximo (entradas, grades, calçadas, estacionamento)')
+    expect(text).toContain('sem mudar a estrutura do estádio')
   })
 })

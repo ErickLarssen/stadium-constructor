@@ -71,6 +71,20 @@ const SURROUNDINGS: Record<Environment, string> = {
   mountains: 'num vale entre montanhas',
   coast: 'no litoral, perto do mar',
 }
+/**
+ * The surroundings must look photographed too (owner's test, 2026-12-18: with the realism asked only for
+ * the stadium, Gemini kept the city buildings as plain 3D blocks). One sentence per environment; without
+ * surroundings, only the ground around.
+ */
+const SURROUNDINGS_REAL: Record<Environment | 'none', string> = {
+  city: 'Os prédios em volta também devem virar prédios reais, de fachadas variadas, com janelas, varandas e telhados, na mesma posição e altura; nada de blocos lisos de 3D.',
+  park: 'O parque também deve ficar real: árvores, gramados, caminhos e bancos, nos mesmos lugares.',
+  countryside: 'O campo também deve ficar real: pastos, plantações, cercas e estradas de terra, nos mesmos lugares.',
+  desert: 'O deserto também deve ficar real: dunas, pedras e vegetação seca, nos mesmos lugares.',
+  mountains: 'As montanhas também devem ficar reais, com rocha e mata, no mesmo formato e altura.',
+  coast: 'O litoral também deve ficar real: mar, praia e coqueiros, nos mesmos lugares.',
+  none: 'O terreno em volta também deve ficar real, sem aparência de 3D.',
+}
 const TIMES: Record<TimeOfDay, string> = {
   day: 'de dia, com sol e céu claro',
   sunset: 'no pôr do sol, com luz dourada e sombras longas',
@@ -94,9 +108,16 @@ function list(items: readonly string[]): string {
 interface Detail {
   hints: boolean
   nameLength: number
+  /** Where each screen hangs (false: just "telões"; they show in the photo anyway). */
+  screenPlaces: boolean
 }
 
-const SHORTER: Detail[] = [{ hints: true, nameLength: 80 }, { hints: false, nameLength: 80 }, { hints: false, nameLength: 40 }]
+const SHORTER: Detail[] = [
+  { hints: true, nameLength: 80, screenPlaces: true },
+  { hints: false, nameLength: 80, screenPlaces: true },
+  { hints: false, nameLength: 40, screenPlaces: true },
+  { hints: false, nameLength: 30, screenPlaces: false },
+]
 const hintOf = (hint: string, detail: Detail) => (detail.hints ? ` (${lower(hint)})` : '')
 const cut = (name: string, detail: Detail) => {
   const trimmed = name.trim()
@@ -185,14 +206,16 @@ function writePrompt(spec: StadiumSpec, scene: PhotoScene, detail: Detail): stri
     (x): x is string => typeof x === 'string',
   )
   if (lights.length) stadium.push(list(lights))
-  if (spec.screens) stadium.push(`telões ${list(spec.screens.positions.map((p) => SCREENS[p]))}`)
+  if (spec.screens) stadium.push(detail.screenPlaces ? `telões ${list(spec.screens.positions.map((p) => SCREENS[p]))}` : 'telões')
   const where = spec.surroundings ? SURROUNDINGS[spec.surroundings.environment] : 'num terreno plano e aberto'
   const describe = `${stadium.join('; ')}; ${where}. Cores do clube: ${list([...new Set([colorName(colors.primary), colorName(colors.secondary)])])}.`
 
   const sceneText = `Cena: ${TIMES[scene.time]}; ${CROWDS[scene.crowd]}. Céu e luz coerentes com a hora.`
+  // Details near the stadium are welcome (owner's test, 2026-12-18: entrances, perimeter and parking made it better).
   const realism =
-    'Pode acrescentar realismo: texturas reais de concreto, metal, vidro e grama, pessoas, carros, árvores e reflexos, sem mudar nenhuma estrutura.'
-  const forbid = 'Não acrescente estruturas, não troque cores e não adicione logos, patrocínios nem textos além dos que já aparecem na imagem.'
+    'Pode acrescentar realismo: texturas reais, pessoas, carros, árvores, reflexos e detalhes do entorno próximo (entradas, grades, calçadas, estacionamento), sem mudar a estrutura do estádio. ' +
+    SURROUNDINGS_REAL[spec.surroundings?.environment ?? 'none']
+  const forbid = 'Não acrescente estruturas ao estádio, não troque cores e não adicione logos, patrocínios nem textos além dos que já aparecem na imagem.'
 
   return [ask, describe, sceneText, realism, forbid].join('\n\n')
 }

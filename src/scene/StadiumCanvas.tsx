@@ -60,6 +60,7 @@ import FreeCurveEditor from './FreeCurveEditor'
 import RoofPointEditor from './RoofPointEditor'
 import { DEFAULT_CONCRETE_COLOR } from '../core/constants'
 import Track from './Track'
+import PhotoEnvironment from './PhotoEnvironment'
 
 // Where the sun is. Used by both the sky and the directional light,
 // so the light comes from where the sun appears.
@@ -176,6 +177,8 @@ export default function StadiumCanvas() {
     >
       {/* Sky, sun or moon and stars: day or night (SceneLighting). */}
       <SceneLighting />
+      {/* What the realistic materials reflect (photo mode only, phase 38). */}
+      <PhotoEnvironment />
 
       <Field />
       <StreetLevel>

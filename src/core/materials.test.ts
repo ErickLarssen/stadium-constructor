@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { DETAIL_SIZE, detailColorPixels, detailRoughnessPixels, detailTexture, type DetailKind, SURFACES, type SurfaceKind } from './materials'
+import { DETAIL_SIZE, DETAIL_TILE_METERS, ENVIRONMENT_LOOK, environmentTime, detailColorPixels, detailRoughnessPixels, detailTexture, type DetailKind, SURFACES, type SurfaceKind } from './materials'
 
 const KINDS: DetailKind[] = ['concrete', 'asphalt', 'membrane']
 const mean = (a: ArrayLike<number>) => Array.from(a).reduce((s, v) => s + v, 0) / a.length
@@ -74,5 +74,19 @@ describe('detail textures made by code', () => {
     const greens = rough.filter((_, i) => i % 4 === 1)
     expect(mean(greens) / 255).toBeCloseTo(0.9, 1)
     expect(Math.max(...greens)).toBeLessThanOrEqual(255)
+  })
+})
+
+describe('surroundings for reflections (step 2)', () => {
+  it('sunset wins over night, night over day', () => {
+    expect(environmentTime(false, false)).toBe('day')
+    expect(environmentTime(true, false)).toBe('night')
+    expect(environmentTime(true, true)).toBe('sunset')
+  })
+
+  it('the night sky is darker than the day sky; every texture covers some meters', () => {
+    const light = (hex: string) => parseInt(hex.slice(1, 3), 16) + parseInt(hex.slice(3, 5), 16) + parseInt(hex.slice(5, 7), 16)
+    expect(light(ENVIRONMENT_LOOK.night.zenith)).toBeLessThan(light(ENVIRONMENT_LOOK.day.zenith))
+    for (const m of Object.values(DETAIL_TILE_METERS)) expect(m).toBeGreaterThan(0)
   })
 })

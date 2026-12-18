@@ -20,6 +20,7 @@ import { useStadiumStore } from '../store/useStadiumStore'
 import { CatalogRoofEdge, CatalogRoofPieces, CatalogRoofSurface } from './CatalogRoof'
 import { CORRUGATION } from './roofTexture'
 import { toBufferGeometry } from './toBufferGeometry'
+import SurfaceMaterial from './SurfaceMaterial'
 
 const STEEL_COLOR = '#8a8f96'
 
@@ -37,7 +38,7 @@ function StructureInstances({ geometry, matrices }: { geometry: BufferGeometry; 
   return (
     // key: an InstancedMesh has a fixed size, so a new count needs a new mesh.
     <instancedMesh key={count} ref={ref} args={[geometry, undefined, count]}>
-      <meshLambertMaterial color={STEEL_COLOR} />
+      <SurfaceMaterial surface="steel" color={STEEL_COLOR} />
     </instancedMesh>
   )
 }
@@ -122,8 +123,9 @@ export default function Roof() {
           {/* Translucent: see-through, drawn after the solid parts (depthWrite off). */}
           {!design && (
           <mesh geometry={slab} renderOrder={translucent ? 1 : 0}>
-            <meshLambertMaterial
+            <SurfaceMaterial
               key={`${translucent ? 'translucent' : 'opaque'}:${style === 'metal'}`}
+              surface={style === 'metal' ? 'steel' : 'membrane'}
               color={color}
               map={style === 'metal' ? CORRUGATION : null}
               transparent={translucent}
@@ -134,12 +136,12 @@ export default function Roof() {
           )}
           {frame && (
             <mesh geometry={frame}>
-              <meshLambertMaterial color={design?.frame && palette ? toneHex(design.frame.color, palette) : STEEL_COLOR} />
+              <SurfaceMaterial surface="steel" color={design?.frame && palette ? toneHex(design.frame.color, palette) : STEEL_COLOR} />
             </mesh>
           )}
           {structure && <StructureInstances geometry={structure.geometry} matrices={structure.matrices} />}
           <mesh geometry={backWall}>
-            <meshLambertMaterial color={wallColor} />
+            <SurfaceMaterial surface="concrete" color={wallColor} />
           </mesh>
         </group>
       ))}

@@ -404,7 +404,7 @@ Cancelada em 2026-12-13 (decisão do dono): no teste no navegador, as peças est
 
 - [x] **Pesquisa**: cor medida, aspereza e metal dos materiais do estádio, e o custo da oclusão de ambiente e do brilho (REFERENCIAS §7, "Materiais (PBR)")
 - [x] **Etapa 1 — Dados dos materiais**: `core/materials.ts` com a tabela `SURFACES` (concreto, plástico das cadeiras, aço, vidro, membrana, grama, asfalto, piso, pintura de carro, pneu) e as texturas por código (`detailTexture`: poros do concreto, grão e pedrinhas do asfalto, trama da membrana; repetem sem emenda), com os pixels para cor e aspereza
-- [ ] Etapa 2 — Materiais no modo foto (material realista e ambiente de reflexo gerado por código)
+- [x] **Etapa 2 — Materiais no modo foto**: `SurfaceMaterial` usa o material simples no editor e o realista no modo foto (concreto da arquibancada, cadeiras, cobertura e treliças, fachada, gramado e piso, veículos com pintura envernizada, vidro e pneu); a textura de detalhe sai da posição no mundo (sem coordenadas de textura); `PhotoEnvironment` gera por código o céu refletido (dia, pôr do sol, noite), entregue a cada material, e o chão reflete menos para não ficar cinza. Medido no estádio grande com cobertura, cerca e veículos: editor 95 fps (igual), modo foto 45 → 42 fps
 - [ ] Etapa 3 — Oclusão de ambiente e brilho ("Acabamento realista" na barra do modo foto)
 - [ ] Etapa 4 — Fechamento (ARQUITETURA, fps, build, testes, lint)
 

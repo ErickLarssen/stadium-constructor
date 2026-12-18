@@ -35,29 +35,61 @@ export interface SurfaceLook {
   detailStrength: number
   /** Measured reflectance (albedo, 0 to 1, linear) when the surface has its own color, or null (it takes the club colors). */
   albedo: number | null
+  /** How much of the surroundings it reflects (1 = all; ground surfaces less, or seen low they turn gray: a look). */
+  reflection: number
 }
 
 export const SURFACES: Record<SurfaceKind, SurfaceLook> = {
   // Concrete: albedo 0.51 (Physically Based); matte (a look).
-  concrete: { roughness: 0.9, metalness: 0, clearcoat: 0, detail: 'concrete', detailStrength: 0.35, albedo: 0.51 },
+  concrete: { roughness: 0.9, metalness: 0, clearcoat: 0, detail: 'concrete', detailStrength: 0.25, albedo: 0.51, reflection: 1 },
   // Seats: glossy plastic 0.1 to matte 0.4 (Roblox): a stadium seat is in between, weathered (a look within that range).
-  seatPlastic: { roughness: 0.35, metalness: 0, clearcoat: 0, detail: null, detailStrength: 0, albedo: null },
+  seatPlastic: { roughness: 0.35, metalness: 0, clearcoat: 0, detail: null, detailStrength: 0, albedo: null, reflection: 1 },
   // Steel (roof trusses, frames, posts): metal; stainless albedo about 0.64 (Physically Based); brushed (a look).
-  steel: { roughness: 0.45, metalness: 1, clearcoat: 0, detail: null, detailStrength: 0, albedo: 0.64 },
+  steel: { roughness: 0.45, metalness: 1, clearcoat: 0, detail: null, detailStrength: 0, albedo: 0.64, reflection: 1 },
   // Glass: roughness 0 is clear window glass (Autodesk).
-  glass: { roughness: 0.05, metalness: 0, clearcoat: 0, detail: null, detailStrength: 0, albedo: null },
+  glass: { roughness: 0.05, metalness: 0, clearcoat: 0, detail: null, detailStrength: 0, albedo: null, reflection: 1 },
   // A PTFE membrane: woven fibre under a coating (§5): soft sheen (a look).
-  membrane: { roughness: 0.6, metalness: 0, clearcoat: 0, detail: 'membrane', detailStrength: 0.12, albedo: null },
+  membrane: { roughness: 0.6, metalness: 0, clearcoat: 0, detail: 'membrane', detailStrength: 0.12, albedo: null, reflection: 1 },
   // Grass: albedo about 0.1 (Physically Based); matte (a look). The field keeps its own mowing texture.
-  grass: { roughness: 0.95, metalness: 0, clearcoat: 0, detail: null, detailStrength: 0, albedo: 0.1 },
+  grass: { roughness: 0.95, metalness: 0, clearcoat: 0, detail: null, detailStrength: 0, albedo: 0.1, reflection: 0.25 },
   // Fresh asphalt: albedo 0.04 (Physically Based); matte with a grain (a look).
-  asphalt: { roughness: 0.92, metalness: 0, clearcoat: 0, detail: 'asphalt', detailStrength: 0.45, albedo: 0.043 },
+  asphalt: { roughness: 0.92, metalness: 0, clearcoat: 0, detail: 'asphalt', detailStrength: 0.45, albedo: 0.043, reflection: 0.25 },
   // Paving stones of the plaza: like concrete (a look).
-  paving: { roughness: 0.85, metalness: 0, clearcoat: 0, detail: 'concrete', detailStrength: 0.25, albedo: null },
+  paving: { roughness: 0.85, metalness: 0, clearcoat: 0, detail: 'concrete', detailStrength: 0.25, albedo: null, reflection: 0.25 },
   // Car paint: a nonmetal under a clear coat (PlayCanvas); the coat is glossy (a look).
-  carPaint: { roughness: 0.4, metalness: 0, clearcoat: 1, detail: null, detailStrength: 0, albedo: null },
+  carPaint: { roughness: 0.4, metalness: 0, clearcoat: 1, detail: null, detailStrength: 0, albedo: null, reflection: 1 },
   // Tyre rubber: albedo 0.023 (Physically Based); matte (a look).
-  tyre: { roughness: 0.9, metalness: 0, clearcoat: 0, detail: null, detailStrength: 0, albedo: 0.023 },
+  tyre: { roughness: 0.9, metalness: 0, clearcoat: 0, detail: null, detailStrength: 0, albedo: 0.023, reflection: 1 },
+}
+
+/** How many meters one copy of each detail texture covers (a look: pores and grains at a believable size). */
+export const DETAIL_TILE_METERS: Record<DetailKind, number> = { concrete: 6, asphalt: 1.5, membrane: 1 }
+
+export type EnvironmentTime = 'day' | 'sunset' | 'night'
+
+export interface EnvironmentLook {
+  /** Colors of the sky straight up, at the horizon and of the ground (what the surfaces reflect). */
+  zenith: string
+  horizon: string
+  ground: string
+  /** How strongly the surroundings light and reflect on the realistic materials (a look). */
+  intensity: number
+}
+
+/**
+ * The surroundings reflected by the realistic materials in photo mode (step 2), made by code (no
+ * picture downloaded): a sky gradient over a ground, following day, sunset and night. Colors close to
+ * the scene sky (core/dayNight.ts); all a look.
+ */
+export const ENVIRONMENT_LOOK: Record<EnvironmentTime, EnvironmentLook> = {
+  day: { zenith: '#4f7fc4', horizon: '#c9dcec', ground: '#5d5b52', intensity: 0.45 },
+  sunset: { zenith: '#34497e', horizon: '#ff9a4a', ground: '#4a362c', intensity: 0.4 },
+  night: { zenith: '#04060c', horizon: '#141b2a', ground: '#0a0a0c', intensity: 0.5 },
+}
+
+/** Which surroundings: sunset wins (it only exists in photo mode), then night. */
+export function environmentTime(night: boolean, sunset: boolean): EnvironmentTime {
+  return sunset ? 'sunset' : night ? 'night' : 'day'
 }
 
 /** Pixels per side of a detail texture (a look: fine enough up close, small in memory). */

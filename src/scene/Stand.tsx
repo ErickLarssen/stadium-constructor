@@ -47,6 +47,7 @@ import StandingRails from './StandingRails'
 import { useSeatTextMosaic } from './useSeatTextMosaic'
 import { toBufferGeometry } from './toBufferGeometry'
 import { useStandBenchCut } from './useStandBenchCut'
+import SurfaceMaterial from './SurfaceMaterial'
 
 /**
  * The seat models (core/seatModels.ts), made once and shared by every seat of every stand.
@@ -195,7 +196,7 @@ export function SeatInstances({ model, matrices, tags, paint, mosaic, seatMap, o
           : undefined
       }
     >
-      <meshLambertMaterial color="#ffffff" />
+      <SurfaceMaterial surface="seatPlastic" color="#ffffff" />
     </instancedMesh>
   )
 }
@@ -405,15 +406,15 @@ function Stand({
   return (
     <group position={transform.position} rotation={[0, transform.rotationY, 0]}>
       <mesh geometry={parts.steps}>
-        <meshLambertMaterial color={concreteColor} />
+        <SurfaceMaterial surface="concrete" color={concreteColor} />
       </mesh>
       <mesh geometry={parts.frontWall}>
-        <meshLambertMaterial color={parapetColor} />
+        <SurfaceMaterial surface="concrete" color={parapetColor} />
       </mesh>
       <StandingRails matrices={standingRails} />
       {railing && <Railing style={railing} tier={tier} placement={placement} field={field} layout={layout} parapetColor={parapetColor} />}
       <mesh geometry={parts.backWall}>
-        <meshLambertMaterial color={primaryColor} />
+        <SurfaceMaterial surface="concrete" color={primaryColor} />
       </mesh>
       {tier.boxBand && (
         <Boxes placement={placement} band={tier.boxBand} field={field} layout={layout} parapetColor={secondaryColor} tier={tier} />

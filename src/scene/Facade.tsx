@@ -8,6 +8,7 @@ import { buildFacadePieces, facadeColor } from '../core/facadeStyles'
 import { skinMesh } from '../core/facadeSkin'
 import { useStadiumStore } from '../store/useStadiumStore'
 import { concreteTexture, metalTexture } from './facadeTextures'
+import SurfaceMaterial from './SurfaceMaterial'
 
 const UNIT_BOX = new BoxGeometry(1, 1, 1)
 const CUSHION = new SphereGeometry(0.5, 14, 8)
@@ -62,11 +63,11 @@ export default function Facade() {
   return (
     <group>
       <mesh geometry={skin}>
-        {facade.style === 'concrete' && <meshLambertMaterial key="concrete" map={concrete} color={color} />}
-        {facade.style === 'metal' && <meshLambertMaterial key="metal" map={metal} color={color} />}
+        {facade.style === 'concrete' && <SurfaceMaterial key="concrete" surface="concrete" map={concrete} color={color} />}
+        {facade.style === 'metal' && <SurfaceMaterial key="metal" surface="steel" map={metal} color={color} />}
         {facade.style === 'cushions' && <meshLambertMaterial key="cushions" color={FRAME_COLOR} />}
         {facade.style === 'truss' && <meshLambertMaterial key="truss" color={DARK_WALL} />}
-        {facade.style === 'glass' && <meshLambertMaterial key="glass" color={color} transparent opacity={0.55} depthWrite={false} />}
+        {facade.style === 'glass' && <SurfaceMaterial key="glass" surface="glass" color={color} transparent opacity={0.55} depthWrite={false} />}
       </mesh>
       {count > 0 && (
         <instancedMesh key={`${facade.style}${count}`} ref={piecesRef} args={[facade.style === 'cushions' ? CUSHION : UNIT_BOX, undefined, count]}>

@@ -13,6 +13,8 @@ import { buildVehicle, VEHICLE_PARTS, vehicleMatrix, vehiclePlacements, type Veh
 import { nightAmount } from './nightAmount'
 import { toBufferGeometry } from './toBufferGeometry'
 import { useStadiumStore } from '../store/useStadiumStore'
+import SurfaceMaterial from './SurfaceMaterial'
+import type { SurfaceKind } from '../core/materials'
 
 /** Tinted glass, black tyres, silver hubcaps, warm white headlights, red taillights, dark trim (a look). */
 const PART_COLOR: Record<Exclude<VehiclePart, 'body'>, string> = {
@@ -42,6 +44,17 @@ function geometryOf(kind: VehicleKind, part: VehiclePart): BufferGeometry {
   return parts[part]
 }
 
+/** What each part is made of in photo mode (core/materials.ts). Lights are covered by glass. */
+const PART_SURFACE: Record<VehiclePart, SurfaceKind> = {
+  body: 'carPaint',
+  glass: 'glass',
+  tyre: 'tyre',
+  hubcap: 'steel',
+  light: 'glass',
+  tail: 'glass',
+  trim: 'seatPlastic',
+}
+
 function Part({ kind, part, list }: { kind: VehicleKind; part: VehiclePart; list: readonly VehiclePlacement[] }) {
   const ref = useRef<InstancedMesh>(null)
   const material = useRef<MeshLambertMaterial>(null)
@@ -63,8 +76,9 @@ function Part({ kind, part, list }: { kind: VehicleKind; part: VehiclePart; list
   })
   return (
     <instancedMesh key={list.length} ref={ref} args={[geometryOf(kind, part), undefined, list.length]}>
-      <meshLambertMaterial
+      <SurfaceMaterial
         ref={material}
+        surface={PART_SURFACE[part]}
         color={part === 'body' ? '#ffffff' : PART_COLOR[part]}
         emissive={glow?.color ?? '#000000'}
         emissiveIntensity={0}

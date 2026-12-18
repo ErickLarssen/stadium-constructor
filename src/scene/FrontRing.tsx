@@ -18,6 +18,7 @@ import { SeatInstances } from './Stand'
 import { StairInstances } from './AisleStairs'
 import { toBufferGeometry } from './toBufferGeometry'
 import { polygonPlane, rectPoints } from './polygonPlane'
+import SurfaceMaterial from './SurfaceMaterial'
 
 interface SectionProps {
   section: FrontRingSection
@@ -71,10 +72,10 @@ function FrontRingSectionView({ section, tier, field, seatColor, ownSeatColor, s
   return (
     <group position={transform.position} rotation={[0, transform.rotationY, 0]}>
       <mesh geometry={parts.steps}>
-        <meshLambertMaterial color={concreteColor} />
+        <SurfaceMaterial surface="concrete" color={concreteColor} />
       </mesh>
       <mesh geometry={parts.parapet}>
-        <meshLambertMaterial color={parapetColor} />
+        <SurfaceMaterial surface="concrete" color={parapetColor} />
       </mesh>
       <StairInstances stairs={stairs} />
       {seatGroups.map((group) => (

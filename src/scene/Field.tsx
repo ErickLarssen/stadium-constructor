@@ -14,6 +14,7 @@ import { groundTexture, groundTint } from './groundTexture'
 import { streetHole } from '../core/sunkenSite'
 import { polygonPlane, rectPoints } from './polygonPlane'
 import { useStadiumStore } from '../store/useStadiumStore'
+import SurfaceMaterial from './SurfaceMaterial'
 
 // Flat things are stacked a few centimeters apart so they do not flicker
 // ("z-fighting") when the camera is far away.
@@ -222,7 +223,7 @@ export default function Field() {
       {/* Large ground, so the field does not look like it is floating. */}
       <mesh position={[0, GROUND_Y + (pit?.depth ?? 0), 0]} rotation={FLAT} geometry={pit?.around ?? holed?.ground}>
         {!pit && !holed && <planeGeometry args={[GROUND_SIZE, GROUND_SIZE]} />}
-        <meshLambertMaterial key={ground ? look.groundKind : 'plain'} color={tint} map={ground} />
+        <SurfaceMaterial key={ground ? look.groundKind : 'plain'} surface="paving" color={tint} map={ground} />
       </mesh>
       {pit && (
         <mesh position={[pit.center[0], GROUND_Y, pit.center[1]]} rotation={FLAT} geometry={pit.floor}>
@@ -232,23 +233,23 @@ export default function Field() {
 
       {floor && (
         <mesh position={[0, FLOOR_Y, 0]} rotation={FLAT} geometry={floor}>
-          <meshLambertMaterial color={STADIUM_FLOOR_COLOR} />
+          <SurfaceMaterial surface="concrete" color={STADIUM_FLOOR_COLOR} />
         </mesh>
       )}
 
       {/* Runoff strip around the pitch (darker green). */}
       <mesh position={[0, RUNOFF_Y, 0]} rotation={FLAT} geometry={holed?.runoff}>
         {!holed && <planeGeometry args={[runoffLength, runoffWidth]} />}
-        <meshLambertMaterial color="#2f6b2a" />
+        <SurfaceMaterial surface="grass" color="#2f6b2a" />
       </mesh>
 
       {/* The pitch itself. */}
       <mesh position={[0, PITCH_Y, 0]} rotation={FLAT}>
         <planeGeometry args={[field.length, field.width]} />
         {grassTexture ? (
-          <meshLambertMaterial key="pattern" map={grassTexture} />
+          <SurfaceMaterial key="pattern" surface="grass" map={grassTexture} />
         ) : (
-          <meshLambertMaterial key="plain" color={GRASS_COLOR} />
+          <SurfaceMaterial key="plain" surface="grass" color={GRASS_COLOR} />
         )}
       </mesh>
 

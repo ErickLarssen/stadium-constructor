@@ -1,0 +1,86 @@
+// The entrances on the facade (phase 36, step 2; core/entrances.ts): the steel frame of every portal, the
+// dark opening, the canopy and a plate with the letter of the gate in the club colors. Three InstancedMeshes and
+// one small plane per letter plate; it only reads the spec. Placed inside StreetLevel, like the turnstiles.
+
+import { useEffect, useLayoutEffect, useMemo, useRef } from 'react'
+import { BoxGeometry, CanvasTexture, type InstancedMesh, SRGBColorSpace } from 'three'
+import { computeCapacity } from '../core/capacity'
+import { entranceBoxes, entrances } from '../core/entrances'
+import { useStadiumStore } from '../store/useStadiumStore'
+
+const UNIT_BOX = new BoxGeometry(1, 1, 1)
+/**
+ * A steel frame (the wall is often in the club color, so the frame stands out from it), a dark opening
+ * (the hall inside, in shade) and a light canopy like the one over the turnstiles (a look).
+ */
+const FRAME_COLOR = '#7d8387'
+const OPENING_COLOR = '#16191c'
+const CANOPY_COLOR = '#e4e2dc'
+/** Pixels of a letter plate (a look: sharp enough seen from the street). */
+const PLATE_PIXELS = 128
+
+function Boxes({ matrices, color }: { matrices: Float32Array; color: string }) {
+  const count = matrices.length / 16
+  const ref = useRef<InstancedMesh>(null)
+  useLayoutEffect(() => {
+    const mesh = ref.current
+    if (!mesh) return
+    mesh.instanceMatrix.array.set(matrices)
+    mesh.instanceMatrix.needsUpdate = true
+    mesh.computeBoundingSphere()
+  }, [matrices])
+  if (count === 0) return null
+  return (
+    <instancedMesh key={count} ref={ref} args={[UNIT_BOX, undefined, count]}>
+      <meshLambertMaterial color={color} />
+    </instancedMesh>
+  )
+}
+
+/** A square plate in the second club color with the letter in the first (the wall is often the first). The caller disposes it. */
+function plateTexture(letter: string, background: string, ink: string): CanvasTexture {
+  const canvas = document.createElement('canvas')
+  canvas.width = PLATE_PIXELS
+  canvas.height = PLATE_PIXELS
+  const ctx = canvas.getContext('2d')!
+  ctx.fillStyle = background
+  ctx.fillRect(0, 0, PLATE_PIXELS, PLATE_PIXELS)
+  ctx.fillStyle = ink
+  ctx.font = `bold ${Math.round(PLATE_PIXELS * (letter.length > 1 ? 0.55 : 0.75))}px system-ui, sans-serif`
+  ctx.textAlign = 'center'
+  ctx.textBaseline = 'middle'
+  ctx.fillText(letter, PLATE_PIXELS / 2, PLATE_PIXELS * 0.54)
+  const texture = new CanvasTexture(canvas)
+  texture.colorSpace = SRGBColorSpace
+  texture.anisotropy = 8
+  return texture
+}
+
+function Plate({ letter, x, y, z, angle, size, background, ink }: { letter: string; x: number; y: number; z: number; angle: number; size: number; background: string; ink: string }) {
+  const texture = useMemo(() => plateTexture(letter, background, ink), [letter, background, ink])
+  useEffect(() => () => texture.dispose(), [texture])
+  // A plane faces +z; turned so it faces out of the wall (angle 0 = +x).
+  return (
+    <mesh position={[x, y, z]} rotation={[0, Math.PI / 2 - angle, 0]}>
+      <planeGeometry args={[size, size]} />
+      <meshLambertMaterial map={texture} />
+    </mesh>
+  )
+}
+
+export default function Entrances() {
+  const spec = useStadiumStore((state) => state.spec)
+  const { primary, secondary } = spec.meta.colors
+  const boxes = useMemo(() => (spec.operation?.entrances ? entranceBoxes(entrances(spec, computeCapacity(spec))) : null), [spec])
+  if (!boxes) return null
+  return (
+    <group>
+      <Boxes matrices={boxes.frames} color={FRAME_COLOR} />
+      <Boxes matrices={boxes.openings} color={OPENING_COLOR} />
+      <Boxes matrices={boxes.canopies} color={CANOPY_COLOR} />
+      {boxes.signs.map((sign) => (
+        <Plate key={sign.letter} {...sign} background={secondary} ink={primary} />
+      ))}
+    </group>
+  )
+}

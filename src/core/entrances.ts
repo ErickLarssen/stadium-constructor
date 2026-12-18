@@ -36,6 +36,12 @@ export const FRAME = { side: 0.6, top: 0.8, depth: 0.4 }
 export const CANOPY = { depth: 3, thickness: 0.35, extra: 0.5 }
 /** Room kept between a portal and an exit ramp (a look, as TOWER_GAP). */
 export const RAMP_GAP = 1.5
+/**
+ * The outline of the stadium bridges the open corners (a rectangular stadium) with straight lines: a
+ * portal farther than this from a real piece of wall stands in such a gap, so it is left out (a look:
+ * a flat portal on a curved wall moves out less than this).
+ */
+export const ON_WALL = 2
 /** How far a portal may slide along the wall to clear a ramp before it is left out (a look). */
 export const MAX_SLIDE = 25
 
@@ -190,6 +196,61 @@ function topAt(pieces: readonly { a: Point; b: Point; top: number; bottom: numbe
     const distance = Math.hypot(x - (a[0] + t * ex), z - (a[1] + t * ez))
     if (!best || distance < best.distance) best = { distance, top, bottom }
   }
-  // Over a street (phase 32) the skin starts high up and the ground floor is open: no wall to put a portal on.
-  return best && best.bottom <= SKIN_BOTTOM + 1e-6 ? best.top : null
+  // In an open corner there is no wall, and over a street (phase 32) the skin starts high up and the
+  // ground floor is open: no wall to put a portal on.
+  return best && best.distance <= ON_WALL && best.bottom <= SKIN_BOTTOM + 1e-6 ? best.top : null
+}
+
+/** The letter plate on the wall above the portal: its size and the gap over the frame (a look). */
+export const SIGN = { size: 1.6, gap: 0.3, margin: 0.2 }
+/**
+ * Everything of the portal starts this far out of the wall, so no face lies on the wall and flickers with
+ * it (a look); the dark opening is this thick.
+ */
+const WALL_CLEAR = 0.05
+const OPENING_OUT = 0.05
+
+/** What the scene draws: unit-box matrices (column-major) and the letter plates. */
+export interface EntranceBoxes {
+  /** Pillars and lintel (steel). */
+  frames: Float32Array
+  /** The dark opening in front of the wall. */
+  openings: Float32Array
+  canopies: Float32Array
+  /** A square plate facing out (angle) with the letter, its middle at (x, y, z); only where the wall is tall enough. */
+  signs: { letter: string; x: number; y: number; z: number; angle: number; size: number }[]
+}
+
+/** A unit box `w` along the wall, `h` up, `d` out of it, its middle `out` meters out of the wall at height y. */
+function portalBox(target: number[], portal: Entrance, along: number, out: number, y: number, w: number, h: number, d: number) {
+  const [nx, nz] = [Math.cos(portal.angle), Math.sin(portal.angle)]
+  const [tx, tz] = [-nz, nx]
+  const x = portal.x + tx * along + nx * (out + WALL_CLEAR)
+  const z = portal.z + tz * along + nz * (out + WALL_CLEAR)
+  // Columns: along the wall (w), up (h), out of it (d); then the position.
+  target.push(tx * w, 0, tz * w, 0, 0, h, 0, 0, nx * d, 0, nz * d, 0, x, y, z, 1)
+}
+
+export function entranceBoxes(list: Entrances): EntranceBoxes {
+  const frames: number[] = []
+  const openings: number[] = []
+  const canopies: number[] = []
+  const signs: EntranceBoxes['signs'] = []
+  for (const portal of list.portals) {
+    const { width: w, height: h } = portal
+    const top = h + FRAME.top
+    for (const side of [-1, 1]) portalBox(frames, portal, side * (w / 2 + FRAME.side / 2), FRAME.depth / 2, top / 2, FRAME.side, top, FRAME.depth)
+    // The lintel above the canopy (they would overlap and flicker).
+    const lintel = FRAME.top - CANOPY.thickness
+    portalBox(frames, portal, 0, FRAME.depth / 2, top - lintel / 2, w, lintel, FRAME.depth)
+    portalBox(openings, portal, 0, OPENING_OUT / 2, h / 2, w, h, OPENING_OUT)
+    // The canopy: its underside at the top of the opening, out from the wall.
+    portalBox(canopies, portal, 0, CANOPY.depth / 2, h + CANOPY.thickness / 2, w + 2 * (FRAME.side + CANOPY.extra), CANOPY.thickness, CANOPY.depth)
+    const y = top + SIGN.gap + SIGN.size / 2
+    if (y + SIGN.size / 2 + SIGN.margin <= portal.wallTop) {
+      const out = WALL_CLEAR + FRAME.depth / 2
+      signs.push({ letter: portal.letter, x: portal.x + Math.cos(portal.angle) * out, y, z: portal.z + Math.sin(portal.angle) * out, angle: portal.angle, size: SIGN.size })
+    }
+  }
+  return { frames: new Float32Array(frames), openings: new Float32Array(openings), canopies: new Float32Array(canopies), signs }
 }

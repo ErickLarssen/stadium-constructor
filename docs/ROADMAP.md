@@ -361,7 +361,13 @@ Cancelada em 2026-12-13 (decisão do dono): no teste no navegador, as peças est
 **Pronto quando:** cidade densa ao redor do estádio grande sem cair abaixo de 45 fps na qualidade Alta.
 
 ## Fase 35 — Anel inferior sem pista
-- [ ] Pesquisa antes de começar: reformas reais que tiraram a pista de atletismo e aproximaram a arquibancada do campo (distâncias, inclinação, cantos), registradas no `REFERENCIAS.md` §6
+- [x] Pesquisa antes de começar: reformas reais que tiraram a pista de atletismo e aproximaram a arquibancada do campo (distâncias, inclinação, cantos), registradas no `REFERENCIAS.md` §6 (gramado rebaixado cerca de 1,80 m, de ~35 m para ~12 m do campo, ~72 mil para ~85 mil lugares)
+- [x] **Etapa 1 — Dados e cálculo** (`core/frontRing.ts`): campo `layout.frontRing` (opcional, só no oval com os dois fundos iguais ao formato); ligar tira a pista, mantém o oval antigo no lugar e sobe o anel inferior `PITCH_DROP` (1,80 m, guardado em `lift` para desligar sem perder nada); as fileiras novas seguem o campo (lados retos, cantos em arco), começam a `FRONT_RING_BASE` (1 m) e param a um corredor (`FRONT_RING_GAP`, 1,2 m, §3) da frente do oval e abaixo da primeira fileira antiga
+- [ ] Etapa 2 — Capacidade e viabilidade (lugares novos, valor C das fileiras novas e visão das primeiras fileiras antigas por cima delas)
+- [ ] Etapa 3 — Desenho 3D (degraus, mureta e corredor, cadeiras)
+- [ ] Etapa 4 — Escadas e acabamento (escadas alinhadas às do anel antigo, borda do gramado rebaixado)
+- [ ] Etapa 5 — Painel ("Tirar a pista e aproximar a arquibancada" e a distância da primeira fileira nova)
+- [ ] Etapa 6 — Fechamento (ARQUITETURA, fps, build, testes, lint)
 - [ ] Opção no estádio oval: tirar a pista e trazer a borda de dentro do anel inferior para perto do campo, em retângulo, mantendo a forma oval por fora e os anéis de cima; campo um pouco rebaixado; capacidade, visibilidade e viabilidade recalculadas; nome genérico na tela
 
 **Pronto quando:** um estádio oval com pista vira, com uma opção, um estádio sem pista com mais lugares, e os números de capacidade e de visibilidade continuam corretos.

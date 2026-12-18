@@ -126,6 +126,7 @@ Isso pode virar um **mapa de calor "quem se molha"** e um aviso no relatório de
 | **Quzhou Stadium (China, MAD)** | Abrigado na terra: arquibancadas sob colinas de grama suaves, o estádio parece uma cratera verde no parque. | **Colina** encostada na parede |
 | **Proposta do BIG para Washington (2016, não construída)** | Um fosso de água em volta do estádio, atravessado por pontes que o ligam aos parques. | **Lago** em volta, com passarelas |
 | **Lusail** | Arquibancada vista de fora como um "vaso" dourado; entradas sob a curva da fachada; estádio sobre um **pódio** largo. | Fachada que segue o corte da arquibancada; **pódio/plataforma** de acesso |
+| **Estádio Más Monumental (Buenos Aires), reforma de 2020 a 2025** — "Reforma que tirou a pista de atletismo" [Secundária] | A pista saiu, o gramado foi **rebaixado cerca de 1,80 m** ("quase dois metros"; cerca de 35 mil m³ de terra escavada), e **arquibancadas baixas novas** foram construídas nos quatro lados, na frente do anel oval antigo, até a beira do gramado. A distância do torcedor ao campo caiu de **~35 m para ~12 m** e a capacidade subiu de **~72 mil para ~85 mil**. | **Tirar a pista e aproximar a arquibancada** (Fase 35): um anel novo junto ao campo, na frente do oval antigo, com o campo rebaixado |
 | **Maracanã** | Cobertura de cabos com um anel de compressão sobre **60 pilares** e três anéis de tração. | Mesma "roda de bicicleta" com pilares visíveis por fora |
 
 ### Paredão de camarotes (pesquisa de 2026-12-08)
@@ -188,6 +189,7 @@ Recomendação: path tracing como "Foto realista" (fiel) e IA, se um dia entrar,
 - Green Guide 11.4 (alturas de guarda-corpo, acrescentado em 2026-12-10): https://www.westminster.gov.uk/media/document/guide-to-safety-at-sports-grounds
 - Paredão de camarotes: https://www.fordfield.com/stadium-info/about-ford-field , https://suitehop.com/venues/nissan-stadium-suites e https://eventescapes.com/venues/la-bombonera/seating-guide
 - Path tracing para three.js: https://github.com/gkjohnson/three-gpu-pathtracer
+- Reforma que tirou a pista de atletismo (acrescentado em 2026-12-17): https://topfootballstadiums.com/the-transformation-of-the-estadio-mas-monumental/ e https://elmarketingdeportivo.com/monumental-avances-81000-espectadores/
 - Árvores na calçada (acrescentado em 2026-12-16): https://www.prefeitura.sp.gov.br/cidade/secretarias/upload/meio_ambiente/MANUALARBORURBrev.pdf
 - Lote urbano mínimo (acrescentado em 2026-12-16): https://www.planalto.gov.br/ccivil_03/leis/l6766compilado.htm
 - Rua local (acrescentado em 2026-12-16): https://www.camaravinhedo.sp.gov.br/proposicoes/Leis-Complementares/2007/1/0/53989

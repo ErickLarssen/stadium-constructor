@@ -153,6 +153,7 @@ interface Layout {               // formato do estádio inteiro (v2) — o mesmo
   ovalExponent?: number;        // só no oval: expoente n da superelipse, 2 (elipse) a 6 — Fase 25, opcional (sem ele, 2)
   track: { enabled: boolean; color: string };   // só no oval: pista de atletismo
   ends?: { north: EndStyle; south: EndStyle };  // fundos com estilo próprio (Fase 10); sem o campo = 'same'
+  frontRing?: { setback: number; lift: number }; // Fase 35, só no oval com os dois fundos 'same': anel novo junto ao campo (sem pista)
 }
 
 interface StadiumSpec {

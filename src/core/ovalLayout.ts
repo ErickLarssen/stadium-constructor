@@ -88,9 +88,25 @@ export function firstRowDistance(spec: Pick<StadiumSpec, 'tiers' | 'field'>): nu
   return spec.tiers.find((tier) => tier.level === 0)?.setback ?? spec.field.runoff
 }
 
-/** Every point the first row must go around: the runoff corner and, with the track on, the track. */
+/**
+ * The new lower ring in front of the oval (phase 35, core/frontRing.ts), when it applies: only in an
+ * oval whose two ends follow the shape (a straight end has no oval to stop at).
+ */
+export function activeFrontRing(spec: Pick<StadiumSpec, 'layout'>): StadiumSpec['layout']['frontRing'] {
+  const { layout } = spec
+  if (layout.shape !== 'oval' || !layout.frontRing) return undefined
+  const ends = layout.ends
+  return !ends || (ends.north === 'same' && ends.south === 'same') ? layout.frontRing : undefined
+}
+
+/**
+ * Every point the first row must go around: the runoff corner and, with the track on, the track.
+ * With the new lower ring (phase 35) the track is gone but the oval stays where it was, so the
+ * track still counts here.
+ */
 export function ovalKeepOut(spec: Pick<StadiumSpec, 'field' | 'layout'>): KeepOutPoint[] {
-  return spec.layout.track.enabled ? [runoffKeepOut(spec.field), ...trackKeepOut()] : [runoffKeepOut(spec.field)]
+  const keepsTrackSpace = spec.layout.track.enabled || activeFrontRing(spec) !== undefined
+  return keepsTrackSpace ? [runoffKeepOut(spec.field), ...trackKeepOut()] : [runoffKeepOut(spec.field)]
 }
 
 /** The exponent of the oval rings: 2 (ellipse) unless the stadium has its own (phase 25). */
@@ -98,7 +114,7 @@ export function ovalExponent(spec: Pick<StadiumSpec, 'layout'>): number {
   return spec.layout.ovalExponent ?? OVAL_EXPONENT.ellipse
 }
 
-/** Whether the athletics track is drawn: only in oval stadiums, when turned on. */
+/** Whether the athletics track is drawn: only in oval stadiums, when turned on (never with the new lower ring). */
 export function hasTrack(spec: Pick<StadiumSpec, 'layout'>): boolean {
-  return spec.layout.shape === 'oval' && spec.layout.track.enabled
+  return spec.layout.shape === 'oval' && spec.layout.track.enabled && activeFrontRing(spec) === undefined
 }

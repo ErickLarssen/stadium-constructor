@@ -252,6 +252,14 @@ export const layoutSchema = z.object({
   /** Oval only: athletics track between the stands and the field. */
   track: z.object({ enabled: z.boolean(), color: hexColor }),
   /**
+   * Oval only (phase 35): the athletics track taken out and a new lower ring built in front of the
+   * oval, close to the field (see core/frontRing.ts). setback = distance of its first row from the
+   * field line; lift = how much the old tiers were raised above the grass when it was turned on
+   * (the pitch was lowered, PITCH_DROP), kept so turning it off gives back the same heights.
+   * Optional: without it, no new ring. Ignored unless the shape is oval with both ends "same".
+   */
+  frontRing: z.object({ setback: z.number().min(0).max(30), lift: z.number().min(0).max(5) }).optional(),
+  /**
    * Each end (behind the goals) can have its own style (phase 10, step 8):
    * same = follows the stadium shape; closed = straight end stand with corners closed at a
    * right angle; open = straight end stand, its two corners never built.

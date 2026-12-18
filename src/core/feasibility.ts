@@ -10,7 +10,10 @@
 //
 // Messages are UI text (pt-BR) and never name the tier or section: the panel adds that from `target`.
 
-import { computeCapacity, computePlaces } from './capacity'
+import { computeCapacity, computePlaces, frontRingPlaces } from './capacity'
+import { buildFrontRing, oldFrontSight } from './frontRing'
+import { standBenchCut } from './benches'
+import { rowCValues } from './viewQuality'
 import { STANDING_DENSITY } from './seating'
 import { AISLE_WIDTH } from './constants'
 import { isSectionBuilt, legLength, resolvePlanLayout, sectionPlan } from './sectionPlan'
@@ -68,6 +71,8 @@ export const FEASIBILITY = {
   maxViewingDistance: 190,
   /** REFERENCIAS.md §1 "Faixa plana ao redor do campo": mín. 2 m [Norma] (FIFA 2.3 / 5.3). */
   minRunoff: 2,
+  /** REFERENCIAS.md §1 "Valor C": mín. 60 mm [Norma] (FIFA 2.3). */
+  minCValue: 60,
 } as const
 
 /** Tolerance for comparing meters and degrees (0.8 stored as 0.8000000001 must not warn). */
@@ -466,6 +471,58 @@ export function checkOperation(spec: StadiumSpec): FeasibilityResult[] {
   return results
 }
 
+/**
+ * The new lower ring in front of the oval (phase 35): one line with what it adds, the C value of its
+ * own rows, and whether the first old rows still see the field line over it.
+ */
+export function checkFrontRing(spec: StadiumSpec): FeasibilityResult[] {
+  const ring = buildFrontRing(spec)
+  const lower = spec.tiers.find((tier) => tier.level === 0)
+  if (!ring || !lower) return []
+  const results: FeasibilityResult[] = []
+  const added = frontRingPlaces(ring, standBenchCut(spec.benches))
+  const places = added.seats + added.standing
+  results.push({
+    id: 'front-ring',
+    level: 'info',
+    message:
+      ring.tier.rows === 0
+        ? 'Sem pista, mas não cabe nenhuma fileira nova na frente do anel inferior: suba a altura da base dele para abrir espaço.'
+        : `Sem pista: ${ring.tier.rows} fileiras novas junto ao campo, com ${places.toLocaleString('pt-BR')} lugares, e o gramado ${formatNumber(spec.layout.frontRing?.lift ?? 0)} m mais baixo.`,
+    source: 'Reforma real (REFERENCIAS §6)',
+    norm: false,
+    excess: 0,
+    target: { tierId: lower.id },
+  })
+  const worstNew = Math.min(...rowCValues(ring.tier).slice(1))
+  if (ring.tier.rows > 1 && worstNew < FEASIBILITY.minCValue - EPSILON) {
+    results.push({
+      id: 'front-ring-c-value',
+      level: 'warning',
+      message: `Nas fileiras novas junto ao campo, o valor C chega a ${formatNumber(worstNew, 0)} mm: a norma pede pelo menos ${FEASIBILITY.minCValue} mm. Degraus mais altos no anel inferior resolvem.`,
+      source: 'FIFA 2.3',
+      norm: true,
+      excess: FEASIBILITY.minCValue - worstNew,
+      target: { tierId: lower.id },
+    })
+  }
+  const sights = oldFrontSight(spec, ring, FEASIBILITY.minCValue)
+  const worst = sights.reduce<(typeof sights)[number] | null>((w, s) => (!w || s.cValue < w.cValue ? s : w), null)
+  if (worst && worst.cValue < FEASIBILITY.minCValue - EPSILON) {
+    const needed = Math.ceil(Math.max(...sights.map((s) => s.neededBase)) * 10) / 10
+    results.push({
+      id: 'front-ring-old-sight',
+      level: 'warning',
+      message: `As primeiras fileiras do anel inferior não veem a beira do campo por cima das fileiras novas (valor C de ${formatNumber(Math.round(worst.cValue), 0)} mm; o mínimo é ${FEASIBILITY.minCValue} mm). Elas precisariam começar a ${formatNumber(needed, 1)} m de altura.`,
+      source: 'FIFA 2.3',
+      norm: true,
+      excess: FEASIBILITY.minCValue - worst.cValue,
+      target: { tierId: lower.id, placement: worst.placement },
+    })
+  }
+  return results
+}
+
 export function checkFeasibility(spec: StadiumSpec): FeasibilityResult[] {
   const results = [
     ...checkSlope(resolveTiers(spec.tiers)),
@@ -479,6 +536,7 @@ export function checkFeasibility(spec: StadiumSpec): FeasibilityResult[] {
     ...checkSite(spec),
     ...checkOperation(spec),
     ...checkFootbridges(spec),
+    ...checkFrontRing(spec),
   ]
   return results.sort((a, b) => LEVEL_ORDER[a.level] - LEVEL_ORDER[b.level])
 }

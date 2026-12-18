@@ -4,7 +4,8 @@
 
 import { type StandBenchCut, standBenchCut } from './benches'
 import { AISLE_WIDTH, SEAT_WIDTH } from './constants'
-import { isSectionBuilt, legLength, type PlanLayout, resolvePlanLayout, ROUNDED_LAYOUT, sectionPlan, sideLength } from './sectionPlan'
+import { buildFrontRing, type FrontRing, frontRingSeatPlan, frontRingSeating } from './frontRing'
+import { isSectionBuilt, legLength, type PlanLayout, resolvePlanLayout, ROUNDED_LAYOUT, type SectionPlan, sectionPlan, sideLength } from './sectionPlan'
 import { sectionRowGaps } from './rowGaps'
 import { sectionAisleRules, legRowSeats, rowPieces } from './rowLayout'
 import { standingPeople } from './seating'
@@ -100,7 +101,11 @@ export function sectionPlaces(
   bench?: StandBenchCut,
 ): Places {
   if (!isSectionBuilt(section, layout)) return { seats: 0, standing: 0 }
-  const plan = sectionPlan(section.placement, layout, field)
+  return placesOnPlan(section, tier, sectionPlan(section.placement, layout, field), bench)
+}
+
+/** Places of a section whose rows follow `plan` (the oval, the new ring...). */
+function placesOnPlan(section: Section, tier: Tier, plan: Pick<SectionPlan, 'seatLegs'>, bench?: StandBenchCut): Places {
   // The TV booths, the tunnel and the benches in the stand take some rows.
   const seating = { ...section, gaps: sectionRowGaps(tier, section.placement, bench) }
   // Straight aisles in the legs that grow from row to row (rowLayout.ts).
@@ -149,17 +154,31 @@ export function tierCapacity(tier: ResolvedTier, field: StadiumSpec['field'], la
   return places.seats + places.standing
 }
 
-/** Seats and people standing in the whole stadium. */
-export function computePlaces(spec: StadiumSpec): Places {
-  const layout = resolvePlanLayout(spec)
-  const bench = standBenchCut(spec.benches)
-  return resolveTiers(spec.tiers).reduce(
-    (sum, tier) => {
-      const places = tierPlaces(tier, spec.field, layout, bench)
+/**
+ * Places in the new lower ring in front of the oval (phase 35, frontRing.ts). The benches in the stand
+ * are cut from its front rows (they are the rows next to the field now).
+ */
+export function frontRingPlaces(ring: FrontRing, bench?: StandBenchCut): Places {
+  return ring.sections.reduce(
+    (sum, section) => {
+      const places = placesOnPlan(frontRingSeating(section), ring.tier, frontRingSeatPlan(section, ring.tier), bench)
       return { seats: sum.seats + places.seats, standing: sum.standing + places.standing }
     },
     { seats: 0, standing: 0 },
   )
+}
+
+/** Seats and people standing in the whole stadium. */
+export function computePlaces(spec: StadiumSpec): Places {
+  const layout = resolvePlanLayout(spec)
+  const bench = standBenchCut(spec.benches)
+  const ring = buildFrontRing(spec)
+  const start = ring ? frontRingPlaces(ring, bench) : { seats: 0, standing: 0 }
+  return resolveTiers(spec.tiers).reduce((sum, tier) => {
+    // With the new ring, the benches in the stand are in it, not in the old lower tier.
+    const places = tierPlaces(tier, spec.field, layout, ring ? undefined : bench)
+    return { seats: sum.seats + places.seats, standing: sum.standing + places.standing }
+  }, start)
 }
 
 /** Total places in the stadium (seats and standing together). */

@@ -166,3 +166,46 @@ describe('buildFrontRing', () => {
     expect(ring.sections).toHaveLength(4)
   })
 })
+
+describe('capacity and checks of the new ring (step 2)', () => {
+  it('the stadium gains exactly the places of the new ring', async () => {
+    const { computePlaces, frontRingPlaces } = await import('./capacity')
+    const start = ovalWithTrack()
+    const spec = withFrontRing(start, true)
+    const ring = buildFrontRing(spec)!
+    const added = frontRingPlaces(ring)
+    expect(added.seats).toBeGreaterThan(3000)
+    // The old tier keeps its seats (it only went up), so the total is the old one plus the new ring.
+    expect(computePlaces(spec).seats).toBe(computePlaces(start).seats + added.seats)
+  })
+
+  it('a VIP section stays VIP in front (wider seats: fewer of them)', async () => {
+    const { frontRingPlaces } = await import('./capacity')
+    const spec = withRing()
+    const vip = { ...spec, tiers: [{ ...spec.tiers[0], sections: spec.tiers[0].sections.map((s) => ({ ...s, seating: 'vip' as const })) }] }
+    expect(frontRingPlaces(buildFrontRing(vip)!).seats).toBeLessThan(frontRingPlaces(buildFrontRing(spec)!).seats)
+  })
+
+  it('reports the new rows and checks the view of the first old rows over them', async () => {
+    const { checkFrontRing, checkFeasibility } = await import('./feasibility')
+    const spec = withRing()
+    const results = checkFrontRing(spec)
+    expect(results.find((r) => r.id === 'front-ring')?.message).toMatch(/5 fileiras novas/)
+    // 2,8 m high, 30 m behind the goal line: the new rows in front hide the edge of the field.
+    const sight = results.find((r) => r.id === 'front-ring-old-sight')
+    expect(sight?.level).toBe('warning')
+    expect(sight?.norm).toBe(true)
+    expect(checkFeasibility(spec).some((r) => r.id === 'front-ring-old-sight')).toBe(true)
+    expect(checkFrontRing(ovalWithTrack())).toEqual([])
+  })
+
+  it('the old rows see over the new ring when they start high enough', async () => {
+    const { oldFrontSight } = await import('./frontRing')
+    const spec = withRing()
+    const ring = buildFrontRing(spec)!
+    const needed = Math.max(...oldFrontSight(spec, ring, 60).map((s) => s.neededBase))
+    // Same new ring, old tier raised to the height the check asks for: no section is blind any more.
+    const raised = { ...ring, oldFront: needed + 0.01 }
+    for (const sight of oldFrontSight(spec, raised, 60)) expect(sight.cValue).toBeGreaterThanOrEqual(60 - 1e-6)
+  })
+})

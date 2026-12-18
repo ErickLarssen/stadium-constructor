@@ -17,11 +17,11 @@
 
 import { SEAT_WIDTH } from './constants'
 import { activeFrontRing } from './ovalLayout'
-import { isSectionBuilt, legLength, resolvePlanLayout, type SeatLeg } from './sectionPlan'
-import type { SectionPlacement, StadiumSpec, Tier } from './spec'
+import { isSectionBuilt, legLength, type PlanLayout, resolvePlanLayout, type SeatLeg, type SectionPlan } from './sectionPlan'
+import type { Section, SectionPlacement, StadiumSpec, Tier } from './spec'
 import { applyTransform, sectionTransform } from './standGeometry'
 import { nthRoot } from './superellipse'
-import { resolveTiers, rowRise } from './tierLayout'
+import { type ResolvedTier, resolveTiers, rowRise, SEATED_EYE_HEIGHT } from './tierLayout'
 import { TIER_LIMITS } from './tierLimits'
 
 /**
@@ -58,6 +58,8 @@ export interface FrontRingRow {
 
 export interface FrontRingSection {
   placement: SectionPlacement
+  /** The section of the lower tier in front of which it is built (its sector type and seat model are kept). */
+  section: Section
   /** Only the rows that have something in this section. */
   rows: FrontRingRow[]
 }
@@ -200,8 +202,9 @@ export function buildFrontRing(spec: StadiumSpec): FrontRing | null {
     n: layout.exponent,
   }
   const setback = Math.max(field.runoff, ring.setback)
-  // The lower tier's measures, without what belongs to its own place (overhang, boxes, own sides).
-  const { rows: _rows, at: _at, supportFrom: _support, boxBand: _boxes, ...measures } = lower
+  // The lower tier's measures, without what belongs to its own place (overhang, boxes, own sides,
+  // TV booths and vomitories stay in the old tier). The tunnel goes on through the new ring to the field.
+  const { rows: _rows, at: _at, supportFrom: _support, boxBand: _band, boxes: _boxes, broadcast: _tv, vomitories: _vom, ...measures } = lower
   const base = { ...measures, setback, baseHeight: Math.min(FRONT_RING_BASE, centimeters(Math.max(0, lower.baseHeight - ring.lift))) }
   const tier: Tier = { ...base, id: `${lower.id}-front`, rows: frontRingRowCount(base, lower.baseHeight) }
   const sections: FrontRingSection[] = []
@@ -215,7 +218,103 @@ export function buildFrontRing(spec: StadiumSpec): FrontRing | null {
       const legs = placement.kind === 'side' ? sideLegs(placement, field, limit, d, dBack) : cornerLegs(placement, field, limit, d, dBack)
       if (legs.length > 0) rows.push({ index, d, dBack, y: tier.baseHeight + rowRise(tier, index), legs })
     }
-    if (rows.length > 0) sections.push({ placement, rows })
+    if (rows.length > 0) sections.push({ placement, section, rows })
   }
   return { tier, oldFront: lower.baseHeight, sections }
+}
+
+/**
+ * The seats of one section of the new ring as a plan (sectionPlan.ts): the legs of the row at d.
+ * Rows are looked up by number, so the capacity and the seats use exactly the same pieces.
+ */
+export function frontRingSeatPlan(section: FrontRingSection, tier: Pick<Tier, 'setback' | 'rowDepth'>): Pick<SectionPlan, 'seatLegs'> {
+  const byIndex = new Map(section.rows.map((row) => [row.index, row.legs]))
+  return { seatLegs: (d) => byIndex.get(Math.round((d - tier.setback) / tier.rowDepth - 0.5)) ?? [] }
+}
+
+/**
+ * How the seats of a new-ring section are counted: the old section's sector type and seat model and
+ * color, but no tribune (the "tribuna de honra" stays in the old tier).
+ */
+export function frontRingSeating(section: FrontRingSection): Section {
+  const { tribune: _tribune, override: _override, boxWall: _wall, ...rest } = section.section
+  return { ...rest, id: `${section.section.id}-front`, placement: section.placement }
+}
+
+/** Whether the first old rows see the field line over the new ring, at one section. */
+export interface OldFrontSight {
+  placement: SectionPlacement
+  /** Worst C value (mm) of the first old row over the heads of the new rows. */
+  cValue: number
+  /** Height the first old row would need (above the grass) for a C value of `minC` there. */
+  neededBase: number
+}
+
+/** World point of a ray that starts on the field line (local frame of a section) and goes straight out. */
+type Ray = (t: number) => [number, number]
+
+/** Distance t along the ray where it meets the superellipse |x/a|^n + |z/b|^n = 1 (bisection). */
+function rayHit(ray: Ray, a: number, b: number, n: number): number {
+  let low = 0
+  let high = 1000
+  for (let step = 0; step < 40; step++) {
+    const middle = (low + high) / 2
+    const [x, z] = ray(middle)
+    if ((Math.abs(x) / a) ** n + (Math.abs(z) / b) ** n < 1) low = middle
+    else high = middle
+  }
+  return (low + high) / 2
+}
+
+/** Samples along each leg: local start point on the field line and the direction straight out. */
+function legRays(leg: SeatLeg, transform: ReturnType<typeof sectionTransform>, samples = 8): Ray[] {
+  const toWorld = (x: number, z: number): [number, number] => {
+    const [wx, , wz] = applyTransform(transform, [x, 0, z])
+    return [wx, wz]
+  }
+  const rays: Ray[] = []
+  for (let k = 0; k <= samples; k++) {
+    const f = k / samples
+    if (leg.kind === 'line') {
+      const x = leg.start[0] + (leg.end[0] - leg.start[0]) * f
+      rays.push((t) => toWorld(x, t))
+    } else if (leg.kind === 'arc') {
+      const theta = leg.from + (leg.to - leg.from) * f
+      rays.push((t) => toWorld(t * Math.sin(theta), t * Math.cos(theta)))
+    }
+  }
+  return rays
+}
+
+/**
+ * Whether the first row of the old oval still sees the field line over the heads of the new rows
+ * (phase 35). For points along every new row: the old eye (first old row, SEATED_EYE_HEIGHT above its
+ * step) is where the line straight out from the field meets the old first row; the sightline from it to
+ * the field line must pass `minC` mm (the C value, REFERENCIAS.md §1) above the head of the new row (an
+ * eye, SEATED_EYE_HEIGHT above its step). One result per section, with the worst point.
+ */
+export function oldFrontSight(spec: StadiumSpec, ring: FrontRing, minC: number): OldFrontSight[] {
+  const layout: PlanLayout = resolvePlanLayout(spec)
+  const lower: ResolvedTier | undefined = resolveTiers(spec.tiers).find((tier) => tier.level === 0)
+  if (!lower) return []
+  const d0 = lower.setback + 0.5 * lower.rowDepth
+  const a0 = spec.field.length / 2 + d0 + layout.oval.x
+  const b0 = spec.field.width / 2 + d0 + layout.oval.z
+  const eye = ring.oldFront + SEATED_EYE_HEIGHT
+  return ring.sections.map((section) => {
+    const transform = sectionTransform(section.placement, spec.field)
+    let cValue = Number.POSITIVE_INFINITY
+    let needed = 0
+    for (const row of section.rows) {
+      const head = row.y + SEATED_EYE_HEIGHT
+      for (const leg of row.legs) {
+        for (const ray of legRays(leg, transform)) {
+          const far = rayHit(ray, a0, b0, layout.exponent)
+          cValue = Math.min(cValue, ((eye * row.d) / far - head) * 1000)
+          needed = Math.max(needed, ((head + minC / 1000) * far) / row.d - SEATED_EYE_HEIGHT)
+        }
+      }
+    }
+    return { placement: section.placement, cValue, neededBase: needed }
+  })
 }

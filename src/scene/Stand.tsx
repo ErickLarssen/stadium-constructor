@@ -32,7 +32,8 @@ import { seatWorldPosition } from '../core/seatCamera'
 import { seatPosition } from '../core/seatLayout'
 import { useSeatViewStore } from '../store/useSeatViewStore'
 import type { ThreeEvent } from '@react-three/fiber'
-import type { ResolvedTier } from '../core/tierLayout'
+import { type ResolvedTier, SEATED_EYE_HEIGHT } from '../core/tierLayout'
+import { cOverFrontRing, type FrontRing as FrontRingData } from '../core/frontRing'
 import { isBroadcastSide } from '../core/broadcastGeometry'
 import BroadcastBooths from './BroadcastBooths'
 import Tunnel from './Tunnel'
@@ -77,7 +78,14 @@ interface SeatInstancesProps {
  * rain = core/rainCover.ts (angle to the roof edge of each row).
  */
 type SeatMapPaint =
-  | { kind: 'view'; rowC: number[]; transform: PlacementTransform; field: StadiumSpec['field'] }
+  | {
+      kind: 'view'
+      rowC: number[]
+      transform: PlacementTransform
+      field: StadiumSpec['field']
+      /** Phase 35: C value of a seat over the new lower ring in front (world point of the seat, on its step). */
+      seatC?: (point: readonly [number, number, number], row: number) => number
+    }
   | { kind: 'rain'; rowAngles: number[]; allCovered: boolean }
   | { kind: 'rain-seats'; tier: ResolvedTier; span: RoofSpan; warp: RoofWarp; transform: PlacementTransform }
 
@@ -134,14 +142,14 @@ function useMosaic(tier: ResolvedTier, placement: SectionPlacement, field: Stadi
 /** Pointer-down handler that does nothing (see onClick below). */
 const IGNORE_POINTER = () => {}
 
-function SeatInstances({ model, matrices, tags, paint, mosaic, seatMap, onPick }: SeatInstancesProps) {
+export function SeatInstances({ model, matrices, tags, paint, mosaic, seatMap, onPick }: SeatInstancesProps) {
   // Low graphics quality: every seat is a plain box (far fewer triangles).
   const simple = useViewStore((state) => QUALITY[state.quality].simpleSeats)
   const seatCount = matrices.length / MATRIX_SIZE
   const ref = useRef<InstancedMesh>(null)
   const colors = useMemo(() => {
     // A seat map replaces the club colors (and the crest mosaic) while it is on.
-    if (seatMap?.kind === 'view') return viewQualityColors(matrices, tags, seatMap.rowC, seatMap.transform, seatMap.field)
+    if (seatMap?.kind === 'view') return viewQualityColors(matrices, tags, seatMap.rowC, seatMap.transform, seatMap.field, seatMap.seatC)
     if (seatMap?.kind === 'rain') return rainColors(tags, seatMap.rowAngles, seatMap.allCovered)
     if (seatMap?.kind === 'rain-seats') return seatRainColors(seatRainAngles(matrices, tags, seatMap.tier, seatMap.span, seatMap.warp, seatMap.transform))
     const result = seatColors(tags, paint)
@@ -219,6 +227,8 @@ interface StandProps {
   concreteColor: string
   parapetColor: string
   railing?: RailingStyle
+  /** Phase 35: the new lower ring in front of this (lower) tier: the view map checks the view over it. */
+  frontRing?: FrontRingData
 }
 
 function Stand({
@@ -237,6 +247,7 @@ function Stand({
   concreteColor,
   parapetColor,
   railing,
+  frontRing,
 }: StandProps) {
   const transform = useMemo(() => sectionTransform(placement, field), [placement, field])
   // The crest mosaic or the seat text (phase 27, step 3): never both in one section (the spec checks it).
@@ -256,7 +267,12 @@ function Stand({
   const roof = useStadiumStore((state) => (rain ? state.spec.roof : null))
   const layoutSpec = useStadiumStore((state) => (rain ? state.spec.layout : null))
   const seatMap = useMemo<SeatMapPaint | null>(() => {
-    if (map === 'view') return { kind: 'view', rowC: rowCValues(tier), transform, field }
+    if (map === 'view') {
+      const seatC = frontRing
+        ? (point: readonly [number, number, number]) => cOverFrontRing(frontRing, field, point[0], point[2], point[1] + SEATED_EYE_HEIGHT)
+        : undefined
+      return { kind: 'view', rowC: rowCValues(tier), transform, field, seatC }
+    }
     if (map === 'rain' && allTiers && roof && layoutSpec) {
       const cover = rainCover({ tiers: allTiers, roof, layout: layoutSpec, field })
       const span = sectionRainSpan(cover, placement)
@@ -265,7 +281,7 @@ function Stand({
       return { kind: 'rain', rowAngles: rowRainAngles(tier, span), allCovered: cover.allCovered }
     }
     return null
-  }, [map, tier, transform, field, allTiers, roof, layoutSpec, placement])
+  }, [map, tier, transform, field, allTiers, roof, layoutSpec, placement, frontRing])
 
   // Steps and walls: number arrays from core -> three.js geometries.
   // Colors are not dependencies: changing a color only repaints, it does not rebuild.

@@ -17,7 +17,7 @@
 
 import { TUNNEL_OPENING } from './adBoards'
 import { type PlanPoint } from './meshBuilder'
-import { hasTrack } from './ovalLayout'
+import { activeFrontRing, hasTrack } from './ovalLayout'
 import { TRACK_INNER_RADIUS } from './track'
 import { isSectionBuilt, resolvePlanLayout, sectionPlan } from './sectionPlan'
 import type { StadiumSpec } from './spec'
@@ -189,6 +189,9 @@ export function benchPlaces(spec: Pick<StadiumSpec, 'tiers' | 'field' | 'layout'
 export function standFront(spec: BenchSpec, from: number, to: number): number {
   const tier = westLowerTier(spec)
   if (!tier) return Infinity
+  // Phase 35: with the new lower ring, its first row (straight along the touchline) is the front.
+  const ring = activeFrontRing(spec)
+  if (ring) return Math.max(spec.field.runoff, ring.setback)
   const placement = { kind: 'side', side: 'west' } as const
   const transform = sectionTransform(placement, spec.field)
   const path = sectionPlan(placement, resolvePlanLayout(spec), spec.field)
@@ -246,7 +249,9 @@ export function benchIssues(spec: Pick<StadiumSpec, 'tiers' | 'field' | 'layout'
     }
   }
   if (benches.style === 'stand') {
-    if (!westLowerTier(spec)) {
+    if (activeFrontRing(spec)) {
+      issues.push('Com a arquibancada nova junto ao campo (sem pista), os bancos ficam no nível do campo ou afundados.')
+    } else if (!westLowerTier(spec)) {
       issues.push('Os bancos na arquibancada precisam do anel inferior construído no lado oeste.')
     } else if (inner < westTribuneWidth(spec) / 2) {
       issues.push('Os bancos na arquibancada não podem invadir a tribuna de honra.')

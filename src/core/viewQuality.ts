@@ -76,14 +76,18 @@ export function viewQualityColors(
   rowC: readonly number[],
   transform: PlacementTransform,
   field: Pick<StadiumSpec['field'], 'length' | 'width'>,
+  /** Phase 35: the C value of a seat over something in front of the tier (the new lower ring), world point; lower one wins. */
+  seatC?: (point: readonly [number, number, number], row: number) => number,
 ): Float32Array {
   const palette = VIEW_CLASS_COLORS.map(hexToLinear)
   const count = matrices.length / MATRIX_SIZE
   const colors = new Float32Array(count * 3)
   for (let i = 0; i < count; i++) {
     const at = i * MATRIX_SIZE
-    const distance = farCornerDistance(applyTransform(transform, [matrices[at + 12], matrices[at + 13], matrices[at + 14]]), field)
-    const c = rowC[tags.row[i]] ?? Number.POSITIVE_INFINITY
+    const point = applyTransform(transform, [matrices[at + 12], matrices[at + 13], matrices[at + 14]])
+    const distance = farCornerDistance(point, field)
+    const row = tags.row[i]
+    const c = Math.min(rowC[row] ?? Number.POSITIVE_INFINITY, seatC ? seatC(point, row) : Number.POSITIVE_INFINITY)
     colors.set(palette[viewClass(c, distance)], i * 3)
   }
   return colors

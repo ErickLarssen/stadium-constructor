@@ -155,8 +155,8 @@ export function tierCapacity(tier: ResolvedTier, field: StadiumSpec['field'], la
 }
 
 /**
- * Places in the new lower ring in front of the oval (phase 35, frontRing.ts). The benches in the stand
- * are cut from its front rows (they are the rows next to the field now).
+ * Places in the new lower ring in front of the oval (phase 35, frontRing.ts). The benches cannot be in
+ * the stand with the new ring (benches.ts benchIssues), so none is cut here.
  */
 export function frontRingPlaces(ring: FrontRing, bench?: StandBenchCut): Places {
   return ring.sections.reduce(
@@ -173,9 +173,9 @@ export function computePlaces(spec: StadiumSpec): Places {
   const layout = resolvePlanLayout(spec)
   const bench = standBenchCut(spec.benches)
   const ring = buildFrontRing(spec)
-  const start = ring ? frontRingPlaces(ring, bench) : { seats: 0, standing: 0 }
+  const start = ring ? frontRingPlaces(ring) : { seats: 0, standing: 0 }
   return resolveTiers(spec.tiers).reduce((sum, tier) => {
-    // With the new ring, the benches in the stand are in it, not in the old lower tier.
+    // With the new ring there are no benches in the stand (benches.ts benchIssues).
     const places = tierPlaces(tier, spec.field, layout, ring ? undefined : bench)
     return { seats: sum.seats + places.seats, standing: sum.standing + places.standing }
   }, start)

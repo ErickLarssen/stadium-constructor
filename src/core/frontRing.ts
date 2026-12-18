@@ -18,7 +18,7 @@
 import { SEAT_WIDTH } from './constants'
 import { activeFrontRing } from './ovalLayout'
 import { isSectionBuilt, legLength, type PlanLayout, resolvePlanLayout, type SeatLeg, type SectionPlan } from './sectionPlan'
-import type { Section, SectionPlacement, StadiumSpec, Tier } from './spec'
+import type { PlacementKey, Section, SectionPlacement, StadiumSpec, Tier } from './spec'
 import { applyTransform, sectionTransform } from './standGeometry'
 import { nthRoot } from './superellipse'
 import { type ResolvedTier, resolveTiers, rowRise, SEATED_EYE_HEIGHT } from './tierLayout'
@@ -65,6 +65,8 @@ export interface FrontRingSection {
 }
 
 export interface FrontRing {
+  /** Where the back edges of the new rows must stay (the old oval's front minus the walkway). */
+  limit: OvalLimit
   /** The new ring as a tier: the lower tier's measures, its own setback, base height and number of rows. */
   tier: Tier
   /** Height of the first row of the old oval (no new row reaches it). */
@@ -127,7 +129,7 @@ export function frontRingRowCount(tier: Omit<Tier, 'rows'>, top: number): number
 }
 
 /** Where the new rows must stay: inside this superellipse (world x, z), the old oval's front minus the walkway. */
-interface OvalLimit {
+export interface OvalLimit {
   a: number
   b: number
   n: number
@@ -189,7 +191,7 @@ function cornerLegs(placement: SectionPlacement, field: StadiumSpec['field'], li
 }
 
 /** The new lower ring of a stadium (phase 35), or null when it is off or does not apply. */
-export function buildFrontRing(spec: StadiumSpec): FrontRing | null {
+export function buildFrontRing(spec: Pick<StadiumSpec, 'layout' | 'tiers' | 'field'>): FrontRing | null {
   const ring = activeFrontRing(spec)
   const lower = resolveTiers(spec.tiers).find((tier) => tier.level === 0)
   if (!ring || !lower) return null
@@ -220,7 +222,7 @@ export function buildFrontRing(spec: StadiumSpec): FrontRing | null {
     }
     if (rows.length > 0) sections.push({ placement, section, rows })
   }
-  return { tier, oldFront: lower.baseHeight, sections }
+  return { limit, tier, oldFront: lower.baseHeight, sections }
 }
 
 /**
@@ -317,4 +319,43 @@ export function oldFrontSight(spec: StadiumSpec, ring: FrontRing, minC: number):
     }
     return { placement: section.placement, cValue, neededBase: needed }
   })
+}
+
+/** Distance from a world point to the field rectangle, the nearest point of it and the section in front of which the point is. */
+export function fieldFoot(field: Pick<StadiumSpec['field'], 'length' | 'width'>, x: number, z: number): { distance: number; fx: number; fz: number; key: PlacementKey } {
+  const hx = field.length / 2
+  const hz = field.width / 2
+  const ex = Math.abs(x) - hx
+  const ez = Math.abs(z) - hz
+  if (ex > 0 && ez > 0) {
+    const key: PlacementKey = x > 0 ? (z > 0 ? 'ne' : 'nw') : z > 0 ? 'se' : 'sw'
+    return { distance: Math.hypot(ex, ez), fx: Math.sign(x) * hx, fz: Math.sign(z) * hz, key }
+  }
+  if (ex > 0) return { distance: ex, fx: Math.sign(x) * hx, fz: z, key: x > 0 ? 'north' : 'south' }
+  return { distance: Math.max(0, ez), fx: x, fz: Math.sign(z) * hz, key: z > 0 ? 'east' : 'west' }
+}
+
+/**
+ * C value (mm) of an eye at world (x, z), `eye` meters above the grass, over the new ring: how far above
+ * the head (SEATED_EYE_HEIGHT above the step) of the last new row in front of it its sightline to the
+ * field line passes. "In front of" = along the line straight out from the nearest point of the field.
+ * Infinity when there is no new row in front (used for the old rows in the view map, phase 35 step 3).
+ */
+export function cOverFrontRing(ring: FrontRing, field: Pick<StadiumSpec['field'], 'length' | 'width'>, x: number, z: number, eye: number): number {
+  const foot = fieldFoot(field, x, z)
+  if (foot.distance <= 1e-9) return Number.POSITIVE_INFINITY
+  if (!ring.sections.some((s) => (s.placement.kind === 'side' ? s.placement.side : s.placement.corner) === foot.key)) return Number.POSITIVE_INFINITY
+  const ux = (x - foot.fx) / foot.distance
+  const uz = (z - foot.fz) / foot.distance
+  const { tier } = ring
+  let last = -1
+  for (let row = 0; row < tier.rows; row++) {
+    const back = tier.setback + (row + 1) * tier.rowDepth
+    if (back >= foot.distance || !inside(ring.limit, foot.fx + ux * back, foot.fz + uz * back)) break
+    last = row
+  }
+  if (last < 0) return Number.POSITIVE_INFINITY
+  const headAt = tier.setback + (last + 0.5) * tier.rowDepth
+  const head = tier.baseHeight + rowRise(tier, last) + SEATED_EYE_HEIGHT
+  return ((eye * headAt) / foot.distance - head) * 1000
 }

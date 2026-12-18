@@ -12,7 +12,6 @@
 
 import { computeCapacity, computePlaces, frontRingPlaces } from './capacity'
 import { buildFrontRing, oldFrontSight } from './frontRing'
-import { standBenchCut } from './benches'
 import { rowCValues } from './viewQuality'
 import { STANDING_DENSITY } from './seating'
 import { AISLE_WIDTH } from './constants'
@@ -480,7 +479,7 @@ export function checkFrontRing(spec: StadiumSpec): FeasibilityResult[] {
   const lower = spec.tiers.find((tier) => tier.level === 0)
   if (!ring || !lower) return []
   const results: FeasibilityResult[] = []
-  const added = frontRingPlaces(ring, standBenchCut(spec.benches))
+  const added = frontRingPlaces(ring)
   const places = added.seats + added.standing
   results.push({
     id: 'front-ring',

@@ -10,6 +10,8 @@ import { useMemo } from 'react'
 import { boxSectionIds } from '../core/boxGeometry'
 import { stadiumBoxWalls } from '../core/boxWall'
 import BoxWall from './BoxWall'
+import FrontRing from './FrontRing'
+import { buildFrontRing } from '../core/frontRing'
 import { BASE_MAX_DISTANCE, MIN_ZOOM_DISTANCE } from '../core/cameraFraming'
 import { isSectionBuilt, resolvePlanLayout, shapeLayout } from '../core/sectionPlan'
 import { resolveTiers, tierAt, type ResolvedTier } from '../core/tierLayout'
@@ -101,6 +103,9 @@ function Stands() {
     return byId
   }, [resolved, boxIds])
 
+  // Phase 35: the new lower ring in front of the oval (null when off).
+  const ring = useMemo(() => buildFrontRing({ layout: layoutSpec, tiers, field }), [layoutSpec, tiers, field])
+
   // "Paredões de camarotes" (phase 26): floors of boxes behind straight sides with no tier above.
   const walls = useMemo(() => stadiumBoxWalls(resolved, layout, field), [resolved, layout, field])
 
@@ -128,6 +133,7 @@ function Stands() {
           concreteColor={finish?.concrete ?? DEFAULT_CONCRETE_COLOR}
           parapetColor={finish?.parapet ?? colors.secondary}
           railing={finish?.railing}
+          frontRing={tier.level === 0 && ring ? ring : undefined}
         />,
       ]
     }),
@@ -135,6 +141,18 @@ function Stands() {
   return (
     <>
       {stands}
+      {ring && (
+        <FrontRing
+          ring={ring}
+          field={field}
+          lower={tiers.find((tier) => tier.level === 0) ?? {}}
+          clubSeatColor={colors.seat}
+          primaryColor={colors.primary}
+          secondaryColor={colors.secondary}
+          concreteColor={finish?.concrete ?? DEFAULT_CONCRETE_COLOR}
+          parapetColor={finish?.parapet ?? colors.secondary}
+        />
+      )}
       {walls.map((placed) => (
         <BoxWall key={`wall-${placed.sectionId}`} placed={placed} field={field} parapetColor={colors.secondary} shellColor={colors.primary} />
       ))}

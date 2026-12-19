@@ -57,6 +57,7 @@ Registrado em 2026-12-05 (bancos de reservas acrescentados em 2026-12-06). Detal
 
 - Pintar cadeiras para formar letras e desenhos na arquibancada
 - Modo foto: pôr do sol, estádio lotado, refletores acesos
+- Foto realista (feita na Fase 40): o site baixa a foto do modo foto e copia um texto pronto, que descreve o estádio; o usuário gera a imagem no Gemini com a própria conta, de graça. Sem servidor nem chave de API. A imagem é uma interpretação da IA
 - Câmera "sentado na arquibancada", para admirar o estádio de dentro (feita na Fase 24)
 - Galeria pública de estádios (aí sim exige servidor e banco de dados)
 - Desafios opcionais (ex.: "30 mil lugares só com anel inferior")

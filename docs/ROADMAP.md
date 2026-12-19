@@ -419,8 +419,8 @@ Cancelada em 2026-12-13 (decisão do dono): no teste no navegador, as peças est
 - [x] **Etapa 3 — Painel**: caixa "Postes de luz" em Iluminação, ligada por padrão (`lighting.streetLights` só é gravado como `false`; estádios antigos ganham postes). Não há caso bloqueado, então não há motivo a mostrar. Medido à noite com a cidade inteira (915 postes): 68 fps com postes, 70 sem
 - [x] **Etapa 4 — Fechamento**: ARQUITETURA atualizada em cada etapa; estádio grande com a cidade inteira à noite: editor 65 a 70 fps com ou sem os postes; modo foto com acabamento realista e torcida lotada: 28 a 30 fps, igual com ou sem os postes (limite do modo foto realista com a cidade, já da Fase 38); build, testes (1.826) e lint ok
 
-## Fase 40 — Foto realista no Gemini
-- [ ] Pedido do dono (2026-12-18), feito antes do path tracing (que vira a Fase 41, parada)
+## Fase 40 — Foto realista no Gemini ✅ concluída
+- [x] Pedido do dono (2026-12-18), feito antes do path tracing (que vira a Fase 41, parada)
 
 **Decisão (2026-12-18):** sem backend, sem chave de API e sem dependência nova. O site não gera a imagem: prepara a foto e um texto pronto, e o usuário gera no Gemini com a própria conta, de graça. Substitui a ideia "Imagem artística por IA" de "Outras ideias".
 
@@ -429,9 +429,10 @@ Cancelada em 2026-12-13 (decisão do dono): no teste no navegador, as peças est
 - [x] **Etapa 1 — Texto pronto**: `core/colorNames.ts` (`colorName`: o nome em português mais próximo, numa lista de 29, medido em Lab) e `core/geminiPrompt.ts` (`geminiPrompt(spec, { time, crowd })`): pedido de manter exatamente câmera, formato, anéis, cobertura, fachada, mastros e cores; descrição a partir dos dados (só o que a cena desenha: cobertura por setor conta, refletores impossíveis não entram); cena; realismo permitido; proibições. No máximo 1.500 caracteres: se passar, tira as descrições do catálogo e depois encurta nomes muito longos. Só os nomes do spec, cores só por nome
 - [x] **Etapa 2a — O clique**: botão "Foto realista no Gemini" ao lado de "Salvar foto". `core/geminiPhoto.ts` (`runGeminiPhoto`) fixa a ordem: copiar, tirar e baixar a foto, abrir o Gemini; tudo dentro do clique e antes da aba nova (depois dela a página perde o foco, a cópia pode ser recusada, e a aba do site, em segundo plano, não desenha quadros). Por isso a foto é tirada na hora (`photoCaptureState`, a mesma imagem e o mesmo nome de "Salvar foto"). Testado no navegador: foto baixada com a cena, texto na área de transferência, Gemini aberto por último; "Salvar foto" continua igual
 - [x] **Etapa 2b — A janela**: `ui/GeminiDialog.tsx` com os 3 passos (e o nome do arquivo baixado), o texto num campo editável, "Copiar de novo" (copia o texto como está no campo; se falhar, deixa o texto selecionado para o Ctrl+C), o aviso de interpretação e de limite diário, e um aviso no topo se a cópia do clique falhou. Esc ou "Fechar" fecham só a janela (o modo foto continua). Testado no navegador: editar e copiar de novo, Esc, cópia recusada e Fechar
-- [ ] Etapa 3 — Teste com o dono: 3 estádios no Gemini; frases de reforço para o que a IA mudar
+- [x] **Etapa 3 — Teste com o dono**: 3 estádios no Gemini; frases de reforço para o que a IA mudar
   - Caldeirão Oval (2026-12-18): estádio e entorno próximo muito bons (a IA pôs entradas, grade e estacionamento, aprovados); os prédios da cidade ficaram como blocos de 3D. Ajuste: uma frase de realismo por ambiente (na cidade, prédios reais na mesma posição e altura), detalhes do entorno próximo permitidos, proibição só de mudar a estrutura do estádio; um degrau a mais de encurtamento (telões sem lugar) para o estádio mais cheio
-- [ ] Etapa 4 — Fechamento (ROADMAP, ARQUITETURA, VISAO, build, testes, lint)
+  - Arena Moderna e Estádio do Deserto (2026-12-18): bons, sem reforço novo. Ainda não descritos com palavras (aparecem só na foto): paredão de camarotes, decoração, letreiro, escudo, placas, bancos e cores por anel ou setor; reforçar se um teste mostrar a IA mudando-os
+- [x] **Etapa 4 — Fechamento**: ROADMAP, ARQUITETURA (decisão, regra dos nomes e cada etapa) e VISAO (a foto realista existe, via Gemini); build, testes (1.844) e lint ok. Fase 41 (path tracing) segue parada até o dono decidir
 
 ## Fase 41 — Foto realista (path tracing) ⏸ parada
 - Parada em 2026-12-18 pelo dono: decidir se continua depois da Fase 40 (Foto realista no Gemini)

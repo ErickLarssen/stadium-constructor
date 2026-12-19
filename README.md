@@ -37,6 +37,8 @@ npm run test     # testes (vitest)
 npm run lint     # verificação do código (oxlint)
 ```
 
+O site tem duas páginas: a apresentação em `/` e o construtor em `/construtor`. Links compartilhados (`#s=...`) abrem direto o construtor, inclusive os antigos (`/#s=...`).
+
 Em modo de desenvolvimento, `http://localhost:5173/?estadio=grande` abre um estádio de teste com cerca de 67 mil lugares (para medir desempenho), sem salvar por cima do seu.
 
 ## Como o código é organizado

@@ -85,12 +85,20 @@ src/
   persistence/
     specJson.ts        # texto JSON <-> spec validado pelo zod
     shareLink.ts       # spec <-> link compactado (#s=...)
+    linkHash.ts        # lê o "#s=" do endereço (pequeno: a home usa sem carregar o formato do estádio)
     localSave.ts       # salvar/ler no localStorage
     autoSave.ts        # salvamento automático (1 s depois da última mudança)
     startup.ts         # decide qual estádio abrir (função pura, com testes)
     welcome.ts         # lembra se a tela inicial já foi vista (stadium-builder:welcome-seen)
+  navigation/
+    page.ts            # qual página o endereço mostra: home ou construtor (função pura, com testes)
+    navigate.ts        # lado do navegador: usePage, goTo, endereço vira /construtor
+  home/
+    Home.tsx, home.css # a página inicial (Fase 44)
   startApp.ts          # liga a decisão de abertura ao navegador e às stores
-  App.tsx
+  BuilderEntry.tsx     # o construtor, baixado sob demanda; roda o startApp uma vez ao carregar
+  Root.tsx             # mostra a home ou o construtor
+  App.tsx              # o construtor (cena + painel)
   main.tsx
 ```
 
@@ -381,6 +389,7 @@ As Fases 10 a 21 do `ROADMAP.md` acrescentam muitas partes novas (formato dos an
 - **Novo estádio:** volta ao padrão como um passo do desfazer (sem janela de confirmação).
 - **Imagem própria do escudo (Fase 19, Etapa 6; exceção aprovada em 2026-12-06):** fica FORA do `StadiumSpec`, só neste navegador, na chave `stadium-builder:crest-image` (`persistence/crestImage.ts`: PNG em data URL, reduzida para no máximo 512 px no lado maior, arquivos até 10 MB; qualquer outra coisa nessa chave é ignorada). Não entra no link, no desfazer nem no estádio salvo. `store/useCrestImageStore.ts` guarda a imagem pronta para desenhar (um canvas) e um `version` que cresce a cada troca. Quando existe (e o estádio tem escudo), `drawCrestOnCanvas` desenha a imagem no lugar do escudo em todos os lugares (telões, letreiro, grama, bandeirinhas, cobertura, LED, mosaico); o escudo desenhado continua no spec e é o que quem abre o link vê. O painel sempre avisa para usar só criação própria.
 - Sem servidor e sem login no MVP.
+- **Duas páginas (Fase 44, aprovado em 2026-12-19):** `/` é a home e `/construtor` é o construtor, sem biblioteca de rotas. `navigation/page.ts` (`choosePage`, pura e testada) decide: um link `#s=` abre o construtor em **qualquer** caminho (os links antigos são `/#s=...`), `/construtor` é o construtor, `?estadio=grande` também (só em desenvolvimento), e o resto é a home. No construtor, o endereço vira `/construtor` (mantendo o `#s=`) antes de o link ser lido, porque o `#s=` é apagado depois de aberto e, sem isso, recarregar cairia na home. Um link colado na aba da home abre o construtor (`usePage` escuta o `hashchange` e é registrado antes do `startApp`). O construtor inteiro (`BuilderEntry.tsx`: cena, painel, stores) é carregado com `React.lazy`: a home baixa cerca de 224 KB (70 KB compactado) e o construtor, cerca de 1,7 MB, só ao ser aberto. O `startApp` roda uma vez, quando essa parte é carregada; voltar à home ("← Início" no painel) não apaga nada e o salvamento continua. Na Vercel, `vercel.json` reescreve qualquer caminho para o `index.html` (sem isso, abrir ou recarregar `/construtor` dá 404); arquivos que existem são servidos antes da reescrita. Links novos saem como `/construtor#s=...`.
 
 ## Decisões registradas
 

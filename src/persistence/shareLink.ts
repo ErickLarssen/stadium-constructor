@@ -7,10 +7,10 @@
 
 import { compressToEncodedURIComponent, decompressFromEncodedURIComponent } from 'lz-string'
 import type { StadiumSpec } from '../core/spec'
+import { LINK_FIELD } from './linkHash'
 import { type SpecResult, specFromJson, specToJson } from './specJson'
 
-/** Name of the link field that carries the stadium: "#s=...". */
-export const LINK_FIELD = 's'
+export { LINK_FIELD }
 
 /** Stadium -> compressed text that is safe inside a link. */
 export function specToLinkData(spec: StadiumSpec): string {
@@ -24,12 +24,8 @@ export function specFromLinkData(data: string): SpecResult {
   return specFromJson(json)
 }
 
-/** The stadium data in a hash like "#s=abc", or null if the hash has none. */
-export function linkDataFromHash(hash: string): string | null {
-  const fields = hash.replace(/^#/, '').split('&')
-  const field = fields.find((part) => part.startsWith(`${LINK_FIELD}=`))
-  return field === undefined ? null : field.slice(LINK_FIELD.length + 1)
-}
+// Reading "#s=" lives in linkHash.ts (phase 44: the home uses it without loading the stadium format).
+export { linkDataFromHash } from './linkHash'
 
 /** The full share link: the page address (without any old hash) + "#s=<stadium>". */
 export function buildShareUrl(spec: StadiumSpec, pageUrl: string): string {

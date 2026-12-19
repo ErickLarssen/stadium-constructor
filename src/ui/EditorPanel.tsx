@@ -33,6 +33,7 @@ import ShareControls from './ShareControls'
 import SiteControls from './SiteControls'
 import SurroundingsControls from './SurroundingsControls'
 import TierControls from './TierControls'
+import { goTo } from '../navigation/navigate'
 
 /** Undo/redo with the keyboard, except while typing in a text box. */
 function useUndoRedoShortcuts(undo: () => void, redo: () => void) {
@@ -103,6 +104,17 @@ export default function EditorPanel() {
   return (
     <aside className="editor-panel" aria-label="Editor do estádio">
       <header className="editor-panel__header">
+        {/* Phase 44: back to the home page (the stadium stays saved). */}
+        <a
+          className="editor-panel__home"
+          href="/"
+          onClick={(event) => {
+            event.preventDefault()
+            goTo('home')
+          }}
+        >
+          ← Início
+        </a>
         <div className="editor-panel__top">
           <div className="editor-panel__names">
             <p className="editor-panel__stadium-name">{stadiumName}</p>

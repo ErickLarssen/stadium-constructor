@@ -432,14 +432,10 @@ Cancelada em 2026-12-13 (decisão do dono): no teste no navegador, as peças est
 - [x] **Etapa 3 — Teste com o dono**: 3 estádios no Gemini; frases de reforço para o que a IA mudar
   - Caldeirão Oval (2026-12-18): estádio e entorno próximo muito bons (a IA pôs entradas, grade e estacionamento, aprovados); os prédios da cidade ficaram como blocos de 3D. Ajuste: uma frase de realismo por ambiente (na cidade, prédios reais na mesma posição e altura), detalhes do entorno próximo permitidos, proibição só de mudar a estrutura do estádio; um degrau a mais de encurtamento (telões sem lugar) para o estádio mais cheio
   - Arena Moderna e Estádio do Deserto (2026-12-18): bons, sem reforço novo. Ainda não descritos com palavras (aparecem só na foto): paredão de camarotes, decoração, letreiro, escudo, placas, bancos e cores por anel ou setor; reforçar se um teste mostrar a IA mudando-os
-- [x] **Etapa 4 — Fechamento**: ROADMAP, ARQUITETURA (decisão, regra dos nomes e cada etapa) e VISAO (a foto realista existe, via Gemini); build, testes (1.844) e lint ok. Fase 41 (path tracing) segue parada até o dono decidir
+- [x] **Etapa 4 — Fechamento**: ROADMAP, ARQUITETURA (decisão, regra dos nomes e cada etapa) e VISAO (a foto realista existe, via Gemini); build, testes (1.844) e lint ok. Fase 41 (path tracing) cancelada pelo dono no mesmo dia
 
-## Fase 41 — Foto realista (path tracing) ⏸ parada
-- Parada em 2026-12-18 pelo dono: decidir se continua depois da Fase 40 (Foto realista no Gemini)
-- [ ] **Etapa 1 — Teste curto:** memória e tempo no notebook com cadeiras simplificadas; decidir com o dono se a fase segue e aprovar a dependência (`three-gpu-pathtracer`)
-- [ ] Etapas seguintes definidas depois do teste (barra de progresso, botão de parar)
-
-**Pronto quando:** uma foto do estádio grande termina no notebook em tempo aceitável (meta definida no teste curto).
+## Fase 41 — Foto realista (path tracing) ❌ (cancelada)
+Cancelada em 2026-12-18 (decisão do dono), depois da Fase 40: a foto realista feita no Gemini já atende. O path tracing pedia uma dependência nova (`three-gpu-pathtracer`) e seria lento no notebook. Nada dele entrou no código.
 
 ## Outras ideias
 - Cobertura independente, apoiada em poucos pontos, cobrindo também uma praça (`REFERENCIAS.md` §5)

@@ -157,6 +157,8 @@ Isso pode virar um **mapa de calor "quem se molha"** e um aviso no relatório de
 
 Recomendação: path tracing como "Foto realista" (fiel) e IA, se um dia entrar, como **"Imagem artística por IA"**, com aviso claro de que é uma interpretação.
 
+**Decisão de 2026-12-18:** a foto realista virou a IA, sem servidor: o usuário gera a imagem no Gemini com a própria conta (Fase 40), com aviso de que é uma interpretação. O path tracing (Fase 41) foi cancelado.
+
 ---
 
 ## Fontes

@@ -437,7 +437,7 @@ Cancelada em 2026-12-13 (decisão do dono): no teste no navegador, as peças est
 ## Fase 41 — Foto realista (path tracing) ❌ (cancelada)
 Cancelada em 2026-12-18 (decisão do dono), depois da Fase 40: a foto realista feita no Gemini já atende. O path tracing pedia uma dependência nova (`three-gpu-pathtracer`) e seria lento no notebook. Nada dele entrou no código.
 
-## Fase 42 — Anel inferior remodelado (no lugar do anel novo da Fase 35)
+## Fase 42 — Anel inferior remodelado (no lugar do anel novo da Fase 35) ✅ concluída
 Correção pedida pelo dono em 2026-12-18: tirar a pista não deve criar um anel a mais na frente do oval, e sim **remodelar o anel inferior**. Caminho escolhido ("jeito 1"):
 - **Um anel só.** A frente (1ª fileira) segue o campo: retângulo de cantos arredondados, à distância escolhida no painel.
 - **O fundo continua no oval**, onde o anel antigo terminava e na mesma altura: os anéis de cima não mudam.
@@ -449,7 +449,7 @@ Etapas:
 - [x] **Etapa 1 — Forma e dados:** a planta de transição (`sectionPlan.ts` `ringPlan`), o anel refeito em `frontRing.ts` (`withFrontRing`, `withFrontRingSetback`, `upgradeFrontRing`), capacidade e aviso, testes e primeira imagem.
 - [x] **Etapa 2 — Conferência de cadeiras, corredores, escadas, túneis e cobertura** no anel remodelado, nos modelos ovais. Testes: as cadeiras desenhadas são as contadas, nenhuma se sobrepõe, toda seção tem escadas, túnel (lateral e canto) e vomitórios cortam o anel. No navegador: cantos, túnel, beira do campo, cobertura do Olímpico e barras de luz do Caldeirão sem defeitos, 80–100 fps.
 - [x] **Etapa 3 — Visão, painel e mapa:** achado: com a frente a 8 m em volta toda, atrás dos gols o valor C ficava abaixo de zero (fileiras fundas e quase planas, porque a subida total é fixa). Decisão do dono (2026-12-18): **frentes diferentes**, cada parte o mais perto que cumpre a norma (C ≥ 60 mm), calculado sozinho, com o gramado rebaixado 1,8 m. Os degraus são "pela visão", feitos para atrás dos gols. Olímpico: frente a 10 m das laterais e 11,5 m dos gols, 53.766 → 56.390 lugares; padrão oval 24.058 → 26.908; Caldeirão 46.198 → 50.632. No painel, o anel inferior remodelado só se descreve (fileiras, degraus, distâncias, valor C); "Distância mínima da 1ª fileira" afasta a frente; lados com medidas próprias ficam bloqueados. O mapa de visão usa o valor C de cada parte.
-- [ ] **Etapa 4 — Fechamento:** build, testes, lint, documentos.
+- [x] **Etapa 4 — Fechamento:** ROADMAP, ARQUITETURA (decisão que substitui a da Fase 35, e a da visão) e REFERENCIAS §6 (onde o número é usado); build, testes (1.834) e lint ok.
 
 ## Outras ideias
 - Cobertura independente, apoiada em poucos pontos, cobrindo também uma praça (`REFERENCIAS.md` §5)

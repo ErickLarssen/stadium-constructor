@@ -4,7 +4,9 @@
 // Pure: no React, no three.js. Also the numbers the home shows, all taken from the code.
 
 import { FACADES } from './catalog/facades'
-import { roofLook, ROOFS } from './catalog/roofs'
+import { roofLook } from './catalog/roofs'
+import { ROOF_ENTRIES } from './catalog/roofEntries'
+import { STYLE_ENTRIES } from './catalog/stylePreviews'
 import { computeCapacity } from './capacity'
 import { buildFacadePieces } from './facadeStyles'
 import { skinMesh } from './facadeSkin'
@@ -113,6 +115,7 @@ export function showcaseStadium(spec: StadiumSpec): ShowcaseStadium {
 /** The numbers of the home, all counted from the code (never typed by hand). */
 export interface HomeFacts {
   templates: number
+  /** Facades and roofs as the builder's galleries list them (the styles of before plus the catalogue). */
   facades: number
   roofs: number
   /** Capacity of the biggest template, and its name. */
@@ -125,5 +128,5 @@ export function homeFacts(): HomeFacts {
   const capacities = STADIUM_TEMPLATES.map((template) => ({ name: template.name, capacity: computeCapacity(createFromTemplate(template.id)) }))
   const biggest = capacities.reduce((top, next) => (next.capacity > top.capacity ? next : top))
   const shown = capacities[STADIUM_TEMPLATES.findIndex((template) => template.id === SHOWCASE_TEMPLATE)]
-  return { templates: STADIUM_TEMPLATES.length, facades: FACADES.length, roofs: ROOFS.length, biggest, shown }
+  return { templates: STADIUM_TEMPLATES.length, facades: STYLE_ENTRIES.length + FACADES.length, roofs: ROOF_ENTRIES.length, biggest, shown }
 }

@@ -86,6 +86,7 @@ src/
     specJson.ts        # texto JSON <-> spec validado pelo zod
     shareLink.ts       # spec <-> link compactado (#s=...)
     linkHash.ts        # lê o "#s=" do endereço (pequeno: a home usa sem carregar o formato do estádio)
+    saveKeys.ts        # chaves do localStorage e "há estádio salvo?" (pequeno: a home usa sem o formato do estádio)
     localSave.ts       # salvar/ler no localStorage
     autoSave.ts        # salvamento automático (1 s depois da última mudança)
     startup.ts         # decide qual estádio abrir (função pura, com testes)
@@ -94,7 +95,15 @@ src/
     page.ts            # qual página o endereço mostra: home ou construtor (função pura, com testes)
     navigate.ts        # lado do navegador: usePage, goTo, endereço vira /construtor
   home/
-    Home.tsx, home.css # a página inicial (Fase 44)
+    Home.tsx, home.css # a página inicial (Fase 44): abertura, estádio 3D e rodapé
+    MarqueeHero.tsx    # abertura: letreiro de fotos que derretem nas bordas (WebGL próprio, sem three)
+    marquee/           # marqueeGl.ts (shader e atlas de fotos) e marqueeMath.ts (contas puras, com testes)
+    MagneticButton.tsx, magnet.ts  # botão puxado pelo ponteiro (conta pura, com testes)
+    homeImages.ts      # fotos da abertura (public/home/, só estádios do próprio construtor)
+    ShowcaseSection.tsx  # baixa o estádio 3D só quando a página é rolada
+    showcase/          # StadiumShowcase.tsx, showcaseScene.ts (three direto, impressão em pontilhado), showcaseMath.ts
+    HomeFooter.tsx     # rodapé (links, aviso de estádios fictícios, criador)
+    motion.ts          # movimento reduzido e "está na tela"
   startApp.ts          # liga a decisão de abertura ao navegador e às stores
   BuilderEntry.tsx     # o construtor, baixado sob demanda; roda o startApp uma vez ao carregar
   Root.tsx             # mostra a home ou o construtor
@@ -390,6 +399,8 @@ As Fases 10 a 21 do `ROADMAP.md` acrescentam muitas partes novas (formato dos an
 - **Imagem própria do escudo (Fase 19, Etapa 6; exceção aprovada em 2026-12-06):** fica FORA do `StadiumSpec`, só neste navegador, na chave `stadium-builder:crest-image` (`persistence/crestImage.ts`: PNG em data URL, reduzida para no máximo 512 px no lado maior, arquivos até 10 MB; qualquer outra coisa nessa chave é ignorada). Não entra no link, no desfazer nem no estádio salvo. `store/useCrestImageStore.ts` guarda a imagem pronta para desenhar (um canvas) e um `version` que cresce a cada troca. Quando existe (e o estádio tem escudo), `drawCrestOnCanvas` desenha a imagem no lugar do escudo em todos os lugares (telões, letreiro, grama, bandeirinhas, cobertura, LED, mosaico); o escudo desenhado continua no spec e é o que quem abre o link vê. O painel sempre avisa para usar só criação própria.
 - Sem servidor e sem login no MVP.
 - **Duas páginas (Fase 44, aprovado em 2026-12-19):** `/` é a home e `/construtor` é o construtor, sem biblioteca de rotas. `navigation/page.ts` (`choosePage`, pura e testada) decide: um link `#s=` abre o construtor em **qualquer** caminho (os links antigos são `/#s=...`), `/construtor` é o construtor, `?estadio=grande` também (só em desenvolvimento), e o resto é a home. No construtor, o endereço vira `/construtor` (mantendo o `#s=`) antes de o link ser lido, porque o `#s=` é apagado depois de aberto e, sem isso, recarregar cairia na home. Um link colado na aba da home abre o construtor (`usePage` escuta o `hashchange` e é registrado antes do `startApp`). O construtor inteiro (`BuilderEntry.tsx`: cena, painel, stores) é carregado com `React.lazy`: a home baixa cerca de 224 KB (70 KB compactado) e o construtor, cerca de 1,7 MB, só ao ser aberto. O `startApp` roda uma vez, quando essa parte é carregada; voltar à home ("← Início" no painel) não apaga nada e o salvamento continua. Na Vercel, `vercel.json` reescreve qualquer caminho para o `index.html` (sem isso, abrir ou recarregar `/construtor` dá 404); arquivos que existem são servidos antes da reescrita. Links novos saem como `/construtor#s=...`.
+- **A home (Fase 44):** CSS próprio, sem Tailwind nem shadcn; as referências do 21st.dev (`docs/referencias-home/`) foram só visual e técnica. A **abertura** é um letreiro WebGL de uma passada só (todas as fotos num atlas; borrão, arco-íris e efeito de lente perto das bordas), com versão simples sem WebGL, imagem parada com movimento reduzido e pausa fora da tela. As fotos são **só dos estádios fictícios do construtor** (modo foto), nunca de estádios reais. O botão principal é magnético; com um estádio salvo aparecem "Continuar meu estádio" e "Começar um novo", que abre o construtor na lista de modelos (`goTo('builder', 'new-stadium')` deixa a intenção, lida uma vez pelo `BuilderEntry`). O **estádio 3D** vem do gerador de verdade (`core/showcase.ts`: arquibancadas, cobertura, fachada e as cadeiras da mesma lista da câmera sentada, sem cortes, torcida nem cidade) e é desenhado com `three` direto, sem os componentes do construtor (que dependem das stores), com uma segunda passada que "imprime" a imagem em pontilhado. O código dele (cerca de 10 KB mais a parte compartilhada com o construtor) só é baixado ao rolar a página. Todos os números da home saem de `homeFacts` (testada). Os textos desenhados dentro da cena do construtor continuam na fonte do sistema.
+- **Fontes (Fase 44):** Michroma (títulos, nome do estádio e capacidade) e Saira (o resto), livres (OFL), só as letras latinas, em `public/fonts/` com as licenças. Na home a Saira fica mais larga (112,5%); no construtor, normal, para o painel caber.
 
 ## Decisões registradas
 

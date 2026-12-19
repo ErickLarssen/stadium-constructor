@@ -179,11 +179,11 @@ export default function StadiumShowcase() {
             <dd>{number(facts.templates)}</dd>
           </div>
           <div>
-            <dt>fachadas no catálogo</dt>
+            <dt>fachadas para escolher</dt>
             <dd>{number(facts.facades)}</dd>
           </div>
           <div>
-            <dt>coberturas no catálogo</dt>
+            <dt>coberturas para escolher</dt>
             <dd>{number(facts.roofs)}</dd>
           </div>
         </dl>

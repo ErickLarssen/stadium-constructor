@@ -73,6 +73,10 @@ Pedido do dono: estádios super realistas, com medidas reais, e poder de criaç�
 - **O básico continua simples:** modelo pronto + poucas escolhas; o resto em "mais opções".
 - Depois da Fase 26, **pausa para testar com pessoas reais** antes de seguir.
 
+## Página inicial (Fase 44, 2026-12-19)
+
+Quem abre o site vê primeiro uma home: fotos dos estádios feitos no próprio construtor, um estádio 3D girando com números reais do projeto e o botão para começar (ou continuar o estádio salvo). O construtor fica em `/construtor`, e os links `#s=` antigos continuam abrindo direto o estádio compartilhado. Fontes novas e livres: Michroma e Saira.
+
 ## Fora do projeto (decisão tomada)
 
 - **Recriar estádios reais ou usar escudos e nomes de clubes reais**, por envolver marcas registradas. Estádios reais podem inspirar estilos genéricos, mas não viram réplicas nem modelos com nomes reais.

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { FACADES } from './catalog/facades'
-import { ROOFS } from './catalog/roofs'
+import { ROOF_ENTRIES } from './catalog/roofEntries'
+import { STYLE_ENTRIES } from './catalog/stylePreviews'
 import { computeCapacity } from './capacity'
 import { homeFacts, placeMesh, SHOWCASE_TEMPLATE, showcaseStadium } from './showcase'
 import { applyTransform } from './standGeometry'
@@ -51,10 +52,12 @@ describe('the stadium of the home (phase 44, step 4)', () => {
 describe('homeFacts', () => {
   const facts = homeFacts()
 
-  it('counts the templates and the catalogue', () => {
+  it('counts the templates and what the facade and roof galleries list', () => {
     expect(facts.templates).toBe(STADIUM_TEMPLATES.length)
-    expect(facts.facades).toBe(FACADES.length)
-    expect(facts.roofs).toBe(ROOFS.length)
+    expect(facts.facades).toBe(STYLE_ENTRIES.length + FACADES.length)
+    expect(facts.roofs).toBe(ROOF_ENTRIES.length)
+    // The roof gallery is the one of phase 30 ("as 44 coberturas").
+    expect(facts.roofs).toBe(44)
   })
 
   it('the biggest template is at least as big as every template, and the shown one is the showcase', () => {

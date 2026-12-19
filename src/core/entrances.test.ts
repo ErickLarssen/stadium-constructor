@@ -247,6 +247,7 @@ describe('street furniture along the walkways (phase 36, step 4)', () => {
     }
   })
 
+  // Every template and all its streets: about 2.5 s alone, past the 5 s default when the machine is busy.
   it('nothing on the bus bay, the TV compound, a VIP space or an exit ramp (every template)', async () => {
     const { streetFurniture } = await import('./entrances')
     const { STALL_DEPTH, STALL_WIDTH } = await import('./surroundingElements')
@@ -267,7 +268,7 @@ describe('street furniture along the walkways (phase 36, step 4)', () => {
         }
       }
     }
-  })
+  }, 20_000)
 })
 
 describe('without the fence (phase 36, step 5)', () => {

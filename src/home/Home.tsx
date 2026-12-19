@@ -1,5 +1,5 @@
 // Phase 44: the home page, before the builder (docs/HOME.md). Step 3: the opening (image marquee and
-// magnetic button). The 3D stadium and the footer come in the next steps.
+// magnetic button). Step 4: the 3D stadium. The footer comes in the next step.
 
 import { type MouseEvent, useState } from 'react'
 import { goTo } from '../navigation/navigate'
@@ -7,6 +7,7 @@ import { getBrowserStorage, hasSavedStadium } from '../persistence/saveKeys'
 import { HOME_IMAGES } from './homeImages'
 import MagneticButton from './MagneticButton'
 import MarqueeHero from './MarqueeHero'
+import ShowcaseSection from './ShowcaseSection'
 import './home.css'
 
 /** A link that opens the builder in this tab (and keeps working as a normal link: new tab, copy). */
@@ -47,6 +48,7 @@ export default function Home() {
           )}
         </div>
       </MarqueeHero>
+      <ShowcaseSection />
     </div>
   )
 }

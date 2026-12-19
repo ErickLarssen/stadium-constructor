@@ -214,6 +214,123 @@
   }
 }
 
+/* ---- the 3D stadium (step 4) ---- */
+.showcase {
+  position: relative;
+  height: 100dvh;
+  min-height: 620px;
+  overflow: hidden;
+  background: var(--home-bg);
+}
+
+.showcase__stage {
+  position: absolute;
+  inset: 0;
+  cursor: grab;
+  touch-action: pan-y;
+  outline: none;
+}
+
+.showcase__stage:active {
+  cursor: grabbing;
+}
+
+.showcase__stage:focus-visible {
+  box-shadow: inset 0 0 0 2px var(--home-accent);
+}
+
+.showcase__canvas,
+.showcase__still {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.showcase__text {
+  position: absolute;
+  left: clamp(24px, 6vw, 96px);
+  top: 50%;
+  transform: translateY(-50%);
+  max-width: 420px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  pointer-events: none;
+}
+
+.showcase__title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-weight: 400;
+  font-size: clamp(24px, 3vw, 38px);
+  line-height: 1.15;
+  text-wrap: balance;
+}
+
+.showcase__lead {
+  margin: 0;
+  color: var(--home-muted);
+  font-size: 16px;
+  line-height: 1.6;
+  text-wrap: pretty;
+}
+
+.showcase__facts {
+  margin: 10px 0 0;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 18px 28px;
+}
+
+.showcase__facts div {
+  display: flex;
+  flex-direction: column-reverse;
+  gap: 2px;
+  border-top: 1px solid color-mix(in srgb, var(--home-text) 18%, transparent);
+  padding-top: 10px;
+}
+
+.showcase__facts dt {
+  color: var(--home-muted);
+  font-size: 13px;
+}
+
+.showcase__facts dd {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 22px;
+  color: var(--home-accent);
+}
+
+@media (max-width: 899px) {
+  .showcase {
+    height: auto;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    padding-bottom: 48px;
+  }
+
+  .showcase--waiting {
+    height: 100dvh;
+  }
+
+  .showcase__stage {
+    position: relative;
+    inset: auto;
+    height: 58dvh;
+    min-height: 320px;
+  }
+
+  .showcase__text {
+    position: static;
+    transform: none;
+    max-width: none;
+    padding: 0 24px;
+  }
+}
+
 /* For screen readers only. */
 .visually-hidden {
   position: absolute;

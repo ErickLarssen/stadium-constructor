@@ -11,7 +11,7 @@
 // Messages are UI text (pt-BR) and never name the tier or section: the panel adds that from `target`.
 
 import { computeCapacity, computePlaces } from './capacity'
-import { hasFrontRing, withFrontRing } from './frontRing'
+import { hasFrontRing, narrowestRing, type RingArea, ringAreaCValues, withFrontRing } from './frontRing'
 import { STANDING_DENSITY } from './seating'
 import { AISLE_WIDTH } from './constants'
 import { isSectionBuilt, legLength, resolvePlanLayout, sectionPlan } from './sectionPlan'
@@ -471,25 +471,59 @@ export function checkOperation(spec: StadiumSpec): FeasibilityResult[] {
 
 /**
  * The remodeled lower ring (phase 35, redone in phase 42): one line with what it is and what it adds
- * over the oval with the track. Its C value is checked like any tier (checkSlope).
+ * over the oval with the track; the C value of each area (along the touchlines, behind the goals, in the
+ * corners: the ring is built to reach it, but a check says so if not); and the steepest step where the
+ * rows are least deep (checkSlope only sees the tier's own depth, the one behind the goals).
  */
 export function checkFrontRing(spec: StadiumSpec): FeasibilityResult[] {
   const lower = spec.tiers.find((tier) => tier.level === 0)
-  if (!hasFrontRing(spec) || !lower) return []
+  const areas = ringAreaCValues(spec)
+  if (!hasFrontRing(spec) || !lower || !areas) return []
   const added = computeCapacity(spec) - computeCapacity(withFrontRing(spec, false))
-  const front = formatNumber(lower.setback)
+  const side = formatNumber(spec.layout.frontRing?.sideSetback ?? lower.setback)
+  const end = formatNumber(lower.setback)
   const more = added > 0 ? `, ${added.toLocaleString('pt-BR')} lugares a mais que com a pista` : ''
-  return [
+  const lift = spec.layout.frontRing?.lift ?? 0
+  const lowered = lift > 0 ? `, e o gramado ${formatNumber(lift)} m mais baixo` : ''
+  const results: FeasibilityResult[] = [
     {
       id: 'front-ring',
       level: 'info',
-      message: `Sem pista: o anel inferior foi remodelado, com ${lower.rows} fileiras da frente (a ${front} m do campo, no formato dele) até o fundo do oval${more}.`,
+      message: `Sem pista: o anel inferior foi remodelado, com ${lower.rows} fileiras da frente (a ${side} m das laterais e a ${end} m dos gols, no formato do campo) até o fundo do oval${more}${lowered}.`,
       source: 'Reforma real (REFERENCIAS §6)',
       norm: false,
       excess: 0,
       target: { tierId: lower.id },
     },
   ]
+  const names: Record<RingArea, string> = { side: 'nas laterais', end: 'atrás dos gols', corner: 'nos cantos' }
+  const worst = (Object.keys(areas) as RingArea[])
+    .map((area) => ({ area, cValue: Math.min(...areas[area]) }))
+    .reduce((a, b) => (b.cValue < a.cValue ? b : a))
+  if (worst.cValue < FEASIBILITY.minCValue - EPSILON) {
+    results.push({
+      id: 'front-ring-c-value',
+      level: 'warning',
+      message: `No anel inferior remodelado, o valor C chega a ${formatNumber(worst.cValue, 0)} mm ${names[worst.area]}: a norma pede pelo menos ${FEASIBILITY.minCValue} mm. Afaste a 1ª fileira do campo.`,
+      source: 'FIFA 2.3',
+      norm: true,
+      excess: FEASIBILITY.minCValue - worst.cValue,
+      target: { tierId: lower.id },
+    })
+  }
+  const angle = stepAngleDegrees(steepestRiser(lower), narrowestRing(spec) / lower.rows)
+  if (angle > FEASIBILITY.maxSlopeDegrees + EPSILON) {
+    results.push({
+      id: 'front-ring-slope',
+      level: 'warning',
+      message: `Inclinação de ${formatNumber(angle, 0)}° no degrau mais íngreme do anel inferior, onde as fileiras são mais rasas: acima de ~${FEASIBILITY.maxSlopeDegrees}°, o mais íngreme que se costuma construir.`,
+      source: 'Archgyan; BMO Stadium',
+      norm: false,
+      excess: angle - FEASIBILITY.maxSlopeDegrees,
+      target: { tierId: lower.id },
+    })
+  }
+  return results
 }
 
 export function checkFeasibility(spec: StadiumSpec): FeasibilityResult[] {

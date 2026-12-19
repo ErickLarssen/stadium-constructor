@@ -19,6 +19,7 @@ import {
   upperSetbackRange,
 } from '../core/tierLimits'
 import { sectionsLayout } from '../core/sectionPlan'
+import { hasFrontRing, ringAreaCValues } from '../core/frontRing'
 import { aisleEveryRange, rowDepthRange } from '../core/feasibility'
 import { useFeasibilityStore } from '../store/useFeasibilityStore'
 import { useStadiumStore } from '../store/useStadiumStore'
@@ -77,6 +78,8 @@ export default function TierControls({
   const removeTopTier = useStadiumStore((state) => state.removeTopTier)
 
   const isLower = tier.level === 0
+  // Phase 42: the remodeled lower ring is calculated (rows, steps, distance): its card only says how it is.
+  const remodeled = isLower && hasFrontRing({ layout: layoutSpec })
   const name = tierName(tier.level, tierCount)
   const angle = Math.round(stepAngleDegrees(tier.riserHeight, tier.rowDepth))
   const topAngle = Math.round(stepAngleDegrees(tier.topRiserHeight, tier.rowDepth))
@@ -124,6 +127,10 @@ export default function TierControls({
 
       {expanded && (
         <div id={panelId} className="tier-card__body">
+          {remodeled ? (
+            <RemodeledRingSummary tier={tier} />
+          ) : (
+          <>
           <SliderControl
             label="Fileiras"
             value={tier.rows}
@@ -239,6 +246,8 @@ export default function TierControls({
               />
             </>
           )}
+          </>
+          )}
 
           <div className="tier-card__group">
             <span className="tier-card__label">Lados e cantos</span>
@@ -249,7 +258,13 @@ export default function TierControls({
             />
           </div>
 
-          <SectionOverrideControls tier={tier} below={below} layout={layout} />
+          {remodeled ? (
+            <p className="slider-control__hint">
+              Com o anel remodelado, os lados não podem ter medidas próprias: as fileiras dão a volta inteira.
+            </p>
+          ) : (
+            <SectionOverrideControls tier={tier} below={below} layout={layout} />
+          )}
 
           <BoxWallControls tier={tier} layout={layout} />
 
@@ -263,6 +278,7 @@ export default function TierControls({
 
           <details className="tier-card__more">
             <summary>Mais opções</summary>
+            {!remodeled && (
             <SliderControl
               label="Profundidade do degrau"
               value={tier.rowDepth}
@@ -271,6 +287,7 @@ export default function TierControls({
               hint="Espaço para as pernas entre uma fileira e outra."
               onChange={(rowDepth) => updateTier(tier.id, { rowDepth })}
             />
+            )}
             <SliderControl
               label="Corredor a cada"
               value={tier.aisleEvery}
@@ -282,5 +299,33 @@ export default function TierControls({
         </div>
       )}
     </section>
+  )
+}
+
+/**
+ * Phase 42: the lower ring remodeled without the track. Its rows, steps and first row are calculated
+ * (core/frontRing.ts) so that everyone sees the field; here they are only described.
+ */
+function RemodeledRingSummary({ tier }: { tier: Tier }) {
+  const spec = useStadiumStore((state) => state.spec)
+  const areas = useMemo(() => ringAreaCValues(spec), [spec])
+  const resolved = useMemo(() => resolveTiers(spec.tiers).find((t) => t.id === tier.id), [spec.tiers, tier.id])
+  const steps = resolved ? stepRange(resolved) : null
+  const side = spec.layout.frontRing?.sideSetback ?? tier.setback
+  const worst = areas ? Math.min(...areas.side, ...areas.end, ...areas.corner) : undefined
+  return (
+    <div className="tier-card__group">
+      <span className="tier-card__label">Anel remodelado (sem pista)</span>
+      <p className="slider-control__hint">
+        {formatInteger(tier.rows)} fileiras em volta toda, da frente (a {formatMeters(side)} das laterais e a{' '}
+        {formatMeters(tier.setback)} dos gols) até o fundo do oval.
+        {steps && ` Degraus de ${formatCentimeters(steps.low)} a ${formatCentimeters(steps.high)}.`}
+        {worst !== undefined && ` Valor C de pelo menos ${formatInteger(Math.floor(worst))} mm em todo o anel.`}
+      </p>
+      <p className="slider-control__hint">
+        Fileiras, degraus e distância são calculados sozinhos para todos verem o campo. Para afastar a 1ª fileira, use
+        "Em volta do campo" em "Formato do estádio".
+      </p>
+    </div>
   )
 }

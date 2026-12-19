@@ -25,9 +25,10 @@
 // In an oval with the track on, a straight end stays outside the track bend (endOffset).
 //
 // Remodeled lower ring (phase 42, layout.ring): in an oval without the track, the lower tier keeps its
-// back on the old oval and brings its front to the field, in the field's shape (straight sides, a 90°
-// arc at each corner, like "rounded"). Its rows go from one to the other little by little: each row
-// is the mix of the front line and the back line (ringPlan). Beyond the lower tier, the old oval.
+// back on the old oval and brings its front to the field, in the field's shape: straight along the
+// sides (east, west) and the ends (north, south), each at its own distance, and a quarter ellipse
+// around each field corner. Its rows go from one line to the other little by little: each row is the
+// mix of the front line and the back line (ringPlan). Beyond the lower tier, the old oval.
 
 import { SEAT_WIDTH } from './constants'
 import { defaultFreePoints, type FreeCurve, freeCurve, freeSectionPath } from './freePlan'
@@ -55,10 +56,11 @@ export interface PlanLayout {
   free?: FreeCurve
   /**
    * Phase 42: the remodeled lower ring of an oval (see ringPlan). front = where its first row starts
-   * (the field shape); end = where its last row ends in d; back = where that is on the old oval
-   * (d of the oval). Beyond end, a distance d is drawn on the oval at d + back − end.
+   * behind the goals (the lower tier's setback, the d of its first row); side = where it starts along
+   * the touchlines; end = where its last row ends in d; back = where that is on the old oval (d of the
+   * oval). Beyond end, a distance d is drawn on the oval at d + back − end.
    */
-  ring?: { front: number; end: number; back: number }
+  ring?: { front: number; side: number; end: number; back: number }
 }
 
 const SAME_ENDS: Record<StadiumEnd, EndStyle> = { north: 'same', south: 'same' }
@@ -271,7 +273,12 @@ function remodeledRing(spec: Pick<StadiumSpec, 'layout' | 'tiers'>): PlanLayout[
   const ring = activeFrontRing(spec)
   const lower = spec.tiers.find((tier) => tier.level === 0)
   if (!ring?.oval || !lower) return undefined
-  return { front: lower.setback, end: lower.setback + lower.rows * lower.rowDepth, back: ring.oval.setback + ring.oval.rows * ring.oval.rowDepth }
+  return {
+    front: lower.setback,
+    side: ring.sideSetback ?? lower.setback,
+    end: lower.setback + lower.rows * lower.rowDepth,
+    back: ring.oval.setback + ring.oval.rows * ring.oval.rowDepth,
+  }
 }
 
 /** How far along a line each of its points is, from 0 (first) to 1 (last). */
@@ -295,12 +302,38 @@ export function pointsAt(points: readonly PlanPoint[], at: readonly number[]): P
   })
 }
 
+/** How many pieces the quarter ellipse of a corner's front line has (a look: smooth at 10 m). */
+const RING_CORNER_SEGMENTS = 24
+
+/** Which ends of the field a section touches: north and south are the ends (behind the goals). */
+function isEnd(placement: SectionPlacement): boolean {
+  return placement.kind === 'side' && (placement.side === 'north' || placement.side === 'south')
+}
+
 /**
- * The field-shape line of a section at d (like the "rounded" shape), with one point for each point of
- * `like` (an oval line), at the same fraction of the length and running the same way.
+ * The field-shape line of a section (world → its local frame): straight at `side` from the touchline
+ * or at `end` from the goal line, and in a corner a quarter ellipse around the field corner (`end`
+ * along the length, `side` across).
  */
-function fieldLine(placement: SectionPlacement, field: StadiumSpec['field'], d: number, like: readonly PlanPoint[]): PlanPoint[] {
-  const line = sectionPlan(placement, ROUNDED_LAYOUT, field).path(d)
+export function fieldShapeLine(placement: SectionPlacement, field: StadiumSpec['field'], end: number, side: number): PlanPoint[] {
+  if (placement.kind === 'side') return sectionPlan(placement, ROUNDED_LAYOUT, field).path(isEnd(placement) ? end : side)
+  const transform = sectionTransform(placement, field)
+  const cos = Math.cos(transform.rotationY)
+  const sin = Math.sin(transform.rotationY)
+  const sx = placement.corner[0] === 'n' ? 1 : -1
+  const sz = placement.corner[1] === 'e' ? 1 : -1
+  const points: PlanPoint[] = []
+  for (let k = 0; k <= RING_CORNER_SEGMENTS; k++) {
+    const t = ((Math.PI / 2) * k) / RING_CORNER_SEGMENTS
+    const x = sx * (field.length / 2 + end * Math.cos(t)) - transform.position[0]
+    const z = sz * (field.width / 2 + side * Math.sin(t)) - transform.position[2]
+    points.push([x * cos - z * sin, x * sin + z * cos])
+  }
+  return points
+}
+
+/** A line with one point for each point of `like` (an oval line), at the same fraction of the length and running the same way. */
+function matchedTo(line: readonly PlanPoint[], like: readonly PlanPoint[]): PlanPoint[] {
   const [first, last] = [line[0], line[line.length - 1]]
   const end = like.length - 1
   const same = Math.hypot(first[0] - like[0][0], first[1] - like[0][1]) + Math.hypot(last[0] - like[end][0], last[1] - like[end][1])
@@ -315,7 +348,7 @@ function fieldLine(placement: SectionPlacement, field: StadiumSpec['field'], d: 
 export function ringLines(placement: SectionPlacement, field: StadiumSpec['field'], layout: PlanLayout): { front: PlanPoint[]; back: PlanPoint[] } {
   const ring = layout.ring!
   const back = ovalPlan(placement, field, layout.oval, layout.exponent).path(ring.back)
-  return { front: fieldLine(placement, field, ring.front, back), back }
+  return { front: matchedTo(fieldShapeLine(placement, field, ring.front, ring.side), back), back }
 }
 
 /**
@@ -331,7 +364,12 @@ function ringPlan(placement: SectionPlacement, field: StadiumSpec['field'], layo
   const path: PlanPath = (d) => {
     if (d >= ring.end - 1e-9) return oval.path(d + ring.back - ring.end)
     lines ??= ringLines(placement, field, layout)
-    if (d <= ring.front + 1e-9) return fieldLine(placement, field, d, lines.back)
+    if (d <= ring.front + 1e-9) {
+      // In front of the ring (boards, floor): the same shape, closer. The sides keep their distance
+      // from the ends, but never come nearer the touchline than in proportion.
+      const side = Math.max((d * ring.side) / ring.front, d - (ring.front - ring.side))
+      return matchedTo(fieldShapeLine(placement, field, d, side), lines.back)
+    }
     const { front, back } = lines
     const s = (d - ring.front) / (ring.end - ring.front)
     return front.map(([fx, fz], k): PlanPoint => [fx + (back[k][0] - fx) * s, fz + (back[k][1] - fz) * s])

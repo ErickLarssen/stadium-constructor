@@ -189,9 +189,9 @@ export function benchPlaces(spec: Pick<StadiumSpec, 'tiers' | 'field' | 'layout'
 export function standFront(spec: BenchSpec, from: number, to: number): number {
   const tier = westLowerTier(spec)
   if (!tier) return Infinity
-  // Phase 35: with the new lower ring, its first row (straight along the touchline) is the front.
+  // Phases 35 and 42: with the remodeled lower ring, its first row (straight along the touchline) is the front.
   const ring = activeFrontRing(spec)
-  if (ring) return Math.max(spec.field.runoff, ring.setback)
+  if (ring) return Math.max(spec.field.runoff, ring.sideSetback ?? tier.setback)
   const placement = { kind: 'side', side: 'west' } as const
   const transform = sectionTransform(placement, spec.field)
   const path = sectionPlan(placement, resolvePlanLayout(spec), spec.field)

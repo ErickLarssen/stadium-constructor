@@ -263,6 +263,11 @@ export const layoutSchema = z.object({
       setback: z.number().min(0).max(30),
       lift: z.number().min(0).max(5),
       /**
+       * Phase 42: where the first row is along the touchlines (the lower tier's setback is where it is
+       * behind the goals). Computed with the ring (frontRing.ts remodel); without it, the same as behind the goals.
+       */
+      sideSetback: z.number().min(0).max(30).optional(),
+      /**
        * Phase 42: the lower tier as it was before the remodeling (its oval: where it started and ended,
        * its steps and height), to draw the old oval and to give it back when turned off. Without it, a
        * stadium saved before phase 42 (persistence upgrades it: upgradeFrontRing).

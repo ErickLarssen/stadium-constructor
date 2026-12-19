@@ -227,6 +227,8 @@ interface StandProps {
   concreteColor: string
   parapetColor: string
   railing?: RailingStyle
+  /** Phase 42: C value of each row of the remodeled lower ring in this section's area (else the tier's own). */
+  ringC?: readonly number[]
 }
 
 function Stand({
@@ -245,6 +247,7 @@ function Stand({
   concreteColor,
   parapetColor,
   railing,
+  ringC,
 }: StandProps) {
   const transform = useMemo(() => sectionTransform(placement, field), [placement, field])
   // The crest mosaic or the seat text (phase 27, step 3): never both in one section (the spec checks it).
@@ -265,7 +268,7 @@ function Stand({
   const layoutSpec = useStadiumStore((state) => (rain ? state.spec.layout : null))
   const seatMap = useMemo<SeatMapPaint | null>(() => {
     if (map === 'view') {
-      return { kind: 'view', rowC: rowCValues(tier), transform, field }
+      return { kind: 'view', rowC: ringC ? [...ringC] : rowCValues(tier), transform, field }
     }
     if (map === 'rain' && allTiers && roof && layoutSpec) {
       const cover = rainCover({ tiers: allTiers, roof, layout: layoutSpec, field })
@@ -275,7 +278,7 @@ function Stand({
       return { kind: 'rain', rowAngles: rowRainAngles(tier, span), allCovered: cover.allCovered }
     }
     return null
-  }, [map, tier, transform, field, allTiers, roof, layoutSpec, placement])
+  }, [map, tier, transform, field, allTiers, roof, layoutSpec, placement, ringC])
 
   // Steps and walls: number arrays from core -> three.js geometries.
   // Colors are not dependencies: changing a color only repaints, it does not rebuild.

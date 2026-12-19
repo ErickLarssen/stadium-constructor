@@ -13,16 +13,28 @@
 // Pure functions: no React, no three.js.
 
 import { activeFrontRing } from './ovalLayout'
-import { isSectionBuilt, resolvePlanLayout, ringLines } from './sectionPlan'
-import type { StadiumSpec, Tier } from './spec'
-import { tierTopHeight } from './tierLayout'
+import { isSectionBuilt, type PlanLayout, resolvePlanLayout, ringLines } from './sectionPlan'
+import type { Section, SectionPlacement, StadiumSpec, Tier } from './spec'
+import { cValueRisers, SEATED_EYE_HEIGHT, tierTopHeight } from './tierLayout'
 import { TIER_LIMITS } from './tierLimits'
 
+/**
+ * How much the pitch is lowered when the track goes (the whole stadium stands this much higher above
+ * the grass): 1,80 m. REFERENCIAS.md §6, "Reforma que tirou a pista de atletismo" [Secundária].
+ * Less if the panel limit of the lower base height (TIER_LIMITS.lowerBaseHeight) would be passed.
+ */
+export const PITCH_DROP = 1.8
 /**
  * Height of the first row above the (lowered) grass: 1 m, the same as the default lower tier
  * (a look, not a REFERENCIAS.md number). Lower if the old tier itself started lower.
  */
 export const FRONT_RING_BASE = 1
+/** The C value every row of the ring must reach, everywhere: 60 mm, REFERENCIAS.md §1 "Valor C" [Norma] (FIFA 2.3). */
+export const RING_MIN_C_VALUE = 60
+/** The best C value the ring is built for when there is height to spare: 120 mm, the top of the panel options (REFERENCIAS.md §1). */
+const RING_MAX_C_VALUE = 120
+/** Steps of the automatic search for the first row (a look: the panel slider moves 0,5 m too). */
+const FRONT_STEP = 0.5
 
 type FrontRingSpec = NonNullable<StadiumSpec['layout']['frontRing']>
 type OvalTier = NonNullable<FrontRingSpec['oval']>
@@ -31,15 +43,10 @@ type OvalTier = NonNullable<FrontRingSpec['oval']>
 function centimeters(value: number): number {
   return Math.round(value * 100) / 100
 }
-/** Rounds to millimeters (risers: the top of the ring must stay where it was). */
-function millimeters(value: number): number {
-  return Math.round(value * 1000) / 1000
-}
 
-/** First row of the ring when it is turned on: where the lower tier's first row is (without the track it would be there). */
-export function defaultFrontRingSetback(spec: Pick<StadiumSpec, 'tiers' | 'field'>): number {
-  const lower = spec.tiers.find((tier) => tier.level === 0)
-  return Math.min(TIER_LIMITS.lowerSetback.max, Math.max(spec.field.runoff, lower?.setback ?? spec.field.runoff))
+/** The nearest the ring may come when it is turned on: the runoff strip (the real distance is searched, remodel). */
+export function defaultFrontRingSetback(spec: Pick<StadiumSpec, 'field'>): number {
+  return Math.min(TIER_LIMITS.lowerSetback.max, spec.field.runoff)
 }
 
 /** The measures of the lower tier that the remodeling changes (kept to give them back). */
@@ -56,52 +63,187 @@ function ovalOf(lower: Tier): OvalTier {
   }
 }
 
+/** The three kinds of place around the ring: along the touchlines, behind the goals, and the corners. */
+export type RingArea = 'side' | 'end' | 'corner'
+
+function areaOf(placement: SectionPlacement): RingArea {
+  if (placement.kind === 'corner') return 'corner'
+  return placement.side === 'north' || placement.side === 'south' ? 'end' : 'side'
+}
+
+/** The ring measured with its fronts: the narrowest place, and the deepest place of each area (front to back, m). */
+interface RingSize {
+  narrowest: number
+  widest: Record<RingArea, number>
+}
+
+function measureRing(spec: Pick<StadiumSpec, 'field'>, layout: PlanLayout, sections: readonly Section[]): RingSize {
+  let narrowest = Number.POSITIVE_INFINITY
+  const widest: Record<RingArea, number> = { side: 0, end: 0, corner: 0 }
+  for (const section of sections) {
+    if (!isSectionBuilt(section, layout)) continue
+    const area = areaOf(section.placement)
+    const { front, back } = ringLines(section.placement, spec.field, layout)
+    front.forEach(([x, z], k) => {
+      const width = Math.hypot(back[k][0] - x, back[k][1] - z)
+      narrowest = Math.min(narrowest, width)
+      widest[area] = Math.max(widest[area], width)
+    })
+  }
+  return { narrowest: Number.isFinite(narrowest) ? narrowest : 0, widest }
+}
+
 /**
  * The narrowest place of the ring (m): the shortest distance, over every built section, between its
- * front line (the field shape at its front) and its back line (the old oval). The rows are as deep as
- * the tier says there.
+ * front line (the field shape at its fronts) and its back line (the old oval). The rows are at least as
+ * deep as the tier says there.
  */
 export function narrowestRing(spec: StadiumSpec): number {
   const layout = resolvePlanLayout(spec)
   const lower = spec.tiers.find((tier) => tier.level === 0)
   if (!layout.ring || !lower) return 0
-  let narrowest = Number.POSITIVE_INFINITY
-  for (const section of lower.sections) {
-    if (!isSectionBuilt(section, layout)) continue
-    const { front, back } = ringLines(section.placement, spec.field, layout)
-    front.forEach(([x, z], k) => {
-      narrowest = Math.min(narrowest, Math.hypot(back[k][0] - x, back[k][1] - z))
-    })
-  }
-  return Number.isFinite(narrowest) ? narrowest : 0
+  return measureRing(spec, layout, lower.sections).narrowest
 }
 
 /**
- * The ring for a stadium whose lower tier was the old oval (`oval`): front at `setback`, as many rows
- * as fit at the narrowest place, a constant rake that ends at the old top (so nothing above moves).
+ * C value (mm) of each row (row 0 = Infinity: nobody in front) for steps rising `rises` (height of each
+ * row over the first), the first row `base` above the grass, `front` from the field line and each row
+ * `depth` deep. The same formula as viewQuality.ts rowCValues (Green Guide 12.3, REFERENCIAS.md §1).
  */
-function remodel(spec: StadiumSpec, oval: OvalTier, setback: number): StadiumSpec {
+export function cValuesAt(rises: readonly number[], base: number, front: number, depth: number): number[] {
+  const values = [Number.POSITIVE_INFINITY]
+  for (let row = 1; row < rises.length; row++) {
+    const d = front + (row - 0.5) * depth
+    const r = base + rises[row - 1] + SEATED_EYE_HEIGHT
+    const n = rises[row] - rises[row - 1]
+    values.push(d > 0 ? ((d * (n + r)) / (d + depth) - r) * 1000 : 0)
+  }
+  return values
+}
+
+/** Height of every row over the first, for a C value rake (tierLayout.ts cValueRisers). */
+function risesOf(tier: Tier): number[] {
+  const rises = [0]
+  for (const riser of cValueRisers(tier)) rises.push(rises[rises.length - 1] + riser)
+  return rises
+}
+
+/**
+ * The ring tier for given fronts (or null if the C value cannot reach RING_MIN_C_VALUE behind the goals
+ * within the height): the steps are a C value rake made for behind the goals, where the rows are
+ * deepest (tier setback = front there, rowDepth = depth there), with the largest C value that fits under
+ * the old top; the first row goes up (from `start`) to take what is left, so the top stays exactly there.
+ */
+function ringTier(lower: Tier, rows: number, end: number, endDepth: number, start: number, top: number): Tier | null {
+  const shaped = (cValue: number, baseHeight: number): Tier => {
+    const { cValue: _old, ...rest } = lower
+    return { ...rest, setback: end, rows, rowDepth: endDepth, rake: 'cvalue', cValue, baseHeight }
+  }
+  // The top for a base: base + the rise of its steps (more base, a bit more rise: it only grows).
+  const topOf = (cValue: number, base: number) => base + risesOf(shaped(cValue, base))[rows - 1]
+  if (topOf(RING_MIN_C_VALUE, start) > top + 1e-6) return null
+  let cValue = RING_MIN_C_VALUE
+  while (cValue < RING_MAX_C_VALUE && topOf(cValue + 1, start) <= top + 1e-6) cValue++
+  // The base that puts the top exactly at the old top (bisection: topOf grows with the base).
+  let low = start
+  let high = top
+  for (let i = 0; i < 40; i++) {
+    const mid = (low + high) / 2
+    if (topOf(cValue, mid) > top) high = mid
+    else low = mid
+  }
+  return shaped(cValue, low)
+}
+
+/** Rows, steps and fronts of the ring for a stadium whose lower tier was the old oval: see remodel. */
+interface RingChoice {
+  tier: Tier
+  side: number
+}
+
+/**
+ * The ring (phase 42, the owner's choice of 2026-12-18): the first row as near the field as the view
+ * allows, on its own in each area. Searches the fronts (behind the goals, `end`, and along the
+ * touchlines, `side`, never nearer than `nearest`) in steps of FRONT_STEP, smallest total first;
+ * for each, the rows (as many as fit at the narrowest place with the old row depth), the steps (C value
+ * rake behind the goals, ringTier) and the C value along the touchlines and in the corners with those
+ * same steps. The first one where every area reaches RING_MIN_C_VALUE wins.
+ */
+function chooseRing(spec: StadiumSpec, probe: StadiumSpec, lower: Tier, oval: OvalTier, nearest: number, top: number): RingChoice | null {
+  const base = resolvePlanLayout(probe)
+  if (!base.ring) return null
+  const start = Math.min(FRONT_RING_BASE, oval.baseHeight)
+  const far = TIER_LIMITS.lowerSetback.max
+  const candidates: [number, number][] = []
+  for (let end = nearest; end <= far + 1e-9; end += FRONT_STEP) {
+    for (let side = nearest; side <= end + 1e-9; side += FRONT_STEP) candidates.push([end, side])
+  }
+  candidates.sort((a, b) => a[0] + a[1] - (b[0] + b[1]) || a[1] - b[1])
+  for (const [end, side] of candidates) {
+    const layout: PlanLayout = { ...base, ring: { ...base.ring, front: end, side } }
+    const size = measureRing(spec, layout, lower.sections)
+    const rows = Math.min(TIER_LIMITS.rows.max, Math.floor(size.narrowest / oval.rowDepth + 1e-9))
+    if (rows < TIER_LIMITS.rows.min) continue
+    const tier = ringTier(lower, rows, end, size.widest.end / rows, start, top)
+    if (!tier) continue
+    const rises = risesOf(tier)
+    const sideC = Math.min(...cValuesAt(rises, tier.baseHeight, side, size.widest.side / rows))
+    const cornerC = Math.min(...cValuesAt(rises, tier.baseHeight, Math.min(side, end), size.widest.corner / rows))
+    if (sideC >= RING_MIN_C_VALUE - 1e-6 && cornerC >= RING_MIN_C_VALUE - 1e-6) return { tier, side }
+  }
+  return null
+}
+
+/**
+ * The ring for a stadium whose lower tier was the old oval (`oval`), never nearer the field than
+ * `nearest`: chooseRing, raised by the lowered pitch (`lift`). Its back ends where the old oval ended,
+ * at the old top (plus the lift, which raises the whole stadium over the grass). If no front gives every
+ * row the C value (a very shallow old oval), the old lower tier stays, only without the track.
+ */
+function remodel(spec: StadiumSpec, oval: OvalTier, nearest: number, lift: number): StadiumSpec {
   const lowerIndex = spec.tiers.findIndex((tier) => tier.level === 0)
   const lower = spec.tiers[lowerIndex]
-  // lift (phase 35: the stand raised over a lowered pitch) is 0: the top stays where it was (phase 42).
-  const frontRing: FrontRingSpec = { setback, lift: 0, oval }
-  // First the plan with one row, to measure the ring (the old oval does not depend on the new rows).
+  const frontRing: FrontRingSpec = { setback: nearest, lift, oval }
+  // The plan with one row, to measure the ring (the old oval does not depend on the new rows).
   const probe: StadiumSpec = {
     ...spec,
     layout: { ...spec.layout, track: { ...spec.layout.track, enabled: false }, frontRing },
-    tiers: spec.tiers.map((tier, i) => (i === lowerIndex ? { ...tier, setback, rows: 1 } : tier)),
+    tiers: spec.tiers.map((tier, i) => (i === lowerIndex ? { ...tier, setback: nearest, rows: 1 } : tier)),
   }
-  const rows = Math.max(1, Math.min(TIER_LIMITS.rows.max, Math.floor(narrowestRing(probe) / oval.rowDepth + 1e-9)))
-  const top = tierTopHeight(oval)
-  const start = Math.min(FRONT_RING_BASE, oval.baseHeight)
-  // Constant rake: the last step ends at the old top (tierTopHeight = base + (rows − 1) · riser). The
-  // riser is rounded to millimeters and the base takes the rest, so the top stays where it was.
-  const riser =
-    rows > 1 ? millimeters(Math.min(TIER_LIMITS.riserHeight.max, Math.max(TIER_LIMITS.riserHeight.min, (top - start) / (rows - 1)))) : lower.riserHeight
-  const baseHeight = Math.max(0, millimeters(top - (rows - 1) * riser))
-  const { cValue: _cValue, ...rest } = lower
-  const remodeled: Tier = { ...rest, setback, rows, rowDepth: oval.rowDepth, rake: 'constant', riserHeight: riser, topRiserHeight: riser, baseHeight }
-  return { ...probe, tiers: spec.tiers.map((tier, i) => (i === lowerIndex ? remodeled : tier)) }
+  const choice = chooseRing(spec, probe, lower, oval, nearest, tierTopHeight(oval) + lift)
+  if (!choice) {
+    const { frontRing: _none, ...layout } = probe.layout
+    return { ...probe, layout }
+  }
+  return {
+    ...probe,
+    layout: { ...probe.layout, frontRing: { ...frontRing, sideSetback: choice.side } },
+    tiers: spec.tiers.map((tier, i) => (i === lowerIndex ? choice.tier : tier)),
+  }
+}
+
+/**
+ * The C value of every row in each area of the ring (mm), for the checks and the seat map: the ring's
+ * steps seen from that area's front and its deepest rows. Behind the goals it is the tier's own C value
+ * rake; along the touchlines and in the corners the same steps, nearer the field and less deep.
+ */
+export function ringAreaCValues(spec: Pick<StadiumSpec, 'layout' | 'tiers' | 'field'>): Record<RingArea, number[]> | undefined {
+  const lower = spec.tiers.find((tier) => tier.level === 0)
+  const layout = resolvePlanLayout(spec)
+  if (!lower || !layout.ring || !hasFrontRing(spec)) return undefined
+  const { widest } = measureRing(spec, layout, lower.sections)
+  const rises = risesOf(lower)
+  const at = (front: number, width: number) => cValuesAt(rises, lower.baseHeight, front, width / lower.rows)
+  return {
+    end: at(layout.ring.front, widest.end),
+    side: at(layout.ring.side, widest.side),
+    corner: at(Math.min(layout.ring.side, layout.ring.front), widest.corner),
+  }
+}
+
+/** The area of a section of the ring (for the seat map). */
+export function ringArea(placement: SectionPlacement): RingArea {
+  return areaOf(placement)
 }
 
 /**
@@ -114,9 +256,10 @@ export function withFrontRing(spec: StadiumSpec, on: boolean, setback?: number):
   if (on) {
     if (ring || spec.layout.shape !== 'oval' || !spec.layout.track.enabled) return spec
     const lower = spec.tiers.find((tier) => tier.level === 0)
-    if (!lower) return spec
-    const front = Math.min(TIER_LIMITS.lowerSetback.max, Math.max(spec.field.runoff, setback ?? defaultFrontRingSetback(spec)))
-    return remodel(spec, ovalOf(lower), front)
+    if (!lower || lowerHasOwnSides(spec)) return spec
+    const nearest = Math.min(TIER_LIMITS.lowerSetback.max, Math.max(spec.field.runoff, setback ?? defaultFrontRingSetback(spec)))
+    const room = TIER_LIMITS.lowerBaseHeight.max - lower.baseHeight
+    return remodel(spec, ovalOf(lower), nearest, centimeters(Math.max(0, Math.min(PITCH_DROP, room))))
   }
   if (!ring?.oval) return spec
   const oval = ring.oval
@@ -130,6 +273,11 @@ export function withFrontRing(spec: StadiumSpec, on: boolean, setback?: number):
       return { ...rest, ...oval }
     }),
   }
+}
+
+/** Whether a side of the lower tier has its own measures (phase 26): then the ring, whose rows go all the way round, cannot be built. */
+export function lowerHasOwnSides(spec: Pick<StadiumSpec, 'tiers'>): boolean {
+  return spec.tiers.some((tier) => tier.level === 0 && tier.sections.some((section) => section.override !== undefined))
 }
 
 /** Moves the front of the ring (the panel slider): the ring is built again from the old oval. */

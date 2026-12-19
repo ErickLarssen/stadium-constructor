@@ -413,6 +413,23 @@ describe('track mode and the remodeled lower ring (phases 35 and 42)', () => {
     expect(store().spec.layout.frontRing!.setback).not.toBe(12)
   })
 
+  it('with the ring, the lower tier measures are calculated: rows are not taken, the distance rebuilds the ring', () => {
+    store().setTrackMode('ring')
+    const ring = store().spec.tiers[0]
+    store().updateTier(ring.id, { rows: 10, riserHeight: 0.6 })
+    expect(store().spec.tiers[0]).toEqual(ring)
+    store().updateTier(ring.id, { setback: 15, aisleEvery: 18 })
+    expect(store().spec.layout.frontRing!.setback).toBe(15)
+    expect(store().spec.tiers[0].setback).toBeGreaterThanOrEqual(15)
+    expect(store().spec.tiers[0].aisleEvery).toBe(18)
+  })
+
+  it('no side of the lower tier gets its own measures while the ring is on', () => {
+    store().setTrackMode('ring')
+    store().setSectionOverrideOn('tier-0', 'tier-0-east', true)
+    expect(store().spec.tiers[0].sections.find((s) => s.id === 'tier-0-east')?.override).toBeUndefined()
+  })
+
   it('moves the benches out of the stand when the ring comes', () => {
     store().setTrackMode('track')
     store().setBenchStyle('stand')

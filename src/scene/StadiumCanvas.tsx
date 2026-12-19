@@ -12,6 +12,7 @@ import { stadiumBoxWalls } from '../core/boxWall'
 import BoxWall from './BoxWall'
 import { BASE_MAX_DISTANCE, MIN_ZOOM_DISTANCE } from '../core/cameraFraming'
 import { isSectionBuilt, resolvePlanLayout, shapeLayout } from '../core/sectionPlan'
+import { ringArea, ringAreaCValues } from '../core/frontRing'
 import { resolveTiers, tierAt, type ResolvedTier } from '../core/tierLayout'
 import { QUALITY } from '../core/quality'
 import { useStadiumStore } from '../store/useStadiumStore'
@@ -80,14 +81,16 @@ function Stands() {
   // Free plan (phase 28): its curve too (the same object while the points stay the same: it is cached).
   // Phase 42: the remodeled lower ring too (its three distances).
   const { oval, ends, endOffset, exponent, free, ring } = resolvePlanLayout({ layout: layoutSpec, tiers, field })
-  const [ringFront, ringEnd, ringBack] = [ring?.front, ring?.end, ring?.back]
+  const [ringFront, ringSide, ringEnd, ringBack] = [ring?.front, ring?.side, ring?.end, ring?.back]
   const layout = useMemo(
     () => ({
       ...shapeLayout(shape, { x: oval.x, z: oval.z }, { north: ends.north, south: ends.south }, endOffset, exponent),
       ...(free ? { free } : {}),
-      ...(ringFront !== undefined && ringEnd !== undefined && ringBack !== undefined ? { ring: { front: ringFront, end: ringEnd, back: ringBack } } : {}),
+      ...(ringFront !== undefined && ringSide !== undefined && ringEnd !== undefined && ringBack !== undefined
+        ? { ring: { front: ringFront, side: ringSide, end: ringEnd, back: ringBack } }
+        : {}),
     }),
-    [shape, oval.x, oval.z, ends.north, ends.south, endOffset, exponent, free, ringFront, ringEnd, ringBack],
+    [shape, oval.x, oval.z, ends.north, ends.south, endOffset, exponent, free, ringFront, ringSide, ringEnd, ringBack],
   )
 
   // Boxes (camarotes): which sections get them. The others get their tier WITHOUT the box band,
@@ -111,6 +114,9 @@ function Stands() {
     }
     return byId
   }, [resolved, boxIds])
+
+  // Phase 42: the C value of each area of the remodeled lower ring (for the view seat map).
+  const ringC = useMemo(() => ringAreaCValues({ layout: layoutSpec, tiers, field }), [layoutSpec, tiers, field])
 
   // "Paredões de camarotes" (phase 26): floors of boxes behind straight sides with no tier above.
   const walls = useMemo(() => stadiumBoxWalls(resolved, layout, field), [resolved, layout, field])
@@ -139,6 +145,7 @@ function Stands() {
           concreteColor={finish?.concrete ?? DEFAULT_CONCRETE_COLOR}
           parapetColor={finish?.parapet ?? colors.secondary}
           railing={finish?.railing}
+          ringC={tier.level === 0 ? ringC?.[ringArea(section.placement)] : undefined}
         />,
       ]
     }),

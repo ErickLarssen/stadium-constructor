@@ -365,7 +365,18 @@ export const useStadiumStore = create<StadiumState>()((set, get) => {
     },
 
     updateTier: (tierId, changes) => {
-      const { spec } = get()
+      let { spec } = get()
+      const target = spec.tiers.find((tier) => tier.id === tierId)
+      // Phase 42: the remodeled lower ring calculates its own rows, steps and height. Only the nearest
+      // distance can be asked for (the ring is built again); the other measures are not taken.
+      if (target?.level === 0 && spec.layout.frontRing?.oval) {
+        const { setback, rows: _r, rake: _k, riserHeight: _h, topRiserHeight: _t, cValue: _c, rowDepth: _d, baseHeight: _b, ...rest } = changes
+        const nearest = setback === undefined ? undefined : Math.min(TIER_LIMITS.lowerSetback.max, Math.max(spec.field.runoff, setback))
+        const moved = nearest !== undefined && nearest !== spec.layout.frontRing.setback
+        if (!moved && Object.keys(rest).length === 0) return
+        if (moved) spec = withFrontRingSetback(spec, nearest)
+        changes = rest
+      }
       const key = `tier:${tierId}:${Object.keys(changes).sort().join(',')}`
       commit(
         { ...spec, tiers: spec.tiers.map((tier) => (tier.id === tierId ? { ...tier, ...changes } : tier)) },
@@ -1057,6 +1068,8 @@ export const useStadiumStore = create<StadiumState>()((set, get) => {
       const tier = spec.tiers.find((t) => t.id === tierId)
       const section = tier?.sections.find((s) => s.id === sectionId)
       if (!tier || !section || section.placement.kind !== 'side' || (section.override !== undefined) === on) return
+      // Phase 42: the rows of the remodeled lower ring go all the way round (no side of its own).
+      if (on && tier.level === 0 && spec.layout.frontRing) return
       commit(
         mapSection(spec, tierId, sectionId, ({ override: _old, ...rest }) => (on ? { ...rest, override: overrideFromTier(tier) } : rest)),
         null,

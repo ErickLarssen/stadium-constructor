@@ -3,7 +3,7 @@
 
 import { firstRowDistance, minOvalEndSpace, OVAL_MAX_END_SPACE, ovalExponent, ovalKeepOut } from '../core/ovalLayout'
 import { resolvePlanLayout } from '../core/sectionPlan'
-import { type TrackMode, trackMode } from '../core/frontRing'
+import { lowerHasOwnSides, type TrackMode, trackMode } from '../core/frontRing'
 import { lowerSetbackRange } from '../core/tierLimits'
 import { exponentFromPercent, percentFromExponent } from '../core/superellipse'
 import type { EndStyle, StadiumEnd, StadiumShape } from '../core/spec'
@@ -64,6 +64,11 @@ export default function ShapeControls() {
   const setTrackMode = useStadiumStore((state) => state.setTrackMode)
   const setFrontRingSetback = useStadiumStore((state) => state.setFrontRingSetback)
   const mode = trackMode(spec)
+  // Phase 42: the ring's rows go all the way round, so no side of the lower tier may have its own measures.
+  const ownSides = lowerHasOwnSides(spec)
+  const lowerTier = spec.tiers.find((tier) => tier.level === 0)
+  const endFront = lowerTier?.setback ?? 0
+  const sideFront = spec.layout.frontRing?.sideSetback ?? endFront
   const ringFits = (spec.layout.ends?.north ?? 'same') === 'same' && (spec.layout.ends?.south ?? 'same') === 'same'
   const setTrackColor = useStadiumStore((state) => state.setTrackColor)
   const track = spec.layout.track
@@ -184,7 +189,7 @@ export default function ShapeControls() {
                 type="button"
                 className="segmented__button"
                 aria-pressed={mode === option.value}
-                disabled={option.value === 'ring' && mode !== 'ring' && !ringFits}
+                disabled={option.value === 'ring' && mode !== 'ring' && (!ringFits || ownSides)}
                 onClick={() => setTrackMode(option.value)}
               >
                 {option.label}
@@ -197,19 +202,26 @@ export default function ShapeControls() {
               fundos iguais ao estádio (sem fundo reto).
             </p>
           )}
+          {ringFits && ownSides && mode !== 'ring' && (
+            <p className="slider-control__hint">
+              "Tirar a pista e aproximar" só funciona sem lados com medidas próprias no anel inferior.
+            </p>
+          )}
           {mode === 'ring' && ringFits && (
             <>
               <p className="slider-control__hint">
                 Sem a pista, o anel inferior é remodelado: a frente chega perto do campo, no formato dele, e o fundo
-                continua no oval, na mesma altura (os anéis de cima não mudam). As fileiras são mais fundas atrás dos
-                gols e nos cantos. Com "Seguir normas" ligado, essa troca pode ser recusada.
+                continua no oval, sem mudar os anéis de cima. O gramado fica{' '}
+                {formatMeters(spec.layout.frontRing?.lift ?? 0)} mais baixo. Cada parte da frente chega o mais perto que
+                deixa todos verem o campo (valor C de 60 mm): agora a {formatMeters(sideFront)} das laterais e a{' '}
+                {formatMeters(endFront)} dos gols.
               </p>
               <SliderControl
-                label="Distância da 1ª fileira"
+                label="Distância mínima da 1ª fileira"
                 value={spec.layout.frontRing?.setback ?? 0}
                 range={lowerSetbackRange(spec.field.runoff)}
                 format={formatMeters}
-                hint="Da linha lateral (ou da linha do gol) até a primeira fileira do anel inferior."
+                hint="O anel nunca chega mais perto do campo que isto. Mais longe, menos lugares e visão ainda melhor."
                 onChange={setFrontRingSetback}
               />
             </>

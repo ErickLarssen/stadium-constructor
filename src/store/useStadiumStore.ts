@@ -25,7 +25,7 @@ import type { WallProfile } from '../core/catalog/types'
 import { limitRoofMove, type RoofLimit, roofMeasure, roofPointsOf } from '../core/roofLimits'
 import { defaultRoofPoints, mirrorRoofPoints, moveRoofPoint, type RoofPointKind } from '../core/roofShape'
 import { createDefaultSpec, type EndStyle, type PlacementKey, type Roof, type SeatModel, type SeatPattern, type TierBoxes, type RoofCoverage, type Section, type SectionBoxWall, type SectionOverride, type StadiumEnd, type StadiumShape, type StadiumSpec, type Tier, DEFAULT_GOALS, type GoalNetStyle, type Goals, type GrassPattern, type ExitKind, type FloodlightKind, type FacadePattern, type FacadeStyle, type TowerStyle, type DecorationChoice, type SignChoice, type StandFinish, type SeatText, SEAT_TEXT_MAX, SIGN_TEXT_MAX, FREE_PLAN_REACH, isFullRoof } from '../core/spec'
-import { type TrackMode, trackMode, withFrontRing } from '../core/frontRing'
+import { type TrackMode, trackMode, withFrontRing, withFrontRingSetback } from '../core/frontRing'
 import { TIER_LIMITS } from '../core/tierLimits'
 import { type Benches, type BenchStyle, benchesToTurnOn, withFittedBenches } from '../core/benches'
 import { cleanInitials, type Crest, crestColors, defaultCrest } from '../core/crest'
@@ -789,7 +789,8 @@ export const useStadiumStore = create<StadiumState>()((set, get) => {
       if (!ring) return
       const setback = Math.min(TIER_LIMITS.lowerSetback.max, Math.max(spec.field.runoff, meters))
       if (setback === ring.setback) return
-      commit({ ...spec, layout: { ...spec.layout, frontRing: { ...ring, setback } } }, 'layout:frontRingSetback')
+      // Phase 42: the lower tier is rebuilt from the old oval with the new front.
+      commit(withFrontRingSetback(spec, setback), 'layout:frontRingSetback')
     },
 
     setTrackColor: (color) => {

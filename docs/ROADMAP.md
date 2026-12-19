@@ -437,6 +437,20 @@ Cancelada em 2026-12-13 (decisão do dono): no teste no navegador, as peças est
 ## Fase 41 — Foto realista (path tracing) ❌ (cancelada)
 Cancelada em 2026-12-18 (decisão do dono), depois da Fase 40: a foto realista feita no Gemini já atende. O path tracing pedia uma dependência nova (`three-gpu-pathtracer`) e seria lento no notebook. Nada dele entrou no código.
 
+## Fase 42 — Anel inferior remodelado (no lugar do anel novo da Fase 35)
+Correção pedida pelo dono em 2026-12-18: tirar a pista não deve criar um anel a mais na frente do oval, e sim **remodelar o anel inferior**. Caminho escolhido ("jeito 1"):
+- **Um anel só.** A frente (1ª fileira) segue o campo: retângulo de cantos arredondados, à distância escolhida no painel.
+- **O fundo continua no oval**, onde o anel antigo terminava e na mesma altura: os anéis de cima não mudam.
+- **As fileiras do meio** fazem a transição aos poucos, do retângulo ao oval. Mesmo número de fileiras em volta toda (fundo nivelado); os degraus têm a profundidade do anel onde ele é mais estreito (perto dos cantos) e ficam mais fundos nas laterais e, mais ainda, atrás dos gols.
+- Saem o corredor, o anel separado e o rebaixamento do gramado; o anel é desenhado pela mesma máquina das arquibancadas (forma, cadeiras, corredores, escadas e capacidade).
+- Estádios salvos com o anel da Fase 35 abrem já remodelados.
+
+Etapas:
+- [x] **Etapa 1 — Forma e dados:** a planta de transição (`sectionPlan.ts` `ringPlan`), o anel refeito em `frontRing.ts` (`withFrontRing`, `withFrontRingSetback`, `upgradeFrontRing`), capacidade e aviso, testes e primeira imagem.
+- [ ] **Etapa 2 — Conferência de cadeiras, corredores, escadas, túneis e cobertura** no anel remodelado, nos modelos ovais.
+- [ ] **Etapa 3 — Painel e visão:** o que acontece ao mexer no anel inferior com o anel remodelado ligado; mapa de visão.
+- [ ] **Etapa 4 — Fechamento:** build, testes, lint, documentos.
+
 ## Outras ideias
 - Cobertura independente, apoiada em poucos pontos, cobrindo também uma praça (`REFERENCIAS.md` §5)
 - Desempenho: arrastar rápido um slider que reconstrói a geometria do oval grande (Fileiras, Cantos) fica perto de 30 fps, e o das fileiras do anel de baixo de um estádio de 3 anéis, perto de 20 (Fase 26); reconstruir só os setores que mudaram, ou esperar o arrasto terminar para refazer as cadeiras

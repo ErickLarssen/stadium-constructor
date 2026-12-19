@@ -32,8 +32,7 @@ import { seatWorldPosition } from '../core/seatCamera'
 import { seatPosition } from '../core/seatLayout'
 import { useSeatViewStore } from '../store/useSeatViewStore'
 import type { ThreeEvent } from '@react-three/fiber'
-import { type ResolvedTier, SEATED_EYE_HEIGHT } from '../core/tierLayout'
-import { cOverFrontRing, type FrontRing as FrontRingData } from '../core/frontRing'
+import type { ResolvedTier } from '../core/tierLayout'
 import { isBroadcastSide } from '../core/broadcastGeometry'
 import BroadcastBooths from './BroadcastBooths'
 import Tunnel from './Tunnel'
@@ -228,8 +227,6 @@ interface StandProps {
   concreteColor: string
   parapetColor: string
   railing?: RailingStyle
-  /** Phase 35: the new lower ring in front of this (lower) tier: the view map checks the view over it. */
-  frontRing?: FrontRingData
 }
 
 function Stand({
@@ -248,7 +245,6 @@ function Stand({
   concreteColor,
   parapetColor,
   railing,
-  frontRing,
 }: StandProps) {
   const transform = useMemo(() => sectionTransform(placement, field), [placement, field])
   // The crest mosaic or the seat text (phase 27, step 3): never both in one section (the spec checks it).
@@ -269,10 +265,7 @@ function Stand({
   const layoutSpec = useStadiumStore((state) => (rain ? state.spec.layout : null))
   const seatMap = useMemo<SeatMapPaint | null>(() => {
     if (map === 'view') {
-      const seatC = frontRing
-        ? (point: readonly [number, number, number]) => cOverFrontRing(frontRing, field, point[0], point[2], point[1] + SEATED_EYE_HEIGHT)
-        : undefined
-      return { kind: 'view', rowC: rowCValues(tier), transform, field, seatC }
+      return { kind: 'view', rowC: rowCValues(tier), transform, field }
     }
     if (map === 'rain' && allTiers && roof && layoutSpec) {
       const cover = rainCover({ tiers: allTiers, roof, layout: layoutSpec, field })
@@ -282,7 +275,7 @@ function Stand({
       return { kind: 'rain', rowAngles: rowRainAngles(tier, span), allCovered: cover.allCovered }
     }
     return null
-  }, [map, tier, transform, field, allTiers, roof, layoutSpec, placement, frontRing])
+  }, [map, tier, transform, field, allTiers, roof, layoutSpec, placement])
 
   // Steps and walls: number arrays from core -> three.js geometries.
   // Colors are not dependencies: changing a color only repaints, it does not rebuild.

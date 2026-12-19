@@ -10,9 +10,8 @@
 //
 // Messages are UI text (pt-BR) and never name the tier or section: the panel adds that from `target`.
 
-import { computeCapacity, computePlaces, frontRingPlaces } from './capacity'
-import { buildFrontRing, oldFrontSight } from './frontRing'
-import { rowCValues } from './viewQuality'
+import { computeCapacity, computePlaces } from './capacity'
+import { hasFrontRing, withFrontRing } from './frontRing'
 import { STANDING_DENSITY } from './seating'
 import { AISLE_WIDTH } from './constants'
 import { isSectionBuilt, legLength, resolvePlanLayout, sectionPlan } from './sectionPlan'
@@ -471,55 +470,26 @@ export function checkOperation(spec: StadiumSpec): FeasibilityResult[] {
 }
 
 /**
- * The new lower ring in front of the oval (phase 35): one line with what it adds, the C value of its
- * own rows, and whether the first old rows still see the field line over it.
+ * The remodeled lower ring (phase 35, redone in phase 42): one line with what it is and what it adds
+ * over the oval with the track. Its C value is checked like any tier (checkSlope).
  */
 export function checkFrontRing(spec: StadiumSpec): FeasibilityResult[] {
-  const ring = buildFrontRing(spec)
   const lower = spec.tiers.find((tier) => tier.level === 0)
-  if (!ring || !lower) return []
-  const results: FeasibilityResult[] = []
-  const added = frontRingPlaces(ring)
-  const places = added.seats + added.standing
-  results.push({
-    id: 'front-ring',
-    level: 'info',
-    message:
-      ring.tier.rows === 0
-        ? 'Sem pista, mas não cabe nenhuma fileira nova na frente do anel inferior: suba a altura da base dele para abrir espaço.'
-        : `Sem pista: ${ring.tier.rows} fileiras novas junto ao campo, com ${places.toLocaleString('pt-BR')} lugares, e o gramado ${formatNumber(spec.layout.frontRing?.lift ?? 0)} m mais baixo.`,
-    source: 'Reforma real (REFERENCIAS §6)',
-    norm: false,
-    excess: 0,
-    target: { tierId: lower.id },
-  })
-  const worstNew = Math.min(...rowCValues(ring.tier).slice(1))
-  if (ring.tier.rows > 1 && worstNew < FEASIBILITY.minCValue - EPSILON) {
-    results.push({
-      id: 'front-ring-c-value',
-      level: 'warning',
-      message: `Nas fileiras novas junto ao campo, o valor C chega a ${formatNumber(worstNew, 0)} mm: a norma pede pelo menos ${FEASIBILITY.minCValue} mm. Degraus mais altos no anel inferior resolvem.`,
-      source: 'FIFA 2.3',
-      norm: true,
-      excess: FEASIBILITY.minCValue - worstNew,
+  if (!hasFrontRing(spec) || !lower) return []
+  const added = computeCapacity(spec) - computeCapacity(withFrontRing(spec, false))
+  const front = formatNumber(lower.setback)
+  const more = added > 0 ? `, ${added.toLocaleString('pt-BR')} lugares a mais que com a pista` : ''
+  return [
+    {
+      id: 'front-ring',
+      level: 'info',
+      message: `Sem pista: o anel inferior foi remodelado, com ${lower.rows} fileiras da frente (a ${front} m do campo, no formato dele) até o fundo do oval${more}.`,
+      source: 'Reforma real (REFERENCIAS §6)',
+      norm: false,
+      excess: 0,
       target: { tierId: lower.id },
-    })
-  }
-  const sights = oldFrontSight(spec, ring, FEASIBILITY.minCValue)
-  const worst = sights.reduce<(typeof sights)[number] | null>((w, s) => (!w || s.cValue < w.cValue ? s : w), null)
-  if (worst && worst.cValue < FEASIBILITY.minCValue - EPSILON) {
-    const needed = Math.ceil(Math.max(...sights.map((s) => s.neededBase)) * 10) / 10
-    results.push({
-      id: 'front-ring-old-sight',
-      level: 'warning',
-      message: `As primeiras fileiras do anel inferior não veem a beira do campo por cima das fileiras novas (valor C de ${formatNumber(Math.round(worst.cValue), 0)} mm; o mínimo é ${FEASIBILITY.minCValue} mm). Elas precisariam começar a ${formatNumber(needed, 1)} m de altura.`,
-      source: 'FIFA 2.3',
-      norm: true,
-      excess: FEASIBILITY.minCValue - worst.cValue,
-      target: { tierId: lower.id, placement: worst.placement },
-    })
-  }
-  return results
+    },
+  ]
 }
 
 export function checkFeasibility(spec: StadiumSpec): FeasibilityResult[] {

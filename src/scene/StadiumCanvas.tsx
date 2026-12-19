@@ -10,8 +10,6 @@ import { useMemo } from 'react'
 import { boxSectionIds } from '../core/boxGeometry'
 import { stadiumBoxWalls } from '../core/boxWall'
 import BoxWall from './BoxWall'
-import FrontRing from './FrontRing'
-import { buildFrontRing } from '../core/frontRing'
 import { BASE_MAX_DISTANCE, MIN_ZOOM_DISTANCE } from '../core/cameraFraming'
 import { isSectionBuilt, resolvePlanLayout, shapeLayout } from '../core/sectionPlan'
 import { resolveTiers, tierAt, type ResolvedTier } from '../core/tierLayout'
@@ -80,10 +78,16 @@ function Stands() {
   // Shape and, for an oval, where its ellipses go (depends on the lower tier and the field).
   // Only the numbers are dependencies: moving an upper tier slider does not rebuild every stand.
   // Free plan (phase 28): its curve too (the same object while the points stay the same: it is cached).
-  const { oval, ends, endOffset, exponent, free } = resolvePlanLayout({ layout: layoutSpec, tiers, field })
+  // Phase 42: the remodeled lower ring too (its three distances).
+  const { oval, ends, endOffset, exponent, free, ring } = resolvePlanLayout({ layout: layoutSpec, tiers, field })
+  const [ringFront, ringEnd, ringBack] = [ring?.front, ring?.end, ring?.back]
   const layout = useMemo(
-    () => ({ ...shapeLayout(shape, { x: oval.x, z: oval.z }, { north: ends.north, south: ends.south }, endOffset, exponent), ...(free ? { free } : {}) }),
-    [shape, oval.x, oval.z, ends.north, ends.south, endOffset, exponent, free],
+    () => ({
+      ...shapeLayout(shape, { x: oval.x, z: oval.z }, { north: ends.north, south: ends.south }, endOffset, exponent),
+      ...(free ? { free } : {}),
+      ...(ringFront !== undefined && ringEnd !== undefined && ringBack !== undefined ? { ring: { front: ringFront, end: ringEnd, back: ringBack } } : {}),
+    }),
+    [shape, oval.x, oval.z, ends.north, ends.south, endOffset, exponent, free, ringFront, ringEnd, ringBack],
   )
 
   // Boxes (camarotes): which sections get them. The others get their tier WITHOUT the box band,
@@ -107,9 +111,6 @@ function Stands() {
     }
     return byId
   }, [resolved, boxIds])
-
-  // Phase 35: the new lower ring in front of the oval (null when off).
-  const ring = useMemo(() => buildFrontRing({ layout: layoutSpec, tiers, field }), [layoutSpec, tiers, field])
 
   // "Paredões de camarotes" (phase 26): floors of boxes behind straight sides with no tier above.
   const walls = useMemo(() => stadiumBoxWalls(resolved, layout, field), [resolved, layout, field])
@@ -138,7 +139,6 @@ function Stands() {
           concreteColor={finish?.concrete ?? DEFAULT_CONCRETE_COLOR}
           parapetColor={finish?.parapet ?? colors.secondary}
           railing={finish?.railing}
-          frontRing={tier.level === 0 && ring ? ring : undefined}
         />,
       ]
     }),
@@ -146,18 +146,6 @@ function Stands() {
   return (
     <>
       {stands}
-      {ring && (
-        <FrontRing
-          ring={ring}
-          field={field}
-          lower={tiers.find((tier) => tier.level === 0) ?? {}}
-          clubSeatColor={colors.seat}
-          primaryColor={colors.primary}
-          secondaryColor={colors.secondary}
-          concreteColor={finish?.concrete ?? DEFAULT_CONCRETE_COLOR}
-          parapetColor={finish?.parapet ?? colors.secondary}
-        />
-      )}
       {walls.map((placed) => (
         <BoxWall key={`wall-${placed.sectionId}`} placed={placed} field={field} parapetColor={colors.secondary} shellColor={colors.primary} />
       ))}

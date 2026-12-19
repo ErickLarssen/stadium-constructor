@@ -23,11 +23,16 @@
 //            the end of the side (straight, or the end of the ellipse in an oval) to the end stand
 //   open   = straight end stand, its two corners are never built
 // In an oval with the track on, a straight end stays outside the track bend (endOffset).
+//
+// Remodeled lower ring (phase 42, layout.ring): in an oval without the track, the lower tier keeps its
+// back on the old oval and brings its front to the field, in the field's shape (straight sides, a 90°
+// arc at each corner, like "rounded"). Its rows go from one to the other little by little: each row
+// is the mix of the front line and the back line (ringPlan). Beyond the lower tier, the old oval.
 
 import { SEAT_WIDTH } from './constants'
 import { defaultFreePoints, type FreeCurve, freeCurve, freeSectionPath } from './freePlan'
 import { arcPath, type PlanPath, type PlanPoint, straightPath } from './meshBuilder'
-import { firstRowDistance, hasTrack, type OvalOffset, ovalExponent, ovalKeepOut, ovalOffset } from './ovalLayout'
+import { activeFrontRing, firstRowDistance, hasTrack, type OvalOffset, ovalExponent, ovalKeepOut, ovalOffset } from './ovalLayout'
 import { OVAL_EXPONENT, superellipseAngleAtX, superellipseAngleAtZ, superellipsePoint, superellipseZAtX } from './superellipse'
 import type { Corner, EndStyle, Section, SectionPlacement, Side, StadiumEnd, StadiumShape, StadiumSpec } from './spec'
 import { TRACK_OUTER_RADIUS, TRACK_STANDS_MARGIN, TRACK_STRAIGHT } from './track'
@@ -48,6 +53,12 @@ export interface PlanLayout {
   exponent: number
   /** Free plan (phase 28): the sampled base curve (see freePlan.ts). Only with shape 'free'. */
   free?: FreeCurve
+  /**
+   * Phase 42: the remodeled lower ring of an oval (see ringPlan). front = where its first row starts
+   * (the field shape); end = where its last row ends in d; back = where that is on the old oval
+   * (d of the oval). Beyond end, a distance d is drawn on the oval at d + back − end.
+   */
+  ring?: { front: number; end: number; back: number }
 }
 
 const SAME_ENDS: Record<StadiumEnd, EndStyle> = { north: 'same', south: 'same' }
@@ -96,7 +107,9 @@ export function resolvePlanLayout(spec: Pick<StadiumSpec, 'layout' | 'tiers' | '
   // A straight end must stay outside the track bend (plus the margin).
   const trackEnd = TRACK_STRAIGHT / 2 + TRACK_OUTER_RADIUS + TRACK_STANDS_MARGIN
   const endOffset = hasTrack(spec) ? Math.max(0, trackEnd - spec.field.length / 2 - firstRow) : 0
-  return shapeLayout('oval', oval, ends, endOffset, exponent)
+  const layout = shapeLayout('oval', oval, ends, endOffset, exponent)
+  const ring = remodeledRing(spec)
+  return ring ? { ...layout, ring } : layout
 }
 
 /** The end (behind a goal) a side or corner belongs to, or null for the touchline sides. */
@@ -253,6 +266,79 @@ function straightPlan(length: number, extra = 0): SectionPlan {
 /** Corners whose arc starts at the touchline side (the others start at the end). */
 const STARTS_AT_TOUCHLINE: Record<Corner, boolean> = { ne: true, nw: false, sw: true, se: false }
 
+/** Phase 42: where the remodeled lower ring goes (PlanLayout.ring), or undefined without it. */
+function remodeledRing(spec: Pick<StadiumSpec, 'layout' | 'tiers'>): PlanLayout['ring'] {
+  const ring = activeFrontRing(spec)
+  const lower = spec.tiers.find((tier) => tier.level === 0)
+  if (!ring?.oval || !lower) return undefined
+  return { front: lower.setback, end: lower.setback + lower.rows * lower.rowDepth, back: ring.oval.setback + ring.oval.rows * ring.oval.rowDepth }
+}
+
+/** How far along a line each of its points is, from 0 (first) to 1 (last). */
+function fractions(points: readonly PlanPoint[]): number[] {
+  const walked = [0]
+  for (let i = 1; i < points.length; i++) walked.push(walked[i - 1] + Math.hypot(points[i][0] - points[i - 1][0], points[i][1] - points[i - 1][1]))
+  const total = walked[walked.length - 1]
+  return walked.map((w, i) => (total < 1e-9 ? i / Math.max(1, points.length - 1) : w / total))
+}
+
+/** Points of a line at the given fractions of its length (0 = first point, 1 = last). */
+export function pointsAt(points: readonly PlanPoint[], at: readonly number[]): PlanPoint[] {
+  const own = fractions(points)
+  let i = 1
+  return at.map((f): PlanPoint => {
+    while (i < points.length - 1 && own[i] < f) i++
+    const span = own[i] - own[i - 1]
+    const t = span < 1e-12 ? 0 : Math.min(1, Math.max(0, (f - own[i - 1]) / span))
+    const [a, b] = [points[i - 1], points[i]]
+    return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]
+  })
+}
+
+/**
+ * The field-shape line of a section at d (like the "rounded" shape), with one point for each point of
+ * `like` (an oval line), at the same fraction of the length and running the same way.
+ */
+function fieldLine(placement: SectionPlacement, field: StadiumSpec['field'], d: number, like: readonly PlanPoint[]): PlanPoint[] {
+  const line = sectionPlan(placement, ROUNDED_LAYOUT, field).path(d)
+  const [first, last] = [line[0], line[line.length - 1]]
+  const end = like.length - 1
+  const same = Math.hypot(first[0] - like[0][0], first[1] - like[0][1]) + Math.hypot(last[0] - like[end][0], last[1] - like[end][1])
+  const swapped = Math.hypot(first[0] - like[end][0], first[1] - like[end][1]) + Math.hypot(last[0] - like[0][0], last[1] - like[0][1])
+  return pointsAt(swapped < same ? [...line].reverse() : line, fractions(like))
+}
+
+/**
+ * The two lines the remodeled ring goes between in one section: the front (the field shape at its
+ * first row) and the back (the old oval where its last row ends), with the same points, matched.
+ */
+export function ringLines(placement: SectionPlacement, field: StadiumSpec['field'], layout: PlanLayout): { front: PlanPoint[]; back: PlanPoint[] } {
+  const ring = layout.ring!
+  const back = ovalPlan(placement, field, layout.oval, layout.exponent).path(ring.back)
+  return { front: fieldLine(placement, field, ring.front, back), back }
+}
+
+/**
+ * Phase 42: the plan of one section of an oval with the remodeled lower ring. In front of the ring,
+ * the field shape; in it, the mix of its front and back lines (s = 0 at the front, 1 at the back);
+ * behind it, the old oval (moved by back − end, so the upper tiers stay where they were). Every
+ * line has the oval's number of points (the stand is swept from one row to the next).
+ */
+function ringPlan(placement: SectionPlacement, field: StadiumSpec['field'], layout: PlanLayout): SectionPlan {
+  const ring = layout.ring!
+  const oval = ovalPlan(placement, field, layout.oval, layout.exponent)
+  let lines: ReturnType<typeof ringLines> | null = null
+  const path: PlanPath = (d) => {
+    if (d >= ring.end - 1e-9) return oval.path(d + ring.back - ring.end)
+    lines ??= ringLines(placement, field, layout)
+    if (d <= ring.front + 1e-9) return fieldLine(placement, field, d, lines.back)
+    const { front, back } = lines
+    const s = (d - ring.front) / (ring.end - ring.front)
+    return front.map(([fx, fz], k): PlanPoint => [fx + (back[k][0] - fx) * s, fz + (back[k][1] - fz) * s])
+  }
+  return { path, seatLegs: (d) => [{ kind: 'polyline', points: path(d) }] }
+}
+
 /** The plan of one section in a stadium of the given layout. */
 export function sectionPlan(placement: SectionPlacement, layout: PlanLayout, field: StadiumSpec['field']): SectionPlan {
   const shape = layout.shape
@@ -273,7 +359,7 @@ export function sectionPlan(placement: SectionPlacement, layout: PlanLayout, fie
     return STARTS_AT_TOUCHLINE[placement.corner] ? lCornerPlan(sideOut, endOut) : lCornerPlan(endOut, sideOut)
   }
 
-  if (shape === 'oval') return ovalPlan(placement, field, layout.oval, layout.exponent)
+  if (shape === 'oval') return layout.ring ? ringPlan(placement, field, layout) : ovalPlan(placement, field, layout.oval, layout.exponent)
   if (shape === 'free') {
     const path = freeSectionPath(layout.free ?? cachedFreeCurve(defaultFreePoints(field), field), placement, field)
     return { path, seatLegs: (d) => [{ kind: 'polyline', points: path(d) }] }

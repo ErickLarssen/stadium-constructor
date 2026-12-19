@@ -252,13 +252,35 @@ export const layoutSchema = z.object({
   /** Oval only: athletics track between the stands and the field. */
   track: z.object({ enabled: z.boolean(), color: hexColor }),
   /**
-   * Oval only (phase 35): the athletics track taken out and a new lower ring built in front of the
-   * oval, close to the field (see core/frontRing.ts). setback = distance of its first row from the
-   * field line; lift = how much the old tiers were raised above the grass when it was turned on
-   * (the pitch was lowered, PITCH_DROP), kept so turning it off gives back the same heights.
-   * Optional: without it, no new ring. Ignored unless the shape is oval with both ends "same".
+   * Oval only (phase 35, redone in phase 42): the athletics track taken out and the lower tier
+   * remodeled, its front brought to the field in the field's shape (see core/frontRing.ts).
+   * setback = distance of its first row from the field line. lift = 0 since phase 42 (phase 35 raised
+   * the stands over a lowered pitch; a stadium saved then is upgraded when opened).
+   * Optional: without it, no remodeled ring. Ignored unless the shape is oval with both ends "same".
    */
-  frontRing: z.object({ setback: z.number().min(0).max(30), lift: z.number().min(0).max(5) }).optional(),
+  frontRing: z
+    .object({
+      setback: z.number().min(0).max(30),
+      lift: z.number().min(0).max(5),
+      /**
+       * Phase 42: the lower tier as it was before the remodeling (its oval: where it started and ended,
+       * its steps and height), to draw the old oval and to give it back when turned off. Without it, a
+       * stadium saved before phase 42 (persistence upgrades it: upgradeFrontRing).
+       */
+      oval: z
+        .object({
+          setback: z.number(),
+          rows: z.number().int().min(1).max(60),
+          rowDepth: z.number().positive().max(3),
+          rake: z.enum(['constant', 'progressive', 'cvalue']),
+          riserHeight: z.number().positive().max(2),
+          topRiserHeight: z.number().positive().max(2),
+          cValue: z.number().int().min(60).max(120).optional(),
+          baseHeight: z.number().min(0).max(100),
+        })
+        .optional(),
+    })
+    .optional(),
   /**
    * Each end (behind the goals) can have its own style (phase 10, step 8):
    * same = follows the stadium shape; closed = straight end stand with corners closed at a

@@ -84,7 +84,10 @@ export function ovalOffset(
 }
 
 /** Where the first row of the lower tier starts (or the runoff, with no tiers). */
-export function firstRowDistance(spec: Pick<StadiumSpec, 'tiers' | 'field'>): number {
+export function firstRowDistance(spec: Pick<StadiumSpec, 'tiers' | 'field'> & Partial<Pick<StadiumSpec, 'layout'>>): number {
+  // Phase 42: with the remodeled lower ring, the oval stays where the old lower tier put it.
+  const oval = spec.layout && activeFrontRing({ layout: spec.layout })?.oval
+  if (oval) return oval.setback
   return spec.tiers.find((tier) => tier.level === 0)?.setback ?? spec.field.runoff
 }
 

@@ -3,6 +3,7 @@
 // if it is not a valid StadiumSpec, it never reaches the scene.
 // Stadiums in an older format are converted first (core/migrateSpec.ts).
 
+import { upgradeFrontRing } from '../core/frontRing'
 import { migrateSpec } from '../core/migrateSpec'
 import { type StadiumSpec, stadiumSpecSchema } from '../core/spec'
 
@@ -35,7 +36,8 @@ export function specFromJson(json: string): SpecResult {
   }
   const migrated = migrateSpec(data)
   const parsed = stadiumSpecSchema.safeParse(migrated)
-  if (parsed.success) return { ok: true, spec: parsed.data }
+  // A remodeled lower ring saved before phase 42 opens as the new one (frontRing.ts upgradeFrontRing).
+  if (parsed.success) return { ok: true, spec: upgradeFrontRing(parsed.data) }
   // Benches that no longer fit (the rules changed, e.g. more room by the touchline since
   // 2026-12-07): open the stadium without them instead of refusing it, and say why.
   const issues = parsed.error.issues

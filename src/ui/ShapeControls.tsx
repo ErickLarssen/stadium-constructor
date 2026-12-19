@@ -193,23 +193,23 @@ export default function ShapeControls() {
           </div>
           {!ringFits && (
             <p className="slider-control__hint">
-              {mode === 'ring' ? 'A arquibancada nova fica guardada, mas só aparece' : '"Tirar a pista e aproximar" só funciona'} com os dois
+              {mode === 'ring' ? 'O anel remodelado fica guardado, mas só aparece' : '"Tirar a pista e aproximar" só funciona'} com os dois
               fundos iguais ao estádio (sem fundo reto).
             </p>
           )}
           {mode === 'ring' && ringFits && (
             <>
               <p className="slider-control__hint">
-                Sem a pista, fileiras novas ocupam o espaço dela, na frente do anel inferior, e o gramado fica{' '}
-                {formatMeters(spec.layout.frontRing?.lift ?? 0)} mais baixo. As fileiras antigas continuam; veja nos avisos se as
-                primeiras delas ainda enxergam a beira do campo. Com "Seguir normas" ligado, essa troca pode ser recusada.
+                Sem a pista, o anel inferior é remodelado: a frente chega perto do campo, no formato dele, e o fundo
+                continua no oval, na mesma altura (os anéis de cima não mudam). As fileiras são mais fundas atrás dos
+                gols e nos cantos. Com "Seguir normas" ligado, essa troca pode ser recusada.
               </p>
               <SliderControl
-                label="Distância da 1ª fileira nova"
+                label="Distância da 1ª fileira"
                 value={spec.layout.frontRing?.setback ?? 0}
                 range={lowerSetbackRange(spec.field.runoff)}
                 format={formatMeters}
-                hint="Da linha lateral (ou da linha do gol) até a primeira fileira nova."
+                hint="Da linha lateral (ou da linha do gol) até a primeira fileira do anel inferior."
                 onChange={setFrontRingSetback}
               />
             </>

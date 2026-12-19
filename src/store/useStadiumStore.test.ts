@@ -366,24 +366,25 @@ describe('athletics track', () => {
   })
 })
 
-describe('track mode and the new lower ring (phase 35)', () => {
+describe('track mode and the remodeled lower ring (phases 35 and 42)', () => {
   beforeEach(() => {
     store().setSpec(createDefaultSpec())
     store().setStadiumShape('oval')
   })
 
-  it('takes the track out for the new ring and gives everything back, as undo steps', () => {
+  it('takes the track out for the remodeled ring and gives everything back, as undo steps', () => {
     store().setTrackMode('track')
-    const base = store().spec.tiers[0].baseHeight
+    const lower = store().spec.tiers[0]
     store().setTrackMode('ring')
     const ring = store().spec.layout.frontRing!
     expect(store().spec.layout.track.enabled).toBe(false)
-    expect(store().spec.tiers[0].baseHeight).toBeCloseTo(base + ring.lift)
+    expect(ring.oval?.rows).toBe(lower.rows)
+    expect(store().spec.tiers[0].rows).toBeGreaterThan(lower.rows)
     expect(stadiumSpecSchema.safeParse(store().spec).success).toBe(true)
     store().setTrackMode('none')
     expect(store().spec.layout.frontRing).toBeUndefined()
     expect(store().spec.layout.track.enabled).toBe(false)
-    expect(store().spec.tiers[0].baseHeight).toBeCloseTo(base)
+    expect(store().spec.tiers[0]).toEqual(lower)
     store().undo()
     expect(store().spec.layout.frontRing).toEqual(ring)
     store().undo()
@@ -400,13 +401,14 @@ describe('track mode and the new lower ring (phase 35)', () => {
     expect(store().spec.layout.track.enabled).toBe(true)
   })
 
-  it('keeps the first new row out of the runoff strip and groups the slider drag', () => {
+  it('keeps the first row out of the runoff strip, rebuilds the ring and groups the slider drag', () => {
     store().setTrackMode('ring')
     store().setFrontRingSetback(0)
     expect(store().spec.layout.frontRing!.setback).toBe(store().spec.field.runoff)
     store().setFrontRingSetback(12)
     store().setFrontRingSetback(14)
     expect(store().spec.layout.frontRing!.setback).toBe(14)
+    expect(store().spec.tiers[0].setback).toBe(14)
     store().undo()
     expect(store().spec.layout.frontRing!.setback).not.toBe(12)
   })

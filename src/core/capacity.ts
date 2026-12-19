@@ -4,7 +4,7 @@
 
 import { type StandBenchCut, standBenchCut } from './benches'
 import { AISLE_WIDTH, SEAT_WIDTH } from './constants'
-import { buildFrontRing, type FrontRing, frontRingRowGaps, frontRingSeatPlan, frontRingSeating } from './frontRing'
+import { hasFrontRing } from './frontRing'
 import type { RowGap } from './seating'
 import { isSectionBuilt, legLength, type PlanLayout, resolvePlanLayout, ROUNDED_LAYOUT, type SectionPlan, sectionPlan, sideLength } from './sectionPlan'
 import { sectionRowGaps } from './rowGaps'
@@ -155,31 +155,18 @@ export function tierCapacity(tier: ResolvedTier, field: StadiumSpec['field'], la
   return places.seats + places.standing
 }
 
-/**
- * Places in the new lower ring in front of the oval (phase 35, frontRing.ts). The benches cannot be in
- * the stand with the new ring (benches.ts benchIssues), so none is cut here.
- */
-export function frontRingPlaces(ring: FrontRing): Places {
-  return ring.sections.reduce(
-    (sum, section) => {
-      const places = placesOnPlan(frontRingSeating(section), ring.tier, frontRingSeatPlan(section, ring.tier), frontRingRowGaps(section, ring.tier))
+/** Seats and people standing in the whole stadium. */
+export function computePlaces(spec: StadiumSpec): Places {
+  const layout = resolvePlanLayout(spec)
+  // With the remodeled lower ring there are no benches in the stand (benches.ts benchIssues).
+  const bench = hasFrontRing(spec) ? undefined : standBenchCut(spec.benches)
+  return resolveTiers(spec.tiers).reduce(
+    (sum, tier) => {
+      const places = tierPlaces(tier, spec.field, layout, bench)
       return { seats: sum.seats + places.seats, standing: sum.standing + places.standing }
     },
     { seats: 0, standing: 0 },
   )
-}
-
-/** Seats and people standing in the whole stadium. */
-export function computePlaces(spec: StadiumSpec): Places {
-  const layout = resolvePlanLayout(spec)
-  const bench = standBenchCut(spec.benches)
-  const ring = buildFrontRing(spec)
-  const start = ring ? frontRingPlaces(ring) : { seats: 0, standing: 0 }
-  return resolveTiers(spec.tiers).reduce((sum, tier) => {
-    // With the new ring there are no benches in the stand (benches.ts benchIssues).
-    const places = tierPlaces(tier, spec.field, layout, ring ? undefined : bench)
-    return { seats: sum.seats + places.seats, standing: sum.standing + places.standing }
-  }, start)
 }
 
 /** Total places in the stadium (seats and standing together). */

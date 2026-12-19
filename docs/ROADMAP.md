@@ -451,7 +451,7 @@ Etapas:
 - [x] **Etapa 3 — Visão, painel e mapa:** achado: com a frente a 8 m em volta toda, atrás dos gols o valor C ficava abaixo de zero (fileiras fundas e quase planas, porque a subida total é fixa). Decisão do dono (2026-12-18): **frentes diferentes**, cada parte o mais perto que cumpre a norma (C ≥ 60 mm), calculado sozinho, com o gramado rebaixado 1,8 m. Os degraus são "pela visão", feitos para atrás dos gols. Olímpico: frente a 10 m das laterais e 11,5 m dos gols, 53.766 → 56.390 lugares; padrão oval 24.058 → 26.908; Caldeirão 46.198 → 50.632. No painel, o anel inferior remodelado só se descreve (fileiras, degraus, distâncias, valor C); "Distância mínima da 1ª fileira" afasta a frente; lados com medidas próprias ficam bloqueados. O mapa de visão usa o valor C de cada parte.
 - [x] **Etapa 4 — Fechamento:** ROADMAP, ARQUITETURA (decisão que substitui a da Fase 35, e a da visão) e REFERENCIAS §6 (onde o número é usado); build, testes (1.834) e lint ok.
 
-## Fase 43 — Câmera sentada: andar de cadeira em cadeira
+## Fase 43 — Câmera sentada: andar de cadeira em cadeira ✅ concluída
 Pedido do dono em 2026-12-18 (estava em "Outras ideias"). Sentado numa cadeira (Fase 24), as setas do teclado levam à cadeira vizinha:
 - **← e →**: a cadeira ao lado na mesma fileira, à esquerda ou à direita de quem está sentado olhando o campo; pulam o corredor e passam para o setor vizinho.
 - **↑ e ↓**: a fileira de trás ou da frente, na cadeira mais próxima; da última fileira sobe para a primeira do anel de cima, e da primeira desce para a última do anel de baixo.
@@ -461,7 +461,7 @@ Pedido do dono em 2026-12-18 (estava em "Outras ideias"). Sentado numa cadeira (
 Etapas:
 - [x] **Etapa 1 — Cálculo:** `core/seatWalk.ts`: `stadiumSeats` faz as cadeiras do estádio como a cena faz (mesmo modelo e índice, então a cadeira achada é a desenhada) e `nextSeat` acha a vizinha de cada seta: ← → a mais perto na mesma fileira, do lado daquela mão de quem olha o campo (dentro de 60°, pulando corredor, túnel e canto vazio); ↑ ↓ a mais perto na fileira de trás ou da frente (até 4 m), e da última fileira a primeira do anel de cima (até 25 m). No Olímpico remodelado: 56.390 cadeiras em 37 ms e cada seta em 0,03 ms; a fileira dá a volta inteira.
 - [x] **Etapa 2 — Teclas e tela:** ação `move` no `useSeatViewStore` (a lista de cadeiras é refeita só quando o estádio muda; `keepHead` diz se a troca veio de uma seta), setas em `ui/useSeatWalkKeys.ts` (usado no `App`, então funcionam também no modo foto; não agem em campos, sliders, listas e janelas), dica no `SeatViewBar`, cabeça mantida no `SeatCamera` (o ponto de giro anda junto com os olhos). No navegador, no Olímpico remodelado: andar na fileira, subir até a última fileira do anel de cima, a direção da cabeça igual antes e depois, o slider do painel não troca a cadeira, no modo foto troca; 94 a 99 fps.
-- [ ] **Etapa 3 — Fechamento:** documentos, build, testes, lint e envio.
+- [x] **Etapa 3 — Fechamento:** ROADMAP e ARQUITETURA (pasta `core` e a seção da câmera sentada); build, testes (1.849) e lint ok.
 
 ## Outras ideias
 - Cobertura independente, apoiada em poucos pontos, cobrindo também uma praça (`REFERENCIAS.md` §5)

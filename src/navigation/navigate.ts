@@ -19,8 +19,20 @@ export function pageNow(): Page {
   return page
 }
 
+/** Something to do when the builder opens: "Começar um novo" opens the list of templates. */
+export type BuilderIntent = 'new-stadium'
+let pendingIntent: BuilderIntent | null = null
+
+/** The intent left by goTo for the builder, once (then it is gone). */
+export function takeBuilderIntent(): BuilderIntent | null {
+  const intent = pendingIntent
+  pendingIntent = null
+  return intent
+}
+
 /** Goes to a page (a new history entry, so "Voltar" in the browser comes back). */
-export function goTo(page: Page): void {
+export function goTo(page: Page, intent: BuilderIntent | null = null): void {
+  pendingIntent = page === 'builder' ? intent : null
   const target = page === 'builder' ? BUILDER_PATH : HOME_PATH
   if (window.location.pathname !== target || window.location.hash) window.history.pushState(null, '', target)
   window.dispatchEvent(new Event(NAVIGATE_EVENT))

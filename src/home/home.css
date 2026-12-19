@@ -1,6 +1,7 @@
 /* Phase 44: the home page (its own CSS, no framework). Step 1: placeholder only. */
 
 .home {
+  font-stretch: var(--font-text-stretch-wide);
   height: 100%;
   overflow-y: auto;
   background: #0b0c0f;
@@ -21,6 +22,8 @@
 
 .home__title {
   margin: 0;
+  font-family: var(--font-display);
+  font-weight: 400;
   font-size: clamp(28px, 5vw, 56px);
 }
 

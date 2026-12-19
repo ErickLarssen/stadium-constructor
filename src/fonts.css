@@ -1,0 +1,39 @@
+/*
+ * Phase 44, step 2: the site's fonts, hosted with the site (public/fonts, with each OFL.txt).
+ * Free alternatives to Eurostile Extended (a paid font that cannot be published): Michroma for
+ * titles and big numbers (one weight only), Saira (variable: weight 100-900, width 50-125%) for text.
+ * Only the Latin letters (all of Portuguese); a missing sign (e.g. an arrow) falls back to the system font.
+ */
+
+@font-face {
+  font-family: 'Michroma';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url('/fonts/michroma/Michroma-Regular-latin.woff2') format('woff2');
+}
+
+@font-face {
+  font-family: 'Saira';
+  font-style: normal;
+  font-weight: 100 900;
+  font-stretch: 50% 125%;
+  font-display: swap;
+  src: url('/fonts/saira/Saira-Variable-latin.woff2') format('woff2');
+}
+
+:root {
+  /* Titles, the stadium name, big numbers. */
+  --font-display: 'Michroma', 'Saira', system-ui, sans-serif;
+  /* Everything else. */
+  --font-text: 'Saira', system-ui, sans-serif;
+  /*
+   * How wide the text font is. The builder keeps the normal width (100%): its panel and bars are full
+   * of labels and a wider font did not fit (the photo bar overflowed at 1400 px). The home, with
+   * little text, uses the wider one, closer to Eurostile Extended (a look).
+   */
+  --font-text-stretch: 100%;
+  --font-text-stretch-wide: 112.5%;
+  /* Saira's own line height is tall; this keeps the panel as compact as before (a look). */
+  --font-text-line: 1.35;
+}

@@ -463,6 +463,19 @@ Etapas:
 - [x] **Etapa 2 — Teclas e tela:** ação `move` no `useSeatViewStore` (a lista de cadeiras é refeita só quando o estádio muda; `keepHead` diz se a troca veio de uma seta), setas em `ui/useSeatWalkKeys.ts` (usado no `App`, então funcionam também no modo foto; não agem em campos, sliders, listas e janelas), dica no `SeatViewBar`, cabeça mantida no `SeatCamera` (o ponto de giro anda junto com os olhos). No navegador, no Olímpico remodelado: andar na fileira, subir até a última fileira do anel de cima, a direção da cabeça igual antes e depois, o slider do painel não troca a cadeira, no modo foto troca; 94 a 99 fps.
 - [x] **Etapa 3 — Fechamento:** ROADMAP e ARQUITETURA (pasta `core` e a seção da câmera sentada); build, testes (1.849) e lint ok.
 
+## Fase 44 — Página inicial e tipografia
+Pedido e decisões em `docs/HOME.md` (aprovado em 2026-12-19, com ajustes). Uma home em `/` antes do construtor (abertura com letreiro de imagens e botão magnético, seção com um estádio 3D "impresso", rodapé) e fontes novas livres (Michroma e Saira) na home e no construtor. Sem Tailwind, shadcn nem biblioteca de rotas; as referências do 21st.dev (`docs/referencias-home/`) são só visual e técnica.
+
+Etapas:
+- [ ] **Etapa 1 — Rotas e divisão de código:** função pura que escolhe a página pelo caminho e pelo `#` (com testes); home provisória em `/`; construtor em `/construtor` carregado sob demanda, com `startApp` só nele; link `#s=` em qualquer caminho abre o construtor e o endereço vira `/construtor`; link colado na home abre o construtor; `vercel.json`; link "Início" no painel. Pronto quando: testes passam; `/`, `/construtor` e um `/#s=` antigo fazem o certo, também ao recarregar; o build mostra que a home não baixa o construtor.
+- [ ] **Etapa 2 — Fontes:** woff2 da Michroma e da Saira (só letras latinas) e as licenças em `public/fonts/`; Michroma no nome do estádio, títulos e capacidade; Saira no resto. Pronto quando o dono aprovar os prints do painel antes e depois.
+- [ ] **Etapa 3 — Paleta e abertura:** 2 paletas em prints; letreiro de imagens em CSS próprio (versão sem WebGL e quadro parado com movimento reduzido); botão magnético; textos; lista de 12 a 15 enquadramentos para o dono capturar. Pronto quando funciona com as fotos, por teclado e no celular, a 50 fps ou mais.
+- [ ] **Etapa 4 — Estádio 3D:** cena leve a partir de um modelo pronto (arquibancadas, cadeiras em instancing, cobertura, fachada), acabamento impresso, rotação lenta, inclinação com o ponteiro, arrastar para girar, texto com números tirados do código, imagem para quem não tem WebGL. Pronto quando roda a 50 fps ou mais, pausa fora da tela e com a aba escondida, e todo número vem de função testada.
+- [ ] **Etapa 5 — Rodapé e prévia de link:** rodapé (links, aviso de estádios fictícios, menção ao criador) e `index.html` (título, descrição, `og:image`). Pronto quando acessível por teclado e com bom contraste.
+- [ ] **Etapa 6 — Fechamento:** fps da home e do construtor, celular, links antigos no site publicado, build, testes, lint, ROADMAP, ARQUITETURA e VISAO, envio.
+
+**Pronto da fase:** quem abre o site vê a home, entra no construtor pelo botão, um link `#s=` antigo abre direto o estádio compartilhado (também ao recarregar), e a home roda a 50 fps ou mais no notebook de desenvolvimento.
+
 ## Outras ideias
 - Cobertura independente, apoiada em poucos pontos, cobrindo também uma praça (`REFERENCIAS.md` §5)
 - Desempenho: arrastar rápido um slider que reconstrói a geometria do oval grande (Fileiras, Cantos) fica perto de 30 fps, e o das fileiras do anel de baixo de um estádio de 3 anéis, perto de 20 (Fase 26); reconstruir só os setores que mudaram, ou esperar o arrasto terminar para refazer as cadeiras

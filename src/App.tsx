@@ -7,6 +7,7 @@ import PhotoBar from './ui/PhotoBar'
 import GeminiDialog from './ui/GeminiDialog'
 import SeatMapLegend from './ui/SeatMapLegend'
 import SeatViewBar from './ui/SeatViewBar'
+import { useSeatWalkKeys } from './ui/useSeatWalkKeys'
 import { useSeatViewStore } from './store/useSeatViewStore'
 import CatalogGallery from './ui/CatalogGallery'
 import TemplatePicker from './ui/TemplatePicker'
@@ -18,6 +19,8 @@ function App() {
   const photo = usePhotoStore((state) => state.active)
   // Phase 24: a crosshair cursor while choosing a seat.
   const picking = useSeatViewStore((state) => state.picking)
+  // Phase 43: the arrow keys walk from seat to seat (also in photo mode).
+  useSeatWalkKeys()
   return (
     <div className="app">
       <main className={picking && !photo ? 'app__scene app__scene--picking' : 'app__scene'}>

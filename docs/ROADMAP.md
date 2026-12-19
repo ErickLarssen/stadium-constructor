@@ -460,7 +460,7 @@ Pedido do dono em 2026-12-18 (estava em "Outras ideias"). Sentado numa cadeira (
 
 Etapas:
 - [x] **Etapa 1 — Cálculo:** `core/seatWalk.ts`: `stadiumSeats` faz as cadeiras do estádio como a cena faz (mesmo modelo e índice, então a cadeira achada é a desenhada) e `nextSeat` acha a vizinha de cada seta: ← → a mais perto na mesma fileira, do lado daquela mão de quem olha o campo (dentro de 60°, pulando corredor, túnel e canto vazio); ↑ ↓ a mais perto na fileira de trás ou da frente (até 4 m), e da última fileira a primeira do anel de cima (até 25 m). No Olímpico remodelado: 56.390 cadeiras em 37 ms e cada seta em 0,03 ms; a fileira dá a volta inteira.
-- [ ] **Etapa 2 — Teclas e tela:** ação `move` no `useSeatViewStore`, setas no `SeatViewBar` (com a dica), cabeça mantida no `SeatCamera`; conferência no navegador.
+- [x] **Etapa 2 — Teclas e tela:** ação `move` no `useSeatViewStore` (a lista de cadeiras é refeita só quando o estádio muda; `keepHead` diz se a troca veio de uma seta), setas em `ui/useSeatWalkKeys.ts` (usado no `App`, então funcionam também no modo foto; não agem em campos, sliders, listas e janelas), dica no `SeatViewBar`, cabeça mantida no `SeatCamera` (o ponto de giro anda junto com os olhos). No navegador, no Olímpico remodelado: andar na fileira, subir até a última fileira do anel de cima, a direção da cabeça igual antes e depois, o slider do painel não troca a cadeira, no modo foto troca; 94 a 99 fps.
 - [ ] **Etapa 3 — Fechamento:** documentos, build, testes, lint e envio.
 
 ## Outras ideias

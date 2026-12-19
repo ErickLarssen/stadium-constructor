@@ -11,7 +11,7 @@ import { useStadiumStore } from '../store/useStadiumStore'
 
 /** The parts of drei's OrbitControls used here. */
 interface OrbitControlsLike {
-  target: { set: (x: number, y: number, z: number) => void }
+  target: { x: number; y: number; z: number; set: (x: number, y: number, z: number) => void }
   update: () => void
 }
 
@@ -28,7 +28,12 @@ export default function SeatCamera() {
     const scene = getScene()
     const controls = scene.controls as unknown as OrbitControlsLike
     const eye = seatEye([x, y, z])
-    const pivot = seatPivot(eye)
+    // Phase 43: walking with the arrows keeps the head turned the same way (the pivot moves with the
+    // eye); a clicked seat looks at the field.
+    const camera = scene.camera.position
+    const looking: [number, number, number] = [controls.target.x - camera.x, controls.target.y - camera.y, controls.target.z - camera.z]
+    const keep = useSeatViewStore.getState().keepHead && Math.hypot(...looking) > 1e-9
+    const pivot = keep ? seatPivot(eye, [eye[0] + looking[0], eye[1] + looking[1], eye[2] + looking[2]]) : seatPivot(eye)
     scene.camera.position.set(...eye)
     controls.target.set(...pivot)
     controls.update()

@@ -59,7 +59,7 @@ export default function SeatViewBar() {
           {RAIN_CLASS_NAMES[report.rain]}: {rainText}
         </dd>
       </dl>
-      <p className="seat-view__hint">Arraste para olhar em volta.</p>
+      <p className="seat-view__hint">Arraste para olhar em volta. Setas: trocar de cadeira (← → na fileira, ↑ ↓ de fileira).</p>
       <div className="seat-view__actions">
         <button type="button" className="seat-view__button" onClick={() => useSeatViewStore.getState().startPicking()}>
           Trocar de cadeira

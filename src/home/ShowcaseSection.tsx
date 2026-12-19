@@ -22,5 +22,6 @@ export default function ShowcaseSection() {
     return () => observer.disconnect()
   }, [near])
   const placeholder = <div className="showcase showcase--waiting" aria-hidden="true" />
-  return <div ref={ref}>{near ? <Suspense fallback={placeholder}>{<StadiumShowcase />}</Suspense> : placeholder}</div>
+  // "Como funciona" in the footer jumps here.
+  return <div ref={ref} id="como-funciona">{near ? <Suspense fallback={placeholder}>{<StadiumShowcase />}</Suspense> : placeholder}</div>
 }

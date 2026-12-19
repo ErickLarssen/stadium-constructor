@@ -447,7 +447,7 @@ Correção pedida pelo dono em 2026-12-18: tirar a pista não deve criar um anel
 
 Etapas:
 - [x] **Etapa 1 — Forma e dados:** a planta de transição (`sectionPlan.ts` `ringPlan`), o anel refeito em `frontRing.ts` (`withFrontRing`, `withFrontRingSetback`, `upgradeFrontRing`), capacidade e aviso, testes e primeira imagem.
-- [ ] **Etapa 2 — Conferência de cadeiras, corredores, escadas, túneis e cobertura** no anel remodelado, nos modelos ovais.
+- [x] **Etapa 2 — Conferência de cadeiras, corredores, escadas, túneis e cobertura** no anel remodelado, nos modelos ovais. Testes: as cadeiras desenhadas são as contadas, nenhuma se sobrepõe, toda seção tem escadas, túnel (lateral e canto) e vomitórios cortam o anel. No navegador: cantos, túnel, beira do campo, cobertura do Olímpico e barras de luz do Caldeirão sem defeitos, 80–100 fps.
 - [ ] **Etapa 3 — Painel e visão:** o que acontece ao mexer no anel inferior com o anel remodelado ligado; mapa de visão.
 - [ ] **Etapa 4 — Fechamento:** build, testes, lint, documentos.
 

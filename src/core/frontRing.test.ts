@@ -1,12 +1,17 @@
 import { describe, expect, it } from 'vitest'
-import { computeCapacity } from './capacity'
+import { instanceCount, sectionAisleStairs } from './aisleStairs'
+import { computeCapacity, computePlaces } from './capacity'
 import { checkFeasibility } from './feasibility'
 import { hasFrontRing, narrowestRing, upgradeFrontRing, withFrontRing, withFrontRingSetback } from './frontRing'
 import { hasTrack } from './ovalLayout'
-import { resolvePlanLayout, sectionPlan } from './sectionPlan'
+import { isSectionBuilt, resolvePlanLayout, sectionPlan } from './sectionPlan'
+import { sectionSeatMatrices } from './seatLayout'
 import { createDefaultSpec, createTierSections, type SectionPlacement, stadiumSpecSchema, type StadiumSpec } from './spec'
 import { STADIUM_TEMPLATES } from './templates'
-import { resolveTiers, tierBackEdge, tierTopHeight } from './tierLayout'
+import { applyTransform, sectionTransform } from './standGeometry'
+import { resolveTiers, tierAt, tierBackEdge, tierTopHeight } from './tierLayout'
+import { buildSectionTunnelParts, isTunnelSection } from './tunnelGeometry'
+import { sectionVomitoryCut } from './vomitoryGeometry'
 import { specFromJson, specToJson } from '../persistence/specJson'
 
 /** An oval stadium with the track on and all 8 sections of the lower tier. */
@@ -169,5 +174,76 @@ describe('moving the front and old saves', () => {
     expect(info?.message).toContain('remodelado')
     expect(info?.message).toContain('lugares a mais')
     expect(checkFeasibility(olympic()).some((result) => result.id === 'front-ring')).toBe(false)
+  })
+})
+
+describe('seats, stairs, tunnel and vomitories on the remodeled ring (phase 42, step 2)', () => {
+  /** Every seat of the stadium in world coordinates, and the aisle steps of each lower section. */
+  function drawn(spec: StadiumSpec) {
+    const layout = resolvePlanLayout(spec)
+    const seats: [number, number, number][] = []
+    const stairs: Record<string, number> = {}
+    for (const tier of resolveTiers(spec.tiers)) {
+      for (const section of tier.sections) {
+        if (!isSectionBuilt(section, layout)) continue
+        const own = tierAt(tier, section.placement)
+        const matrices = sectionSeatMatrices(section.placement, own, spec.field, layout, section)
+        const transform = sectionTransform(section.placement, spec.field)
+        for (let i = 0; i < matrices.length; i += 16) seats.push(applyTransform(transform, [matrices[i + 12], matrices[i + 13], matrices[i + 14]]))
+        if (tier.level === 0) stairs[section.id] = instanceCount(sectionAisleStairs(section.placement, own, spec.field, layout, section).steps)
+      }
+    }
+    return { seats, stairs }
+  }
+
+  /** Pairs of seats closer than a seat width at the same height (seats drawn into each other). */
+  function overlapping(seats: readonly [number, number, number][]): number {
+    const grid = new Map<string, number[]>()
+    seats.forEach(([x, , z], i) => {
+      const key = `${Math.floor(x)},${Math.floor(z)}`
+      grid.set(key, [...(grid.get(key) ?? []), i])
+    })
+    let count = 0
+    seats.forEach(([x, y, z], i) => {
+      for (let dx = -1; dx <= 1; dx++) {
+        for (let dz = -1; dz <= 1; dz++) {
+          for (const j of grid.get(`${Math.floor(x) + dx},${Math.floor(z) + dz}`) ?? []) {
+            const [ox, oy, oz] = seats[j]
+            if (j > i && Math.hypot(x - ox, z - oz) < 0.42 && Math.abs(y - oy) < 0.3) count++
+          }
+        }
+      }
+    })
+    return count
+  }
+
+  const withExtras = (position: 'side' | 'corner'): StadiumSpec => {
+    const spec = ovalWithTrack()
+    return { ...spec, tiers: [{ ...spec.tiers[0], tunnel: { kind: 'retractable', position }, vomitories: true, broadcast: { booths: 8 } }] }
+  }
+
+  for (const [name, start] of [
+    ['Olympic', olympic()],
+    ['tunnel on the side, vomitories and TV booths', withExtras('side')],
+    ['tunnel in the corner', withExtras('corner')],
+  ] as const) {
+    it(`${name}: the seats drawn are the seats counted, none overlap, every section has stairs`, () => {
+      const spec = withFrontRing(start, true)
+      const { seats, stairs } = drawn(spec)
+      expect(seats.length).toBe(computePlaces(spec).seats)
+      expect(seats.every((point) => point.every(Number.isFinite))).toBe(true)
+      expect(overlapping(seats)).toBe(0)
+      for (const count of Object.values(stairs)) expect(count).toBeGreaterThan(0)
+    })
+  }
+
+  it('the tunnel and the vomitories still cut the remodeled tier', () => {
+    const spec = withFrontRing(withExtras('side'), true)
+    const layout = resolvePlanLayout(spec)
+    const [lower] = resolveTiers(spec.tiers)
+    const west = lower.sections.find((section) => section.id === 'tier-0-west')!
+    expect(isTunnelSection(lower, west.placement)).toBe(true)
+    expect(buildSectionTunnelParts(west.placement, lower, spec.field, layout).concrete.positions.length).toBeGreaterThan(0)
+    for (const section of lower.sections) expect(sectionVomitoryCut(section.placement, lower, spec.field, layout, section)).toBeDefined()
   })
 })
